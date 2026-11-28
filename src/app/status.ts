@@ -118,18 +118,33 @@ function countUpdate(text: string): number {
   return Number.isInteger(updates) && updates > 0 ? updates : 0;
 }
 
+/**
+ * The origin line, or the fetch it waits on. The probes before the fetch are
+ * awaited; the fetch is only started, so the import check can run while it is
+ * in flight (decision 2 of `docs/plan-speed.md`).
+ */
+type PendingOrigin =
+  | { readonly kind: "known"; readonly origin: OriginFact }
+  | { readonly kind: "fetching"; readonly fetched: Promise<boolean> };
+
+/** The git side once the probes have run: not a clone, or a clone whose
+ * origin line may still wait on its fetch. */
+type PendingGit =
+  | { readonly kind: "not-git" }
+  | { readonly kind: "clone"; readonly origin: PendingOrigin };
+
 /** What the origin line reads, once the repo is known to be a git clone. */
-async function originFromRepo(
+async function startOrigin(
   repoRoot: string,
   env: Readonly<Record<string, string | undefined>>,
-): Promise<OriginFact> {
+): Promise<PendingOrigin> {
   const remote = await runGitResult(
     repoRoot,
     ["remote", "get-url", "origin"],
     GIT_ENV,
   );
   if (!remote.ok) {
-    return { kind: "no-origin" };
+    return { kind: "known", origin: { kind: "no-origin" } };
   }
   const symbolic = await runGitResult(
     repoRoot,
@@ -138,9 +153,22 @@ async function originFromRepo(
   );
   const branch = symbolic.ok ? symbolic.stdout.trim() : "unknown";
   if (branch !== "master") {
-    return { kind: "branch", branch };
+    return { kind: "known", origin: { kind: "branch", branch } };
   }
-  if (!(await fetchOrigin(repoRoot, env))) {
+  // Not awaited: `run` spawns the child in this call, and `fetchOrigin` never
+  // rejects, so the promise is safe to hold while the check runs.
+  return { kind: "fetching", fetched: fetchOrigin(repoRoot, env) };
+}
+
+/** The origin line once its fetch, if any, has finished. */
+async function finishOrigin(
+  repoRoot: string,
+  pending: PendingOrigin,
+): Promise<OriginFact> {
+  if (pending.kind === "known") {
+    return pending.origin;
+  }
+  if (!(await pending.fetched)) {
     return { kind: "offline" };
   }
   const counted = await runGitResult(
@@ -166,20 +194,31 @@ export async function unsentCount(repoRoot: string): Promise<number | null> {
   return status.stdout.split("\n").filter((line) => line !== "").length;
 }
 
-/** The git side of the status: the origin line and the unsent count. */
-async function gitFacts(
+/** The git probes, and the fetch started when one is due. */
+async function startGitFacts(
   repoRoot: string,
   env: Readonly<Record<string, string | undefined>>,
-): Promise<{ readonly origin: OriginFact; readonly unsent: number | null }> {
+): Promise<PendingGit> {
   const repo = await runGitResult(
     repoRoot,
     ["rev-parse", "--is-inside-work-tree"],
     GIT_ENV,
   );
   if (!repo.ok) {
+    return { kind: "not-git" };
+  }
+  return { kind: "clone", origin: await startOrigin(repoRoot, env) };
+}
+
+/** The git side of the status: the origin line and the unsent count. */
+async function finishGitFacts(
+  repoRoot: string,
+  pending: PendingGit,
+): Promise<{ readonly origin: OriginFact; readonly unsent: number | null }> {
+  if (pending.kind === "not-git") {
     return { origin: { kind: "not-git" }, unsent: null };
   }
-  const origin = await originFromRepo(repoRoot, env);
+  const origin = await finishOrigin(repoRoot, pending.origin);
   return { origin, unsent: await unsentCount(repoRoot) };
 }
 
@@ -242,10 +281,19 @@ async function diffSplit(
   }
 }
 
-/** The import check's verdict on this machine, and the snapshot it read. */
-async function machineFacts(
-  input: StatusInput,
-): Promise<{ readonly machine: MachineFact; readonly snapshot?: Snapshot }> {
+/** The import check's verdict, before the diff split that needs the fetch. */
+type CheckVerdict =
+  | { readonly kind: "unknown" }
+  | { readonly kind: "match" }
+  | {
+      readonly kind: "differ";
+      readonly count: number;
+      readonly snapshot: Snapshot;
+    };
+
+/** The import check on this machine. It reads the working tree and the
+ * machine, never `origin/master`, so it may run while the fetch does. */
+async function checkMachine(input: StatusInput): Promise<CheckVerdict> {
   let snapshot: Snapshot;
   let plan: ReturnType<typeof planCheck>;
   try {
@@ -261,25 +309,34 @@ async function machineFacts(
     );
     plan = planCheck(snapshot);
   } catch {
-    return { machine: { kind: "unknown" } };
+    return { kind: "unknown" };
   }
   if (plan.code === 0) {
-    return { machine: { kind: "match" }, snapshot };
+    return { kind: "match" };
   }
   if (plan.code !== 3) {
-    return { machine: { kind: "unknown" }, snapshot };
+    return { kind: "unknown" };
   }
   const count = changedCount(plan.lines);
   if (count === undefined) {
-    return { machine: { kind: "unknown" }, snapshot };
+    return { kind: "unknown" };
+  }
+  return { kind: "differ", count, snapshot };
+}
+
+/** The machine line's fact: a differing machine gets the diff's split, which
+ * reads `origin/master` and so runs only after the fetch has finished. */
+async function machineFact(
+  input: StatusInput,
+  verdict: CheckVerdict,
+): Promise<MachineFact> {
+  if (verdict.kind !== "differ") {
+    return verdict;
   }
   return {
-    machine: {
-      kind: "differ",
-      count,
-      diff: await diffSplit(input.repoRoot, input.state, snapshot),
-    },
-    snapshot,
+    kind: "differ",
+    count: verdict.count,
+    diff: await diffSplit(input.repoRoot, input.state, verdict.snapshot),
   };
 }
 
@@ -292,15 +349,17 @@ export async function executeStatus(input: StatusInput): Promise<Result> {
   // fetch and the check, and the header still comes first (decision 1 of
   // `docs/plan-speed.md`).
   const osNamePending = readOsName(input.os, process.env);
-  const git = await gitFacts(input.repoRoot, process.env);
-  const checked = await machineFacts(input);
+  const pendingGit = await startGitFacts(input.repoRoot, process.env);
+  const verdict = await checkMachine(input);
+  const git = await finishGitFacts(input.repoRoot, pendingGit);
+  const machine = await machineFact(input, verdict);
   const facts: StatusFacts = {
     os: input.os,
     osName: await osNamePending,
     repo: input.repoRoot,
     origin: git.origin,
     unsent: git.unsent,
-    machine: checked.machine,
+    machine,
     pullOnly: input.layers.record?.pullOnly === true,
     linked: readLinkedFolders(
       input.home,
