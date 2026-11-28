@@ -15,6 +15,7 @@ import type {
 } from "node:child_process";
 import {
   accessSync,
+  appendFileSync,
   constants as fsConstants,
   lstatSync,
   statSync,
@@ -59,6 +60,13 @@ const PATH_QUOTE = '"';
 
 /** A quoted folder holds at least its two quotes. */
 const QUOTED_MIN_LENGTH = 2;
+
+/** The variable naming the trace file (decision 7 of `docs/plan-speed.md`,
+ * `docs/performance.md`): a debug aid outside the contract. */
+const TRACE_VARIABLE = "MKSYNC_TRACE";
+
+/** Tabs and line breaks would split a trace line's fields. */
+const TRACE_FIELD_BREAK = /[\t\r\n]/g;
 
 /** The byte order mark Windows PowerShell puts before text it pipes to a
  * program when `$OutputEncoding` is UTF-8 with a BOM, as on GitHub's Windows
@@ -245,6 +253,16 @@ export async function run(
   argv: readonly string[],
   options: RunOptions = {},
 ): Promise<RunResult> {
+  const startMs = performance.now();
+  const result = await runUntraced(argv, options);
+  traceRun(argv, startMs, result);
+  return result;
+}
+
+async function runUntraced(
+  argv: readonly string[],
+  options: RunOptions,
+): Promise<RunResult> {
   const [file, ...args] = argv;
   if (file === undefined) {
     return failedResult();
@@ -335,6 +353,16 @@ export function runSync(
   argv: readonly string[],
   options: RunOptions = {},
 ): RunResult {
+  const startMs = performance.now();
+  const result = runSyncUntraced(argv, options);
+  traceRun(argv, startMs, result);
+  return result;
+}
+
+function runSyncUntraced(
+  argv: readonly string[],
+  options: RunOptions,
+): RunResult {
   const [file, ...args] = argv;
   if (file === undefined) {
     return failedResult();
@@ -380,6 +408,55 @@ export function runSync(
     return { code: SIGNAL_EXIT_OFFSET + number, stdout, stderr };
   }
   return { code: SPAWN_FAILED_CODE, stdout, stderr };
+}
+
+/** How a traced run ended: its exit code, or why it has none. */
+function traceOutcome(result: RunResult): string {
+  if (result.timedOut === true) {
+    return "timeout";
+  }
+  if (result.notStarted === true) {
+    return "notStarted";
+  }
+  return String(result.code);
+}
+
+/** One trace field, kept on its line. */
+function traceField(text: string): string {
+  return text.replace(TRACE_FIELD_BREAK, " ");
+}
+
+/**
+ * Append one line for a finished run to the `MKSYNC_TRACE` file, when it is
+ * set: start and duration in whole milliseconds since launch, the outcome, the
+ * command's base name and its first argument only, since later arguments can
+ * hold values or paths. The caller's environment decides, never `options.env`.
+ */
+function traceRun(
+  argv: readonly string[],
+  startMs: number,
+  result: RunResult,
+): void {
+  const traceFile = process.env[TRACE_VARIABLE];
+  if (traceFile === undefined || traceFile === "") {
+    return;
+  }
+  const [file = "", firstArg = ""] = argv;
+  const durationMs = performance.now() - startMs;
+  const fields = [
+    String(Math.round(startMs)),
+    String(Math.round(durationMs)),
+    traceOutcome(result),
+    traceField(win32.basename(file)),
+    traceField(firstArg),
+  ];
+  try {
+    appendFileSync(traceFile, `${fields.join("\t")}\n`);
+  } catch {
+    // shortcut: a failing append is dropped, every time it fails: the trace
+    // must never change a run, and remembering the first failure would need
+    // module state for a debug aid. A bad path costs one failed open per run.
+  }
 }
 
 /** UTF-8 text from a run's bytes, so every caller compares the same way. */
