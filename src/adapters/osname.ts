@@ -8,7 +8,7 @@
 
 import { readFileSync } from "node:fs";
 import type { Os } from "../core/config/types.ts";
-import { decode, runSync } from "./process.ts";
+import { decode, run } from "./process.ts";
 
 const UNKNOWN = "unknown";
 
@@ -81,8 +81,10 @@ function linuxName(env: Readonly<Record<string, string | undefined>>): string {
  * One command's trimmed stdout, or `undefined` when it cannot start or exits
  * non-zero (the bash `… 2>/dev/null || printf 'unknown'`).
  */
-function commandLine(cmd: readonly string[]): string | undefined {
-  const result = runSync([...cmd], {
+async function commandLine(
+  cmd: readonly string[],
+): Promise<string | undefined> {
+  const result = await run([...cmd], {
     stdout: "pipe",
     stderr: "ignore",
   });
@@ -92,19 +94,19 @@ function commandLine(cmd: readonly string[]): string | undefined {
   return decode(result.stdout).trim();
 }
 
-function macosName(): string {
-  const version = commandLine(["sw_vers", "-productVersion"]);
+async function macosName(): Promise<string> {
+  const version = await commandLine(["sw_vers", "-productVersion"]);
   return version === undefined ? UNKNOWN : version;
 }
 
-function windowsName(
+async function windowsName(
   env: Readonly<Record<string, string | undefined>>,
-): string {
+): Promise<string> {
   const configured = env.SYNC_OS_NAME;
   if (configured !== undefined && configured !== "") {
     return configured;
   }
-  const caption = commandLine([
+  const caption = await commandLine([
     "powershell.exe",
     "-NoProfile",
     "-NonInteractive",
@@ -114,11 +116,15 @@ function windowsName(
   return caption === undefined || caption === "" ? UNKNOWN : caption;
 }
 
-/** Contract "Front door": the OS name in the status header. */
-export function readOsName(
+/**
+ * Contract "Front door": the OS name in the status header. Asynchronous so
+ * that `status` can read it while the fetch runs: on Windows the caption's
+ * PowerShell takes seconds to start (`docs/performance.md`).
+ */
+export async function readOsName(
   os: Os,
   env: Readonly<Record<string, string | undefined>>,
-): string {
+): Promise<string> {
   switch (os) {
     case "linux":
       return linuxName(env);

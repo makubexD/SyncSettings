@@ -288,12 +288,15 @@ async function machineFacts(
  * `statusLines` returns, exit 0. Nothing is written.
  */
 export async function executeStatus(input: StatusInput): Promise<Result> {
-  const osName = readOsName(input.os, process.env);
+  // Started first and awaited last: the caption's child runs alongside the
+  // fetch and the check, and the header still comes first (decision 1 of
+  // `docs/plan-speed.md`).
+  const osNamePending = readOsName(input.os, process.env);
   const git = await gitFacts(input.repoRoot, process.env);
   const checked = await machineFacts(input);
   const facts: StatusFacts = {
     os: input.os,
-    osName,
+    osName: await osNamePending,
     repo: input.repoRoot,
     origin: git.origin,
     unsent: git.unsent,

@@ -76,7 +76,7 @@ function header(os: StatusFacts["os"], osName: string): string | undefined {
  * only reaches `commandLine` when the process starts under the stubbed `PATH`.
  */
 function readMacosName(): string {
-  const script = `import { readOsName } from ${JSON.stringify(OSNAME_MODULE)}; process.stdout.write(readOsName("macos", process.env));`;
+  const script = `import { readOsName } from ${JSON.stringify(OSNAME_MODULE)}; process.stdout.write(await readOsName("macos", process.env));`;
   const result = Bun.spawnSync({
     cmd: [process.execPath, "-e", script],
     env: { ...process.env },
@@ -122,33 +122,35 @@ describe("readOsName macOS label (front-macos-label)", () => {
 });
 
 describe("readOsName Linux label (sync-status-os-name)", () => {
-  test("reads PRETTY_NAME, unquoted", () => {
+  test("reads PRETTY_NAME, unquoted", async () => {
     const path = writeOsRelease(`PRETTY_NAME="${PRETTY_NAME}"\nID=debian\n`);
 
-    expect(readOsName("linux", { SYNC_OS_RELEASE: path })).toBe(PRETTY_NAME);
+    expect(await readOsName("linux", { SYNC_OS_RELEASE: path })).toBe(
+      PRETTY_NAME,
+    );
   });
 
-  test("the status header shows linux (Test OS 1)", () => {
+  test("the status header shows linux (Test OS 1)", async () => {
     const path = writeOsRelease(`PRETTY_NAME="${PRETTY_NAME}"\nID=debian\n`);
-    const osName = readOsName("linux", { SYNC_OS_RELEASE: path });
+    const osName = await readOsName("linux", { SYNC_OS_RELEASE: path });
 
     expect(header("linux", osName)).toBe("  SyncSettings  linux (Test OS 1)");
   });
 
-  test("the last PRETTY_NAME wins", () => {
+  test("the last PRETTY_NAME wins", async () => {
     const path = writeOsRelease(
       `PRETTY_NAME="${PRETTY_NAME}"\nPRETTY_NAME="${LATER_PRETTY_NAME}"\n`,
     );
 
-    expect(readOsName("linux", { SYNC_OS_RELEASE: path })).toBe(
+    expect(await readOsName("linux", { SYNC_OS_RELEASE: path })).toBe(
       LATER_PRETTY_NAME,
     );
   });
 
-  test("a missing os-release is unknown", () => {
+  test("a missing os-release is unknown", async () => {
     const path = join(tempFolder(), "missing-os-release");
 
-    expect(readOsName("linux", { SYNC_OS_RELEASE: path })).toBe(UNKNOWN);
+    expect(await readOsName("linux", { SYNC_OS_RELEASE: path })).toBe(UNKNOWN);
   });
 });
 
