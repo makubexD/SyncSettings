@@ -2119,6 +2119,10 @@ move.` and the push stops with exit 1. Phase 8's docs step wrote this into the c
     `cat-file`, `ls-files`, `read-tree`, `hash-object`, `update-index`, ...) at 70–110 ms each, since each start costs
     about 70 ms there. Open: run the leak scan alongside the snapshot's `git` calls, and fold the snapshot's calls into
     fewer runs.
+  - `tools/statusline-parity.sh` still runs `dotfiles/linux/claude/statusline.sh`, which the Claude settings split
+    (`324cfa4`) deleted, so it fails on every payload. Step 8 ran it against that commit's parent's copy of the script
+    (`git show 324cfa4^:dotfiles/linux/claude/statusline.sh`), and all three payloads matched. Open: have the tool
+    read the script from git that way, or retire it now that the program is the only statusline.
 
 ### Confirm on Windows
 
