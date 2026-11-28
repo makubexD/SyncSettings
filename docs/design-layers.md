@@ -2103,6 +2103,18 @@ move.` and the push stops with exit 1. Phase 8's docs step wrote this into the c
     no value for it, so their import stops at it. That's not a leak, but it could be refused like a profile-only
     placeholder.
 
+- **Speed leftovers (`docs/plan-speed.md`, 2026-11-28).** Left out of `v1.5.1`, which overlaps `status`'s fetch with
+  the import check and the public-repo guard with read-only work:
+  - `mksync diff` still fetches first, then diffs. Its `theirs` is `origin/master`, so only the machine side (reading
+    and sanitizing the local files) could run during the fetch, and that needs the diff split into a machine part and a
+    repo part. Open: split it, with the same output and order.
+  - `status` fetches on every run, so on Windows about a second of each run is the network. Skipping the fetch when one
+    ran a few minutes ago would remove it, but `Origin: up to date` would then mean "as of the last fetch". Open, and
+    needs the user's yes: whether to skip a recent fetch, and how the origin line would say so.
+  - Push's own guard call (`exportGuard` in `src/app/commit.ts`, contract "Checks before pushing") stays serial after
+    the export. Open: start it alongside the export's read-only work, as decision 4 of the plan does for the other
+    callers.
+
 ### Confirm on Windows
 
 - **End of input with a suggestion (git-values review).** `run.ps1` pipes a case with no `stdin` as `'' | mksync`,
