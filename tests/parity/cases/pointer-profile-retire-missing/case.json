@@ -1,0 +1,39 @@
+{
+  "description": "profile retire --yes with a pointer record and a profile the clone lacks is exit 1 naming the repo file profiles/<name>.json; nothing is written (Machines (program only), Retire; The repo store).",
+  "os": [
+    "linux"
+  ],
+  "configV2": {
+    "schemaVersion": 2,
+    "modules": {
+      "parity": {
+        "description": "Parity case files"
+      }
+    },
+    "entries": [
+      {
+        "file": "parity/settings.json",
+        "module": "parity",
+        "merge": "whole",
+        "localPath": "~/.config/parity/settings.json",
+        "description": "Parity settings"
+      }
+    ]
+  },
+  "env": {
+    "SYNC_HOSTNAME": "wk1-laptop",
+    "SYNC_DOMAIN": "",
+    "MKSYNC_VISIBILITY": "private"
+  },
+  "git": "committed",
+  "commands": [
+    {
+      "command": "profile-retire",
+      "options": {
+        "target": "work9",
+        "yes": true
+      },
+      "stderr": true
+    }
+  ]
+}

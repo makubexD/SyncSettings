@@ -1,0 +1,5 @@
+profile   work-1
+modules   parity
+values    <YOUR_EMAIL>
+layer     1 file(s): parity/settings.json
+ERROR: profile work9 not found: profiles/work9.json

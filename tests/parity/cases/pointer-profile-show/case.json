@@ -1,0 +1,48 @@
+{
+  "description": "profile show with a pointer record reads the profile from the clone: this machine's profile by default, a missing profile is exit 1 naming the repo file profiles/<name>.json; nothing is written (Machines (program only), mksync profile show; The repo store).",
+  "os": [
+    "linux"
+  ],
+  "configV2": {
+    "schemaVersion": 2,
+    "modules": {
+      "parity": {
+        "description": "Parity case files"
+      }
+    },
+    "entries": [
+      {
+        "file": "parity/settings.json",
+        "module": "parity",
+        "merge": "whole",
+        "localPath": "~/.config/parity/settings.json",
+        "description": "Parity settings"
+      }
+    ]
+  },
+  "env": {
+    "SYNC_HOSTNAME": "wk1-laptop",
+    "SYNC_DOMAIN": "",
+    "MKSYNC_VISIBILITY": "private"
+  },
+  "git": "committed",
+  "commands": [
+    {
+      "command": "args",
+      "argv": [
+        "profile",
+        "show"
+      ],
+      "stderr": true
+    },
+    {
+      "command": "args",
+      "argv": [
+        "profile",
+        "show",
+        "work9"
+      ],
+      "stderr": true
+    }
+  ]
+}
