@@ -1603,10 +1603,9 @@ export async function runExport(
   // The record checks run first, then the public-repo guard's (contract
   // "Public-repo guard (program only)"), whose network call overlaps the
   // snapshot (decision 4 of `docs/plan-speed.md`).
-  // shortcut: until plan step 7 makes the package lists async, their
-  // `runSync` calls block the event loop while the guard's visibility read
-  // (5 s limit) is in flight; a list slower than that reads as "unknown",
-  // which fails closed (held or refused), never open.
+  // Nothing the snapshot runs may block the event loop for long: the
+  // visibility read has a 5 s limit, and a blocked loop would make a private
+  // repo read as "unknown" (closed, but wrong). The package lists are async.
   const start = await settleExportStart(
     exportGuard(env.repoRoot, env.state, env.config),
     buildRun(env, command),

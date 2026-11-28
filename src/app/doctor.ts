@@ -204,13 +204,13 @@ async function hasOrigin(repoRoot: string): Promise<boolean> {
  * prints. No report (not Linux, no `packages/linux/` folder, a read error) is
  * `undefined`, so no line.
  */
-function driftCount(
+async function driftCount(
   repoRoot: string,
   os: Os,
   home: string,
   env: Readonly<Record<string, string | undefined>>,
-): number | undefined {
-  const lines = readDriftReport(repoRoot, os, home, env);
+): Promise<number | undefined> {
+  const lines = await readDriftReport(repoRoot, os, home, env);
   return lines?.filter((line) => line.startsWith(DRIFT_PREFIX)).length;
 }
 
@@ -364,10 +364,11 @@ function unsetValueCount(input: DoctorInput): number {
  * `doctorLines` returns, exit 1 with any `MISSING` line. Nothing is written.
  */
 export async function executeDoctor(input: DoctorInput): Promise<Result> {
-  const [gh, origin, gitConfig] = await Promise.all([
+  const [gh, origin, gitConfig, drift] = await Promise.all([
     ghFact(process.env),
     hasOrigin(input.repoRoot),
     readGitFacts(input.home),
+    driftCount(input.repoRoot, input.os, input.home, process.env),
   ]);
   const gitLogin = await gitLoginFact(input.repoRoot, gh, process.env);
   const ghPath = which(ghBinary(process.env));
@@ -382,7 +383,7 @@ export async function executeDoctor(input: DoctorInput): Promise<Result> {
     unsetValues: unsetValueCount(input),
     ...(gitLogin !== undefined ? { gitLogin } : {}),
     bash: hasScanBash(process.platform, gitPath, existsSync, onPath),
-    drift: driftCount(input.repoRoot, input.os, input.home, process.env),
+    drift,
     gitFacts: doctorGitFacts(
       syncedConfig(input),
       input.os,

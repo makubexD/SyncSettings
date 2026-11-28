@@ -29,7 +29,7 @@ function ok(stdout: string): RunResult {
 
 /** The fake runner: each tool answers from `responses`, anything else is missing. */
 function respond(responses: Readonly<Record<string, RunResult>>): Run {
-  return (cmd) => responses[cmd] ?? MISSING;
+  return async (cmd) => responses[cmd] ?? MISSING;
 }
 
 const tempFolders: string[] = [];
@@ -89,21 +89,21 @@ afterEach(() => {
 });
 
 describe("runCommand", () => {
-  test("should report a missing command as missing", () => {
-    expect(runCommand("mksync-no-such-command-xyz", [])).toEqual(MISSING);
+  test("should report a missing command as missing", async () => {
+    expect(await runCommand("mksync-no-such-command-xyz", [])).toEqual(MISSING);
   });
 
-  test("should report a non-zero exit as failed", () => {
-    expect(runCommand("false", [])).toEqual(FAILED);
+  test("should report a non-zero exit as failed", async () => {
+    expect(await runCommand("false", [])).toEqual(FAILED);
   });
 
-  test("should return stdout of a successful command", () => {
-    expect(runCommand("printf", ["hello\\n"])).toEqual(ok("hello\n"));
+  test("should return stdout of a successful command", async () => {
+    expect(await runCommand("printf", ["hello\\n"])).toEqual(ok("hello\n"));
   });
 });
 
 describe("readInstalled: apt", () => {
-  test("should read dpkg-query statuses and apt-mark manual names", () => {
+  test("should read dpkg-query statuses and apt-mark manual names", async () => {
     // Arrange: one non-installed status, one duplicate, and an :arch suffix.
     const home = tempFolder();
     const root = tempFolder();
@@ -115,7 +115,7 @@ describe("readInstalled: apt", () => {
     });
 
     // Act
-    const installed = readInstalled({ home, root, run });
+    const installed = await readInstalled({ home, root, run });
 
     // Assert
     expect(installed.apt).toEqual({
@@ -124,16 +124,16 @@ describe("readInstalled: apt", () => {
     });
   });
 
-  test("should report a missing dpkg-query without asking apt-mark", () => {
+  test("should report a missing dpkg-query without asking apt-mark", async () => {
     // Arrange
     const calls: string[] = [];
-    const run: Run = (cmd) => {
+    const run: Run = async (cmd) => {
       calls.push(cmd);
       return MISSING;
     };
 
     // Act
-    const installed = readInstalled({
+    const installed = await readInstalled({
       home: tempFolder(),
       root: tempFolder(),
       run,
@@ -146,8 +146,8 @@ describe("readInstalled: apt", () => {
     expect(calls).not.toContain("apt-mark");
   });
 
-  test("should report a failed dpkg-query", () => {
-    const installed = readInstalled({
+  test("should report a failed dpkg-query", async () => {
+    const installed = await readInstalled({
       home: tempFolder(),
       root: tempFolder(),
       run: respond({ "dpkg-query": FAILED }),
@@ -156,8 +156,8 @@ describe("readInstalled: apt", () => {
     expect(installed.apt).toEqual({ skipped: "dpkg-query failed" });
   });
 
-  test("should report a missing apt-mark", () => {
-    const installed = readInstalled({
+  test("should report a missing apt-mark", async () => {
+    const installed = await readInstalled({
       home: tempFolder(),
       root: tempFolder(),
       run: respond({ "dpkg-query": ok("installed foo\n") }),
@@ -169,8 +169,8 @@ describe("readInstalled: apt", () => {
     });
   });
 
-  test("should report a failed apt-mark", () => {
-    const installed = readInstalled({
+  test("should report a failed apt-mark", async () => {
+    const installed = await readInstalled({
       home: tempFolder(),
       root: tempFolder(),
       run: respond({
@@ -187,8 +187,8 @@ describe("readInstalled: apt", () => {
 });
 
 describe("readInstalled: snap", () => {
-  test("should drop the header and the base/snapd rows", () => {
-    const installed = readInstalled({
+  test("should drop the header and the base/snapd rows", async () => {
+    const installed = await readInstalled({
       home: tempFolder(),
       root: tempFolder(),
       run: respond({
@@ -212,8 +212,8 @@ describe("readInstalled: snap", () => {
     });
   });
 
-  test("should report a missing snap", () => {
-    const installed = readInstalled({
+  test("should report a missing snap", async () => {
+    const installed = await readInstalled({
       home: tempFolder(),
       root: tempFolder(),
       run: respond({ snap: MISSING }),
@@ -222,8 +222,8 @@ describe("readInstalled: snap", () => {
     expect(installed.snap).toEqual({ skipped: "snap not installed" });
   });
 
-  test("should report a failed snap", () => {
-    const installed = readInstalled({
+  test("should report a failed snap", async () => {
+    const installed = await readInstalled({
       home: tempFolder(),
       root: tempFolder(),
       run: respond({ snap: FAILED }),
@@ -234,7 +234,7 @@ describe("readInstalled: snap", () => {
 });
 
 describe("readInstalled: npm", () => {
-  test("should read the newest nvm version in version order", () => {
+  test("should read the newest nvm version in version order", async () => {
     // Arrange: lexical order would pick v9; version order picks v24.
     const home = tempFolder();
     installNodeModules(home, "v9.11.2", ["old-nine"]);
@@ -242,7 +242,7 @@ describe("readInstalled: npm", () => {
     installNodeModules(home, "v8.17.0", ["old-eight"]);
 
     // Act
-    const installed = readInstalled({
+    const installed = await readInstalled({
       home,
       root: tempFolder(),
       run: respond({}),
@@ -255,7 +255,7 @@ describe("readInstalled: npm", () => {
     });
   });
 
-  test("should read @scope/name as one package and skip dotfiles and files", () => {
+  test("should read @scope/name as one package and skip dotfiles and files", async () => {
     // Arrange
     const home = tempFolder();
     const nodeDir = installNodeModules(home, "v20.0.0", [
@@ -268,7 +268,7 @@ describe("readInstalled: npm", () => {
     writeText(join(nodeDir, "@scope", "README"), "not a package\n");
 
     // Act
-    const installed = readInstalled({
+    const installed = await readInstalled({
       home,
       root: tempFolder(),
       run: respond({}),
@@ -281,8 +281,8 @@ describe("readInstalled: npm", () => {
     });
   });
 
-  test("should report a missing nvm folder as nvm not installed", () => {
-    const installed = readInstalled({
+  test("should report a missing nvm folder as nvm not installed", async () => {
+    const installed = await readInstalled({
       home: tempFolder(),
       root: tempFolder(),
       run: respond({}),
@@ -291,11 +291,11 @@ describe("readInstalled: npm", () => {
     expect(installed.npm).toEqual({ skipped: "nvm not installed" });
   });
 
-  test("should report an empty nvm folder as nvm not installed", () => {
+  test("should report an empty nvm folder as nvm not installed", async () => {
     const home = tempFolder();
     makeDir(home, ".nvm", "versions", "node");
 
-    const installed = readInstalled({
+    const installed = await readInstalled({
       home,
       root: tempFolder(),
       run: respond({}),
@@ -306,8 +306,8 @@ describe("readInstalled: npm", () => {
 });
 
 describe("readInstalled: pipx and vscode", () => {
-  test("should read the first field of pipx list --short", () => {
-    const installed = readInstalled({
+  test("should read the first field of pipx list --short", async () => {
+    const installed = await readInstalled({
       home: tempFolder(),
       root: tempFolder(),
       run: respond({
@@ -321,8 +321,8 @@ describe("readInstalled: pipx and vscode", () => {
     });
   });
 
-  test("should report a missing pipx", () => {
-    const installed = readInstalled({
+  test("should report a missing pipx", async () => {
+    const installed = await readInstalled({
       home: tempFolder(),
       root: tempFolder(),
       run: respond({ pipx: MISSING }),
@@ -331,8 +331,8 @@ describe("readInstalled: pipx and vscode", () => {
     expect(installed.pipx).toEqual({ skipped: "pipx not installed" });
   });
 
-  test("should report a failed pipx", () => {
-    const installed = readInstalled({
+  test("should report a failed pipx", async () => {
+    const installed = await readInstalled({
       home: tempFolder(),
       root: tempFolder(),
       run: respond({ pipx: FAILED }),
@@ -341,8 +341,8 @@ describe("readInstalled: pipx and vscode", () => {
     expect(installed.pipx).toEqual({ skipped: "pipx failed" });
   });
 
-  test("should read one extension per line", () => {
-    const installed = readInstalled({
+  test("should read one extension per line", async () => {
+    const installed = await readInstalled({
       home: tempFolder(),
       root: tempFolder(),
       run: respond({
@@ -356,8 +356,8 @@ describe("readInstalled: pipx and vscode", () => {
     });
   });
 
-  test("should report a missing code", () => {
-    const installed = readInstalled({
+  test("should report a missing code", async () => {
+    const installed = await readInstalled({
       home: tempFolder(),
       root: tempFolder(),
       run: respond({ code: MISSING }),
@@ -366,8 +366,8 @@ describe("readInstalled: pipx and vscode", () => {
     expect(installed.vscode).toEqual({ skipped: "code not installed" });
   });
 
-  test("should report a failed code", () => {
-    const installed = readInstalled({
+  test("should report a failed code", async () => {
+    const installed = await readInstalled({
       home: tempFolder(),
       root: tempFolder(),
       run: respond({ code: FAILED }),
@@ -378,14 +378,14 @@ describe("readInstalled: pipx and vscode", () => {
 });
 
 describe("readInstalled: folders", () => {
-  test("should read the font folders and skip loose files", () => {
+  test("should read the font folders and skip loose files", async () => {
     const home = tempFolder();
     const fonts = makeDir(home, ".local", "share", "fonts", "NerdFonts");
     makeDir(fonts, "FiraCode");
     makeDir(fonts, "Ubuntu");
     writeText(join(fonts, "notes.txt"), "not a folder\n");
 
-    const installed = readInstalled({
+    const installed = await readInstalled({
       home,
       root: tempFolder(),
       run: respond({}),
@@ -397,7 +397,7 @@ describe("readInstalled: folders", () => {
     });
   });
 
-  test("should read the extension folders", () => {
+  test("should read the extension folders", async () => {
     const home = tempFolder();
     const extensions = makeDir(
       home,
@@ -409,7 +409,7 @@ describe("readInstalled: folders", () => {
     makeDir(extensions, "u1@example.com");
     writeText(join(extensions, "stray.txt"), "not a folder\n");
 
-    const installed = readInstalled({
+    const installed = await readInstalled({
       home,
       root: tempFolder(),
       run: respond({}),
@@ -421,8 +421,8 @@ describe("readInstalled: folders", () => {
     });
   });
 
-  test("should treat a missing folder manager as empty, not skipped", () => {
-    const installed = readInstalled({
+  test("should treat a missing folder manager as empty, not skipped", async () => {
+    const installed = await readInstalled({
       home: tempFolder(),
       root: tempFolder(),
       run: respond({}),
@@ -434,7 +434,7 @@ describe("readInstalled: folders", () => {
 });
 
 describe("readInstalled: apt sources and keys", () => {
-  test("should read every regular file in sources.list.d", () => {
+  test("should read every regular file in sources.list.d", async () => {
     // Arrange: a directory, a dotfile and a nested file are not sources.
     const root = tempFolder();
     const sources = makeDir(root, "etc", "apt", "sources.list.d");
@@ -445,7 +445,7 @@ describe("readInstalled: apt sources and keys", () => {
     makeDir(sources, "sub.sources");
 
     // Act
-    const installed = readInstalled({
+    const installed = await readInstalled({
       home: tempFolder(),
       root,
       run: respond({}),
@@ -463,7 +463,7 @@ describe("readInstalled: apt sources and keys", () => {
     );
   });
 
-  test("should look up keys in usr/share/keyrings before etc/apt/keyrings", () => {
+  test("should look up keys in usr/share/keyrings before etc/apt/keyrings", async () => {
     // Arrange: example.gpg exists in both, so the shared copy wins.
     const root = tempFolder();
     writeText(join(root, "usr", "share", "keyrings", "example.gpg"), "shared");
@@ -472,7 +472,7 @@ describe("readInstalled: apt sources and keys", () => {
     writeText(join(root, "usr", "share", "keyrings", "readme.txt"), "not a key");
 
     // Act
-    const installed = readInstalled({
+    const installed = await readInstalled({
       home: tempFolder(),
       root,
       run: respond({}),
@@ -494,7 +494,7 @@ describe("readInstalled: apt sources and keys", () => {
 });
 
 describe("driftRoot", () => {
-  test("should read DRIFT_ROOT and default to the real root", () => {
+  test("should read DRIFT_ROOT and default to the real root", async () => {
     expect(driftRoot({ DRIFT_ROOT: "/tmp/drift-root" })).toBe(
       "/tmp/drift-root",
     );
@@ -504,7 +504,7 @@ describe("driftRoot", () => {
 });
 
 describe("readPackageLists and readDriftIgnore", () => {
-  test("should read every list text and the source and key files", () => {
+  test("should read every list text and the source and key files", async () => {
     // Arrange
     const folder = tempFolder();
     writeText(join(folder, "apt.txt"), "foo\nmissing\n");
@@ -543,14 +543,14 @@ describe("readPackageLists and readDriftIgnore", () => {
     expect(textOf(texts.keys?.[0])).toBe("key");
   });
 
-  test("should leave out a missing packages folder", () => {
+  test("should leave out a missing packages folder", async () => {
     const folder = join(tempFolder(), "absent");
 
     expect(readPackageLists(folder)).toEqual({});
     expect(readDriftIgnore(folder)).toEqual([]);
   });
 
-  test("should read non-blank drift-ignore lines", () => {
+  test("should read non-blank drift-ignore lines", async () => {
     const folder = tempFolder();
     writeText(
       join(folder, "drift-ignore.txt"),
@@ -562,7 +562,7 @@ describe("readPackageLists and readDriftIgnore", () => {
 });
 
 describe("drift end to end", () => {
-  test("should feed driftLines the contract's lines", () => {
+  test("should feed driftLines the contract's lines", async () => {
     // Arrange: foo and missing are listed, baz is chosen but ignored, qux is
     // chosen and unlisted, and every other manager is quiet.
     const packages = tempFolder();
@@ -581,7 +581,7 @@ describe("drift end to end", () => {
     });
 
     // Act
-    const installed = readInstalled({ home, root, run });
+    const installed = await readInstalled({ home, root, run });
     const lists = parsePackageLists(readPackageLists(packages));
     const ignore = readDriftIgnore(packages);
     const lines = driftLines(lists, installed, ignore);
@@ -593,7 +593,7 @@ describe("drift end to end", () => {
     ]);
   });
 
-  test("should compare a real temp DRIFT_ROOT through driftLines", () => {
+  test("should compare a real temp DRIFT_ROOT through driftLines", async () => {
     // Arrange: the listed source equals the system file, the key does not.
     const packages = tempFolder();
     writeText(join(packages, "apt-sources", "same.sources"), "Types: deb\n");
@@ -617,7 +617,7 @@ describe("drift end to end", () => {
     });
 
     // Act
-    const installed = readInstalled({
+    const installed = await readInstalled({
       home,
       root: driftRoot({ DRIFT_ROOT: root }),
       run,
@@ -648,12 +648,12 @@ describe("readDriftReport", () => {
 
   const PIPX_EXTRA = respond({ pipx: ok("listed 1.0\nextra 2.0\n") });
 
-  test("should give the report's lines on Linux with a packages/linux/ folder", () => {
+  test("should give the report's lines on Linux with a packages/linux/ folder", async () => {
     // Arrange
     const { repo, home } = pipxRepo();
 
     // Act
-    const lines = readDriftReport(repo, "linux", home, { DRIFT_ROOT: tempFolder() }, PIPX_EXTRA);
+    const lines = await readDriftReport(repo, "linux", home, { DRIFT_ROOT: tempFolder() }, PIPX_EXTRA);
 
     // Assert
     expect(lines).toContain(
@@ -661,26 +661,67 @@ describe("readDriftReport", () => {
     );
   });
 
+  /** Every manager answers, so each one has drift lines to order. */
+  const ALL_MANAGERS: Readonly<Record<string, RunResult>> = {
+    "dpkg-query": ok("installed apt-extra\ninstalled apt-listed\n"),
+    "apt-mark": ok("apt-extra\napt-listed\n"),
+    snap: ok("Name Version Rev Tracking Publisher Notes\nsnap-extra 1 1 latest/stable me -\n"),
+    pipx: ok("listed 1.0\nextra 2.0\n"),
+    code: ok("vscode.extra\n"),
+  };
+
+  /** The fake runner, with `apt-mark` answering only after `pipx` has. */
+  function aptMarkLast(): Run {
+    let pipxAnswered: () => void = () => undefined;
+    const pipxDone = new Promise<void>((resolve) => {
+      pipxAnswered = resolve;
+    });
+    return async (cmd) => {
+      if (cmd === "apt-mark") {
+        await pipxDone;
+      }
+      if (cmd === "pipx") {
+        pipxAnswered();
+      }
+      return ALL_MANAGERS[cmd] ?? MISSING;
+    };
+  }
+
+  test("should give the serial order's lines when pipx answers before apt-mark", async () => {
+    // Arrange
+    const { repo, home } = pipxRepo();
+    writeText(join(repo, "packages", "linux", "apt.txt"), "apt-listed\n");
+    const root = tempFolder();
+    const serial = await readDriftReport(repo, "linux", home, { DRIFT_ROOT: root }, respond(ALL_MANAGERS));
+
+    // Act
+    const lines = await readDriftReport(repo, "linux", home, { DRIFT_ROOT: root }, aptMarkLast());
+
+    // Assert
+    expect(lines).toEqual(serial);
+    expect(lines?.filter((line) => line.includes("DRIFT")).length).toBeGreaterThan(2);
+  });
+
   test.each<["windows" | "macos"]>([["windows"], ["macos"]])(
     "should give no report on %p",
-    (os) => {
+    async (os) => {
       // Arrange
       const { repo, home } = pipxRepo();
 
       // Act
-      const lines = readDriftReport(repo, os, home, { DRIFT_ROOT: tempFolder() }, PIPX_EXTRA);
+      const lines = await readDriftReport(repo, os, home, { DRIFT_ROOT: tempFolder() }, PIPX_EXTRA);
 
       // Assert
       expect(lines).toBeUndefined();
     },
   );
 
-  test("should give no report when the repo has no packages/linux/ folder", () => {
+  test("should give no report when the repo has no packages/linux/ folder", async () => {
     // Arrange
     const repo = tempFolder();
 
     // Act
-    const lines = readDriftReport(repo, "linux", tempFolder(), { DRIFT_ROOT: tempFolder() }, PIPX_EXTRA);
+    const lines = await readDriftReport(repo, "linux", tempFolder(), { DRIFT_ROOT: tempFolder() }, PIPX_EXTRA);
 
     // Assert
     expect(lines).toBeUndefined();

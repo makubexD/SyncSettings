@@ -20,7 +20,7 @@ import type {
   PackageListTexts,
   SkippedTool,
 } from "../core/drift.ts";
-import { decode, runSync } from "./process.ts";
+import { decode, run as runProcess } from "./process.ts";
 
 /** One tool run: its stdout when it exited 0, or why it did not succeed. */
 export type RunResult =
@@ -28,8 +28,9 @@ export type RunResult =
   | { readonly kind: "missing" }
   | { readonly kind: "failed" };
 
-/** One tool call: the command, its arguments, and what it printed. */
-export type Run = (cmd: string, args: readonly string[]) => RunResult;
+/** One tool call: the command, its arguments, and what it printed. Async, so
+ * the managers' calls can run at the same time (`readInstalled`). */
+export type Run = (cmd: string, args: readonly string[]) => Promise<RunResult>;
 
 /** Where the installed side is read: the user's home, the `DRIFT_ROOT`
  * prefix, and the tool runner (the real one by default). */
@@ -98,8 +99,11 @@ const MANAGER_TIMEOUT_MS = 20_000;
  * adapter. A missing command is `missing`, a non-zero exit, a timeout or any
  * other spawn error is `failed`.
  */
-export function runCommand(cmd: string, args: readonly string[]): RunResult {
-  const result = runSync([cmd, ...args], {
+export async function runCommand(
+  cmd: string,
+  args: readonly string[],
+): Promise<RunResult> {
+  const result = await runProcess([cmd, ...args], {
     stdout: "pipe",
     stderr: "ignore",
     timeoutMs: MANAGER_TIMEOUT_MS,
@@ -327,8 +331,8 @@ function newestVersion(dir: string): string | undefined {
  * `apt-mark showmanual`. The bash order is kept: a failed dpkg-query never
  * reaches apt-mark, and a failed apt-mark keeps the present set so the
  * missing lines still print. */
-function aptInstalled(run: Run): AptResult {
-  const query = run("dpkg-query", ["-W", DPKG_FORMAT]);
+async function aptInstalled(run: Run): Promise<AptResult> {
+  const query = await run("dpkg-query", ["-W", DPKG_FORMAT]);
   if (query.kind === "missing") {
     return skipped("dpkg-query not installed");
   }
@@ -344,7 +348,7 @@ function aptInstalled(run: Run): AptResult {
     }),
   );
 
-  const manual = run("apt-mark", ["showmanual"]);
+  const manual = await run("apt-mark", ["showmanual"]);
   if (manual.kind === "missing") {
     return { present, chosen: skipped("apt-mark not installed") };
   }
@@ -362,8 +366,8 @@ function aptInstalled(run: Run): AptResult {
 }
 
 /** `snap list`, without the header and the base/snapd rows. */
-function snapInstalled(run: Run): ManagerResult {
-  const result = run("snap", ["list"]);
+async function snapInstalled(run: Run): Promise<ManagerResult> {
+  const result = await run("snap", ["list"]);
   if (result.kind === "missing") {
     return skipped("snap not installed");
   }
@@ -400,8 +404,8 @@ function npmInstalled(home: string): ManagerResult {
 }
 
 /** `pipx list --short`, first field of each line. */
-function pipxInstalled(run: Run): ManagerResult {
-  const result = run("pipx", ["list", "--short"]);
+async function pipxInstalled(run: Run): Promise<ManagerResult> {
+  const result = await run("pipx", ["list", "--short"]);
   if (result.kind === "missing") {
     return skipped("pipx not installed");
   }
@@ -413,8 +417,8 @@ function pipxInstalled(run: Run): ManagerResult {
 }
 
 /** `code --list-extensions`, one extension per line. */
-function vscodeInstalled(run: Run): ManagerResult {
-  const result = run("code", ["--list-extensions"]);
+async function vscodeInstalled(run: Run): Promise<ManagerResult> {
+  const result = await run("code", ["--list-extensions"]);
   if (result.kind === "missing") {
     return skipped("code not installed");
   }
@@ -457,19 +461,28 @@ function systemKeys(root: string): PackageFile[] {
 }
 
 /**
- * The contract's system side: what this machine's managers report. The tool
- * calls run in the contract's order (apt, snap, npm, pipx, vscode, font,
- * extension, apt-source, apt-key); a failing tool only skips its own manager.
- * `root` is `<root>` of the apt-source and apt-key rows (`DRIFT_ROOT`).
+ * The contract's system side: what this machine's managers report. The apt
+ * chain (`dpkg-query`, then `apt-mark`), `snap`, `pipx` and `code` start
+ * together, since none reads what another writes; the result keeps the
+ * contract's order (apt, snap, npm, pipx, vscode, font, extension, apt-source,
+ * apt-key), so the drift lines don't depend on which answers first. A failing
+ * tool only skips its own manager. `root` is `<root>` of the apt-source and
+ * apt-key rows (`DRIFT_ROOT`).
  */
-export function readInstalled(input: InstalledInput): Installed {
+export async function readInstalled(input: InstalledInput): Promise<Installed> {
   const run = input.run ?? runCommand;
+  const [apt, snap, pipx, vscode] = await Promise.all([
+    aptInstalled(run),
+    snapInstalled(run),
+    pipxInstalled(run),
+    vscodeInstalled(run),
+  ]);
   return {
-    apt: aptInstalled(run),
-    snap: snapInstalled(run),
+    apt,
+    snap,
     npm: npmInstalled(input.home),
-    pipx: pipxInstalled(run),
-    vscode: vscodeInstalled(run),
+    pipx,
+    vscode,
     font: folderInstalled(join(input.home, ...FONT_FOLDER)),
     extension: folderInstalled(join(input.home, ...EXTENSION_FOLDER)),
     "apt-source": {
@@ -530,13 +543,13 @@ const PACKAGES_FOLDER = ["packages", "linux"] as const;
  * prints. `undefined` when there is no report: not Linux, no `packages/linux/`
  * folder, or a read that threw.
  */
-export function readDriftReport(
+export async function readDriftReport(
   repoRoot: string,
   os: Os,
   home: string,
   env: Readonly<Record<string, string | undefined>>,
   run?: Run,
-): readonly string[] | undefined {
+): Promise<readonly string[] | undefined> {
   if (os !== "linux") {
     return undefined;
   }
@@ -546,7 +559,7 @@ export function readDriftReport(
   }
   try {
     const lists = parsePackageLists(readPackageLists(folder));
-    const installed = readInstalled({
+    const installed = await readInstalled({
       home,
       root: driftRoot(env),
       ...(run !== undefined ? { run } : {}),
