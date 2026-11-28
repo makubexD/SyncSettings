@@ -1,7 +1,9 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import {
   chmodSync,
+  existsSync,
   mkdtempSync,
+  readFileSync,
   realpathSync,
   rmSync,
   writeFileSync,
@@ -558,5 +560,116 @@ describe("stdinLines", () => {
     expect(secondSettled).toBe(false);
     expect(await second).toEqual({ value: "second", done: false });
     expect(await lines.next()).toEqual({ value: undefined, done: true });
+  });
+});
+
+/** The variable that turns the run trace on. */
+const TRACE_VARIABLE = "MKSYNC_TRACE";
+
+const TRACE_FIELD_COUNT = 5;
+
+const VERSION_ARGV = ["git", "--version"] as const;
+
+const SECRET_ARGV = ["git", "commit", "-m", "secret"] as const;
+
+/** A trace path under a regular file, so its append always fails. */
+const UNWRITABLE_TRACE_NAME = "not-a-folder";
+
+function traceLines(file: string): string[] {
+  return readFileSync(file, "utf8")
+    .split("\n")
+    .filter((line) => line !== "");
+}
+
+describe("MKSYNC_TRACE", () => {
+  const savedTrace = process.env[TRACE_VARIABLE];
+
+  afterEach(() => {
+    if (savedTrace === undefined) {
+      delete process.env[TRACE_VARIABLE];
+    } else {
+      process.env[TRACE_VARIABLE] = savedTrace;
+    }
+  });
+
+  test("should write no file when the variable is unset", async () => {
+    // Arrange
+    const traceFile = join(tempFolder(), "trace.tsv");
+    delete process.env[TRACE_VARIABLE];
+
+    // Act
+    await run(VERSION_ARGV);
+
+    // Assert
+    expect(existsSync(traceFile)).toBe(false);
+  });
+
+  test("should append one five-field line per run and runSync", async () => {
+    // Arrange
+    const traceFile = join(tempFolder(), "trace.tsv");
+    process.env[TRACE_VARIABLE] = traceFile;
+
+    // Act
+    await run(VERSION_ARGV);
+    runSync(VERSION_ARGV);
+
+    // Assert
+    const rows = traceLines(traceFile).map((line) => line.split("\t"));
+    expect(rows.map((row) => row.length)).toEqual([
+      TRACE_FIELD_COUNT,
+      TRACE_FIELD_COUNT,
+    ]);
+    expect(rows.map((row) => [row[2], row[3], row[4]])).toEqual([
+      ["0", "git", "--version"],
+      ["0", "git", "--version"],
+    ]);
+    expect(rows.every((row) => /^\d+$/.test(row[0] ?? ""))).toBe(true);
+    expect(rows.every((row) => /^\d+$/.test(row[1] ?? ""))).toBe(true);
+  });
+
+  test("should write only the first argument", async () => {
+    // Arrange
+    const traceFile = join(tempFolder(), "trace.tsv");
+    process.env[TRACE_VARIABLE] = traceFile;
+
+    // Act
+    await run(SECRET_ARGV, { cwd: tempFolder() });
+
+    // Assert
+    const text = readFileSync(traceFile, "utf8");
+    expect(text).toContain("\tgit\tcommit\n");
+    expect(text).not.toContain("-m");
+    expect(text).not.toContain("secret");
+  });
+
+  test("should mark a command that never started", async () => {
+    // Arrange
+    const traceFile = join(tempFolder(), "trace.tsv");
+    process.env[TRACE_VARIABLE] = traceFile;
+
+    // Act
+    await run([MISSING_COMMAND]);
+
+    // Assert
+    expect(traceLines(traceFile)[0]?.split("\t").slice(2)).toEqual([
+      "notStarted",
+      MISSING_COMMAND,
+      "",
+    ]);
+  });
+
+  test("should return the real result when the trace can't be written", async () => {
+    // Arrange
+    const blocker = join(tempFolder(), UNWRITABLE_TRACE_NAME);
+    writeFileSync(blocker, "");
+    process.env[TRACE_VARIABLE] = join(blocker, "trace.tsv");
+
+    // Act
+    const asyncResult = await run(VERSION_ARGV);
+    const syncResult = runSync(VERSION_ARGV);
+
+    // Assert
+    expect([asyncResult.code, syncResult.code]).toEqual([0, 0]);
+    expect(decode(asyncResult.stdout)).toStartWith("git version");
   });
 });

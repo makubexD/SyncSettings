@@ -17,7 +17,8 @@ import {
 } from "node:fs";
 import { join } from "node:path";
 import { parsePayload, statusLine } from "../core/statusline/format.ts";
-import { decode, runSync } from "./process.ts";
+import { decode, run } from "./process.ts";
+import type { RunOptions, RunResult } from "./process.ts";
 import type {
   GitFacts,
   StatusFacts,
@@ -66,7 +67,15 @@ export interface StatuslineDeps {
   readonly env?: Readonly<Record<string, string | undefined>>;
   /** The local clock; `new Date()` by default. */
   readonly now?: () => Date;
+  /** Starts one command; `process.ts`'s `run` by default. */
+  readonly run?: RunCommand;
 }
+
+/** The async command runner git goes through, so tests can fake one call. */
+export type RunCommand = (
+  argv: readonly string[],
+  options: RunOptions,
+) => Promise<RunResult>;
 
 /** One `git` run: its exit code and stdout text. */
 interface GitRun {
@@ -77,23 +86,25 @@ interface GitRun {
 /** The line for Claude Code's payload, ending with the newline the script
  * prints. Never throws: a failed context-window write and every failed section
  * are left out. */
-export function renderStatusline(
+export async function renderStatusline(
   input: string,
   deps: StatuslineDeps = {},
-): string {
+): Promise<string> {
   const env = deps.env ?? process.env;
   const payload = parsePayload(input);
   writeContextWindow(payload, env);
-  return statusLine(payload, gatherFacts(payload, env, deps.now));
+  const facts = await gatherFacts(payload, env, deps);
+  return statusLine(payload, facts);
 }
 
-function gatherFacts(
+async function gatherFacts(
   payload: StatusPayload,
   env: Readonly<Record<string, string | undefined>>,
-  now: (() => Date) | undefined,
-): StatusFacts {
+  deps: StatuslineDeps,
+): Promise<StatusFacts> {
+  const gitFacts = readGit(payload.directory, env, deps.run ?? run);
   const project = readProject(payload.projectDir);
-  const git = readGit(payload.directory, env);
+  const git = await gitFacts;
   const load = readLoad(env);
   const mem = readMemory(env);
   const virtualEnv = textOrUndefined(env.VIRTUAL_ENV);
@@ -102,7 +113,7 @@ function gatherFacts(
   const workerMode = readWorkerMode(env);
 
   return {
-    time: env.SYNC_NOW ?? clockText(now),
+    time: env.SYNC_NOW ?? clockText(deps.now),
     ...(project.projectFiles === undefined
       ? {}
       : { projectFiles: project.projectFiles }),
@@ -165,28 +176,38 @@ function readProject(projectDir: string): ProjectFacts {
 }
 
 /** Git in the payload's directory, or the working folder when it has none, as
- * `gitdir=${cwd:-$PWD}` does. */
-function readGit(
+ * `gitdir=${cwd:-$PWD}` does. Every call starts at once; the branch call
+ * decides whether the rest are used. */
+async function readGit(
   directory: string,
   env: Readonly<Record<string, string | undefined>>,
-): GitFacts | undefined {
+  runCommand: RunCommand,
+): Promise<GitFacts | undefined> {
   if (env.SYNC_GIT === "none") {
     return undefined;
   }
   const cwd = directory === "" ? process.cwd() : directory;
-  const branchRun = runGit(cwd, ["rev-parse", "--abbrev-ref", "HEAD"], env);
-  if (branchRun === undefined || branchRun.code !== 0) {
-    return undefined;
-  }
-  const branch = branchRun.stdout.trim();
+  const childEnv = spawnEnv(env);
+  const git = (args: readonly string[]): Promise<GitRun | undefined> =>
+    runGit(runCommand, cwd, args, childEnv);
+  const [branchRun, porcelainRun, upstreamRun, ageRun, unstagedRun, stagedRun] =
+    await Promise.all([
+      git(["rev-parse", "--abbrev-ref", "HEAD"]),
+      git(["status", "--porcelain"]),
+      git(["rev-list", "--left-right", "--count", "HEAD...@{upstream}"]),
+      git(["log", "-1", "--format=%cr"]),
+      git(["diff", "--numstat"]),
+      git(["diff", "--cached", "--numstat"]),
+    ]);
+  const branch = succeeded(branchRun)?.trim() ?? "";
   if (branch === "") {
     return undefined;
   }
 
-  const porcelain = gitText(cwd, ["status", "--porcelain"], env);
-  const upstream = readAheadBehind(cwd, env);
-  const age = readAge(cwd, env);
-  const changes = readChanges(cwd, env);
+  const porcelain = succeeded(porcelainRun) ?? "";
+  const upstream = parseAheadBehind(upstreamRun);
+  const age = parseAge(ageRun);
+  const changes = sumChanges([unstagedRun, stagedRun]);
   return {
     branch,
     dirty: porcelain !== "",
@@ -202,19 +223,19 @@ function readGit(
   };
 }
 
-function readAheadBehind(
-  cwd: string,
-  env: Readonly<Record<string, string | undefined>>,
+/** A run's stdout when git started and exited 0, else `undefined`. */
+function succeeded(run: GitRun | undefined): string | undefined {
+  return run === undefined || run.code !== 0 ? undefined : run.stdout;
+}
+
+function parseAheadBehind(
+  run: GitRun | undefined,
 ): { readonly ahead: number; readonly behind: number } | undefined {
-  const run = runGit(
-    cwd,
-    ["rev-list", "--left-right", "--count", "HEAD...@{upstream}"],
-    env,
-  );
-  if (run === undefined || run.code !== 0) {
+  const text = succeeded(run);
+  if (text === undefined) {
     return undefined;
   }
-  const match = /^\s*([0-9]+)\s+([0-9]+)\s*$/.exec(run.stdout);
+  const match = /^\s*([0-9]+)\s+([0-9]+)\s*$/.exec(text);
   const ahead = match?.[1];
   const behind = match?.[2];
   if (ahead === undefined || behind === undefined) {
@@ -223,36 +244,26 @@ function readAheadBehind(
   return { ahead: Number(ahead), behind: Number(behind) };
 }
 
-function readAge(
-  cwd: string,
-  env: Readonly<Record<string, string | undefined>>,
-): string | undefined {
-  const run = runGit(cwd, ["log", "-1", "--format=%cr"], env);
-  if (run === undefined || run.code !== 0) {
-    return undefined;
-  }
-  const age = run.stdout.trim();
-  return age === "" ? undefined : age;
+function parseAge(run: GitRun | undefined): string | undefined {
+  const age = succeeded(run)?.trim();
+  return age === undefined || age === "" ? undefined : age;
 }
 
 /** Insertions and deletions across staged and unstaged changes, binary files
- * skipped, as the script's two `--numstat` runs sum them. */
-function readChanges(
-  cwd: string,
-  env: Readonly<Record<string, string | undefined>>,
-): { readonly insertions: number; readonly deletions: number } {
+ * skipped, as the script's two `--numstat` runs sum them. A failed run adds
+ * nothing. */
+function sumChanges(runs: readonly (GitRun | undefined)[]): {
+  readonly insertions: number;
+  readonly deletions: number;
+} {
   let insertions = 0;
   let deletions = 0;
-  const runs: readonly (readonly string[])[] = [
-    ["diff", "--numstat"],
-    ["diff", "--cached", "--numstat"],
-  ];
-  for (const args of runs) {
-    const run = runGit(cwd, args, env);
-    if (run === undefined || run.code !== 0) {
+  for (const run of runs) {
+    const text = succeeded(run);
+    if (text === undefined) {
       continue;
     }
-    for (const line of run.stdout.split("\n")) {
+    for (const line of text.split("\n")) {
       const [added, removed] = line.split("\t");
       if (added === undefined || removed === undefined) {
         continue;
@@ -273,26 +284,18 @@ function readChanges(
   return { insertions, deletions };
 }
 
-function gitText(
-  cwd: string,
-  args: readonly string[],
-  env: Readonly<Record<string, string | undefined>>,
-): string {
-  const run = runGit(cwd, args, env);
-  return run === undefined || run.code !== 0 ? "" : run.stdout;
-}
-
 /** One git run with no shell. `undefined` when git cannot start (no binary,
  * unreadable folder), which the git sections treat as "nothing to show". */
-function runGit(
+async function runGit(
+  runCommand: RunCommand,
   cwd: string,
   args: readonly string[],
-  env: Readonly<Record<string, string | undefined>>,
-): GitRun | undefined {
-  const result = runSync(["git", GIT_FLAGS, "-C", cwd, ...args], {
+  env: Readonly<Record<string, string>>,
+): Promise<GitRun | undefined> {
+  const result = await runCommand(["git", GIT_FLAGS, "-C", cwd, ...args], {
     stdout: "pipe",
     stderr: "ignore",
-    env: spawnEnv(env),
+    env,
   });
   if (result.notStarted === true) {
     // No git binary: the git sections are left out.

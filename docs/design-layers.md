@@ -2103,6 +2103,27 @@ move.` and the push stops with exit 1. Phase 8's docs step wrote this into the c
     no value for it, so their import stops at it. That's not a leak, but it could be refused like a profile-only
     placeholder.
 
+- **Speed leftovers (`docs/plan-speed.md`, 2026-11-28).** Left out of `v1.5.1`, which overlaps `status`'s fetch with
+  the import check and the public-repo guard with read-only work:
+  - `mksync diff` still fetches first, then diffs. Its `theirs` is `origin/master`, so only the machine side (reading
+    and sanitizing the local files) could run during the fetch, and that needs the diff split into a machine part and a
+    repo part. Open: split it, with the same output and order.
+  - `status` fetches on every run, so on Windows about a second of each run is the network. Skipping the fetch when one
+    ran a few minutes ago would remove it, but `Origin: up to date` would then mean "as of the last fetch". Open, and
+    needs the user's yes: whether to skip a recent fetch, and how the origin line would say so.
+  - Push's own guard call (`exportGuard` in `src/app/commit.ts`, contract "Checks before pushing") stays serial after
+    the export. Open: start it alongside the export's read-only work, as decision 4 of the plan does for the other
+    callers.
+  - Windows `preview` is still about 1.5 s with no network in it (`docs/performance.md`, "After"): the leak scan's
+    Git Bash start (about 470 ms) and about a dozen `git` calls one after another (`rev-parse`, `status`, `ls-tree`,
+    `cat-file`, `ls-files`, `read-tree`, `hash-object`, `update-index`, ...) at 70–110 ms each, since each start costs
+    about 70 ms there. Open: run the leak scan alongside the snapshot's `git` calls, and fold the snapshot's calls into
+    fewer runs.
+  - `tools/statusline-parity.sh` still runs `dotfiles/linux/claude/statusline.sh`, which the Claude settings split
+    (`324cfa4`) deleted, so it fails on every payload. Step 8 ran it against that commit's parent's copy of the script
+    (`git show 324cfa4^:dotfiles/linux/claude/statusline.sh`), and all three payloads matched. Open: have the tool
+    read the script from git that way, or retire it now that the program is the only statusline.
+
 ### Confirm on Windows
 
 - **End of input with a suggestion (git-values review).** `run.ps1` pipes a case with no `stdin` as `'' | mksync`,
