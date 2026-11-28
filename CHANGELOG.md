@@ -2,6 +2,12 @@
 
 Newest first. Each release is a `v<x.y.z>` tag on `master`; update a machine with `mksync update`.
 
+## Unreleased
+
+### Fixed
+
+- With a repo store, `profile show` and `profile retire` name `profiles/<name>.json` for a missing profile.
+
 ## v1.5.1 (2026-11-28)
 
 ### Changed

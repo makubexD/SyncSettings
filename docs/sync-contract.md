@@ -2451,7 +2451,8 @@ layer     2 file(s): claude/settings.json, vscode/settings.json
 - `layer`: the entry `file`s the profile layer holds (a `dir` entry's as `<file>/<name inside>`), in the config's
   entry order, from the folder [`setting list --profile`](#mksync-setting-list) reads; `0 file(s)` with none.
 - No `<name>` and no record: `ERROR: no machine record here; run mksync setup, or name a profile.`, exit 1. A
-  profile not in the store: `ERROR: profile <name> not found: <state>/profiles/<name>.json`, exit 1, as retire's. A
+  profile not in the store: `ERROR: profile <name> not found: <path>`, exit 1, as retire's: `<path>` is
+  `<state>/profiles/<name>.json` for the state store and `profiles/<name>.json` for [the repo store](#retire). A
   second positional or an option: `Unknown option: <arg>`, exit 2.
 - It reads; it never writes or asks, and it reads no network.
 
@@ -2472,7 +2473,8 @@ Retire profile work-1? A first run won't offer it after this. [y/N]
 The question is printed with one space after it and no newline. Yes prints `Machine <name> retired.` (`Profile <name> retired.`), exit 0. No, an empty answer or end of input prints
 `Nothing retired.`, exit 1. Already retired: `Machine <name> is already retired.` (`Profile <name> is already retired.`), exit 0, nothing asked or written. A machine not in the store:
 the `no machine <name> here` error above, exit 1; a profile not in the store:
-`ERROR: profile <name> not found: <state>/profiles/<name>.json`, exit 1. A profile still used by a record that isn't
+`ERROR: profile <name> not found: <path>`, exit 1, where `<path>` is `<state>/profiles/<name>.json` (the platform's
+separators) for the state store and `profiles/<name>.json` for the repo store. A profile still used by a record that isn't
 retired is refused, naming the first such record by name:
 `ERROR: profile <name> is used by machine <machine>; retire or move that machine first.`, exit 1. A retired profile
 isn't listed by `setup`; a retired machine isn't offered for `--replace` and can't push.
@@ -2484,7 +2486,9 @@ isn't listed by `setup`; a retired machine isn't offered for `--replace` and can
 every record under `machines/`. A repo record or profile that can't be read stops any command with
 `ERROR: <repo path> can't be read: <reason>.` and exit 2, before anything is written; `<reason>` is the record's or
 profile's own (`not valid JSON`, …), or for a file that can't be opened `a folder in its place` or
-`no read permission`.
+`no read permission`. A profile the clone doesn't hold is named repo-relative, as every repo-store line is:
+`ERROR: profile <name> not found: profiles/<name>.json` (shared cases `pointer-profile-show` and
+`pointer-profile-retire-missing`).
 
 ### Public-repo guard
 
