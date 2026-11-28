@@ -314,7 +314,7 @@ function isUpdateCommand(value: Resolved): value is UpdateCommand {
 /** `statusline`'s whole body: stdin in, one line out, 0 whatever fails. */
 async function statuslineOutput(): Promise<string> {
   try {
-    return renderStatusline(await readAllStdin());
+    return await renderStatusline(await readAllStdin());
   } catch {
     // Contract: the command prints one line and exits 0 whatever fails.
     return STATUSLINE_UNAVAILABLE;

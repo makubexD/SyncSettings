@@ -8,7 +8,9 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
+import { run } from "./process.ts";
 import { renderStatusline } from "./statusline.ts";
+import type { RunCommand } from "./statusline.ts";
 
 const RESET = "\u001b[0m";
 const CYAN = "\u001b[96m";
@@ -31,6 +33,21 @@ const IDENTITY = [
   "-c",
   "user.email=test@example.com",
 ] as const;
+
+/** `git log`'s exit code when it cannot read the history. */
+const GIT_FATAL = 128;
+
+/** The real runner, except that `git log` fails as a broken history would. */
+const failingAgeRun: RunCommand = async (argv, options) => {
+  if (argv.includes("log")) {
+    return {
+      code: GIT_FATAL,
+      stdout: new Uint8Array(0),
+      stderr: new Uint8Array(0),
+    };
+  }
+  return run(argv, options);
+};
 
 const tempFolders: string[] = [];
 
@@ -125,13 +142,13 @@ function repoWithChanges(): string {
 }
 
 describe("renderStatusline", () => {
-  test("should take the clock from the injected now", () => {
+  test("should take the clock from the injected now", async () => {
     // Arrange
     const home = tempFolder();
     const now = (): Date => new Date(2026, 0, 1, 7, 5);
 
     // Act
-    const line = renderStatusline(EMPTY_PAYLOAD, {
+    const line = await renderStatusline(EMPTY_PAYLOAD, {
       env: quietEnv(home),
       now,
     });
@@ -140,12 +157,12 @@ describe("renderStatusline", () => {
     expect(line).toBe(`${paint(GRAY, "07:05")}\n`);
   });
 
-  test("should use SYNC_NOW as the time text", () => {
+  test("should use SYNC_NOW as the time text", async () => {
     // Arrange
     const home = tempFolder();
 
     // Act
-    const line = renderStatusline(EMPTY_PAYLOAD, {
+    const line = await renderStatusline(EMPTY_PAYLOAD, {
       env: quietEnv(home, { SYNC_NOW: TIME }),
     });
 
@@ -153,12 +170,12 @@ describe("renderStatusline", () => {
     expect(line).toBe(`${paint(GRAY, TIME)}\n`);
   });
 
-  test("should use SYNC_LOAD as the load text", () => {
+  test("should use SYNC_LOAD as the load text", async () => {
     // Arrange
     const home = tempFolder();
 
     // Act
-    const line = renderStatusline(EMPTY_PAYLOAD, {
+    const line = await renderStatusline(EMPTY_PAYLOAD, {
       env: quietEnv(home, { SYNC_NOW: TIME, SYNC_LOAD: "0.42" }),
     });
 
@@ -168,12 +185,12 @@ describe("renderStatusline", () => {
     );
   });
 
-  test("should render SYNC_MEM as the memory section", () => {
+  test("should render SYNC_MEM as the memory section", async () => {
     // Arrange
     const home = tempFolder();
 
     // Act
-    const line = renderStatusline(EMPTY_PAYLOAD, {
+    const line = await renderStatusline(EMPTY_PAYLOAD, {
       env: quietEnv(home, { SYNC_NOW: TIME, SYNC_MEM: "3.1G/15.5G" }),
     });
 
@@ -183,13 +200,13 @@ describe("renderStatusline", () => {
     );
   });
 
-  test("should leave the git sections out when SYNC_GIT is none", () => {
+  test("should leave the git sections out when SYNC_GIT is none", async () => {
     // Arrange
     const home = tempFolder();
     const repo = repoWithChanges();
 
     // Act
-    const line = renderStatusline(JSON.stringify({ cwd: repo }), {
+    const line = await renderStatusline(JSON.stringify({ cwd: repo }), {
       env: quietEnv(home, { SYNC_NOW: TIME }),
     });
 
@@ -199,7 +216,7 @@ describe("renderStatusline", () => {
     );
   });
 
-  test("should not write the context window for a session id with a slash", () => {
+  test("should not write the context window for a session id with a slash", async () => {
     // Arrange
     const home = tempFolder();
     const ctxFolder = join(home, "ctx-window");
@@ -209,7 +226,7 @@ describe("renderStatusline", () => {
     });
 
     // Act
-    renderStatusline(payload, {
+    await renderStatusline(payload, {
       env: quietEnv(home, { SYNC_NOW: TIME, CTX_WINDOW_DIR: ctxFolder }),
     });
 
@@ -217,7 +234,7 @@ describe("renderStatusline", () => {
     expect(existsSync(ctxFolder)).toBe(false);
   });
 
-  test("should write the window size for a valid session id", () => {
+  test("should write the window size for a valid session id", async () => {
     // Arrange
     const home = tempFolder();
     const ctxFolder = join(home, "ctx-window");
@@ -227,7 +244,7 @@ describe("renderStatusline", () => {
     });
 
     // Act
-    renderStatusline(payload, {
+    await renderStatusline(payload, {
       env: quietEnv(home, { SYNC_NOW: TIME, CTX_WINDOW_DIR: ctxFolder }),
     });
 
@@ -235,13 +252,13 @@ describe("renderStatusline", () => {
     expect(readFileSync(join(ctxFolder, "abc-1"), "utf8")).toBe("200000\n");
   });
 
-  test("should leave the git sections out when git is missing", () => {
+  test("should leave the git sections out when git is missing", async () => {
     // Arrange
     const home = tempFolder();
     const emptyPath = tempFolder();
 
     // Act
-    const line = renderStatusline(EMPTY_PAYLOAD, {
+    const line = await renderStatusline(EMPTY_PAYLOAD, {
       env: quietEnv(home, {
         SYNC_NOW: TIME,
         SYNC_GIT: undefined,
@@ -253,13 +270,13 @@ describe("renderStatusline", () => {
     expect(line).toBe(`${paint(GRAY, TIME)}\n`);
   });
 
-  test("should read the branch, dirty mark, changes and age from a repo", () => {
+  test("should read the branch, dirty mark, changes and age from a repo", async () => {
     // Arrange
     const home = tempFolder();
     const repo = repoWithChanges();
 
     // Act
-    const line = renderStatusline(JSON.stringify({ cwd: repo }), {
+    const line = await renderStatusline(JSON.stringify({ cwd: repo }), {
       env: quietEnv(home, { SYNC_NOW: TIME, SYNC_GIT: undefined }),
     });
 
@@ -267,6 +284,25 @@ describe("renderStatusline", () => {
     expect(line).toBe(
       `${paint(GRAY, TIME)}${SEPARATOR}${paint(YELLOW, basename(repo))}` +
         `${SEPARATOR}${paint(MAGENTA, "master* 3h")}` +
+        `${SEPARATOR}${paint(YELLOW, "(+3,-1) 1?")}\n`,
+    );
+  });
+
+  test("should keep the other git sections when the age call fails", async () => {
+    // Arrange
+    const home = tempFolder();
+    const repo = repoWithChanges();
+
+    // Act
+    const line = await renderStatusline(JSON.stringify({ cwd: repo }), {
+      env: quietEnv(home, { SYNC_NOW: TIME, SYNC_GIT: undefined }),
+      run: failingAgeRun,
+    });
+
+    // Assert
+    expect(line).toBe(
+      `${paint(GRAY, TIME)}${SEPARATOR}${paint(YELLOW, basename(repo))}` +
+        `${SEPARATOR}${paint(MAGENTA, "master*")}` +
         `${SEPARATOR}${paint(YELLOW, "(+3,-1) 1?")}\n`,
     );
   });
