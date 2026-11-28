@@ -6,11 +6,17 @@ import type { PreviewDiff } from "../adapters/git.ts";
 import type { LeakScanResult } from "../adapters/leakscan.ts";
 import { MATCHES_HEAD, NOTHING_WRITTEN } from "../core/plan/preview.ts";
 import type { PreviewPlan } from "../core/plan/preview.ts";
-import type { SanitizeRule } from "../core/config/types.ts";
+import type { ConfigError, SanitizeRule } from "../core/config/types.ts";
 import type { LocalEntry, RepoFiles, Snapshot } from "../core/plan/types.ts";
 import type { Values } from "../core/values/sanitize.ts";
-import { askExportValues, previewTail } from "./export.ts";
-import type { PreviewTailDeps } from "./export.ts";
+import {
+  askExportValues,
+  CANNOT_LIST_TRACKED,
+  previewTail,
+  settleExportStart,
+} from "./export.ts";
+import type { ExportGuard, PreviewTailDeps } from "./export.ts";
+import type { BuiltRun } from "./run.ts";
 
 /** The prefix `previewTail` gives its temp folder, counted around each run. */
 const TEMP_PREFIX = "mksync-preview-tail-";
@@ -471,5 +477,266 @@ describe("askExportValues", () => {
     await askExportValues(filled, io, false, suggest);
 
     expect(runs).toEqual([]);
+  });
+});
+
+/** A path the public-repo guard refuses. */
+const REFUSED_PATH = "profiles/work.json";
+
+const PUBLIC_REFUSING: ExportGuard = {
+  decision: { held: [], refused: [REFUSED_PATH] },
+  visibility: "public",
+};
+
+const PRIVATE_GUARD: ExportGuard = {
+  decision: { held: [], refused: [] },
+  visibility: "private",
+};
+
+/** A public repo that holds a file but refuses none. */
+const PUBLIC_HOLDING: ExportGuard = {
+  decision: { held: [REFUSED_PATH], refused: [] },
+  visibility: "public",
+};
+
+/** An unreadable machine record, as the first backup's side reader reports it. */
+const SIDES_ERROR: ConfigError = {
+  message: "ERROR: the record can't be read",
+  code: 2,
+};
+
+const REFUSED_TEXT = [
+  `refused: the repo is public, so ${REFUSED_PATH} can't be pushed.`,
+  "It is kept on this machine and goes in with the first push after the repo is private.",
+].join("\n");
+
+/** The stops `settleExportStart` returns, as `runExport` prints them. */
+const REFUSED_STOP = {
+  kind: "stop",
+  result: { code: 1, stdout: "", stderr: `${REFUSED_TEXT}\n` },
+} as const;
+
+const CANNOT_LIST_STOP = {
+  kind: "stop",
+  result: { code: 1, stdout: "", stderr: `${CANNOT_LIST_TRACKED}\n` },
+} as const;
+
+const SIDES_STOP = {
+  kind: "stop",
+  result: {
+    code: SIDES_ERROR.code,
+    stdout: "",
+    stderr: `${SIDES_ERROR.message}\n`,
+  },
+} as const;
+
+const SNAPSHOT_FAILURE = new Error("the snapshot failed");
+
+const GUARD_FAILURE = new Error("the guard failed");
+
+/** `settleExportStart` only hands the built run back, so its insides never
+ * matter here: the test compares it by identity. */
+const FAKE_BUILT = { snapshot: {}, context: {} } as unknown as BuiltRun;
+
+/** A private repo with no first backup goes on with the built run. */
+const PRIVATE_GO = {
+  kind: "go",
+  guard: PRIVATE_GUARD,
+  backupSides: undefined,
+  built: FAKE_BUILT,
+} as const;
+
+/** A promise that settles after `first` has, as a slow visibility answer
+ * would arrive after the snapshot was built. */
+async function after<T>(first: Promise<unknown>, value: T): Promise<T> {
+  await first.catch(() => undefined);
+  await Promise.resolve();
+  return value;
+}
+
+/** A side reader that counts its calls and finds no first backup. */
+function countingSides(): {
+  readonly calls: () => number;
+  readonly read: () => { readonly ok: true; readonly value: undefined };
+} {
+  let count = 0;
+  return {
+    calls: () => count,
+    read: () => {
+      count += 1;
+      return { ok: true, value: undefined };
+    },
+  };
+}
+
+describe("settleExportStart", () => {
+  test("should refuse with today's text when the guard answers after the snapshot", async () => {
+    // Arrange
+    const built = Promise.resolve(FAKE_BUILT);
+    const sides = countingSides();
+
+    // Act
+    const start = await settleExportStart(
+      after(built, PUBLIC_REFUSING),
+      built,
+      false,
+      sides.read,
+    );
+
+    // Assert
+    expect(start).toEqual(REFUSED_STOP);
+    expect(sides.calls()).toBe(0);
+  });
+
+  test("should refuse when the snapshot failed too", async () => {
+    // Arrange
+    const built = Promise.reject(SNAPSHOT_FAILURE);
+    const sides = countingSides();
+
+    // Act
+    const start = await settleExportStart(
+      after(built, PUBLIC_REFUSING),
+      built,
+      false,
+      sides.read,
+    );
+
+    // Assert
+    expect(start).toEqual(REFUSED_STOP);
+    expect(sides.calls()).toBe(0);
+  });
+
+  test("should stop with CANNOT_LIST_TRACKED when the snapshot failed too", async () => {
+    // Arrange
+    const built = Promise.reject(SNAPSHOT_FAILURE);
+
+    // Act
+    const start = await settleExportStart(
+      after(built, undefined),
+      built,
+      false,
+      countingSides().read,
+    );
+
+    // Assert
+    expect(start).toEqual(CANNOT_LIST_STOP);
+  });
+
+  test("should go on when a preview has a refused path", async () => {
+    // Arrange
+    const built = Promise.resolve(FAKE_BUILT);
+
+    // Act
+    const start = await settleExportStart(
+      after(built, PUBLIC_REFUSING),
+      built,
+      true,
+      countingSides().read,
+    );
+
+    // Assert
+    expect(start.kind === "go" && start.built).toBe(FAKE_BUILT);
+  });
+
+  test("should read both backup sides once when the repo is private", async () => {
+    // Arrange
+    const built = Promise.resolve(FAKE_BUILT);
+    const sides = countingSides();
+
+    // Act
+    const start = await settleExportStart(
+      after(built, PRIVATE_GUARD),
+      built,
+      false,
+      sides.read,
+    );
+
+    // Assert
+    expect(sides.calls()).toBe(1);
+    expect(start).toEqual(PRIVATE_GO);
+  });
+
+  test("should not read the backup sides when the repo is public", async () => {
+    // Arrange
+    const built = Promise.resolve(FAKE_BUILT);
+    const sides = countingSides();
+
+    // Act
+    await settleExportStart(
+      after(built, PUBLIC_HOLDING),
+      built,
+      false,
+      sides.read,
+    );
+
+    // Assert
+    expect(sides.calls()).toBe(0);
+  });
+
+  test("should stop at unreadable backup sides before a snapshot that failed", async () => {
+    // Arrange
+    const built = Promise.reject(SNAPSHOT_FAILURE);
+
+    // Act
+    const start = await settleExportStart(
+      after(built, PRIVATE_GUARD),
+      built,
+      false,
+      () => ({ ok: false, error: SIDES_ERROR }),
+    );
+
+    // Assert
+    expect(start).toEqual(SIDES_STOP);
+  });
+
+  test("should stop with CANNOT_LIST_TRACKED when a public repo's files can't be listed", async () => {
+    // Arrange
+    const built = Promise.resolve(FAKE_BUILT);
+
+    // Act
+    const start = await settleExportStart(
+      after(built, undefined),
+      built,
+      false,
+      countingSides().read,
+    );
+
+    // Assert
+    expect(start).toEqual(CANNOT_LIST_STOP);
+  });
+
+  test("should throw the guard's error before the snapshot's", async () => {
+    // Arrange
+    const built = Promise.reject(SNAPSHOT_FAILURE);
+    const guard = after(built, undefined).then(() => {
+      throw GUARD_FAILURE;
+    });
+
+    // Act
+    const settling = settleExportStart(
+      guard,
+      built,
+      false,
+      countingSides().read,
+    );
+
+    // Assert
+    await expect(settling).rejects.toBe(GUARD_FAILURE);
+  });
+
+  test("should throw the snapshot's error once the guard lets the run go on", async () => {
+    // Arrange
+    const built = Promise.reject(SNAPSHOT_FAILURE);
+
+    // Act
+    const settling = settleExportStart(
+      after(built, PRIVATE_GUARD),
+      built,
+      false,
+      countingSides().read,
+    );
+
+    // Assert
+    await expect(settling).rejects.toBe(SNAPSHOT_FAILURE);
   });
 });

@@ -99,7 +99,7 @@ export type { SetupTerminal };
 import { askMoves } from "./push.ts";
 import type { MoveSession } from "./push.ts";
 import { buildRun, endRun, startRun } from "./run.ts";
-import type { RunEnvironment } from "./run.ts";
+import type { BuiltRun, RunEnvironment } from "./run.ts";
 import type { ImportValueAsk, SuggestSources } from "./import.ts";
 
 /** What a diff found, so pull and push don't parse it from the text. */
@@ -1520,6 +1520,71 @@ function heldText(paths: readonly string[]): string {
   ]);
 }
 
+/** How an export's start came out: stopped with its printed result, or ready
+ * to run with the guard's answer, the first backup's sides and the snapshot. */
+export type ExportStart =
+  | { readonly kind: "stop"; readonly result: Result }
+  | {
+      readonly kind: "go";
+      readonly guard: ExportGuard;
+      readonly backupSides: BackupSides | undefined;
+      readonly built: BuiltRun;
+    };
+
+/**
+ * Settle the public-repo guard and the snapshot, which run at the same time:
+ * the snapshot only reads, so its work may overlap the guard's network call.
+ * Both are settled before anything is written or printed, and they are judged
+ * in the order the export always used: the guard's error, then its stop on
+ * tracked files it can't list, its refusal (not for a preview), the first
+ * backup's sides for a private repo (contract "The first backup"), and only
+ * then a snapshot that failed. Neither promise is left floating.
+ */
+export async function settleExportStart(
+  guardPending: Promise<ExportGuard | undefined>,
+  builtPending: Promise<BuiltRun>,
+  preview: boolean,
+  readSides: () => ReturnType<typeof readBackupSides>,
+): Promise<ExportStart> {
+  const [guardSettled, builtSettled] = await Promise.allSettled([
+    guardPending,
+    builtPending,
+  ]);
+  if (guardSettled.status === "rejected") {
+    throw guardSettled.reason;
+  }
+  const exportGuardResult = guardSettled.value;
+  if (exportGuardResult === undefined) {
+    return { kind: "stop", result: failure(CANNOT_LIST_TRACKED) };
+  }
+  if (!preview && exportGuardResult.decision.refused.length > 0) {
+    return {
+      kind: "stop",
+      result: failure(refusedText(exportGuardResult.decision.refused)),
+    };
+  }
+  let backupSides: BackupSides | undefined;
+  if (exportGuardResult.visibility === "private") {
+    const sides = readSides();
+    if (!sides.ok) {
+      return {
+        kind: "stop",
+        result: failure(sides.error.message, sides.error.code),
+      };
+    }
+    backupSides = sides.value;
+  }
+  if (builtSettled.status === "rejected") {
+    throw builtSettled.reason;
+  }
+  return {
+    kind: "go",
+    guard: exportGuardResult,
+    backupSides,
+    built: builtSettled.value,
+  };
+}
+
 /**
  * Run `mksync export` end to end: the up-to-date and record checks, the
  * public-repo guard's refusal, the first backup's sides, then the export
@@ -1536,30 +1601,24 @@ export async function runExport(
   const { finish, check } = started;
 
   // The record checks run first, then the public-repo guard's (contract
-  // "Public-repo guard (program only)").
-  const exportGuardResult = await exportGuard(
-    env.repoRoot,
-    env.state,
-    env.config,
+  // "Public-repo guard (program only)"), whose network call overlaps the
+  // snapshot (decision 4 of `docs/plan-speed.md`).
+  // shortcut: until plan step 7 makes the package lists async, their
+  // `runSync` calls block the event loop while the guard's visibility read
+  // (5 s limit) is in flight; a list slower than that reads as "unknown",
+  // which fails closed (held or refused), never open.
+  const start = await settleExportStart(
+    exportGuard(env.repoRoot, env.state, env.config),
+    buildRun(env, command),
+    command.preview,
+    () => readBackupSides(env.state, env.repoRoot, env.config),
   );
-  if (exportGuardResult === undefined) {
-    return finish(failure(CANNOT_LIST_TRACKED));
+  if (start.kind === "stop") {
+    return finish(start.result);
   }
-  if (!command.preview && exportGuardResult.decision.refused.length > 0) {
-    return finish(failure(refusedText(exportGuardResult.decision.refused)));
-  }
-  // Contract "The first backup": a private repo and a record not yet the
-  // pointer read both sides before the run.
-  let backupSides: BackupSides | undefined;
-  if (exportGuardResult.visibility === "private") {
-    const sides = readBackupSides(env.state, env.repoRoot, env.config);
-    if (!sides.ok) {
-      return finish(failure(sides.error.message, sides.error.code));
-    }
-    backupSides = sides.value;
-  }
-
-  const { snapshot, context } = await buildRun(env, command);
+  const exportGuardResult = start.guard;
+  const backupSides = start.backupSides;
+  const { snapshot, context } = start.built;
 
   let result: Result;
   // A preview that left out a file for a missing value prints its tail and
