@@ -43,7 +43,10 @@ trap 'rm -rf "$work"' EXIT
 mkdir -p "$work/home"
 export HOME=$work/home
 unset XDG_CONFIG_HOME XDG_STATE_HOME XDG_DATA_HOME XDG_CACHE_HOME
-git clone -q "$origin" "$work/clone" || die "cloning $origin failed"
+# Nothing from the caller's shell may point a command at a real account or file.
+unset GH_TOKEN GITHUB_TOKEN GH_CONFIG_DIR GIT_CONFIG_GLOBAL MKSYNC_TRACE
+# The URL is never printed: it could carry a token.
+git clone -q "$origin" "$work/clone" || die "cloning this repo's origin failed"
 cd "$work/clone"
 
 now_ms() {

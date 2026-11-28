@@ -31,7 +31,7 @@ cd "$REPO"
 # build stops the run through errexit.
 build() {
     local target=$1 name=$2
-    bun build --compile --target "$target" src/main.ts --outfile "$out/$name"
+    bun build --compile --minify --bytecode --format=esm --target "$target" src/main.ts --outfile "$out/$name"
 }
 
 build bun-linux-x64 mksync-linux-x64

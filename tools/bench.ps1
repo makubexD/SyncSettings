@@ -4,9 +4,9 @@
 #   tools\bench.ps1 [-Engine <path>] [-Runs <n>] [-Origin <url>]
 #
 # Prints one line per command: its median in milliseconds, then every run.
-# The last line times `git fetch -q origin master` alone. USERPROFILE and HOME
-# point at the temp folder while it runs and are put back after; the folder is
-# deleted at the end. Default engine: dist\mksync.exe. It never turns on
+# The last line times `git fetch -q origin master` alone. USERPROFILE, HOME,
+# LOCALAPPDATA and APPDATA point at the temp folder while it runs and are put
+# back after; the folder is deleted at the end. Default engine: dist\mksync.exe. It never turns on
 # core.fsmonitor: its daemon outlives the run and hangs the VM's job runner.
 # -Origin clones another URL than this repo's origin: the VM's copy of the repo
 # has no .git (tests/windows-vm/README.md).
@@ -50,6 +50,8 @@ New-Item -ItemType Directory -Path $homeDir -Force | Out-Null
 
 $savedProfile = $env:USERPROFILE
 $savedHome = $env:HOME
+$savedLocalAppData = $env:LOCALAPPDATA
+$savedAppData = $env:APPDATA
 $savedLocation = Get-Location
 
 # The median of the numbers given (the lower middle one for an even count).
@@ -74,9 +76,15 @@ function Measure-Runs([string]$Label, [string]$File, [string[]]$Arguments) {
 try {
     $env:USERPROFILE = $homeDir
     $env:HOME = $homeDir
+    # mksync keeps its state under LOCALAPPDATA: point both AppData folders
+    # into the temp home so no command reads the real machine's state.
+    $env:LOCALAPPDATA = Join-Path $homeDir 'AppData\Local'
+    $env:APPDATA = Join-Path $homeDir 'AppData\Roaming'
+    New-Item -ItemType Directory -Path $env:LOCALAPPDATA, $env:APPDATA -Force | Out-Null
     & git clone -q $cloneUrl $clone
     if ($LASTEXITCODE -ne 0) {
-        throw "bench: cloning $cloneUrl failed"
+        # The URL is never printed: it could carry a token.
+        throw 'bench: cloning the origin failed'
     }
     Set-Location -LiteralPath $clone
     $ErrorActionPreference = 'Continue'
@@ -90,5 +98,7 @@ try {
     Set-Location -LiteralPath $savedLocation
     $env:USERPROFILE = $savedProfile
     $env:HOME = $savedHome
+    $env:LOCALAPPDATA = $savedLocalAppData
+    $env:APPDATA = $savedAppData
     Remove-Item -LiteralPath $work -Recurse -Force -ErrorAction SilentlyContinue
 }
