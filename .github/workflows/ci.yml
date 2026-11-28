@@ -84,7 +84,7 @@ jobs:
           release="$RUNNER_TEMP/release"
           tag="v$(jq -r .version package.json)"
           mkdir -p "$release/download/$tag"
-          bun build --compile --target bun-darwin-arm64 src/main.ts --outfile "$release/download/$tag/mksync-darwin-arm64"
+          bun build --compile --minify --bytecode --format=esm --target bun-darwin-arm64 src/main.ts --outfile "$release/download/$tag/mksync-darwin-arm64"
           (cd "$release/download/$tag" && shasum -a 256 mksync-darwin-arm64 > SHA256SUMS)
           printf '%s\n' "$tag" > "$release/latest"
           echo "SYNCSETTINGS_RELEASE_URL=file://$release" >> "$GITHUB_ENV"
@@ -127,13 +127,13 @@ jobs:
       - name: Config check
         run: bun run tools/check-config.ts
       - name: Compile for Linux x64
-        run: bun build --compile --target bun-linux-x64 src/main.ts --outfile dist/mksync-linux-x64
+        run: bun build --compile --minify --bytecode --format=esm --target bun-linux-x64 src/main.ts --outfile dist/mksync-linux-x64
       - name: Compile for Linux arm64
-        run: bun build --compile --target bun-linux-arm64 src/main.ts --outfile dist/mksync-linux-arm64
+        run: bun build --compile --minify --bytecode --format=esm --target bun-linux-arm64 src/main.ts --outfile dist/mksync-linux-arm64
       - name: Compile for macOS arm64
-        run: bun build --compile --target bun-darwin-arm64 src/main.ts --outfile dist/mksync-darwin-arm64
+        run: bun build --compile --minify --bytecode --format=esm --target bun-darwin-arm64 src/main.ts --outfile dist/mksync-darwin-arm64
       - name: Compile for Windows x64
-        run: bun build --compile --target bun-windows-x64 src/main.ts --outfile dist/mksync-windows-x64.exe
+        run: bun build --compile --minify --bytecode --format=esm --target bun-windows-x64 src/main.ts --outfile dist/mksync-windows-x64.exe
       - name: Upload the programs
         uses: actions/upload-artifact@v4
         with:
