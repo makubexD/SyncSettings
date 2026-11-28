@@ -82,7 +82,13 @@ export interface Store {
   readonly records: readonly MachineRecord[];
   /** Where a write of a retired record or profile goes. */
   readonly location: StoreLocation;
+  /** Which store the read took: the state folder, or the clone while the
+   * local record is a pointer (contract "The repo store"). */
+  readonly home: StoreHome;
 }
+
+/** The two places a store reads from. */
+export type StoreHome = "state" | "repo";
 
 /** What a store read asks for beyond the run's own record. */
 export interface StoreOptions {
@@ -204,6 +210,28 @@ function unreadableProfileError(name: string): ConfigError {
 /** `profiles/<name>.json`, a profile's path in the repo. */
 function repoProfilePath(name: string): string {
   return `${PROFILES_FOLDER}/${name}${PROFILE_EXTENSION}`;
+}
+
+/**
+ * The file a missing profile's not-found line names: the state folder's
+ * `profiles/<name>.json` with the platform's separators, or the repo-relative
+ * `profiles/<name>.json` for a repo store (contract "mksync profile show",
+ * "Retire" and "The repo store").
+ */
+export function missingProfilePath(store: Store, name: string): string {
+  switch (store.home) {
+    case "repo":
+      return repoProfilePath(name);
+    case "state":
+      return join(
+        store.location.profilesFolder,
+        `${name}${PROFILE_EXTENSION}`,
+      );
+    default: {
+      const exhaustive: never = store.home;
+      throw new Error(`Unhandled store home: ${String(exhaustive)}`);
+    }
+  }
 }
 
 /** The contract's line for a repo record or profile that can't be read,
@@ -401,6 +429,7 @@ interface StoreFiles {
   readonly profilesFolder: string;
   readonly records: readonly MachineRecord[];
   readonly location: StoreLocation;
+  readonly home: StoreHome;
 }
 
 function storeValue(
@@ -427,6 +456,7 @@ function storeValue(
       profiles: profiles.value,
       records: files.records,
       location: files.location,
+      home: files.home,
     },
   };
 }
@@ -462,6 +492,7 @@ export function readStore(
         profiles: profiles.value,
         records: [],
         location: stateLocation(stateFolder),
+        home: "state",
       },
     };
   }
@@ -478,6 +509,7 @@ export function readStore(
         profilesFolder: join(stateFolder, PROFILES_FOLDER),
         records: [record.value],
         location: stateLocation(stateFolder),
+        home: "state",
       },
       config,
     );
@@ -542,6 +574,7 @@ export function readStore(
         profilesFolder: join(repoRoot, PROFILES_FOLDER),
         privateFiles: false,
       },
+      home: REPO_HOME,
     },
   };
 }

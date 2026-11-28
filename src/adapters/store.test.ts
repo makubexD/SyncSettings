@@ -25,6 +25,7 @@ import type { MachineRecord } from "../core/machine/record.ts";
 import type { FirstBackupFile, Store } from "./store.ts";
 import {
   firstBackupFiles,
+  missingProfilePath,
   readBackupSides,
   readLinkedFolders,
   readRepoStore,
@@ -502,6 +503,100 @@ describe("readStore", () => {
   });
 });
 
+const MISSING_NAME = "work9";
+
+/** A state record pointing at the repo, with the repo's record and profile. */
+function writePointerFixture(fixture: StoreFixture): void {
+  writeFixture(
+    join(fixture.state, "machine.json"),
+    JSON.stringify({ name: MACHINE_NAME, home: "repo" }),
+  );
+  writeFixture(
+    join(fixture.repo, "machines", `${MACHINE_NAME}.json`),
+    recordText(MACHINE_NAME, PROFILE_NAME),
+  );
+  writeFixture(
+    join(fixture.repo, "profiles", `${PROFILE_NAME}.json`),
+    PROFILE_TEXT,
+  );
+}
+
+/** A full local record with its profile in the state folder. */
+function writeLocalRecordFixture(fixture: StoreFixture): void {
+  writeFixture(
+    join(fixture.state, "machine.json"),
+    recordText(MACHINE_NAME, PROFILE_NAME),
+  );
+  writeFixture(
+    join(fixture.state, "profiles", `${PROFILE_NAME}.json`),
+    PROFILE_TEXT,
+  );
+}
+
+describe("store home and missingProfilePath", () => {
+  test("should read from the state home when there is no machine.json", () => {
+    // Arrange
+    const fixture = storeFixture();
+
+    // Act
+    const store = expectOk(storeOf(fixture));
+
+    // Assert
+    expect(store.home).toBe("state");
+  });
+
+  test("should read from the state home when the local record is a full record", () => {
+    // Arrange
+    const fixture = storeFixture();
+    writeLocalRecordFixture(fixture);
+
+    // Act
+    const store = expectOk(storeOf(fixture));
+
+    // Assert
+    expect(store.home).toBe("state");
+  });
+
+  test("should read from the repo home when the local record is a pointer", () => {
+    // Arrange
+    const fixture = storeFixture();
+    writePointerFixture(fixture);
+
+    // Act
+    const store = expectOk(storeOf(fixture));
+
+    // Assert
+    expect(store.home).toBe("repo");
+  });
+
+  test("should name the state folder's profile file when the store has no record", () => {
+    // Arrange
+    const fixture = storeFixture();
+    const store = expectOk(storeOf(fixture));
+
+    // Act
+    const path = missingProfilePath(store, MISSING_NAME);
+
+    // Assert
+    expect(path).toBe(
+      join(fixture.state, "profiles", `${MISSING_NAME}.json`),
+    );
+  });
+
+  test("should name the repo-relative profile file when the store is a pointer's", () => {
+    // Arrange
+    const fixture = storeFixture();
+    writePointerFixture(fixture);
+    const store = expectOk(storeOf(fixture));
+
+    // Act
+    const path = missingProfilePath(store, MISSING_NAME);
+
+    // Assert
+    expect(path).toBe(`profiles/${MISSING_NAME}.json`);
+  });
+});
+
 const PRIVATE_MODE = 0o600;
 
 const READABLE_MODE = 0o644;
@@ -576,7 +671,10 @@ describe("writeRecord and writeProfile", () => {
   test("should write a profile's label as the last key and read it back", () => {
     // Arrange
     const fixture = storeFixture();
-    const labelled = { ...linkedProfile({}, [linkedDirEntry("~/scripts")]), label: "acme" };
+    const labelled = {
+      ...linkedProfile({}, [linkedDirEntry("~/scripts")]),
+      label: "acme",
+    };
 
     // Act
     writeProfile(fixture.state, labelled);

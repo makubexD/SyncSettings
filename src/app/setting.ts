@@ -14,7 +14,7 @@ import { pathsClean, readOrigin } from "../adapters/git.ts";
 import { runLeakScan } from "../adapters/leakscan.ts";
 import { buildSnapshot } from "../adapters/snapshot.ts";
 import type { Layers } from "../adapters/snapshot.ts";
-import { readStore } from "../adapters/store.ts";
+import { missingProfilePath, readStore } from "../adapters/store.ts";
 import { readVisibility } from "../adapters/visibility.ts";
 import type {
   ProfileShowCommand,
@@ -23,7 +23,7 @@ import type {
   SettingMoveCommand,
 } from "../cli/parse.ts";
 import type { ConfigV2, Os } from "../core/config/types.ts";
-import { PROFILES_FOLDER, STATE_FOLDER_ROOTS } from "../core/guard.ts";
+import { STATE_FOLDER_ROOTS } from "../core/guard.ts";
 import { renderProfileShow } from "../core/machine/profile-show.ts";
 import { isYes } from "../core/machine/retire.ts";
 import { machineValues } from "../core/machine/scope.ts";
@@ -232,7 +232,7 @@ export async function runProfileShow(
   }
   const profile = store.value.profiles.find((held) => held.name === name);
   if (profile === undefined) {
-    const path = join(input.state, PROFILES_FOLDER, `${name}.json`);
+    const path = missingProfilePath(store.value, name);
     return failure(`ERROR: profile ${name} not found: ${path}`);
   }
   const read = await readLayerSnapshot(input, {

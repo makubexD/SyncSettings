@@ -4,9 +4,9 @@
  * own record when it has one, or every repo record for a pointer.
  */
 
-import { join } from "node:path";
 import { SymlinkRefusal } from "../adapters/atomic.ts";
 import {
+  missingProfilePath,
   readStore,
   writeStoreProfile,
   writeStoreRecord,
@@ -15,7 +15,6 @@ import { failure, setupTerminal } from "./export.ts";
 import type { Result } from "./export.ts";
 import type { RetireCommand } from "../cli/parse.ts";
 import type { ConfigV2 } from "../core/config/types.ts";
-import { PROFILES_FOLDER } from "../core/guard.ts";
 import {
   isYes,
   machineRetireQuestion,
@@ -102,7 +101,7 @@ export async function executeRetire(
       store.value.profiles.find((profile) => profile.name === command.target),
       command.target,
       records,
-      join(state, PROFILES_FOLDER, `${command.target}.json`),
+      missingProfilePath(store.value, command.target),
     ),
     (profile) => {
       writeStoreProfile(store.value.location, profile);
