@@ -42,7 +42,7 @@ don't explain; step 3 finds it.
 5. **Bytecode build:** `bun build --compile --minify --bytecode --format=esm`, locally and in CI's four targets. The
    file grows about 2.5%; start-up drops about 40 ms on every command. Touching `.github/workflows/ci.yml` means this
    plan's PR waits for the user's `reviewed` label (CLAUDE.md, auto-approval rule 3).
-6. **Stay on TypeScript and Bun.** No rewrite. Revisit only if step 10's numbers leave a command over 1 s that isn't
+6. **Stay on TypeScript and Bun.** No rewrite. Revisit only if step 10's (After) numbers leave a command over 1 s that isn't
    the network.
 7. **A trace for slow runs, outside the contract.** `MKSYNC_TRACE=<file>` appends one line per child step to that
    file: start time since launch, duration, exit code, the command's name and its first argument only (never later
@@ -98,7 +98,26 @@ Files: `docs/performance.md`.
 
 Test: `npx prettier --check docs/performance.md`; the file has a "Baseline" table with both OSes.
 
-## Step 4: `status` fetches alongside the machine check `[worker]`
+## Step 4: The Windows OS name alongside the fetch `[worker]`
+
+Files: `src/adapters/osname.ts`, `src/adapters/osname.test.ts`, `src/app/status.ts`.
+
+Step 3 found the Windows `status` gap: `readOsName` runs `powershell.exe … Get-CimInstance` with `runSync` before
+anything else, 2.3–2.4 s in the VM, then the fetch waits for it (`docs/performance.md`).
+
+- `osname.ts`: `readOsName` becomes `async` and returns `Promise<string>`; `commandLine` uses `run` instead of
+  `runSync`, with the same argv, `stdout: "pipe"` and `stderr: "ignore"`. Every answer stays as it is (`SYNC_OS_NAME`
+  first, `unknown` on a failed or empty caption, `PRETTY_NAME` on Linux). `readOsId` is unchanged.
+- `status.ts`, `executeStatus`: call `readOsName` first and keep its promise, not awaited (the child is spawned by the
+  call); await it only when building `facts`. Nothing else in `status` changes.
+- `osname.test.ts`: the existing cases `await readOsName(…)`; `readMacosName`'s child script awaits it. No new cases:
+  the answers don't change.
+
+Test: `bun test src/adapters/osname.test.ts`; `bun run lint`; `bun run build && tests/parity/run.sh --engine
+dist/mksync "status"`; in the VM a `MKSYNC_TRACE` run of `status` shows `git fetch` starting before `powershell.exe`
+ends.
+
+## Step 5: `status` fetches alongside the machine check `[worker]`
 
 Files: `src/app/status.ts`.
 
@@ -114,7 +133,7 @@ Files: `src/app/status.ts`.
 Test: `bun run lint`; `bun run build && tests/parity/run.sh --engine dist/mksync "status"`; a `MKSYNC_TRACE` run of
 `status` in a clone of the GitHub repo shows `git fetch` starting before the first `dconf` line.
 
-## Step 5: The public-repo guard overlaps the export's read-only work `[worker:high: reasoning: the guard must still decide before any write while its network call overlaps the snapshot]`
+## Step 6: The public-repo guard overlaps the export's read-only work `[worker:high: reasoning: the guard must still decide before any write while its network call overlaps the snapshot]`
 
 Files: `src/app/export.ts`, `src/app/export.test.ts`.
 
@@ -131,7 +150,7 @@ Files: `src/app/export.ts`, `src/app/export.test.ts`.
 Test: `bun test src/app/export.test.ts`; `bun run build && tests/parity/run.sh --engine dist/mksync
 "guard|preview|export|push"`. Reviewed by `ts-security-auditor` as well as `ts-code-reviewer`.
 
-## Step 6: Package lists run at the same time `[worker]`
+## Step 7: Package lists run at the same time `[worker]`
 
 Files: `src/adapters/packages.ts`, `src/adapters/packages.test.ts`, `src/adapters/snapshot.ts`, `src/app/doctor.ts`.
 
@@ -145,7 +164,7 @@ Files: `src/adapters/packages.ts`, `src/adapters/packages.test.ts`, `src/adapter
 Test: `bun test src/adapters/packages.test.ts src/app/doctor`; `bun run build && tests/parity/run.sh --engine
 dist/mksync "drift|doctor|preview"`.
 
-## Step 7: `statusline`'s git calls at the same time `[worker]`
+## Step 8: `statusline`'s git calls at the same time `[worker]`
 
 Files: `src/adapters/statusline.ts`, `src/adapters/statusline.test.ts`, `src/main.ts`.
 
@@ -157,7 +176,7 @@ Files: `src/adapters/statusline.ts`, `src/adapters/statusline.test.ts`, `src/mai
 
 Test: `bun test src/adapters/statusline.test.ts`; `bun run build && tools/statusline-parity.sh`.
 
-## Step 8: Bytecode build `[worker:low]`
+## Step 9: Bytecode build `[worker:low]`
 
 Files: `package.json`, `.github/workflows/ci.yml`.
 
@@ -166,7 +185,7 @@ Files: `package.json`, `.github/workflows/ci.yml`.
 
 Test: `bun run build && dist/mksync --version`; `tests/parity/run.sh --engine dist/mksync` passes in full.
 
-## Step 9: After `[inline: measuring on this machine and in the Windows VM]`
+## Step 10: After `[inline: measuring on this machine and in the Windows VM]`
 
 Files: `docs/performance.md`.
 
@@ -175,12 +194,12 @@ Files: `docs/performance.md`.
 
 Test: `npx prettier --check docs/performance.md`; the file has an "After" table with both OSes.
 
-## Step 10: Docs and version `[worker:low]`
+## Step 11: Docs and version `[worker:low]`
 
 Files: `CHANGELOG.md`, `package.json`, `docs/performance.md`, `README.md`.
 
 - `package.json` version `1.5.1`. `CHANGELOG.md` `## v1.5.1 (<date>)`, `### Changed`: faster `status`, `preview`,
-  `push`, `doctor` and `statusline`, with step 9's before/after numbers; output unchanged. `docs/performance.md` ends
+  `push`, `doctor` and `statusline`, with step 10's before/after numbers; output unchanged. `docs/performance.md` ends
   with "Next" (design "Open" items 3 and 8). `README.md` links `docs/performance.md` from its docs list. The tag and
   release wait for the user.
 
