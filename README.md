@@ -206,6 +206,7 @@ Your name, email and paths are replaced with placeholders in the repo and filled
 - [Review gate](docs/review-gate.md): the checks every PR must pass and the `reviewed` label
 - [Sync contract](docs/sync-contract.md): the rules the program follows
 - [Design](docs/design-layers.md): how modules, profiles and layers work
+- [Performance](docs/performance.md): how fast each command is, the bench and the trace
 - [Changelog](CHANGELOG.md): what each release changed
 
 [`docs/archive/`](docs/archive/) keeps the finished plans and research.

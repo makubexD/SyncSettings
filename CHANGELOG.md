@@ -2,6 +2,21 @@
 
 Newest first. Each release is a `v<x.y.z>` tag on `master`; update a machine with `mksync update`.
 
+## v1.5.1 (2026-11-28)
+
+### Changed
+
+- Faster `status`, `preview`, `push`, `doctor` and `statusline`; every output is unchanged. Medians of 5 runs, before
+  and after, on Linux and in the Windows VM ([Performance](docs/performance.md#after)):
+  - `status` 1,286 → 869 ms on Linux and 3,046 → 1,421 ms on Windows: the fetch runs alongside the import check, and
+    Windows reads the OS name while the fetch is in flight.
+  - `preview` 2,307 → 949 ms on Linux and 1,931 → 1,492 ms on Windows: the package lists run at the same time, and the
+    public-repo guard overlaps the export's snapshot (so does `push`'s).
+  - `doctor` 1,463 → 530 ms on Linux and 236 → 146 ms on Windows.
+  - `statusline` 251 → 144 ms on Linux and 1,616 → 492 ms on Windows: its six `git` calls run at the same time.
+  - `--version` 68 → 18 ms on Linux: the program is compiled with `--minify --bytecode`.
+- `MKSYNC_TRACE=<file>` writes one line per child step to that file, for timing runs; unset, nothing changes.
+
 ## v1.5.0 (2026-11-28)
 
 ### Changed

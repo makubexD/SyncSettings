@@ -156,3 +156,13 @@ close to the baseline's, so the rows compare directly.
 - **Over 1 s for another reason:** Windows `preview`. The baseline's 900 ms with no child step is gone; what is left
   is the leak scan's Git Bash start (about 470 ms) and about a dozen `git` calls one after another at 70–110 ms each.
   Named in the design's "Open" ("Speed leftovers").
+
+## Next
+
+The design's "Open" ("Speed leftovers") holds what this plan left:
+
+- **Overlap `mksync diff`'s machine side with its fetch** (plan decision 3): reading and sanitizing the local files
+  could run during the fetch, once the diff is split into a machine part and a repo part with the same output.
+- **Skip a recent fetch in `status`** (plan decision 8): it would remove the network from most runs, but
+  `Origin: up to date` would then mean "as of the last fetch". It needs the user's yes, and a way for the origin line
+  to say so.
