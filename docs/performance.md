@@ -26,7 +26,7 @@ alone, the network part of `status` and `diff`. In the local Windows VM (`tests/
 `.git`, so pass the URL:
 
 ```bash
-bun build --compile --target=bun-windows-x64 src/main.ts --outfile dist/mksync.exe
+bun build --compile --minify --bytecode --format=esm --target=bun-windows-x64 src/main.ts --outfile dist/mksync.exe
 tests/windows-vm/vm.sh run "powershell -NoProfile -ExecutionPolicy Bypass -File tools/bench.ps1 -Origin $(git remote get-url origin)"
 ```
 
@@ -133,3 +133,26 @@ One traced run of `status` and `preview` per OS, in a fresh clone.
   calls one after another (plan step 8) are the clearest case: 1,616 ms in the VM.
 - **On Linux the waits are the network and the package lists**: `status` and `diff` are mostly `git fetch`, and
   `preview` spends about 1.9 s on `code`, `apt-mark`, `pipx` and `snap` run one after another (plan step 7).
+
+## After
+
+2026-11-28, `engine/speed` at step 9 (overlapped fetch, parallel package lists and statusline git calls, bytecode
+build), median of 5 runs, same machines as the baseline. `git fetch` alone took 839 ms on Linux and 970 ms in the VM,
+close to the baseline's, so the rows compare directly.
+
+| Command      | Linux before | Linux after | Windows VM before | Windows VM after |
+| ------------ | ------------ | ----------- | ----------------- | ---------------- |
+| `--version`  | 68 ms        | 18 ms       | 87 ms             | 38 ms            |
+| `check`      | 165 ms       | 68 ms       | 267 ms            | 166 ms           |
+| `status`     | 1,286 ms     | 869 ms      | 3,046 ms          | 1,421 ms         |
+| `diff`       | 956 ms       | 894 ms      | 1,731 ms          | 1,315 ms         |
+| `preview`    | 2,307 ms     | 949 ms      | 1,931 ms          | 1,492 ms         |
+| `statusline` | 251 ms       | 144 ms      | 1,616 ms          | 492 ms           |
+| `doctor`     | 1,463 ms     | 530 ms      | 236 ms            | 146 ms           |
+| `git fetch`  | 800 ms       | 839 ms      | 735 ms            | 970 ms           |
+
+- **Over 1 s for the network:** Windows `status` and `diff` are now mostly `git fetch` (decisions 3
+  and 8 in the design's "Open").
+- **Over 1 s for another reason:** Windows `preview`. The baseline's 900 ms with no child step is gone; what is left
+  is the leak scan's Git Bash start (about 470 ms) and about a dozen `git` calls one after another at 70–110 ms each.
+  Named in the design's "Open" ("Speed leftovers").

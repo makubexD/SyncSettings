@@ -2114,6 +2114,11 @@ move.` and the push stops with exit 1. Phase 8's docs step wrote this into the c
   - Push's own guard call (`exportGuard` in `src/app/commit.ts`, contract "Checks before pushing") stays serial after
     the export. Open: start it alongside the export's read-only work, as decision 4 of the plan does for the other
     callers.
+  - Windows `preview` is still about 1.5 s with no network in it (`docs/performance.md`, "After"): the leak scan's
+    Git Bash start (about 470 ms) and about a dozen `git` calls one after another (`rev-parse`, `status`, `ls-tree`,
+    `cat-file`, `ls-files`, `read-tree`, `hash-object`, `update-index`, ...) at 70–110 ms each, since each start costs
+    about 70 ms there. Open: run the leak scan alongside the snapshot's `git` calls, and fold the snapshot's calls into
+    fewer runs.
 
 ### Confirm on Windows
 
