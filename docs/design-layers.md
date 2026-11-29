@@ -344,8 +344,10 @@ removal can only go to all machines, or be skipped.
 Claude Code writes its own `settings.json` when a permission is granted ("always allow") or a setting is changed with
 a slash command. A grant adds an item to `permissions.allow`: a new array item, case 3, so the preview asks and, on a
 work machine, suggests "this profile". Changing the model with `/model` writes `"model"`: if a layer already sets it,
-case 1 or 2; if not, a new top-level key, case 6. Claude Code may also rewrite the file with its own key order or
-spacing; push ignores both, since it compares parsed JSON.
+case 1 or 2; if not, a new top-level key, case 6. Since 2026-11-28 (`docs/plan-profile-isolation-1.md`) the keys
+`/model` and `/effort` write, `model`, `effortLevel` and `modelSettings`, are the entry's `localOnlyKeys`: each
+machine keeps its own pick, push never sends it, and a machine that lacks the key starts from the layers' value. Claude
+Code may also rewrite the file with its own key order or spacing; push ignores both, since it compares parsed JSON.
 
 Example: on work #1 the user answers "always allow" for `Bash(work-tool-1 status)`. Push shows one new setting,
 suggests "this profile", and stores it in the `work-1` layer. Personal Linux never gets the work tool's permission.
@@ -640,8 +642,19 @@ Open a PR with these changes? [y/N]
 - Moving a change asks for its new group with the same four choices. Moving a base key to a narrower group stores an
   override there and leaves the base as it was (case 1).
 - **`--yes`** skips the questions, not the preview or the rules: the preview prints, each new setting takes its stored
-  destination or the suggestion, nothing is moved, and the PR opens. The profile-value rule and the public-repo guard
-  still stop it.
+  destination or the suggestion, nothing is moved but a work profile's narrowing (below), and the PR opens. The
+  profile-value rule, the public-repo guard and a work profile's shared removal still stop it.
+- **A work machine narrows by default** (2026-11-28, `docs/plan-profile-isolation-1.md`, Decided 3). On any profile
+  but `personal`, every change export would place in the base or OS layer (a changed JSON key or item, a whole file,
+  an `import` side file) moves to the profile layer before the preview prints, and one line follows it:
+  `Kept in profile <p>: <n> change(s) to shared settings; move one to send it wider.` "Move a change?" can still send
+  one wider; `--yes` keeps them in the profile. So the example above, on work #1 today, lists changes 1 and 2 under
+  `Profile work-1`. `personal` sends each change to the layer that holds it, as before.
+- **A work machine doesn't remove a shared setting by accident** (same plan, Decided 4). A removal of a key or item a
+  shared layer holds can't move (no layer removes another's key), so a work profile's push asks
+  `Change <n> removes <path> from <group>. Send the removal? [y/N]`; no, end of input or `--yes` stops with
+  `Nothing sent: restore <path> on this machine, or remove it from personal.` and exit 1. A profile-layer removal
+  marker comes with phase 3.
 - The PR, branch and exit codes are today's (`sync/<os>-…`, never `master`; 0, or 1 on an error).
 - **Pull-only** machines have no push: `mksync push` prints `this machine is pull-only (see mksync machine show)` and exits 1,
   and `mksync status` never suggests it.
@@ -1497,6 +1510,15 @@ install").
 ## Open
 
 ### Design
+
+- **Modules choose their profiles (profile isolation phase 2, `docs/plan-profile-isolation.md`).** A module's
+  `profiles` list, enforced by setup, `profile` edits and every run; the worker's hooks and permissions move out of
+  the Linux layer of `claude/settings.json` (a module-owned fragment, or the `personal` layer once private), with
+  `CONTEXT_CLEAR_AT`; `CLAUDE.md` splits into a base and `CLAUDE.personal.md`; `RTK.md` moves to the `rtk` module;
+  the routing map gets `os`.
+- **Checks and finer merges (profile isolation phase 3).** A reference check in `mksync check` and CI, a key-level
+  merge for git config files, and a profile-layer removal marker, so a work profile can remove a shared setting for
+  itself instead of stopping the push.
 
 - **Help leftovers (smart first run phase 4, 2026-11-28).** Not added with `--help`: a `mksync help <command>` verb
   (the `cli` skill's second spelling; a new command name) and "did you mean" suggestions for an unknown command or
