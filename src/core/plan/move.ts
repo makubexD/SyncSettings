@@ -1063,3 +1063,48 @@ export function narrowToProfile(
     error: `could not keep the changes in profile ${profile}`,
   };
 }
+
+/** One removal a work profile's push asks about: where it is among the block's
+ * shown lines, the shared layer it removes from, and the setting it names. */
+export interface SharedRemoval {
+  /** The line's index in `withoutNewSettings(changeLines(plan), settings)`. */
+  readonly at: number;
+  readonly layer: "base" | "os";
+  /** The key path, an array's path ending in `[]`, or the file for a whole
+   * file. */
+  readonly path: string;
+}
+
+/**
+ * Contract "Move a change", a work machine doesn't remove a shared setting by
+ * accident: with a record whose profile isn't `personal`, every shown removal
+ * (`-`) in the base or OS layer of a json, whole or import entry, in line
+ * order. A removal can't move, so the push asks before sending it. Any other
+ * record, or none, has none.
+ */
+export function sharedRemovals(
+  plan: RunPlan,
+  snapshot: Snapshot,
+  settings: readonly NewSettingLine[] = [],
+): readonly SharedRemoval[] {
+  const profile = snapshot.record?.profile;
+  if (profile === undefined || profile === PERSONAL_PROFILE) {
+    return [];
+  }
+  const all = changeLines(plan, snapshot);
+  const sources = changeMoveSources(plan, snapshot);
+  const found: SharedRemoval[] = [];
+  withoutNewSettings(all, settings).forEach((line, at) => {
+    const source = sources[all.indexOf(line)];
+    if (
+      line.kind !== "-" ||
+      (line.layer !== "base" && line.layer !== "os") ||
+      source === undefined ||
+      !NARROWED_MERGES.has(source.entry.entry.merge)
+    ) {
+      return;
+    }
+    found.push({ at, layer: line.layer, path: source.path ?? line.file });
+  });
+  return found;
+}

@@ -3,8 +3,13 @@ import { DEFAULT_NO } from "../core/answer.ts";
 import type { AnswerDefaults } from "../core/answer.ts";
 
 import type { Result } from "./export.ts";
-import type { MoveSession, PushDeps, PushInput } from "./push.ts";
-import { askMoves, executePush, pickChoice } from "./push.ts";
+import type {
+  MoveSession,
+  PushDeps,
+  PushInput,
+  RemovalQuestion,
+} from "./push.ts";
+import { askMoves, askRemovals, executePush, pickChoice } from "./push.ts";
 
 const MOVE_QUESTION =
   "Move a change? Type its number, or press Enter to go on: ";
@@ -258,6 +263,83 @@ describe("askMoves", () => {
 
     expect(result).toEqual({ ok: false, error: "no layer machine" });
     expect(out.texts).toEqual([MOVE_QUESTION, `Move it to? ${TARGETS} [1] `]);
+  });
+});
+
+const REMOVAL: RemovalQuestion = {
+  number: 2,
+  path: "editor.fontSize",
+  group: "all machines",
+};
+const REMOVAL_QUESTION =
+  "  Change 2 removes editor.fontSize from all machines. Send the removal? [y/N] ";
+const REMOVAL_STOP =
+  "  Nothing sent: restore editor.fontSize on this machine, or remove it from personal.";
+
+describe("askRemovals", () => {
+  test("no removals asks nothing and goes on", async () => {
+    const reader = scripted([]);
+    const out = collector();
+
+    const result = await askRemovals([], reader.read, out.write);
+
+    expect(result).toEqual({ ok: true, value: undefined });
+    expect(reader.questions).toEqual([]);
+    expect(out.texts).toEqual([]);
+  });
+
+  test("a removal answered y goes on", async () => {
+    const reader = scripted(["y"]);
+    const out = collector();
+
+    const result = await askRemovals([REMOVAL], reader.read, out.write);
+
+    expect(result).toEqual({ ok: true, value: undefined });
+    expect(out.texts).toEqual([REMOVAL_QUESTION]);
+  });
+
+  test("an empty answer stops with the stop line", async () => {
+    const reader = scripted([""]);
+    const out = collector();
+
+    const result = await askRemovals([REMOVAL], reader.read, out.write);
+
+    expect(result).toEqual({ ok: false, error: REMOVAL_STOP });
+    expect(out.texts).toEqual([REMOVAL_QUESTION]);
+  });
+
+  test("end of input stops and ends the question's line", async () => {
+    const reader = scripted([undefined]);
+    const out = collector();
+
+    const result = await askRemovals([REMOVAL], reader.read, out.write);
+
+    expect(result).toEqual({ ok: false, error: REMOVAL_STOP });
+    expect(out.texts).toEqual([REMOVAL_QUESTION, "\n"]);
+  });
+
+  test("--yes stops at once, naming each removal", async () => {
+    const reader = scripted([]);
+    const out = collector();
+    const other: RemovalQuestion = {
+      number: 3,
+      path: "list[]",
+      group: "linux machines",
+    };
+
+    const result = await askRemovals(
+      [REMOVAL, other],
+      reader.read,
+      out.write,
+      true,
+    );
+
+    expect(result).toEqual({
+      ok: false,
+      error: `${REMOVAL_STOP}\n  Nothing sent: restore list[] on this machine, or remove it from personal.`,
+    });
+    expect(reader.questions).toEqual([]);
+    expect(out.texts).toEqual([]);
   });
 });
 

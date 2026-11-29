@@ -2688,6 +2688,25 @@ block prints, through the same move as below. After the first block, one line:
 `dir` entry, which has no profile copy. A move the rules below refuse stops the push with its error, so nothing is sent
 wider without a word. `mksync preview` shows the same narrowed block; `export --preview`, like `export`, doesn't narrow.
 
+A work machine doesn't remove a shared setting by accident. A removal (`-`) of a key or item a shared layer holds, from
+a profile other than `personal`, can't move (no layer can remove another's key), so the push asks after the block, and
+after the "Move a change?" questions below, once per removal in number order:
+
+```text
+  Change <n> removes <path> from <group>. Send the removal? [y/N]
+```
+
+`<path>` is the key path (`editor.fontSize`; an array's path ends in `[]`), or the file for a whole file; `<group>` is
+`all machines` or `<os> machines`, in lower case. No, or end of input, stops the push with exit 1 before anything is
+written:
+
+```text
+  Nothing sent: restore <path> on this machine, or remove it from personal.
+```
+
+`--yes` stops the same way, naming each removal: the block, then one `Nothing sent` line per removal, exit 1. A removal
+on `personal` is sent as today. A profile-layer removal marker is phase 3 of `docs/plan-profile-isolation.md`.
+
 `mksync push`, with a record and without `--yes`, asks after the block and the new-setting questions:
 
 ```text

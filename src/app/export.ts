@@ -58,6 +58,7 @@ import {
   keepInProfile,
   keptInProfileLines,
   narrowToProfile,
+  sharedRemovals,
 } from "../core/plan/move.ts";
 import {
   MATCHES_HEAD,
@@ -77,7 +78,11 @@ import type {
   NewSettingChoice,
   NewSettingQuestion,
 } from "../core/plan/newsettings.ts";
-import { profileValueHits, refusedLines } from "../core/plan/profilevalues.ts";
+import {
+  profileValueHits,
+  reachedGroup,
+  refusedLines,
+} from "../core/plan/profilevalues.ts";
 import { renderRun } from "../core/plan/run.ts";
 import type {
   ChangeLine,
@@ -101,8 +106,8 @@ import type { SetupTerminal } from "./terminal.ts";
 
 export { setupTerminal, writeLines };
 export type { SetupTerminal };
-import { askMoves } from "./push.ts";
-import type { MoveSession } from "./push.ts";
+import { askMoves, askRemovals } from "./push.ts";
+import type { MoveSession, RemovalQuestion } from "./push.ts";
 import { buildRun, endRun, startRun } from "./run.ts";
 import type { BuiltRun, RunEnvironment } from "./run.ts";
 import type { ImportValueAsk, SuggestSources } from "./import.ts";
@@ -693,9 +698,14 @@ function changeForNumber(
   return { layer: line.layer, index };
 }
 
-/** The plan the "Move a change" questions left, or the move's error. */
+/** The plan the "Move a change" questions left, with the shared removals to
+ * ask under their kept numbers, or the move's error. */
 type MoveRun =
-  | { readonly ok: true; readonly plan: RunPlan }
+  | {
+      readonly ok: true;
+      readonly plan: RunPlan;
+      readonly removals: readonly RemovalQuestion[];
+    }
   | { readonly ok: false; readonly error: string };
 
 /**
@@ -713,13 +723,13 @@ async function askMoveQuestions(
 ): Promise<MoveRun> {
   const record = snapshot.record;
   if (record === undefined) {
-    return { ok: true, plan };
+    return { ok: true, plan, removals: [] };
   }
   let current = plan;
   const shown = (): ShownChanges => shownChanges(current, snapshot, settings);
   const first = shown();
   if (first.lines.length === 0) {
-    return { ok: true, plan };
+    return { ok: true, plan, removals: [] };
   }
   // Contract "Move a change": a change's number is set by the block's first
   // print and kept through every move.
@@ -790,8 +800,70 @@ async function askMoveQuestions(
     (text) => io.write(text),
   );
   return result.ok
-    ? { ok: true, plan: current }
+    ? {
+        ok: true,
+        plan: current,
+        removals: removalQuestions(current, snapshot, settings, kept()),
+      }
     : { ok: false, error: result.error };
+}
+
+/**
+ * Contract "Move a change": the work profile's shared removals in `plan`, in
+ * number order, each under the number the block prints for it; `kept` holds
+ * the numbers a move loop kept, parallel to the shown lines.
+ */
+function removalQuestions(
+  plan: RunPlan,
+  snapshot: Snapshot,
+  settings: readonly NewSettingLine[],
+  kept?: KeptNumbers,
+): readonly RemovalQuestion[] {
+  const removals = sharedRemovals(plan, snapshot, settings);
+  if (removals.length === 0) {
+    return [];
+  }
+  const numbers = changeLineNumbers(
+    withoutNewSettings(changeLines(plan, snapshot), settings),
+    snapshot.record,
+    snapshot.os,
+    kept,
+  );
+  return removals
+    .map((removal) => ({
+      number: numbers[removal.at] ?? 0,
+      path: removal.path,
+      group: reachedGroup(removal.layer, snapshot.os),
+    }))
+    .sort((left, right) => left.number - right.number);
+}
+
+/**
+ * Ask the shared removals after the "Move a change" questions, or under
+ * `--yes` stop on any; a stop's result, with `before` (the block, when the
+ * terminal doesn't have it yet) ahead of the stop lines, or `undefined` to go
+ * on (contract "Move a change").
+ */
+async function removalStop(
+  removals: readonly RemovalQuestion[],
+  io: SetupIo,
+  yes: boolean,
+  before: readonly string[] = [],
+): Promise<Result | undefined> {
+  const asked = await askRemovals(
+    removals,
+    () => io.readLine(),
+    (text) => io.write(text),
+    yes,
+  );
+  if (asked.ok) {
+    return undefined;
+  }
+  return {
+    code: 1,
+    stdout: writeLines([...before, ...asked.error.split("\n")]),
+    stderr: "",
+  };
 }
 
 /**
@@ -1432,6 +1504,30 @@ export async function executeExport(
             return { code: 1, stdout: "", stderr: `${loop.error}\n` };
           }
           plan = loop.plan;
+          const stop = await removalStop(loop.removals, terminal.io, false);
+          if (stop !== undefined) {
+            return stop;
+          }
+        }
+      }
+      if (moves && command.yes) {
+        const stop = await removalStop(
+          removalQuestions(plan, snapshot, settings),
+          terminal.io,
+          true,
+          [
+            ...groupBlock(
+              plannedLines,
+              snapshot.record,
+              snapshot.os,
+              "push",
+              [],
+            ),
+            ...(planned.tail ?? []),
+          ],
+        );
+        if (stop !== undefined) {
+          return stop;
         }
       }
       // A refused export writes nothing, so its later questions are not asked;
@@ -1480,6 +1576,26 @@ export async function executeExport(
       }
       const plan = planned.plan;
       const lines = withoutNewSettings(changeLines(plan, snapshot), settings);
+      if (moves) {
+        const stop = await removalStop(
+          removalQuestions(plan, snapshot, settings),
+          terminal.io,
+          true,
+          [
+            ...groupBlock(
+              lines,
+              snapshot.record,
+              snapshot.os,
+              "push",
+              settings,
+            ),
+            ...(planned.tail ?? []),
+          ],
+        );
+        if (stop !== undefined) {
+          return stop;
+        }
+      }
       const refused = exportRefusal(plan, snapshot, lines);
       let blockPrinted = false;
       let answers: ReadonlyMap<string, BackupSide> | undefined;
@@ -1550,6 +1666,10 @@ export async function executeExport(
         return { code: 1, stdout: "", stderr: `${loop.error}\n` };
       }
       plan = loop.plan;
+      const stop = await removalStop(loop.removals, terminal.io, false);
+      if (stop !== undefined) {
+        return stop;
+      }
     }
     // The head and the questions are already on the terminal, so only the blank
     // line that ends the last question and the refused lines follow.

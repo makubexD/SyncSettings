@@ -10,7 +10,7 @@
  * is a dependency, so the flow is testable without git, a terminal or a repo.
  */
 
-import { DEFAULT_NO, trimAnswer } from "../core/answer.ts";
+import { DEFAULT_NO, trimAnswer, yesNoAnswer } from "../core/answer.ts";
 import type { AnswerDefaults } from "../core/answer.ts";
 import type { Result as CoreResult } from "../core/config/types.ts";
 import { formatLine } from "../core/status.ts";
@@ -342,6 +342,57 @@ export async function askMoves(
     }
     write(moved.value);
   }
+}
+
+/** One removal of a shared setting a work profile's push asks about: the
+ * change's number in the block, the setting, and the group it leaves, in lower
+ * case (`all machines`, `linux machines`). */
+export interface RemovalQuestion {
+  readonly number: number;
+  readonly path: string;
+  readonly group: string;
+}
+
+/** Contract "Move a change": the line a declined, or `--yes`, removal stops
+ * the push with. */
+export function removalStopLine(path: string): string {
+  return `  Nothing sent: restore ${path} on this machine, or remove it from personal.`;
+}
+
+/**
+ * Contract "Move a change", a work machine doesn't remove a shared setting by
+ * accident: ask each removal in turn, `[y/N]`. A yes goes on to the next; no,
+ * an empty answer or end of input stops with the removal's stop line. With
+ * `yes` (`--yes`) nothing is asked and any removal stops, naming each one. The
+ * error is the stop lines, without a trailing newline.
+ */
+export async function askRemovals(
+  removals: readonly RemovalQuestion[],
+  readAnswer: (question: string) => Promise<string | undefined>,
+  write: (text: string) => void,
+  yes = false,
+): Promise<CoreResult<void, string>> {
+  if (yes && removals.length > 0) {
+    return {
+      ok: false,
+      error: removals
+        .map((removal) => removalStopLine(removal.path))
+        .join("\n"),
+    };
+  }
+  for (const removal of removals) {
+    const question = `  Change ${removal.number} removes ${removal.path} from ${removal.group}. Send the removal? [y/N] `;
+    write(question);
+    const answer = await readAnswer(question);
+    if (!yesNoAnswer(answer, DEFAULT_NO)) {
+      if (answer === undefined) {
+        // No answer ended the question's line.
+        write("\n");
+      }
+      return { ok: false, error: removalStopLine(removal.path) };
+    }
+  }
+  return { ok: true, value: undefined };
 }
 
 /** What the guard decided: stop with a result, or go on, importing `take`
