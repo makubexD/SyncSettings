@@ -1531,6 +1531,12 @@ directly; they run and answer `--help`, but stay off the top-level help
 
   An option in the verb's place stays `Unknown option: <arg>`.
 
+- An argument these lines echo (`<arg>`, `<word>`, `<verb>`, and the name and path in
+  `ERROR: profile <name> not found: <path>`) shows each control or format character as `\u{<hex>}`, lowercase, no
+  padding: C0 and C1 controls, bidi overrides and isolates, zero-width marks, line and paragraph separators, the BOM.
+  So `mksync status $'--x\e[2J'` prints `Unknown option: --x\u{1b}[2J` and can't clear the screen. Everything else
+  prints as typed.
+
 - It reads the config as [Config](#config) says, `.user-values.json` next to it, and the state folder
   ([Sync point](#sync-point)).
 - Flag errors, each a usage error, exit 2, before anything runs: `ERROR: --only needs a path.`,

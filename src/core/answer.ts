@@ -26,6 +26,21 @@ export function holdsControlCharacter(value: string): boolean {
   return CONTROL_CHARACTER.test(value);
 }
 
+/** Every {@link CONTROL_CHARACTER} in a text, for {@link escapeControl}. */
+const CONTROL_CHARACTERS = new RegExp(CONTROL_CHARACTER.source, "g");
+
+/**
+ * An argument as an error line echoes it: each control or format character
+ * becomes `\u{<hex>}`, lowercase, no padding (ESC is `\u{1b}`), so a typed
+ * escape sequence can't drive the terminal. Everything else prints as typed.
+ */
+export function escapeControl(text: string): string {
+  return text.replace(
+    CONTROL_CHARACTERS,
+    (found) => `\\u{${found.charCodeAt(0).toString(16)}}`,
+  );
+}
+
 /** What an empty answer and end of input mean for a yes/no question. */
 export interface AnswerDefaults {
   readonly empty: boolean;

@@ -1,8 +1,33 @@
 import { describe, expect, test } from "bun:test";
-import { DEFAULT_NO, trimAnswer, yesNoAnswer } from "./answer.ts";
+import {
+  DEFAULT_NO,
+  escapeControl,
+  trimAnswer,
+  yesNoAnswer,
+} from "./answer.ts";
 
 /** A non-breaking space: Unicode whitespace `String.prototype.trim` drops. */
 const NBSP = String.fromCharCode(0x00a0);
+
+/** An argument holding a terminal colour sequence. */
+const WITH_ESCAPE = "a\u001b[31mb";
+
+/** A right-to-left override, a format character that reorders text. */
+const RTL_OVERRIDE = "\u202e";
+
+describe("escapeControl", () => {
+  test.each([
+    ["an escape character", WITH_ESCAPE, "a\\u{1b}[31mb"],
+    ["a right-to-left override", RTL_OVERRIDE, "\\u{202e}"],
+    ["a plain name", "plain-name", "plain-name"],
+  ])("should echo %s as %p", (_label, text, expected) => {
+    // Act
+    const result = escapeControl(text);
+
+    // Assert
+    expect(result).toBe(expected);
+  });
+});
 
 describe("trimAnswer", () => {
   test("should drop spaces, tabs and carriage returns at both ends", () => {
