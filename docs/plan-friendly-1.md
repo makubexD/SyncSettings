@@ -51,7 +51,11 @@ their changes are folded into the Decided list and the steps below.
    `<files line>` by answer 4: `backup` → `copy <n> file(s) from the repo; files already here keep a .bak`;
    `keep` → `copy this machine's <n> changed file(s) into the repo folder; mksync push sends them for review` (setup's
    keep only exports into the clone: nothing is sent during setup); `stop` → `leave every file as it is`. `<n>` is the
-   import check's count for `backup` and the diff's `OUT`+`BOTH` count for `keep`. Until phase 2, `Same as:` still
+   import check's count for `backup` and the diff's `OUT`+`BOTH` count for `keep`. Answered 2026-11-29: `backup` with a
+   count of 0 → `leave every file as it is: this machine matches the repo`. `keep` with a sync point lists both sides:
+   the export line when `OUT`+`BOTH` > 0, then the `backup` line with the diff's `IN` count when `IN` > 0 (keep's import
+   takes those), and the match line when both are 0. `keep` with no sync point (no diff, so the whole export runs) →
+   `copy this machine's changed files into the repo folder; mksync push sends them for review`, no count. Until phase 2, `Same as:` still
    leaves out the linked-folder and "kept on" answers (design "Open").
 
 4. **Setup's own checks point back to setup.** When the doctor block runs inside setup, it leaves out the
