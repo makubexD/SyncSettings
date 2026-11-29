@@ -14,10 +14,12 @@ their changes are folded into the Decided list and the steps below.
    above "origin has updates", "exported changes not sent" and "differs", so setup must run in each of those states:
    it fast-forwards the clone itself (steps 3 and 4: today it only warns and imports the old files). On `master`
    with an origin, after its checks and before the scan, setup fetches and fast-forwards as `pull` does: behind by
-   `n` prints `  Pulled <n> commit(s).` and reads the config again; a failed fetch prints
-   `NOTE: could not reach origin; skipping the up-to-date check.` and goes on with the clone as it is; a failed
+   `n` prints `  Pulled <n> commit(s).` and reads the config again; a failed fetch goes on with the clone as it is and
+   prints nothing (the import's check prints its NOTE once); a failed
    fast-forward stops with `ERROR: pull failed; resolve it and rerun.`, exit 1, nothing written. A pulled config that
-   needs a newer mksync stops as pull does, exit 2. Record-less machines that run on
+   needs a newer mksync stops as pull does, exit 2. A clone with changes not sent yet
+   (an earlier setup's `keep`) is not fetched: setup goes on as today, so it can run again before a push.
+   Record-less machines that run on
    `.user-values.json` lose their push/pull hint, as `mksync doctor`'s `WARN no machine record` already tells them. The
    status cases that test other rules get a record so they keep testing them.
 2. **A first run never replaces files on a default.** With no sync point, answer 4 `backup`, and an import that would
@@ -134,10 +136,11 @@ Files: `src/app/setup.ts`, `src/app/setup.test.ts`, `src/main.ts`.
   config again.
 - `src/app/setup.ts`: after the doctor block, before the scan, when `cloneReady()`: `fetchAndFastForward()`. Pulled
   `n` > 0 → print `  Pulled <n> commit(s).`, read the config again (a config that needs a newer mksync stops with
-  pull's error, exit 2); the fetch failed → the `NOTE: could not reach origin; skipping the up-to-date check.` line and
-  go on; the fast-forward failed → `ERROR: pull failed; resolve it and rerun.` on stderr, exit 1, nothing written. Not
-  ready (no origin, not on `master`) → no fetch.
-- Unit cases: pulled 1 → the line, then the scan, the config read twice; pulled 0 → no line; fetch failed → the NOTE
+  pull's error, exit 2); the fetch failed → go on, printing nothing (the import's NOTE follows); the fast-forward
+  failed → `ERROR: pull failed; resolve it and rerun.` on stderr, exit 1, nothing written. Not
+  ready (no origin, not on `master`) → no fetch. Unsent changes in the clone → no fetch (a fast-forward refuses over
+  them).
+- Unit cases: pulled 1 → the line, then the scan, the config read twice; pulled 0 → no line; fetch failed → no line
   and setup goes on; fast-forward failed → exit 1, no record written; not ready → no fetch.
 
 Test: `bun test src/app/setup.test.ts && bun run lint && bun run build && tests/parity/run.sh --engine dist/mksync
