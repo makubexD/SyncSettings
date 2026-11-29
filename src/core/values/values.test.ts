@@ -790,3 +790,72 @@ describe("parseValuesFile", () => {
     expect(parseValuesFile("{")).toEqual({});
   });
 });
+
+describe("hydrate, a drive-path value", () => {
+  const rules: readonly SanitizeRule[] = [
+    { placeholder: "<HOME>", prompt: "Home folder" },
+  ];
+  const saved: Values = { "<HOME>": "C:\\Users\\u" };
+  const decoder = new TextDecoder();
+
+  function hydrated(text: string, json: boolean, values = saved): string {
+    const result = hydrate(encodeUtf8(text), rules, values, { json });
+    return result.ok ? decoder.decode(result.value) : "error";
+  }
+
+  test("should write forward slashes when a slash follows the placeholder", () => {
+    // Act
+    const text = hydrated(String.raw`{"c": "\"<HOME>/.claude/x.mjs\""}`, true);
+
+    // Assert
+    expect(text).toBe(String.raw`{"c": "\"C:/Users/u/.claude/x.mjs\""}`);
+  });
+
+  test("should write backslashes when a JSON-escaped backslash follows the placeholder", () => {
+    // Act
+    const text = hydrated(String.raw`{"c": "<HOME>\\AppData"}`, true, {
+      "<HOME>": "C:/Users/u",
+    });
+
+    // Assert
+    expect(text).toBe(String.raw`{"c": "C:\\Users\\u\\AppData"}`);
+  });
+
+  test("should keep the saved form when an escaped quote follows the placeholder", () => {
+    // Act
+    const text = hydrated(String.raw`{"c": "\"<HOME>\""}`, true);
+
+    // Assert
+    expect(text).toBe(String.raw`{"c": "\"C:\\Users\\u\""}`);
+  });
+
+  test("should write a plain backslash when one follows the placeholder in a text file", () => {
+    // Act
+    const text = hydrated(String.raw`path=<HOME>\x`, false, {
+      "<HOME>": "C:/Users/u",
+    });
+
+    // Assert
+    expect(text).toBe(String.raw`path=C:\Users\u\x`);
+  });
+
+  test("should round-trip a forward-slash path through sanitize when the value was saved with backslashes", () => {
+    // Arrange
+    const local = String.raw`{"c": "\"C:/Users/u/.claude/x.mjs\""}`;
+
+    // Act
+    const repo = sanitize(encodeUtf8(local), rules, saved, { json: true });
+    const back = hydrate(repo, rules, saved, { json: true });
+
+    // Assert
+    expect(back.ok ? decoder.decode(back.value) : "error").toBe(local);
+  });
+
+  test("should leave a value that isn't a drive path as saved", () => {
+    // Act
+    const text = hydrated("path=<HOME>/x", false, { "<HOME>": "/home/u" });
+
+    // Assert
+    expect(text).toBe("path=/home/u/x");
+  });
+});

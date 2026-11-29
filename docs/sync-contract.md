@@ -366,7 +366,11 @@ replaced written with the other slash, after the forms above: `C:/Users/user` in
 either way sanitizes.
 
 **Hydrate (import).** Each placeholder gets its value. If the rule has `escapeBackslashes: true` and the value
-contains `\`, the placeholder gets the backslash-doubled value instead.
+contains `\`, the placeholder gets the backslash-doubled value instead. A value that starts with a drive and a slash
+takes the slash that follows its placeholder, as sanitize folds both: `<HOME>/x` gets `C:/Users/user/x` and `<HOME>\x`
+gets `C:\Users\user\x`, whichever form the value was saved in. In a `json` file the backslash that counts is the
+escaped `\\`, since a lone `\` starts an escape such as `\"`. Anything else after the placeholder gets the saved form,
+so a file sanitized from either slash hydrates back to the same text.
 
 **No rescan.** Neither side scans text it has already put in. A short value that also appears in another placeholder's
 name (`SER` in `<USER_NAME>`) leaves that placeholder whole. A value that holds a placeholder (`x<B>y`) counts as no

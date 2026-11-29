@@ -1,0 +1,37 @@
+{
+  "description": "Import fills a drive-path value with the slash that follows its placeholder: <HOME>/x gets C:/Users/u/x even when the value was saved as C:\\Users\\u, <HOME>\\x gets backslashes, a bare <HOME> the saved form; a local file already written that way is UNCHANGED (Sanitize and hydrate).",
+  "configV2": {
+    "schemaVersion": 2,
+    "modules": {
+      "parity": {
+        "description": "Parity case files"
+      }
+    },
+    "entries": [
+      {
+        "file": "parity/a.json",
+        "module": "parity",
+        "merge": "json",
+        "localPath": "~/.config/parity/a.json",
+        "sanitize": [
+          {
+            "placeholder": "<DIR>",
+            "prompt": "Home folder"
+          }
+        ],
+        "description": "Parity JSON settings"
+      }
+    ]
+  },
+  "values": {
+    "<DIR>": "C:\\Users\\u"
+  },
+  "commands": [
+    {
+      "command": "import",
+      "options": {
+        "force": true
+      }
+    }
+  ]
+}
