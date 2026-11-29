@@ -9,4 +9,4 @@ Profile work-1
 This machine only
      (none)
 
-  Nothing sent: restore b on this machine, or remove it from personal.
+  Nothing sent: restore b on this machine, or remove it on a personal machine.

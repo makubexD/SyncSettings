@@ -1,6 +1,6 @@
 
   +==========================================+
-  |        SyncSettings -- COMMIT           |
+  |        SyncSettings -- COMMIT            |
   +==========================================+
 
 profiles/notes.txt:1: home-path

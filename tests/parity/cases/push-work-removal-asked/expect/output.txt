@@ -9,7 +9,7 @@ Profile work-1
 This machine only
      (none)
 
-Move a change? Type its number, or press Enter to go on:   Change 1 removes b from all machines. Send the removal? [y/N]   Nothing sent: restore b on this machine, or remove it from personal.
+Move a change? Type its number, or press Enter to go on:   Change 1 removes b from all machines. Send the removal? [y/N]   Nothing sent: restore b on this machine, or remove it on a personal machine.
 Changes on wk1-laptop (profile work-1):
 
 All machines
@@ -27,14 +27,12 @@ Move a change? Type its number, or press Enter to go on:   Change 1 removes b fr
 
   1 file(s) copied to the repo.
 
-  Review the changes, then run  mksync push
-
   --------------------------------------------------
 
  M dotfiles/common/parity/settings.json
   Open a PR with these changes? [y/N] 
   +==========================================+
-  |        SyncSettings -- COMMIT           |
+  |        SyncSettings -- COMMIT            |
   +==========================================+
 
   Changed files:

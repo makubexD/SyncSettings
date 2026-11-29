@@ -218,6 +218,10 @@ An export that copies nothing but skipped missing local files ends its summary w
 `Note: <n> file(s) skipped because they do not exist locally.` and
 `If this is a new machine, run  mksync setup  first to apply the repo settings.`
 
+An export that copies files ends its summary with `<n> file(s) copied to the repo.` and, run on its own as
+`mksync export`, `Review the changes, then run  mksync push`. Inside `mksync push` that second line is left out, since
+push goes on to send the changes itself.
+
 ### Import
 
 | Case                                                                      | Status      | Note                                                             |
@@ -511,7 +515,7 @@ Commit first prints its banner, then runs the checks:
 ```text
 
   +==========================================+
-  |        SyncSettings -- COMMIT           |
+  |        SyncSettings -- COMMIT            |
   +==========================================+
 
 ```
@@ -1605,8 +1609,8 @@ Options:
   -h, --help    show this help; mksync <command> --help shows a command's
   --version     print mksync's version
 
-Exit codes: 0 done, 1 failed or declined, 2 usage error, 3 changes found
-(check, diff).
+Exit codes: 0 done, 1 failed, 2 usage error, 3 changes found (check, diff).
+Saying no exits 0 for pull, push and setup, 1 for retire and setting move.
 ```
 
 `mksync status --help`:
@@ -2770,7 +2774,7 @@ isn't asked ("Open" in `docs/design-layers.md`). No, or end of input, stops the 
 written:
 
 ```text
-  Nothing sent: restore <path> on this machine, or remove it from personal.
+  Nothing sent: restore <path> on this machine, or remove it on a personal machine.
 ```
 
 `--yes` stops the same way, naming each removal: the block, then one `Nothing sent` line per removal, exit 1. A removal

@@ -2,7 +2,7 @@ MODIFIED dotfiles/common/parity/a.conf
 SKIPPED dotfiles/common/parity/b.conf
 
   +==========================================+
-  |        SyncSettings -- COMMIT           |
+  |        SyncSettings -- COMMIT            |
   +==========================================+
 
 ERROR: a cached value for <YOUR_GH_ORG> is in dotfiles/common/parity/a.conf; nothing was committed.

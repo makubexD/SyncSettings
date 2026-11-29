@@ -1,7 +1,7 @@
 CREATED dotfiles/common/parity/a.conf
 
   +==========================================+
-  |        SyncSettings -- COMMIT           |
+  |        SyncSettings -- COMMIT            |
   +==========================================+
 
   Changes outside sync paths:

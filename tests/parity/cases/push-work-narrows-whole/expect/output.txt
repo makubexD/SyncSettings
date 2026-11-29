@@ -17,14 +17,12 @@ This machine only
 
   1 file(s) copied to the repo.
 
-  Review the changes, then run  mksync push
-
   --------------------------------------------------
 
 ?? profiles/work-1/
 
   +==========================================+
-  |        SyncSettings -- COMMIT           |
+  |        SyncSettings -- COMMIT            |
   +==========================================+
 
   Changed files:
