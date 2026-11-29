@@ -53,6 +53,8 @@ const POINTER_FIELDS: readonly string[] = ["name", "home"];
 
 const REPO_HOME = "repo";
 
+const STATE_HOME = "state";
+
 const PROFILE_EXTENSION = ".json";
 
 /** The record and profile hold values; contract "The record" wants them
@@ -492,7 +494,7 @@ export function readStore(
         profiles: profiles.value,
         records: [],
         location: stateLocation(stateFolder),
-        home: "state",
+        home: STATE_HOME,
       },
     };
   }
@@ -509,7 +511,7 @@ export function readStore(
         profilesFolder: join(stateFolder, PROFILES_FOLDER),
         records: [record.value],
         location: stateLocation(stateFolder),
-        home: "state",
+        home: STATE_HOME,
       },
       config,
     );

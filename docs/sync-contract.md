@@ -2452,8 +2452,8 @@ layer     2 file(s): claude/settings.json, vscode/settings.json
   entry order, from the folder [`setting list --profile`](#mksync-setting-list) reads; `0 file(s)` with none.
 - No `<name>` and no record: `ERROR: no machine record here; run mksync setup, or name a profile.`, exit 1. A
   profile not in the store: `ERROR: profile <name> not found: <path>`, exit 1, as retire's: `<path>` is
-  `<state>/profiles/<name>.json` for the state store and `profiles/<name>.json` for [the repo store](#retire). A
-  second positional or an option: `Unknown option: <arg>`, exit 2.
+  `<state>/profiles/<name>.json` (the platform's separators) for the state store and `profiles/<name>.json` for
+  [the repo store](#retire). A second positional or an option: `Unknown option: <arg>`, exit 2.
 - It reads; it never writes or asks, and it reads no network.
 
 #### Retire

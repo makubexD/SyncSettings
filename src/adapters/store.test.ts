@@ -671,10 +671,7 @@ describe("writeRecord and writeProfile", () => {
   test("should write a profile's label as the last key and read it back", () => {
     // Arrange
     const fixture = storeFixture();
-    const labelled = {
-      ...linkedProfile({}, [linkedDirEntry("~/scripts")]),
-      label: "acme",
-    };
+    const labelled = { ...linkedProfile({}, [linkedDirEntry("~/scripts")]), label: "acme" };
 
     // Act
     writeProfile(fixture.state, labelled);
