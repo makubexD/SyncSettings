@@ -2,6 +2,27 @@
 
 Newest first. Each release is a `v<x.y.z>` tag on `master`; update a machine with `mksync update`.
 
+## Unreleased
+
+### Changed
+
+- A machine with no record shows `Next: mksync setup` in `mksync`, also when origin has updates or files differ.
+  Setup pulls a clone that is behind before it scans (`Pulled <n> commit(s).`), unless the clone has changes not sent.
+- A first setup that would replace files already on the machine lists them (each keeps a `.bak`) and asks
+  `Write the record and apply? [y/N]`, so Enter keeps your files; `--yes` still applies.
+- Setup's summary says what a yes does, under `This will:`: the record, how many files it copies or exports, the
+  Ubuntu packages and each linked folder.
+- Setup's checks leave out the `no machine record` warning and stop with
+  `Fix the MISSING items, then run mksync setup again.`
+- A setup that ends well prints one `Done.` line with the next command; answer 3 ("stop") says the files were left as
+  they are.
+- Setup asks again, with the reason, after a typed value with placeholder text or a control character, a profile name
+  it can't use, or a "kept on" answer other than 1 or 2.
+- `mksync push` no longer tells you to run `mksync push`; its removal stop says
+  `or remove it on a personal machine`; the commit box lines up; `mksync --help` gives the exit codes on two lines
+  (saying no exits 0 for pull, push and setup, 1 for retire and setting move).
+- Setup's confirm, met by the end of piped input, says `Run it again with --yes to apply without asking.`
+
 ## v1.6.1 (2026-11-29)
 
 ### Fixed

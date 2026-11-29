@@ -37,6 +37,8 @@ on a first run, retry wording, colour order, the new flags' names and rules). Th
 
 ## Phase 1: a safe, clear first run
 
+**Done 2026-11-29** (`docs/plan-friendly-1.md`, branch `ux/friendly-1`); the `v1.7.0` release follows the merge.
+
 Plan: `docs/plan-friendly-1.md`. Release `v1.7.0`. Changes contract output (the user's review of that plan is the
 yes for WIZ-1, 2, 3, 4, 6 and 7 and CLI-P1, P2, P3 and P10).
 

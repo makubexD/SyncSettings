@@ -84,10 +84,17 @@ The commands, their wording and their exit codes are the same on every system. `
 and `mksync push` needs `gh auth login` once. `mksync --help` lists every command, and `--help` after any command or
 verb (`mksync setting move --help`) explains it.
 
-`mksync setup` guesses every answer before it asks: the profile (`personal` on a Linux machine with no domain, a new
-`work<n>` otherwise), the public name, and each value it needs. A first run is mostly Enter at each guess, and nothing
-is asked after `Write the record and apply?`. The summary prints its choices as one `Same as: mksync setup …` command;
-an unattended run needs `--profile` and a `--value KEY=VALUE` for each value with no guess.
+On a machine with no record yet, `mksync` says `Next: mksync setup`. `mksync setup` guesses every answer before it
+asks: the profile (`personal` on a Linux machine with no domain, a new `work<n>` otherwise), the public name, and each
+value it needs. A first run is mostly Enter at each guess. A typed answer it can't use (a profile name with capitals,
+a value holding a tab) is asked again with the reason. Before it writes anything, the summary says what a yes does
+under `This will:` and prints the choices as one `Same as: mksync setup …` command; nothing is asked after the
+confirm. When the first run would replace files already on the machine, it lists them (each keeps a `.bak`) and the
+confirm is `[y/N]`, so Enter keeps your files. A run that ends well names the next step:
+`Done. Next: mksync status any time; mksync push after you change a setting.`
+
+An unattended run needs `--profile` and a `--value KEY=VALUE` for each value with no guess. If the input ends at the
+confirm (a closed pipe, or Claude Code's `!`), setup writes nothing and says to run it again with `--yes`.
 
 What good looks like on Linux (`mksync`, then `mksync doctor`):
 
