@@ -446,6 +446,11 @@
           ]
         }
       ],
+      "localOnlyKeys": [
+        "model",
+        "effortLevel",
+        "modelSettings"
+      ],
       "description": "Claude Code user settings (hooks, plugins, permissions)"
     },
     {

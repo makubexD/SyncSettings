@@ -56,6 +56,7 @@ const PREVIEW = {
   resetValues: false,
   yes: false,
   only: [],
+  narrow: true,
 } as const;
 
 const PULL = { kind: "pull", yes: false, force: false, paths: [] } as const;

@@ -554,14 +554,14 @@ describe("statusLine", () => {
     );
   });
 
-  test("should add CLEAR when the tokens used reach the default limit", () => {
+  test("should add CLEAR when the tokens used reach CONTEXT_CLEAR_AT", () => {
     // Arrange
     const payload = makePayload({
       remainingPercentage: 79,
       totalInputTokens: 210000,
       contextWindowSize: 1000000,
     });
-    const facts = makeFacts();
+    const facts = makeFacts({ clearAt: 200000 });
 
     // Act
     const text = statusLine(payload, facts);
@@ -578,14 +578,14 @@ describe("statusLine", () => {
     );
   });
 
-  test("should not add CLEAR below the default limit", () => {
+  test("should not add CLEAR below CONTEXT_CLEAR_AT", () => {
     // Arrange
     const payload = makePayload({
       remainingPercentage: 79,
       totalInputTokens: 199999,
       contextWindowSize: 1000000,
     });
-    const facts = makeFacts();
+    const facts = makeFacts({ clearAt: 200000 });
 
     // Act
     const text = statusLine(payload, facts);
@@ -596,14 +596,50 @@ describe("statusLine", () => {
     );
   });
 
+  test("should not add CLEAR when CONTEXT_CLEAR_AT is unset", () => {
+    // Arrange
+    const payload = makePayload({
+      remainingPercentage: 79,
+      totalInputTokens: 210000,
+      contextWindowSize: 1000000,
+    });
+    const facts = makeFacts();
+
+    // Act
+    const text = statusLine(payload, facts);
+
+    // Assert
+    expect(text).toBe(
+      line(timeSection(), paint(GREEN, `Context: ${progressBar(79)} 210k/1M (79%)`)),
+    );
+  });
+
+  test("should not add CLEAR when CONTEXT_CLEAR_AT is 0", () => {
+    // Arrange
+    const payload = makePayload({
+      remainingPercentage: 79,
+      totalInputTokens: 210000,
+      contextWindowSize: 1000000,
+    });
+    const facts = makeFacts({ clearAt: 0 });
+
+    // Act
+    const text = statusLine(payload, facts);
+
+    // Assert
+    expect(text).toBe(
+      line(timeSection(), paint(GREEN, `Context: ${progressBar(79)} 210k/1M (79%)`)),
+    );
+  });
+
   test("should lower the CLEAR limit to 70% of a smaller window", () => {
     // Arrange
     const payload = makePayload({
       remainingPercentage: 30,
-      totalInputTokens: 70000,
-      contextWindowSize: 100000,
+      totalInputTokens: 140000,
+      contextWindowSize: 200000,
     });
-    const facts = makeFacts();
+    const facts = makeFacts({ clearAt: 200000 });
 
     // Act
     const text = statusLine(payload, facts);
@@ -614,7 +650,7 @@ describe("statusLine", () => {
         timeSection(),
         paint(
           YELLOW_DIM,
-          `Context: ${progressBar(30)} 70k/100k (30%) ${YELLOW_DIM}CLEAR${RESET}`,
+          `Context: ${progressBar(30)} 140k/200k (30%) ${YELLOW_DIM}CLEAR${RESET}`,
         ),
       ),
     );

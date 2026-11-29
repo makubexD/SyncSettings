@@ -1,6 +1,8 @@
 {
-  "description": "Push with a record and without --yes, no sync point, sends the file at the first-sync picker, then moves a base json key to the profile layer after the block; git status lists the profile layer file and the PR question is answered n, which puts the repo folder back, exit 0 (Move a change (program only)).",
-  "os": ["linux"],
+  "description": "Push with a record and without --yes, no sync point, sends the file at the first-sync picker; the work profile narrows the base json key to the profile before the block, and Move a change sends it to Linux machines: git status lists the new Linux layer file and the PR question is answered n, which puts the repo folder back, exit 0 (Move a change (program only)).",
+  "os": [
+    "linux"
+  ],
   "configV2": {
     "schemaVersion": 2,
     "modules": {
@@ -24,11 +26,13 @@
     "MKSYNC_VISIBILITY": "private"
   },
   "git": "remote",
-  "stubs": ["gh"],
+  "stubs": [
+    "gh"
+  ],
   "commands": [
     {
       "command": "push",
-      "stdin": "s\n1\n3\n\nn\n",
+      "stdin": "s\n1\n2\n\nn\n",
       "output": "all"
     }
   ]

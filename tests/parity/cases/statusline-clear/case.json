@@ -1,5 +1,5 @@
 {
-  "description": "The context part ends with the dim yellow CLEAR mark when the tokens used reach the default 200000 clear limit [Statusline (program only)].",
+  "description": "The context part ends with the dim yellow CLEAR mark when the tokens used reach CONTEXT_CLEAR_AT (200000) [Statusline (program only)].",
   "os": ["linux"],
   "configV2": {
     "schemaVersion": 2,
@@ -10,7 +10,7 @@
     "SYNC_LOAD": "0.42",
     "SYNC_MEM": "3.1G/15.5G",
     "SYNC_GIT": "none",
-    "CONTEXT_CLEAR_AT": null
+    "CONTEXT_CLEAR_AT": "200000"
   },
   "commands": [
     {

@@ -1,0 +1,30 @@
+{
+  "description": "A key in the entry's localOnlyKeys that the local file does not hold takes the merged layers' value: import of a missing local file writes it (Layers (program only), json entries import).",
+  "differences": ["Entry selection"],
+  "configV2": {
+    "schemaVersion": 2,
+    "modules": {
+      "parity": {
+        "description": "Parity case files"
+      }
+    },
+    "entries": [
+      {
+        "file": "parity/a.json",
+        "module": "parity",
+        "merge": "json",
+        "localPath": "~/.config/parity/a.json",
+        "localOnlyKeys": ["model"],
+        "description": "Parity JSON settings"
+      }
+    ]
+  },
+  "commands": [
+    {
+      "command": "import",
+      "options": {
+        "force": true
+      }
+    }
+  ]
+}

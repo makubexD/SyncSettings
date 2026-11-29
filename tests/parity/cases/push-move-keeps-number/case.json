@@ -1,5 +1,5 @@
 {
-  "description": "Push with a record, a sync point and two changed base json keys moves both to the profile layer, one at a time: each change keeps the number it first printed with, so the second move takes key b, and Profile work-1 lists 1 then 2; the PR question is answered n, which puts the repo folder back, exit 0 (Move a change (program only)).",
+  "description": "Push with a record, a sync point and two changed base json keys lists both in the profile after the work profile narrows them, then moves 2 to all machines and 1 to Linux machines: each change keeps the number it first printed with, and each group lists its changes in number order; the PR question is answered n, which puts the repo folder back, exit 0 (Move a change (program only)).",
   "os": [
     "linux"
   ],
@@ -32,7 +32,7 @@
   "commands": [
     {
       "command": "push",
-      "stdin": "1\n3\n2\n3\n\nn\n",
+      "stdin": "2\n1\n1\n2\n\nn\n",
       "output": "all"
     }
   ],

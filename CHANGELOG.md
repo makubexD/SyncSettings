@@ -2,6 +2,22 @@
 
 Newest first. Each release is a `v<x.y.z>` tag on `master`; update a machine with `mksync update`.
 
+## Unreleased
+
+### Changed
+
+- Each machine keeps its own Claude Code model and effort: `model`, `effortLevel` and `modelSettings` in
+  `claude/settings.json` are local-only. Push never sends them, pull keeps them, and a machine that lacks one starts
+  from the repo's value.
+- On a work profile, `mksync push` keeps changes to shared settings in the profile: each change bound for all machines
+  or this OS's machines moves to `Profile <p>`, and a `Kept in profile` line says how many. "Move a change?" can still
+  send one wider; `--yes` keeps them in the profile. `mksync preview` shows the same. `personal` is unchanged.
+- On a work profile, `mksync push` asks before removing a shared setting
+  (`Change <n> removes <path> from <group>. Send the removal? [y/N]`); no, end of input or `--yes` stops with
+  `Nothing sent`, exit 1.
+- The status line shows `CLEAR` only when `CONTEXT_CLEAR_AT` is set; the Linux layer of `claude/settings.json` sets it
+  to `200000`.
+
 ## v1.5.2 (2026-11-28)
 
 ### Changed

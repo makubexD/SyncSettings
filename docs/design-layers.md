@@ -344,8 +344,10 @@ removal can only go to all machines, or be skipped.
 Claude Code writes its own `settings.json` when a permission is granted ("always allow") or a setting is changed with
 a slash command. A grant adds an item to `permissions.allow`: a new array item, case 3, so the preview asks and, on a
 work machine, suggests "this profile". Changing the model with `/model` writes `"model"`: if a layer already sets it,
-case 1 or 2; if not, a new top-level key, case 6. Claude Code may also rewrite the file with its own key order or
-spacing; push ignores both, since it compares parsed JSON.
+case 1 or 2; if not, a new top-level key, case 6. Since 2026-11-28 (`docs/plan-profile-isolation-1.md`) the keys
+`/model` and `/effort` write, `model`, `effortLevel` and `modelSettings`, are the entry's `localOnlyKeys`: each
+machine keeps its own pick, push never sends it, and a machine that lacks the key starts from the layers' value. Claude
+Code may also rewrite the file with its own key order or spacing; push ignores both, since it compares parsed JSON.
 
 Example: on work #1 the user answers "always allow" for `Bash(work-tool-1 status)`. Push shows one new setting,
 suggests "this profile", and stores it in the `work-1` layer. Personal Linux never gets the work tool's permission.
@@ -640,8 +642,19 @@ Open a PR with these changes? [y/N]
 - Moving a change asks for its new group with the same four choices. Moving a base key to a narrower group stores an
   override there and leaves the base as it was (case 1).
 - **`--yes`** skips the questions, not the preview or the rules: the preview prints, each new setting takes its stored
-  destination or the suggestion, nothing is moved, and the PR opens. The profile-value rule and the public-repo guard
-  still stop it.
+  destination or the suggestion, nothing is moved but a work profile's narrowing (below), and the PR opens. The
+  profile-value rule, the public-repo guard and a work profile's shared removal still stop it.
+- **A work machine narrows by default** (2026-11-28, `docs/plan-profile-isolation-1.md`, Decided 3). On any profile
+  but `personal`, every change export would place in the base or OS layer (a changed JSON key or item, a whole file,
+  an `import` side file) moves to the profile layer before the preview prints, and one line follows it:
+  `Kept in profile <p>: <n> change(s) to shared settings; move one to send it wider.` "Move a change?" can still send
+  one wider; `--yes` keeps them in the profile. So the example above, on work #1 today, lists changes 1 and 2 under
+  `Profile work-1`. `personal` sends each change to the layer that holds it, as before.
+- **A work machine doesn't remove a shared setting by accident** (same plan, Decided 4). A removal of a key or item a
+  shared layer holds can't move (no layer removes another's key), so a work profile's push asks
+  `Change <n> removes <path> from <group>. Send the removal? [y/N]`; no, end of input or `--yes` stops with
+  `Nothing sent: restore <path> on this machine, or remove it from personal.` and exit 1. A profile-layer removal
+  marker comes with phase 3.
 - The PR, branch and exit codes are today's (`sync/<os>-…`, never `master`; 0, or 1 on an error).
 - **Pull-only** machines have no push: `mksync push` prints `this machine is pull-only (see mksync machine show)` and exits 1,
   and `mksync status` never suggests it.
@@ -1498,6 +1511,15 @@ install").
 
 ### Design
 
+- **Modules choose their profiles (profile isolation phase 2, `docs/plan-profile-isolation.md`).** A module's
+  `profiles` list, enforced by setup, `profile` edits and every run; the worker's hooks and permissions move out of
+  the Linux layer of `claude/settings.json` (a module-owned fragment, or the `personal` layer once private), with
+  `CONTEXT_CLEAR_AT`; `CLAUDE.md` splits into a base and `CLAUDE.personal.md`; `RTK.md` moves to the `rtk` module;
+  the routing map gets `os`.
+- **Checks and finer merges (profile isolation phase 3).** A reference check in `mksync check` and CI, a key-level
+  merge for git config files, and a profile-layer removal marker, so a work profile can remove a shared setting for
+  itself instead of stopping the push.
+
 - **Help leftovers (smart first run phase 4, 2026-11-28).** Not added with `--help`: a `mksync help <command>` verb
   (the `cli` skill's second spelling; a new command name) and "did you mean" suggestions for an unknown command or
   verb.
@@ -2128,6 +2150,19 @@ move.` and the push stops with exit 1. Phase 8's docs step wrote this into the c
     no value for it, so their import stops at it. That's not a leak, but it could be refused like a profile-only
     placeholder.
 
+- **Profile isolation phase 1 leftovers (`docs/plan-profile-isolation-1.md`, 2026-11-28).** From the phase's
+  review:
+  - The change block prints JSON keys raw (`childKeyPath` in `src/core/plan/changes.ts` and the lines built from it),
+    so a key holding a control or bidi character reaches the terminal. The removal question and its stop line escape
+    the key (`escapeControl`). Open: escape keys where the block prints them too, without changing the paths that
+    moves and narrowing match on.
+  - A removal of a file of a `dir` entry on a work profile isn't asked: `sharedRemovals` covers the narrowed merges
+    only (`json`, `whole`, `import`), so a full push removes that file from the base for every machine. Open: ask it
+    like the others (it can't move either), or keep it and say why.
+  - Seeding a local-only JSON key can't tell a file that never had the key from one whose owner removed it: a local
+    file without `model` or `effortLevel` takes the merged value on every pull. If Claude Code drops `model` when the
+    default model is picked in `/model`, that choice is undone on the next pull, against Decided 2. Open: check what
+    Claude Code writes, then seed only on the first import if it does.
 - **Speed leftovers (`docs/plan-speed.md`, 2026-11-28).** Left out of `v1.5.1`, which overlaps `status`'s fetch with
   the import check and the public-repo guard with read-only work:
   - `mksync diff` still fetches first, then diffs. Its `theirs` is `origin/master`, so only the machine side (reading
@@ -2252,3 +2287,8 @@ doctor`'s `bash` line is `OK`. A work machine without Git Bash still can't push 
   with `npm update -g` for updates. Against it, for now: it publishes to the public npm registry (a release decision),
   `package.json` is `private`, and an install from npm is as visible on a work machine as the clone's `mksync.cmd`
   shim, which needs no registry. Revisit after v1.0.0.
+- **The preview's summary leaves out profile and machine layers (open, 2026-11-28).** `mksync preview` compares only
+  `dotfiles/` and `sync-config.json` against `HEAD`, so on a repo-store machine a change planned in
+  `profiles/<p>/` or `machines/<m>/` prints its status line and block but the summary says `Nothing would be sent`.
+  A work profile's narrowing (`docs/plan-profile-isolation-1.md`, Decided 3) makes this the usual case on a work
+  machine. Fix: compare the store's folders too when the store is the clone.

@@ -1,0 +1,36 @@
+Changes on wk1-laptop (profile work-1):
+
+All machines
+     (none)
+Linux machines
+     (none)
+Profile work-1
+  1  +  parity  a.conf  new file, 1 line(s)
+This machine only
+     (none)
+
+  Kept in profile work-1: 1 change(s) to shared settings; move one to send it wider.
+
+  ADDED      profiles/work-1/parity/a.conf
+
+  --------------------------------------------------
+
+  1 file(s) copied to the repo.
+
+  Review the changes, then run  mksync push
+
+  --------------------------------------------------
+
+?? profiles/work-1/
+
+  +==========================================+
+  |        SyncSettings -- COMMIT           |
+  +==========================================+
+
+  Changed files:
+    ?? profiles/work-1/
+
+  Commit message: sync: add work-1
+
+  PR opened: 
+  Review it, add the 'reviewed' label, merge, then: git pull

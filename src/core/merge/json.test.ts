@@ -84,9 +84,16 @@ const APPENDED_FILE_TEXT = `{
   "window.zoomLevel": 2
 }
 `;
-const REMOVED_FILE_TEXT = `{
+const SEEDED_FILE_TEXT = `{
+  "window.zoomLevel": 0,
   "editor.fontSize": 14
 }
+`;
+const ARRAY_TEXT = "[1, 2]";
+const ARRAY_FILE_TEXT = `[
+  1,
+  2
+]
 `;
 const INVALID_LOCAL_TEXT = "{ not JSON";
 
@@ -258,7 +265,7 @@ describe("mergeJson", () => {
     expect(result).toBe(APPENDED_FILE_TEXT);
   });
 
-  test("a localOnly key the local file lacks is removed", () => {
+  test("a localOnly key the local file lacks keeps the layers' value", () => {
     // Arrange
     const layers = [layer(BASE_PATH, LOCAL_ONLY_BASE_TEXT)];
     const local = { bytes: bytes("{}"), localOnlyKeys: [ZOOM_KEY] };
@@ -267,10 +274,10 @@ describe("mergeJson", () => {
     const result = mergeText(layers, LF, local);
 
     // Assert
-    expect(result).toBe(REMOVED_FILE_TEXT);
+    expect(result).toBe(SEEDED_FILE_TEXT);
   });
 
-  test("a local file that isn't valid JSON holds no localOnly keys", () => {
+  test("a local file that isn't valid JSON holds no localOnly keys, so the layers' value stays", () => {
     // Arrange
     const layers = [layer(BASE_PATH, LOCAL_ONLY_BASE_TEXT)];
     const local = {
@@ -282,10 +289,10 @@ describe("mergeJson", () => {
     const result = mergeText(layers, LF, local);
 
     // Assert
-    expect(result).toBe(REMOVED_FILE_TEXT);
+    expect(result).toBe(SEEDED_FILE_TEXT);
   });
 
-  test("a missing local file holds no localOnly keys", () => {
+  test("a missing local file seeds localOnly keys from the layers", () => {
     // Arrange
     const layers = [layer(BASE_PATH, LOCAL_ONLY_BASE_TEXT)];
     const local = { bytes: undefined, localOnlyKeys: [ZOOM_KEY] };
@@ -294,7 +301,22 @@ describe("mergeJson", () => {
     const result = mergeText(layers, LF, local);
 
     // Assert
-    expect(result).toBe(REMOVED_FILE_TEXT);
+    expect(result).toBe(SEEDED_FILE_TEXT);
+  });
+
+  test("localOnly keys don't apply when the merged value isn't an object", () => {
+    // Arrange
+    const layers = [layer(BASE_PATH, ARRAY_TEXT)];
+    const local = {
+      bytes: bytes(LOCAL_ONLY_LOCAL_TEXT),
+      localOnlyKeys: [ZOOM_KEY],
+    };
+
+    // Act
+    const result = mergeText(layers, LF, local);
+
+    // Assert
+    expect(result).toBe(ARRAY_FILE_TEXT);
   });
 
   test("CRLF is the line ending when asked", () => {
@@ -479,7 +501,8 @@ const SPLIT_LOCAL_ONLY_BASE_TEXT =
   '{"editor.fontSize": 14, "window.zoomLevel": 0}';
 const SPLIT_LOCAL_ONLY_LOCAL_TEXT =
   '{"editor.fontSize": 14, "window.zoomLevel": 2}';
-const SPLIT_LOCAL_ONLY_ADDED_TEXT = '{"editor.fontSize": 14, "window.zoomLevel": 2}';
+const SPLIT_LOCAL_ONLY_ADDED_TEXT =
+  '{"editor.fontSize": 14, "window.zoomLevel": 2}';
 
 const DESTINATION_ALLOW = new Map<string, LayerName>([
   ["permissions.allow[]", "profile"],
@@ -502,7 +525,11 @@ function jsonLayer(
   repoPath: string,
   text: string | undefined,
 ): JsonLayer {
-  return { name, repoPath, bytes: text === undefined ? undefined : bytes(text) };
+  return {
+    name,
+    repoPath,
+    bytes: text === undefined ? undefined : bytes(text),
+  };
 }
 
 function split(
@@ -602,7 +629,9 @@ function expectNewSettings(
     const setting = settings[index];
     expect(setting?.path).toBe(entry.path);
     expect(
-      setting === undefined ? false : jsonEqual(setting.value, parseOk(entry.json)),
+      setting === undefined
+        ? false
+        : jsonEqual(setting.value, parseOk(entry.json)),
     ).toBe(true);
   });
 }

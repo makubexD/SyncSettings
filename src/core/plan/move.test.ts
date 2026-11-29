@@ -4,6 +4,7 @@ import type { ConfigV2, ConfigV2Entry } from "../config/types.ts";
 import { jsonEqual } from "../json/value.ts";
 import type { JsonValue } from "../json/value.ts";
 import type { LayerName } from "../layers/select.ts";
+import type { MachineRecord } from "../machine/record.ts";
 import { mergeJsonValues, parseJsonBytes } from "../merge/json.ts";
 import type { JsonLayer } from "../merge/json.ts";
 import { formatLine } from "../status.ts";
@@ -12,7 +13,9 @@ import {
   applyMove,
   keepInProfile,
   moveJsonChange,
+  narrowToProfile,
   moveWholeFile,
+  sharedRemovals,
 } from "./move.ts";
 import type {
   Action,
@@ -1288,5 +1291,188 @@ describe("keepInProfile", () => {
     }
     expect([kept.value.kept, kept.value.added]).toEqual([0, 0]);
     expect(kept.value.plan).toBe(plan);
+  });
+});
+
+const OS_BASHRC = "dotfiles/linux/shell/bashrc";
+
+const PERSONAL_NAME = "personal";
+
+function recordFor(profile: string): MachineRecord {
+  return {
+    name: MACHINE_NAME,
+    profile,
+    os: "linux",
+    hostname: MACHINE_NAME,
+    domain: null,
+    claude: "none",
+    pullOnly: false,
+    modules: { add: [], remove: [] },
+    values: {},
+    replaced: [],
+    retired: false,
+  };
+}
+
+function withRecord(snapshot: Snapshot, profile: string): Snapshot {
+  return { ...snapshot, record: recordFor(profile) };
+}
+
+const BASE_FONT_SIZE_14 = '{"editor.fontSize":14}';
+const BASE_FONT_SIZE_15 = '{"editor.fontSize":15}';
+
+describe("narrowToProfile", () => {
+  test("should move a changed base key to the profile when the profile is a work one", () => {
+    // Arrange
+    const snapshot = withRecord(
+      snapshotOf({
+        config: configOf([JSON_ENTRY]),
+        repo: { [BASE_JSON]: BASE_FONT_SIZE_14 },
+        profile: PROFILE,
+      }),
+      PROFILE_NAME,
+    );
+    const plan = planOf([writeRepo(BASE_JSON, BASE_FONT_SIZE_15)]);
+
+    // Act
+    const narrowed = narrowToProfile(plan, snapshot);
+
+    // Assert
+    expect(narrowed.ok && narrowed.value.moved).toBe(1);
+    const layers = narrowed.ok
+      ? changeLines(narrowed.value.plan, snapshot).map((line) => line.layer)
+      : [];
+    expect(layers).toEqual(["profile"]);
+  });
+
+  test("should move a changed OS whole file to a profile copy when the profile is a work one", () => {
+    // Arrange
+    const snapshot = withRecord(
+      snapshotOf({
+        config: configOf([BASHRC_ENTRY]),
+        repo: { [BASE_BASHRC]: "base\n", [OS_BASHRC]: "old\n" },
+        profile: PROFILE,
+      }),
+      PROFILE_NAME,
+    );
+    const plan = planOf([writeRepo(OS_BASHRC, "new\n")]);
+
+    // Act
+    const narrowed = narrowToProfile(plan, snapshot);
+
+    // Assert
+    expect(narrowed.ok && narrowed.value.moved).toBe(1);
+    const written = narrowed.ok
+      ? narrowed.value.plan.steps
+          .flatMap((step) => step.actions)
+          .map(({ action }) => action)
+          .filter(
+            (action): action is WriteRepoAction => action.kind === "writeRepo",
+          )
+          .map((action) => action.path)
+      : [];
+    expect(written).toEqual([PROFILE_BASHRC]);
+  });
+
+  test("should leave a removal in its layer when the profile is a work one", () => {
+    // Arrange
+    const snapshot = withRecord(
+      snapshotOf({
+        config: configOf([JSON_ENTRY]),
+        repo: { [BASE_JSON]: '{"alpha":0,"bravo":1}' },
+        profile: PROFILE,
+      }),
+      PROFILE_NAME,
+    );
+    const plan = planOf([writeRepo(BASE_JSON, '{"alpha":0}')]);
+
+    // Act
+    const narrowed = narrowToProfile(plan, snapshot);
+
+    // Assert
+    expect(narrowed).toEqual({ ok: true, value: { plan, moved: 0 } });
+  });
+
+  test("should leave the plan as it is when the profile is personal", () => {
+    // Arrange
+    const snapshot = withRecord(
+      snapshotOf({
+        config: configOf([JSON_ENTRY]),
+        repo: { [BASE_JSON]: BASE_FONT_SIZE_14 },
+      }),
+      PERSONAL_NAME,
+    );
+    const plan = planOf([writeRepo(BASE_JSON, BASE_FONT_SIZE_15)]);
+
+    // Act
+    const narrowed = narrowToProfile(plan, snapshot);
+
+    // Assert
+    expect(narrowed).toEqual({ ok: true, value: { plan, moved: 0 } });
+  });
+
+  test("should leave the plan as it is when the machine has no record", () => {
+    // Arrange
+    const snapshot = snapshotOf({
+      config: configOf([JSON_ENTRY]),
+      repo: { [BASE_JSON]: BASE_FONT_SIZE_14 },
+      profile: PROFILE,
+    });
+    const plan = planOf([writeRepo(BASE_JSON, BASE_FONT_SIZE_15)]);
+
+    // Act
+    const narrowed = narrowToProfile(plan, snapshot);
+
+    // Assert
+    expect(narrowed).toEqual({ ok: true, value: { plan, moved: 0 } });
+  });
+});
+
+describe("sharedRemovals", () => {
+  function removalSnapshot(profile: string): Snapshot {
+    return withRecord(
+      snapshotOf({
+        config: configOf([JSON_ENTRY]),
+        repo: { [BASE_JSON]: '{"alpha":0,"bravo":1}' },
+        profile: PROFILE,
+      }),
+      profile,
+    );
+  }
+
+  test("should name a base key removal when the profile is a work one", () => {
+    // Arrange
+    const snapshot = removalSnapshot(PROFILE_NAME);
+    const plan = planOf([writeRepo(BASE_JSON, '{"alpha":0}')]);
+
+    // Act
+    const removals = sharedRemovals(plan, snapshot);
+
+    // Assert
+    expect(removals).toEqual([{ at: 0, layer: "base", path: "bravo" }]);
+  });
+
+  test("should name nothing when the change only edits a key", () => {
+    // Arrange
+    const snapshot = removalSnapshot(PROFILE_NAME);
+    const plan = planOf([writeRepo(BASE_JSON, '{"alpha":5,"bravo":1}')]);
+
+    // Act
+    const removals = sharedRemovals(plan, snapshot);
+
+    // Assert
+    expect(removals).toEqual([]);
+  });
+
+  test("should name nothing when the profile is personal", () => {
+    // Arrange
+    const snapshot = removalSnapshot(PERSONAL_NAME);
+    const plan = planOf([writeRepo(BASE_JSON, '{"alpha":0}')]);
+
+    // Act
+    const removals = sharedRemovals(plan, snapshot);
+
+    // Assert
+    expect(removals).toEqual([]);
   });
 });

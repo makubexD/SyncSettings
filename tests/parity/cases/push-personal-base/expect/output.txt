@@ -1,0 +1,34 @@
+Changes on wk1-laptop (profile personal):
+
+All machines
+  1  M  parity  settings.json  a: 1 -> 2
+Linux machines
+     (none)
+Profile personal
+     (none)
+This machine only
+     (none)
+
+  MODIFIED   dotfiles/common/parity/settings.json
+
+  --------------------------------------------------
+
+  1 file(s) copied to the repo.
+
+  Review the changes, then run  mksync push
+
+  --------------------------------------------------
+
+ M dotfiles/common/parity/settings.json
+
+  +==========================================+
+  |        SyncSettings -- COMMIT           |
+  +==========================================+
+
+  Changed files:
+     M dotfiles/common/parity/settings.json
+
+  Commit message: sync: update settings.json
+
+  PR opened: 
+  Review it, add the 'reviewed' label, merge, then: git pull

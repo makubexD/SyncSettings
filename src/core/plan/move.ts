@@ -7,7 +7,14 @@ import type { JsonLayer } from "../merge/json.ts";
 import { formatLine } from "../status.ts";
 import { changeLines, changeMoveSources } from "./changes.ts";
 import type { MoveSource } from "./changes.ts";
-import type { FileStep, RunPlan, Snapshot, StepAction } from "./types.ts";
+import { withoutNewSettings } from "./groups.ts";
+import type {
+  FileStep,
+  NewSettingLine,
+  RunPlan,
+  Snapshot,
+  StepAction,
+} from "./types.ts";
 
 const ENCODER = new TextEncoder();
 /** A repo layer file holds LF; the split writes json changes with it. */
@@ -17,6 +24,8 @@ const REMOVE_FAILURE = "cannot remove from repo";
 const ITEM_SUFFIX = "[]";
 /** An ORPHAN line's start: the word, padded, before its label. */
 const ORPHAN_PREFIX = formatLine("ORPHAN", "");
+/** The profile whose changes go where they belong, never narrowed. */
+const PERSONAL_PROFILE = "personal";
 
 /** Whether every slot's file, when it has one, parses as JSON. */
 function parseSlots(
@@ -672,7 +681,33 @@ export function applyMove(
   if (!result.ok) {
     return result;
   }
-  return { ok: true, value: withMovedSlots(plan, snapshot, result.value) };
+  const kept =
+    source.kind === "whole"
+      ? result.value
+      : withoutEmptiedNewFiles(result.value, snapshot);
+  return { ok: true, value: withMovedSlots(plan, snapshot, kept) };
+}
+
+/**
+ * Contract "Move a change": a move that removes the last key of an object
+ * removes the emptied object too, so a json layer file only the plan created
+ * that a move leaves as `{}` isn't written at all.
+ */
+function withoutEmptiedNewFiles(
+  slots: readonly JsonLayer[],
+  snapshot: Snapshot,
+): readonly JsonLayer[] {
+  return slots.map((slot) => {
+    if (slot.bytes === undefined || snapshot.repoFiles.has(slot.repoPath)) {
+      return slot;
+    }
+    const value = parseJsonBytes(slot.bytes);
+    return value !== undefined &&
+      value.kind === "object" &&
+      value.entries.size === 0
+      ? { ...slot, bytes: undefined }
+      : slot;
+  });
 }
 
 /**
@@ -944,4 +979,132 @@ export function keepInProfile(
     current = moved.value;
   }
   return { ok: false, error: `could not keep ${file} in the profile` };
+}
+
+/** The merges a narrowing moves (Decided 3 of the profile-isolation plan): a
+ * json key or item, a whole file and an `import` side file. A `dir` entry's
+ * files have no profile copy to move to. */
+const NARROWED_MERGES: ReadonlySet<string> = new Set([
+  "json",
+  "whole",
+  "import",
+]);
+
+/** Contract "Move a change": the line after the first block when a work
+ * profile's narrowing moved `moved` changes, and the blank line after it. */
+export function keptInProfileLines(
+  profile: string | undefined,
+  moved: number,
+): readonly string[] {
+  if (moved === 0 || profile === undefined) {
+    return [];
+  }
+  return [
+    `  Kept in profile ${profile}: ${moved} change(s) to shared settings; move one to send it wider.`,
+    "",
+  ];
+}
+
+/** What `narrowToProfile` left: the plan and the changes it moved. */
+export interface Narrowed {
+  readonly plan: RunPlan;
+  readonly moved: number;
+}
+
+/**
+ * Contract "Move a change", a work machine narrows by default: with a record
+ * whose profile isn't `personal`, every change line in the base or OS layer
+ * that isn't a removal, of a json, whole or import entry, is moved to the
+ * profile layer through `applyMove`. The
+ * answered new settings (`settings`) keep the group they were given. A move's
+ * refusal stops the narrowing with its error, so nothing is sent wider
+ * silently. Any other record, or none, leaves the plan as it is.
+ */
+export function narrowToProfile(
+  plan: RunPlan,
+  snapshot: Snapshot,
+  settings: readonly NewSettingLine[] = [],
+): Result<Narrowed, string> {
+  const profile = snapshot.record?.profile;
+  if (profile === undefined || profile === PERSONAL_PROFILE) {
+    return { ok: true, value: { plan, moved: 0 } };
+  }
+  const nextShared = (current: RunPlan): number => {
+    const all = changeLines(current, snapshot);
+    const sources = changeMoveSources(current, snapshot);
+    const shown = new Set(withoutNewSettings(all, settings));
+    return all.findIndex(
+      (line, index) =>
+        shown.has(line) &&
+        line.kind !== "-" &&
+        (line.layer === "base" || line.layer === "os") &&
+        NARROWED_MERGES.has(sources[index]?.entry.entry.merge ?? ""),
+    );
+  };
+  const total = changeLines(plan, snapshot).length;
+  let current = plan;
+  let moved = 0;
+  // A narrower move leaves the old layer as the repo holds it, so each pass
+  // takes one line out of the shared groups; the line count bounds the passes.
+  for (let pass = 0; pass <= total; pass++) {
+    const at = nextShared(current);
+    if (at === -1) {
+      return { ok: true, value: { plan: current, moved } };
+    }
+    const result = applyMove(current, snapshot, at + 1, "profile");
+    if (!result.ok) {
+      return result;
+    }
+    current = result.value;
+    moved += 1;
+  }
+  return {
+    ok: false,
+    error: `could not keep the changes in profile ${profile}`,
+  };
+}
+
+/** One removal a work profile's push asks about: where it is among the block's
+ * shown lines, the shared layer it removes from, and the setting it names. */
+export interface SharedRemoval {
+  /** The line's index in `withoutNewSettings(changeLines(plan), settings)`. */
+  readonly at: number;
+  readonly layer: "base" | "os";
+  /** The key path, an array's path ending in `[]`, or the file for a whole
+   * file. */
+  readonly path: string;
+}
+
+/**
+ * Contract "Move a change", a work machine doesn't remove a shared setting by
+ * accident: with a record whose profile isn't `personal`, every shown removal
+ * (`-`) in the base or OS layer of a json, whole or import entry, in line
+ * order. A removal can't move, so the push asks before sending it. Any other
+ * record, or none, has none.
+ */
+export function sharedRemovals(
+  plan: RunPlan,
+  snapshot: Snapshot,
+  settings: readonly NewSettingLine[] = [],
+): readonly SharedRemoval[] {
+  const profile = snapshot.record?.profile;
+  if (profile === undefined || profile === PERSONAL_PROFILE) {
+    return [];
+  }
+  const all = changeLines(plan, snapshot);
+  const sources = changeMoveSources(plan, snapshot);
+  const found: SharedRemoval[] = [];
+  withoutNewSettings(all, settings).forEach((line, at) => {
+    const source = sources[all.indexOf(line)];
+    if (
+      line.kind !== "-" ||
+      (line.layer !== "base" && line.layer !== "os") ||
+      source === undefined ||
+      !NARROWED_MERGES.has(source.entry.entry.merge)
+    ) {
+      return;
+    }
+    found.push({ at, layer: line.layer, path: source.path ?? line.file });
+  });
+  return found;
 }

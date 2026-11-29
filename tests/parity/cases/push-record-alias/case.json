@@ -1,5 +1,5 @@
 {
-  "description": "A record with an alias, written right after name, is accepted: push with --yes and a sync point exports the change, commits it and opens the PR without asking, exit 0 (The PR; plan-windows-hotfix decisions 1 and 3, the alias saved in the record and asked only when missing).",
+  "description": "A record with an alias, written right after name, is accepted: push with --yes and a sync point exports the change to the repo profile copy (a work machine narrows, on a private repo), commits it and opens the PR without asking, exit 0 (The PR; plan-windows-hotfix decisions 1 and 3, the alias saved in the record and asked only when missing).",
   "os": [
     "linux"
   ],
@@ -11,7 +11,7 @@
     "GIT_CONFIG_GLOBAL": "../home/gitconfig",
     "SYNC_HOSTNAME": "wk1-laptop",
     "SYNC_DOMAIN": "",
-    "MKSYNC_VISIBILITY": "public"
+    "MKSYNC_VISIBILITY": "private"
   },
   "configV2": {
     "schemaVersion": 2,

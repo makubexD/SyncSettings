@@ -1128,8 +1128,8 @@ https://git-scm.com` without `winget`; on Windows the line is `OK` when Git's ow
 again.`, with no PR question.
 - **`push`** on a pull-only machine prints `this machine is pull-only (see mksync machine show)` and exits 1, before the
   diff guard. Otherwise it runs the export with its grouped block and questions ([Push preview](#push-preview)), then
-  [Move a change](#move-a-change), the profile-value rule and the guard, then `Open a PR with these changes? [y/N]`
-  and `mksync commit`.
+  a work profile's narrowing and [Move a change](#move-a-change), the profile-value rule and the guard, then
+  `Open a PR with these changes? [y/N]` and `mksync commit`.
 - **`pull`** and **`push`** share these lines: `ERROR: <command> needs the repo clone on master with an
 origin remote.`, `ERROR: the repo has changes not sent yet; run mksync push first, or git restore them.`,
   `Nothing applied.` after a declined apply, `Nothing to send: the repo matches this machine.` (`Nothing to send.` when
@@ -1992,7 +1992,8 @@ layer that holds it, so an entry with one layer keeps its old label.
 The file is written with two-space indent, one key or item per line, `": "` after a key, `{}` and `[]` when empty,
 non-ASCII characters as themselves, and a trailing newline: CRLF on Windows, LF elsewhere. It's compared with the local
 file parsed, so whitespace, key order and line endings alone are `UNCHANGED`. Keys listed in the entry's
-`localOnlyKeys` keep their local value and are never pushed.
+`localOnlyKeys` keep their local value and are never pushed; a key the local file doesn't hold takes the merged
+layers' value.
 
 Import makes the file equal to the merged layers, so a key or array item only this machine has is dropped; that is
 how a removal made on another machine reaches this one. Such a file is `OUT` (or `BOTH`) in the [Diff](#diff), so
@@ -2674,6 +2675,39 @@ New settings
 
 ### Move a change
 
+A work machine narrows by default. On any profile but `personal`, every change export would place in the base or OS
+layer (a changed JSON key or item, a whole file, an `import` side file) is moved to the profile layer before the push
+block prints, through the same move as below. After the first block, one line:
+
+```text
+  Kept in profile <p>: <n> change(s) to shared settings; move one to send it wider.
+```
+
+"Move a change?" can still send any of them to "all machines" or "<OS> machines". `--yes` keeps them in the profile.
+`personal` is unchanged: its changes go to the layer that holds them. A removal (`-`) isn't moved, nor is a file of a
+`dir` entry, which has no profile copy. A move the rules below refuse stops the push with its error, so nothing is sent
+wider without a word. `mksync preview` shows the same narrowed block; `export --preview`, like `export`, doesn't narrow.
+
+A work machine doesn't remove a shared setting by accident. A removal (`-`) of a key or item a shared layer holds, from
+a profile other than `personal`, can't move (no layer can remove another's key), so the push asks after the block, and
+after the "Move a change?" questions below, once per removal in number order:
+
+```text
+  Change <n> removes <path> from <group>. Send the removal? [y/N]
+```
+
+`<path>` is the key path (`editor.fontSize`; an array's path ends in `[]`), or the file for a whole file, with each control or format character
+shown as `\u{<hex>}`; `<group>` is `all machines` or `<os> machines`, in lower case. A removal of a `dir` entry's file
+isn't asked ("Open" in `docs/design-layers.md`). No, or end of input, stops the push with exit 1 before anything is
+written:
+
+```text
+  Nothing sent: restore <path> on this machine, or remove it from personal.
+```
+
+`--yes` stops the same way, naming each removal: the block, then one `Nothing sent` line per removal, exit 1. A removal
+on `personal` is sent as today. A profile-layer removal marker is phase 3 of `docs/plan-profile-isolation.md`.
+
 `mksync push`, with a record and without `--yes`, asks after the block and the new-setting questions:
 
 ```text
@@ -2695,7 +2729,8 @@ Move a change? Type its number, or press Enter to go on:
   change differs. A `json` move that would change it (a layer between the two, or a narrower one, setting the same key
   differently) is refused with `moving <path> to <layer> would change the merged result`, and the push stops with
   exit 1 before anything is written. A key is found by its own key path, so a name holding a `.` (`"[python]"` >
-  `"editor.formatOnSave"`) moves whole. A move that removes the last key of an object removes the emptied object too.
+  `"editor.formatOnSave"`) moves whole. A move that removes the last key of an object removes the emptied object too,
+  and a layer file only the export created that a move leaves as `{}` isn't written.
 - A layer file a move creates prints its `ADDED` or `MODIFIED` line right after its entry's other lines, before any
   `ORPHAN` line.
 - The block prints again after each move, with the change under its new group and its number kept. A change's number
@@ -2704,7 +2739,7 @@ Move a change? Type its number, or press Enter to go on:
   names the same change.
 - The [profile-value rule](#profile-values) and the [guard](#public-repo-guard) run after the
   last move, so moving a change to `profile <p>` lets a refused value through.
-- `--yes` and a machine without a record never ask; nothing moves.
+- `--yes` and a machine without a record never ask; nothing moves but a work profile's narrowing above.
 
 ### Profile values
 
@@ -2769,8 +2804,10 @@ left out when empty or when what it reads fails. Colors: gray `ESC[90m`, cyan `E
   Color: green above 60, dim yellow from 30, red below. Text: `Context: <bar> <used>/<size> (<pct>%)` when both token
   counts are there and the size isn't 0, else `Context: <bar> <pct>%`. The bar is `[` plus one `█` per full 10 percent
   left (0 to 10) and `░` for the rest, plus `]`. The part ends with a space, dim yellow `CLEAR` and `ESC[0m`
-  (so the part ends with two resets) when the tokens used reach the clear limit: `CONTEXT_CLEAR_AT` (default 200000), or 70% of the window size
-  when that's smaller.
+  (so the part ends with two resets) when the tokens used reach the clear limit: `CONTEXT_CLEAR_AT`, or 70% of the
+  window size when that's smaller. `CLEAR` is opt-in: with `CONTEXT_CLEAR_AT` unset, `0` or not a whole number, the
+  part has no mark. The Linux layer of `claude/settings.json` sets it to `200000` in its `env`, which Claude Code
+  passes to the status line and hooks.
 - **Token counts:** `1.5k`, `2M`: one decimal over 1000 (`k`) and 1000000 (`M`), a trailing `.0` dropped; below 1000
   the number rounded.
 - **Rounding** is C's `printf` on a double, the cost's 2 places included: the value as stored rounds to the nearest,

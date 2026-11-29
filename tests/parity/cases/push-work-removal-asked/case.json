@@ -1,0 +1,42 @@
+{
+  "description": "On a work profile, push without --yes asks before sending a removal of a key the base holds: Enter stops with the Nothing sent line, exit 1, nothing written; y sends it, the base loses the key and the PR opens, exit 0 (Move a change (program only), a work machine doesn't remove a shared setting by accident).",
+  "os": ["linux"],
+  "configV2": {
+    "schemaVersion": 2,
+    "modules": {
+      "parity": {
+        "description": "Parity case files"
+      }
+    },
+    "entries": [
+      {
+        "file": "parity/settings.json",
+        "module": "parity",
+        "merge": "json",
+        "localPath": "~/.config/parity/settings.json",
+        "description": "Parity JSON settings"
+      }
+    ]
+  },
+  "env": {
+    "GIT_CONFIG_GLOBAL": "../home/gitconfig",
+    "SYNC_HOSTNAME": "wk1-laptop",
+    "SYNC_DOMAIN": "",
+    "MKSYNC_VISIBILITY": "private"
+  },
+  "git": "remote",
+  "syncPoint": true,
+  "stubs": ["gh"],
+  "commands": [
+    {
+      "command": "push",
+      "stdin": "\n\n",
+      "output": "all"
+    },
+    {
+      "command": "push",
+      "stdin": "\ny\ny\n",
+      "output": "all"
+    }
+  ]
+}
