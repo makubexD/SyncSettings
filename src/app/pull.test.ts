@@ -27,8 +27,12 @@ const APPLY_QUESTION = "  Apply these changes? [Y/n] ";
 
 const FORCE_QUESTION = "  Apply these changes? [y/N] ";
 
-/** After the guard passed an empty answer applies; end of input doesn't. */
+/** After the guard passed an empty answer applies at a terminal; end of input
+ * doesn't. */
 const APPLY_ANSWERS: AnswerDefaults = { empty: true, end: false };
+
+/** Piped, an empty answer is no, as end of input is. */
+const PIPED_APPLY_ANSWERS: AnswerDefaults = { empty: false, end: false };
 
 /** Typed answers, as the terminal hands them over. */
 const YES = "y";
@@ -85,6 +89,8 @@ interface Scenario {
   /** Typed answers; once they run out, every question meets end of input. */
   readonly answers?: readonly string[];
   readonly valuesStop?: Result;
+  /** Stdin and stdout are a terminal; the default is yes. */
+  readonly terminal?: boolean;
 }
 
 /** A flow whose every dep answers as the scenario needs. */
@@ -142,6 +148,7 @@ function deps(given: Scenario = {}): {
       calls.printed.push(shown);
     },
     cloneReady: async () => given.cloneReady ?? true,
+    terminal: given.terminal ?? true,
   };
   return { deps: built, calls };
 }
@@ -621,13 +628,53 @@ describe("executePull", () => {
     expect(calls.imports).toEqual([[]]);
   });
 
-  test("should import when the apply question gets an empty answer", async () => {
+  test("should import when the apply question gets an empty answer at a terminal", async () => {
     // Arrange
     const { deps: fake, calls } = deps({
       check: CHANGED,
       diff: { code: 3, stdout: `${IN_LINE}\n`, stderr: "" },
       importResult: { code: 0, stdout: IMPORT_OUTPUT, stderr: "" },
       answers: [EMPTY],
+      terminal: true,
+    });
+
+    // Act
+    const result = await executePull(pullInput(), fake);
+
+    // Assert
+    expect(result).toEqual({ code: 0, stdout: IMPORT_OUTPUT, stderr: "" });
+    expect(calls.imports).toEqual([[]]);
+  });
+
+  test("should apply nothing when a piped apply question gets an empty answer", async () => {
+    // Arrange
+    const { deps: fake, calls } = deps({
+      check: CHANGED,
+      diff: { code: 3, stdout: `${IN_LINE}\n`, stderr: "" },
+      importResult: { code: 0, stdout: IMPORT_OUTPUT, stderr: "" },
+      answers: [EMPTY],
+      terminal: false,
+    });
+
+    // Act
+    const result = await executePull(pullInput(), fake);
+
+    // Assert
+    expect(result).toEqual({ code: 0, stdout: NOTHING_APPLIED, stderr: "" });
+    expect(calls.questions).toEqual([
+      { question: APPLY_QUESTION, answers: PIPED_APPLY_ANSWERS },
+    ]);
+    expect(calls.imports).toEqual([]);
+  });
+
+  test("should import when a piped apply question gets y", async () => {
+    // Arrange
+    const { deps: fake, calls } = deps({
+      check: CHANGED,
+      diff: { code: 3, stdout: `${IN_LINE}\n`, stderr: "" },
+      importResult: { code: 0, stdout: IMPORT_OUTPUT, stderr: "" },
+      answers: [YES],
+      terminal: false,
     });
 
     // Act

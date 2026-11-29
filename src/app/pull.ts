@@ -47,6 +47,9 @@ export interface PullDeps {
   readonly print: (shown: Result) => void;
   /** The clone is on `master` with an `origin` remote. */
   readonly cloneReady: () => Promise<boolean>;
+  /** Stdin and stdout are a terminal, so an empty answer was typed by someone
+   * who saw the question (plan Decided 4). */
+  readonly terminal: boolean;
 }
 
 /** A git step's outcome; `message` is the line to print when it failed,
@@ -89,9 +92,13 @@ const NO_SYNC_ERROR =
   "  Run mksync diff, then mksync push, mksync pull <path> without --yes, or mksync pull --force (each keeps a .bak).\n";
 
 /** The apply question, after the guard passed: nothing here is newer, so an
- * empty answer applies. End of input is still no: nobody is there to answer. */
+ * empty answer applies, but only at a terminal; piped, a stray newline is no.
+ * End of input is still no: nobody is there to answer. */
 const APPLY_QUESTION = "  Apply these changes? [Y/n] ";
-const APPLY_ANSWERS: AnswerDefaults = { empty: true, end: false };
+
+function applyAnswers(terminal: boolean): AnswerDefaults {
+  return { empty: terminal, end: false };
+}
 
 /** The apply question under `--force`, which skips the guard: only a typed
  * yes applies. */
@@ -246,7 +253,7 @@ export async function executePull(
   if (!input.yes) {
     const asked = input.force
       ? askAfter(deps, check, FORCE_QUESTION, DEFAULT_NO)
-      : askAfter(deps, check, APPLY_QUESTION, APPLY_ANSWERS);
+      : askAfter(deps, check, APPLY_QUESTION, applyAnswers(deps.terminal));
     if (!(await asked)) {
       return { code: 0, stdout: NOTHING_APPLIED, stderr: "" };
     }

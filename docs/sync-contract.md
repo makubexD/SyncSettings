@@ -910,7 +910,7 @@ no block. One block per `BOTH` file, in the order of the label lines, after the 
 `mksync` on `PATH` is [the program](#the-program), which the installers download ([Install](#install)):
 `~/.local/bin/mksync` on Linux and macOS, `%LOCALAPPDATA%\mksync\mksync.exe` on Windows. Every `[Y/n]` prompt takes an
 empty answer or end of input as yes, every `[y/N]` prompt as no, except `mksync setup`'s confirm
-([`mksync setup`](#mksync-setup)) and pull's `Apply these changes? [Y/n]`, where end of input is no. Commands, wording and exit codes are the same on every
+([`mksync setup`](#mksync-setup)) and pull's `Apply these changes? [Y/n]`, where end of input is no and an empty answer is yes only at a terminal. Commands, wording and exit codes are the same on every
 system, except where this section says otherwise.
 
 | Command                                            | Does                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              | Exit                                                            |
@@ -1136,8 +1136,9 @@ origin remote.`, `ERROR: the repo has changes not sent yet; run mksync push firs
   `Kept in the repo. Run mksync push again, or git restore dotfiles to drop them.` when the repo folder already had
   changes or the export changed local state. `Open a PR with these changes? [y/N]`, and pull's
   `Apply these changes? [y/N]` (with `--force`, or with no sync point), take only an answer starting with `y` or `Y`
-  as yes; pull's `Apply these changes? [Y/n]`, after the diff guard passed, also takes an empty answer as yes and end
-  of input as no.
+  as yes; pull's `Apply these changes? [Y/n]`, after the diff guard passed, also takes an empty answer as yes when
+  stdin and stdout are a terminal, and end of input as no. Piped, an empty answer is no too (`Nothing applied.`, exit
+  0): a newline left in piped input can't apply files nobody saw. `--yes` skips the question.
 - **`diff`** stops on a clone with no commit with `ERROR: --diff needs a git repo with a commit.`, and on a tree git
   can't read with `ERROR: cannot read <ref> from git.`, exit 1.
 

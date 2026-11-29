@@ -1,5 +1,5 @@
 {
-  "description": "An empty answer to pull's question is yes (the default changed from No: after the diff guard passed, nothing here is newer, so applying is the safe choice): the file is applied with a .bak, exit 0 (Front door, pull).",
+  "description": "Piped, an empty answer to pull's question is no: Enter applies only at a terminal, so a newline left over in piped input can't apply files nobody saw, and nothing is applied, exit 0 (Front door, pull).",
   "os": [
     "linux"
   ],

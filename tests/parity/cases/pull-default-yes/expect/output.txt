@@ -1,2 +1,1 @@
 UPDATE dotfiles/common/parity/b.conf
-UPDATED dotfiles/common/parity/b.conf
