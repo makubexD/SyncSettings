@@ -39,6 +39,10 @@ on a first run, retry wording, colour order, the new flags' names and rules). Th
 
 **Done 2026-11-29** (`docs/plan-friendly-1.md`, branch `ux/friendly-1`); the `v1.7.0` release follows the merge.
 
+The final review (commit 1611532) added GNOME settings to the replace list, a fetch deadline before the scan and
+four shared cases; three leftovers (diverged clone message, doctor after a fast-forward, the retry's reason) are in
+the design's Open list.
+
 Plan: `docs/plan-friendly-1.md`. Release `v1.7.0`. Changes contract output (the user's review of that plan is the
 yes for WIZ-1, 2, 3, 4, 6 and 7 and CLI-P1, P2, P3 and P10).
 
