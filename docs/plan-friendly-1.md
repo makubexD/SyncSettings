@@ -80,7 +80,8 @@ character; type it again.` (or `holds placeholder text`). End of input still sto
 
 8. **A piped stop says how to go ahead.** When end of input answers setup's confirm (Claude Code's `!`, a closed pipe),
    the line becomes `Stopped: nothing was written. Run it again with --yes to apply without asking.` Exit 0 as today.
-   A typed no keeps `Stopped: nothing was written.`
+   A typed no keeps `Stopped: nothing was written.`, and so does end of input after a guard block, where `--yes`
+   refuses (step 5).
 9. **New logic goes where the phase 3 engine will want it.** Steps 6, 8 and 11 add pure functions to
    `src/wizard/setup-review.ts`, each taking one `SetupAnswers` object (`profile`, `claude`, `mode`, `existing`,
    `bootstrap`, `linked`, `values`: the future step ids) and the counts: `replacedBlock(paths)`,
