@@ -99,12 +99,13 @@ function parseLayer(layer: LayerFile): Result<JsonValue, string> {
 }
 
 /**
- * Fills `localOnlyKeys` from the local file, which alone decides them. A key
- * the local file's object holds takes its local value, at the merged position
- * when the merge has the key and appended at the end otherwise; a key the
- * local file doesn't hold is removed. A missing local file, one that isn't
- * valid JSON and one that isn't an object all count as holding no keys. When
- * the merged value isn't an object, the keys don't apply.
+ * Fills `localOnlyKeys` from the local file. A key the local file's object
+ * holds takes its local value, at the merged position when the merge has the
+ * key and appended at the end otherwise; a key the local file doesn't hold
+ * keeps the merged layers' value, so a fresh machine is seeded from the repo.
+ * A missing local file, one that isn't valid JSON and one that isn't an object
+ * all count as holding no keys. When the merged value isn't an object, the
+ * keys don't apply.
  */
 function applyLocalOnlyKeys(
   merged: JsonValue,
@@ -125,9 +126,7 @@ function applyLocalOnlyKeys(
   const entries = new Map<string, JsonValue>(merged.entries);
   for (const key of local.localOnlyKeys) {
     const value = localEntries?.get(key);
-    if (value === undefined) {
-      entries.delete(key);
-    } else {
+    if (value !== undefined) {
       entries.set(key, value);
     }
   }
