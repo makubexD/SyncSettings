@@ -53,6 +53,8 @@ export interface StatusFacts {
   readonly machine: MachineFact;
   /** A pull-only machine never suggests `mksync push`. */
   readonly pullOnly: boolean;
+  /** No machine record: setup comes before any push or pull hint. */
+  readonly hasRecord: boolean;
   /** Linked-folder lines, already worded; empty until step 25. */
   readonly linked: readonly string[];
 }
@@ -146,6 +148,9 @@ function differNext(
 export function nextCommand(f: StatusFacts): string {
   if (f.origin.kind === "not-git" || f.origin.kind === "no-origin") {
     return DOCTOR;
+  }
+  if (!f.hasRecord) {
+    return "mksync setup";
   }
   if (f.origin.kind === "fetched" && f.origin.updates > 0) {
     return "mksync pull";
