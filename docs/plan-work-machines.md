@@ -270,6 +270,10 @@ Step 13 of `docs/plan-single-engine-10.md`: `gh auth login` on each machine, the
 private. Claude checks `gh repo view makubexD/SyncSettings --json visibility` and records the date in
 `docs/decision-private-repo.md`.
 
+**Prepared 2026-11-28** by `docs/plan-private-prep.md` (done, unreleased): a private push commits the record, its
+profile and their layers with the public name; pull's Enter applies only at a terminal; echoed arguments are escaped.
+A release with these (`v1.5.2`) should reach every machine before the switch.
+
 Test: the `gh repo view` above prints `PRIVATE`; `mksync status` on Linux still reads "Origin : up to date" through
 the signed-in `gh`.
 
