@@ -1,0 +1,7 @@
+  Changed files:
+     M dotfiles/common/parity/a.conf
+    ?? machines/
+    ?? profiles/
+! Changes outside sync paths
+! ERROR:
+! jane@work1.example.com

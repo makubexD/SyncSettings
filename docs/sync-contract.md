@@ -513,7 +513,11 @@ Commit first prints its banner, then runs the checks:
 ```
 
 **Changes outside the sync paths.** Any `git status --porcelain` line for a path outside `dotfiles/`,
-`sync-config.json` and `packages/` stops the commit, listing each line under a heading:
+`sync-config.json` and `packages/` stops the commit, listing each line under a heading. While the
+[guard](#public-repo-guard) reads private, `machines/` and `profiles/` are sync paths too (each when the folder
+exists, as `packages/`): [the repo store](#retire) lives there, so the status list, the commit message and `git add`
+take them. While public they stay outside, and the guard's refusals are unchanged. Commit reads the guard before this
+check and reports in the order below:
 
 ```text
   Changes outside sync paths:
@@ -521,7 +525,9 @@ Commit first prints its banner, then runs the checks:
 ERROR: commit or stash changes outside dotfiles/ first.
 ```
 
-**Leak scan.** `scripts/ci/leak-scan.sh` runs on the sync paths. Skipping it is not an option: a scan that cannot run stops
+**Leak scan.** `scripts/ci/leak-scan.sh` runs on the sync paths, with `machines/` and `profiles/` replaced by their
+layer folders (`machines/<name>/`, `profiles/<profile>/`): a record and a profile hold values by design once the repo
+is private, so `machines/*.json` and `profiles/*.json` aren't scanned. Skipping it is not an option: a scan that cannot run stops
 the commit the same way a hit does. A rule that tests a file's path compares it with `/` as the separator, whatever the
 OS: a Windows path given with `\` is folded to `/` first, so an allowance (such as the dconf extension lines below)
 matches on Windows as on Linux. A hit's
@@ -542,7 +548,7 @@ rule and in the order the rules run. A hint never repeats the matched text.
 | `email`                                  | `move it behind a sanitize rule placeholder, such as <YOUR_EMAIL>.`                                               |
 | `private-key`, `github-token`, `api-key` | `remove it from the file; keep secrets in a file the repo doesn't sync.`                                          |
 
-**Cached values.** The changed sync files are searched for every known value, whichever file's rule it belongs to:
+**Cached values.** The changed sync files (the leak scan's paths) are searched for every known value, whichever file's rule it belongs to:
 each value in `.user-values.json` (with a record, the record's and its profile's values, below), ignoring case and
 including the backslash-doubled form, and the machine's hostname (the record's `hostname`; without a record none), in its
 full and short form, as a whole word, ignoring case. A placeholder on its own passes. The value never appears in
@@ -581,7 +587,8 @@ scan, the cached values. Besides:
 pick another public name.`, any other invalid answer with `ERROR: invalid machine alias '<answer>' (use a-z, 0-9, -).`,
   and a usable answer is saved in the record and followed by `Saved public name: <alias>` on stderr. A save that fails
   (a read-only state folder) stops with `ERROR: could not save the public name in <file>; nothing was committed.`,
-  exit 1. A stored `alias` is checked the same way on every push, so one edited by hand or carried to a machine with
+  exit 1. With [the repo store](#retire) the record is the clone's `machines/<name>.json`, so the saved name is in the
+  `Changed files:` list and the same commit. A stored `alias` is checked the same way on every push, so one edited by hand or carried to a machine with
   that hostname stops with the same errors. `push --yes` with a record that has no alias takes the suggestion without
   asking and prints `Saved public name: <alias>` as above; a suggestion the check refuses stops as without a
   terminal. Setup saves the guess at the first run ([`mksync setup`](#mksync-setup)), so most records have one.
@@ -2488,7 +2495,9 @@ every record under `machines/`. A repo record or profile that can't be read stop
 profile's own (`not valid JSON`, …), or for a file that can't be opened `a folder in its place` or
 `no read permission`. A profile the clone doesn't hold is named repo-relative, as every repo-store line is:
 `ERROR: profile <name> not found: profiles/<name>.json` (shared cases `pointer-profile-show` and
-`pointer-profile-retire-missing`).
+`pointer-profile-retire-missing`). A push commits the store's changes with the rest (the record, its profile, their
+layer folders), including the public name the first push saves in the record (shared cases `commit-private-store`,
+`commit-private-alias`; `commit-public-store-outside` while public).
 
 ### Public-repo guard
 
