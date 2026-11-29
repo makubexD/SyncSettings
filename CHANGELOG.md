@@ -2,7 +2,7 @@
 
 Newest first. Each release is a `v<x.y.z>` tag on `master`; update a machine with `mksync update`.
 
-## Unreleased
+## v1.5.2 (2026-11-28)
 
 ### Changed
 
@@ -18,7 +18,6 @@ Newest first. Each release is a `v<x.y.z>` tag on `master`; update a machine wit
   machine, a `--value` key, a path) shows control and format characters as `\u{<hex>}`, so a typed escape sequence
   can't drive the terminal. Values, answers and suggestions also refuse the soft hyphen, invisible operators and tag
   characters.
-
 - With a repo store, `profile show` and `profile retire` name `profiles/<name>.json` for a missing profile.
 
 ## v1.5.1 (2026-11-28)
