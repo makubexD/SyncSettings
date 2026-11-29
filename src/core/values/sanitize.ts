@@ -159,7 +159,7 @@ export function formsFor(value: string, json: boolean): readonly string[] {
 }
 
 /** A value that starts with a drive and a slash, such as `C:/Users`. */
-const DRIVE_PATH = /^[A-Za-z]:[\\/]/;
+export const DRIVE_PATH = /^[A-Za-z]:[\\/]/;
 
 export function sanitize(
   content: Uint8Array,

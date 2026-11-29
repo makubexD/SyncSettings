@@ -8,6 +8,8 @@ Newest first. Each release is a `v<x.y.z>` tag on `master`; update a machine wit
 
 - On a work profile, `mksync diff`, `status` and pull's check read a whole file's profile copy: after a push kept it
   in the profile, the file no longer shows `OUT` and pull goes ahead.
+- A home path saved with backslashes (`C:\Users\u`) no longer rewrites a forward-slash path on pull: a drive-path value
+  takes the slash that follows its placeholder, so `<HOME>/.claude/...` in Claude Code's hooks stays `C:/Users/u/...`.
 
 ## v1.6.0 (2026-11-29)
 

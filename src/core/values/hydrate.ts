@@ -7,6 +7,7 @@ import {
   placeholderToken,
   placeholdersByLength,
   replaceAllBytes,
+  DRIVE_PATH,
 } from "./sanitize.ts";
 import type { Values } from "./sanitize.ts";
 
@@ -486,6 +487,38 @@ function replacementFor(
   return value;
 }
 
+/**
+ * Contract "Hydrate (import)": a drive-path value takes the slash of the
+ * separator after its placeholder, as sanitize folds both slashes into it:
+ * `<HOME>/x` gets `C:/Users/u/x` and `<HOME>\x` gets `C:\Users\u\x`,
+ * whichever form the value was saved in. `backslash` is a literal backslash as
+ * the file writes one (`\\` in JSON, where a lone `\` starts an escape such
+ * as `\"`). Each pair is the text after the placeholder and the value form it
+ * takes; a value that isn't a drive path has none, and anything else after the
+ * placeholder keeps the saved form.
+ */
+function slashForms(
+  value: string,
+  backslash: string,
+): readonly (readonly [string, string])[] {
+  if (!DRIVE_PATH.test(value)) {
+    return [];
+  }
+  const forward = value.replaceAll("\\", "/");
+  const back = forward.replaceAll("/", "\\");
+  return [
+    ["/", forward],
+    [backslash, back],
+  ];
+}
+
+function concatBytes(left: Uint8Array, right: Uint8Array): Uint8Array {
+  const joined = new Uint8Array(left.length + right.length);
+  joined.set(left, 0);
+  joined.set(right, left.length);
+  return joined;
+}
+
 /** Puts each placeholder's value back (contract "Hydrate (import)"). */
 export function hydrate(
   content: Uint8Array,
@@ -516,12 +549,19 @@ export function hydrate(
     if (value === undefined) {
       continue;
     }
+    const token = placeholderToken(index);
+    const backslash = replacementFor(placeholder, "\\", escaped, options);
+    for (const [follower, form] of slashForms(value, backslash)) {
+      result = replaceAllBytes(
+        result,
+        concatBytes(token, encodeUtf8(follower)),
+        encodeUtf8(
+          `${replacementFor(placeholder, form, escaped, options)}${follower}`,
+        ),
+      );
+    }
     const replacement = replacementFor(placeholder, value, escaped, options);
-    result = replaceAllBytes(
-      result,
-      placeholderToken(index),
-      encodeUtf8(replacement),
-    );
+    result = replaceAllBytes(result, token, encodeUtf8(replacement));
   }
   return { ok: true, value: result };
 }

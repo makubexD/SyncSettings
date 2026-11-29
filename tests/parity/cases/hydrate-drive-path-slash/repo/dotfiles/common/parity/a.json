@@ -1,0 +1,5 @@
+{
+  "forward": "\"C:/Program Files/node.exe\" \"<DIR>/.claude/x.mjs\"",
+  "back": "<DIR>\\AppData",
+  "bare": "<DIR>"
+}
