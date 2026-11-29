@@ -2696,8 +2696,9 @@ after the "Move a change?" questions below, once per removal in number order:
   Change <n> removes <path> from <group>. Send the removal? [y/N]
 ```
 
-`<path>` is the key path (`editor.fontSize`; an array's path ends in `[]`), or the file for a whole file; `<group>` is
-`all machines` or `<os> machines`, in lower case. No, or end of input, stops the push with exit 1 before anything is
+`<path>` is the key path (`editor.fontSize`; an array's path ends in `[]`), or the file for a whole file, with each control or format character
+shown as `\u{<hex>}`; `<group>` is `all machines` or `<os> machines`, in lower case. A removal of a `dir` entry's file
+isn't asked ("Open" in `docs/design-layers.md`). No, or end of input, stops the push with exit 1 before anything is
 written:
 
 ```text

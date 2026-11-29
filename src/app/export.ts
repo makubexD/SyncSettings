@@ -830,11 +830,19 @@ function removalQuestions(
     kept,
   );
   return removals
-    .map((removal) => ({
-      number: numbers[removal.at] ?? 0,
-      path: removal.path,
-      group: reachedGroup(removal.layer, snapshot.os),
-    }))
+    .flatMap((removal) => {
+      const number = numbers[removal.at];
+      // Every removal is a change line, so it has a number.
+      return number === undefined
+        ? []
+        : [
+            {
+              number,
+              path: removal.path,
+              group: reachedGroup(removal.layer, snapshot.os),
+            },
+          ];
+    })
     .sort((left, right) => left.number - right.number);
 }
 

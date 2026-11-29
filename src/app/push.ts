@@ -10,7 +10,12 @@
  * is a dependency, so the flow is testable without git, a terminal or a repo.
  */
 
-import { DEFAULT_NO, trimAnswer, yesNoAnswer } from "../core/answer.ts";
+import {
+  DEFAULT_NO,
+  escapeControl,
+  trimAnswer,
+  yesNoAnswer,
+} from "../core/answer.ts";
 import type { AnswerDefaults } from "../core/answer.ts";
 import type { Result as CoreResult } from "../core/config/types.ts";
 import { formatLine } from "../core/status.ts";
@@ -356,7 +361,7 @@ export interface RemovalQuestion {
 /** Contract "Move a change": the line a declined, or `--yes`, removal stops
  * the push with. */
 export function removalStopLine(path: string): string {
-  return `  Nothing sent: restore ${path} on this machine, or remove it from personal.`;
+  return `  Nothing sent: restore ${escapeControl(path)} on this machine, or remove it from personal.`;
 }
 
 /**
@@ -381,7 +386,7 @@ export async function askRemovals(
     };
   }
   for (const removal of removals) {
-    const question = `  Change ${removal.number} removes ${removal.path} from ${removal.group}. Send the removal? [y/N] `;
+    const question = `  Change ${removal.number} removes ${escapeControl(removal.path)} from ${removal.group}. Send the removal? [y/N] `;
     write(question);
     const answer = await readAnswer(question);
     if (!yesNoAnswer(answer, DEFAULT_NO)) {

@@ -341,6 +341,26 @@ describe("askRemovals", () => {
     expect(reader.questions).toEqual([]);
     expect(out.texts).toEqual([]);
   });
+
+  test("a control character in the key is escaped in the question and the stop", async () => {
+    const reader = scripted(["n"]);
+    const out = collector();
+
+    const result = await askRemovals(
+      [{ ...REMOVAL, path: "x\u001b[2J" }],
+      reader.read,
+      out.write,
+    );
+
+    expect(out.texts).toEqual([
+      "  Change 2 removes x\\u{1b}[2J from all machines. Send the removal? [y/N] ",
+    ]);
+    expect(result).toEqual({
+      ok: false,
+      error:
+        "  Nothing sent: restore x\\u{1b}[2J on this machine, or remove it from personal.",
+    });
+  });
 });
 
 describe("executePush", () => {

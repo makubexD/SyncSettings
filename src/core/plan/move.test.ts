@@ -15,6 +15,7 @@ import {
   moveJsonChange,
   narrowToProfile,
   moveWholeFile,
+  sharedRemovals,
 } from "./move.ts";
 import type {
   Action,
@@ -1424,5 +1425,54 @@ describe("narrowToProfile", () => {
 
     // Assert
     expect(narrowed).toEqual({ ok: true, value: { plan, moved: 0 } });
+  });
+});
+
+describe("sharedRemovals", () => {
+  function removalSnapshot(profile: string): Snapshot {
+    return withRecord(
+      snapshotOf({
+        config: configOf([JSON_ENTRY]),
+        repo: { [BASE_JSON]: '{"alpha":0,"bravo":1}' },
+        profile: PROFILE,
+      }),
+      profile,
+    );
+  }
+
+  test("should name a base key removal when the profile is a work one", () => {
+    // Arrange
+    const snapshot = removalSnapshot(PROFILE_NAME);
+    const plan = planOf([writeRepo(BASE_JSON, '{"alpha":0}')]);
+
+    // Act
+    const removals = sharedRemovals(plan, snapshot);
+
+    // Assert
+    expect(removals).toEqual([{ at: 0, layer: "base", path: "bravo" }]);
+  });
+
+  test("should name nothing when the change only edits a key", () => {
+    // Arrange
+    const snapshot = removalSnapshot(PROFILE_NAME);
+    const plan = planOf([writeRepo(BASE_JSON, '{"alpha":5,"bravo":1}')]);
+
+    // Act
+    const removals = sharedRemovals(plan, snapshot);
+
+    // Assert
+    expect(removals).toEqual([]);
+  });
+
+  test("should name nothing when the profile is personal", () => {
+    // Arrange
+    const snapshot = removalSnapshot(PERSONAL_NAME);
+    const plan = planOf([writeRepo(BASE_JSON, '{"alpha":0}')]);
+
+    // Act
+    const removals = sharedRemovals(plan, snapshot);
+
+    // Assert
+    expect(removals).toEqual([]);
   });
 });
