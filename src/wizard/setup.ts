@@ -20,6 +20,8 @@ import type { ValuePlace } from "../core/machine/values.ts";
 import { checkAlias, suggestAlias } from "../core/plan/commit.ts";
 import { ASK_HEADER, holdsPlaceholder } from "../core/values/hydrate.ts";
 import { quoteToken } from "./quote.ts";
+import { confirmKind, replacedBlock, showsReplaced } from "./setup-review.ts";
+import type { ReviewFacts, SetupAnswers } from "./setup-review.ts";
 
 /** The fourth answer: what setup does with files already on the machine. */
 export type ExistingAction = "backup" | "keep" | "stop";
@@ -71,6 +73,8 @@ export type SetupDiff =
  * recorded, and the diff's outcome when it ran. A `CREATE` never counts. */
 export interface SetupDiffer {
   readonly updates: number;
+  /** The local paths of the check's `UPDATE` lines, `~/` form, in its order. */
+  readonly replaced: readonly string[];
   readonly hasSyncPoint: boolean;
   /** Present when the diff ran (the check found changes and a sync point
    * exists); absent when nothing told it to run. */
@@ -194,7 +198,12 @@ export type SetupOutcome =
     }
   | { readonly ok: false; readonly message: string; readonly code: 1 | 2 }
   /** The confirm was answered no: nothing is written, exit 0. */
-  | { readonly ok: false; readonly declined: true };
+  | {
+      readonly ok: false;
+      readonly declined: true;
+      /** The line printed on stdout: contract "Confirm". */
+      readonly stopLine: string;
+    };
 
 /** Keep exports first, which a pull-only machine never does. */
 const KEEP_PULL_ONLY =
@@ -254,8 +263,16 @@ const CONFIRM_QUESTION = "Write the record and apply? [Y/n] ";
  * "and apply"; `stop` never makes a guard block. */
 const CONFIRM_STOP_QUESTION = "Write the record? [Y/n] ";
 
-/** Contract "Confirm": after a guard block the default is no. */
+/** Contract "Confirm": after a guard block or the replace list the default
+ * is no. */
 const CONFIRM_GUARDED_QUESTION = "Write the record and apply? [y/N] ";
+
+/** Contract "Confirm": a typed no, or end of input after a guard block. */
+const STOPPED_LINE = "Stopped: nothing was written.";
+
+/** Contract "Confirm": end of input where `--yes` would apply. */
+const STOPPED_EOF_LINE =
+  "Stopped: nothing was written. Run it again with --yes to apply without asking.";
 
 /** The modules a new profile takes for each tool the scan found. */
 const TOOL_MODULES: readonly (readonly [string, string])[] = [
@@ -1014,26 +1031,47 @@ export async function runSetup(
   if (guard !== undefined) {
     io.write(guardBlockText(guard));
   }
-  // Contract "Confirm": `--yes` answers yes without printing it, except after a
-  // guard block, where it stops before anything is written. An empty answer is
-  // yes for `[Y/n]` and no for `[y/N]`. End of input at `[Y/n]` is no too: with
-  // no terminal (Claude Code's `!`, a closed pipe) nobody answered, so nothing
-  // is written; the guarded `[y/N]` already read end of input as no.
+  // Contract "Replace list": with no sync point, `backup` lists the files the
+  // import replaces, also under `--yes`, and the default turns into no.
+  const answers: SetupAnswers = { existing: action };
+  const facts: ReviewFacts = {
+    hasSyncPoint: input.differ.hasSyncPoint,
+    replaced: input.differ.replaced,
+    guarded: guard !== undefined,
+  };
+  if (showsReplaced(answers, facts)) {
+    io.write(replacedBlock(facts.replaced));
+  }
+  // Contract "Confirm": `--yes` answers yes without printing it, also after the
+  // replace list, except after a guard block, where it stops before anything
+  // is written. An empty answer is yes for `[Y/n]` and no for `[y/N]`. End of
+  // input is no at either: with no terminal (Claude Code's `!`, a closed pipe)
+  // nobody answered, so nothing is written, and the line says how to go ahead
+  // unless a guard block made `--yes` refuse.
   if (flags.yes === true) {
     if (guard !== undefined) {
       return stop(guardRefusalText(guard, mode), 1);
     }
   } else {
+    const kind = confirmKind(answers, facts);
     const question =
-      action === "stop" ? CONFIRM_STOP_QUESTION : CONFIRM_QUESTION;
-    io.write(guard === undefined ? question : CONFIRM_GUARDED_QUESTION);
+      kind === "y/N"
+        ? CONFIRM_GUARDED_QUESTION
+        : action === "stop"
+          ? CONFIRM_STOP_QUESTION
+          : CONFIRM_QUESTION;
+    io.write(question);
     const line = await io.readLine();
-    if (guard === undefined && line === undefined) {
-      return { ok: false, declined: true };
+    if (line === undefined) {
+      return {
+        ok: false,
+        declined: true,
+        stopLine: guard === undefined ? STOPPED_EOF_LINE : STOPPED_LINE,
+      };
     }
-    const answer = line === undefined ? "" : trimAnswer(line);
-    if (guard === undefined ? isNo(answer) : !isYes(answer)) {
-      return { ok: false, declined: true };
+    const answer = trimAnswer(line);
+    if (kind === "Y/n" ? isNo(answer) : !isYes(answer)) {
+      return { ok: false, declined: true, stopLine: STOPPED_LINE };
     }
   }
   return {

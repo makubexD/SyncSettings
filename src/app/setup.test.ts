@@ -110,6 +110,7 @@ describe("exportKeep", () => {
       {},
       {
         updates: 2,
+        replaced: [],
         hasSyncPoint: true,
         diff: {
           ok: true,
@@ -130,6 +131,7 @@ describe("exportKeep", () => {
       {},
       {
         updates: 1,
+        replaced: [],
         hasSyncPoint: true,
         diff: { ok: true, inCount: 1, outCount: 0, bothCount: 0, blocked: [] },
       },
@@ -140,7 +142,7 @@ describe("exportKeep", () => {
 
   test("without a sync point, the whole export runs", async () => {
     const r = recorder([ok]);
-    await exportKeep(r.execute, {}, { updates: 1, hasSyncPoint: false });
+    await exportKeep(r.execute, {}, { updates: 1, replaced: [], hasSyncPoint: false });
     expect(r.calls).toEqual([[]]);
   });
 
@@ -157,6 +159,7 @@ describe("exportKeep", () => {
       {},
       {
         updates: 1,
+        replaced: [],
         hasSyncPoint: true,
         diff: {
           ok: true,
@@ -183,6 +186,7 @@ describe("exportKeep", () => {
       {},
       {
         updates: 1,
+        replaced: [],
         hasSyncPoint: true,
         diff: {
           ok: true,
@@ -334,7 +338,7 @@ function valueSources(
     os: "linux",
     config: VALUES_CONFIG,
     fileValues,
-    differ: { updates: 0, hasSyncPoint: false },
+    differ: { updates: 0, replaced: [], hasSyncPoint: false },
     suggest: () => Promise.resolve({}),
   };
 }

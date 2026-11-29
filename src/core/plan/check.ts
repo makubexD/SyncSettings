@@ -225,21 +225,51 @@ function summaryLines(body: CheckedBody): {
   };
 }
 
+/** The import check's plan, plus the local files its `UPDATE` lines name. */
+export interface CheckPlan extends Plan {
+  /** The local paths an import would back up and replace, in the check's
+   * order; a `CREATE` or a file skipped for a missing value is never one. */
+  readonly replaced: readonly string[];
+}
+
+/** Each `UPDATE` step's backed-up local path, in step (and so line) order. */
+function replacedPaths(
+  plan: RunPlan,
+  needsValues: ReadonlyMap<string, string>,
+): readonly string[] {
+  const paths: string[] = [];
+  for (const step of plan.steps) {
+    if (needsValues.has(step.label)) {
+      continue;
+    }
+    for (const { action } of step.actions) {
+      if (action.kind === "backup") {
+        paths.push(action.path);
+        break;
+      }
+    }
+  }
+  return paths;
+}
+
 /**
  * The import check: what an import would change on this machine, from a
  * snapshot and nothing else. It never returns a write action.
  */
-export function planCheck(snapshot: Snapshot): Plan {
+export function planCheck(snapshot: Snapshot): CheckPlan {
   const imported = importForCheck(snapshot);
   const rendered = renderRun(imported.plan, NO_FAILURES);
   if (rendered.code !== 0) {
-    return { actions: [], lines: rendered.lines, code: rendered.code };
+    return {
+      actions: [],
+      lines: rendered.lines,
+      code: rendered.code,
+      replaced: [],
+    };
   }
 
-  const body = checkedBody(
-    rendered.lines,
-    labelsNeedingValues(snapshot, imported.unresolved),
-  );
+  const needsValues = labelsNeedingValues(snapshot, imported.unresolved);
+  const body = checkedBody(rendered.lines, needsValues);
   const summary = summaryLines(body);
   const changes = withPlaceholders(
     importChangeLines(imported.plan, snapshot),
@@ -262,5 +292,6 @@ export function planCheck(snapshot: Snapshot): Plan {
       ...summary.lines,
     ],
     code: summary.code,
+    replaced: replacedPaths(imported.plan, needsValues),
   };
 }

@@ -90,7 +90,7 @@ function input(
 }
 
 function differ(overrides: Partial<SetupDiffer> = {}): SetupDiffer {
-  return { updates: 0, hasSyncPoint: false, ...overrides };
+  return { updates: 0, replaced: [], hasSyncPoint: false, ...overrides };
 }
 
 /** A scripted terminal: answers in order, then end of input. */
@@ -137,6 +137,26 @@ const BOOTSTRAP_QUESTION =
   "  Also restore apps and packages from packages/linux (uses sudo)? [y/N] ";
 const CONFIRM_QUESTION = "Write the record and apply? [Y/n] ";
 const CONFIRM_STOP_QUESTION = "Write the record? [Y/n] ";
+const CONFIRM_NO_QUESTION = "Write the record and apply? [y/N] ";
+const STOPPED_LINE = "Stopped: nothing was written.";
+const STOPPED_EOF_LINE =
+  "Stopped: nothing was written. Run it again with --yes to apply without asking.";
+
+const REPLACED_A = "~/.config/parity/a.conf";
+const REPLACED_B = "~/.config/parity/b.conf";
+/** Contract "Replace list" for the two files above. */
+const REPLACED_BLOCK = [
+  "",
+  "These files on this machine will be replaced (each keeps a .bak):",
+  `  ${REPLACED_A}`,
+  `  ${REPLACED_B}`,
+  "",
+].join("\n");
+/** A first run (no sync point) whose import replaces two local files. */
+const FIRST_RUN_REPLACES = differ({
+  updates: 2,
+  replaced: [REPLACED_A, REPLACED_B],
+});
 
 /** The four flags that answer every question, without `--yes`. */
 const ANSWER_FLAGS: SetupFlags = {
@@ -212,10 +232,14 @@ describe("runSetup", () => {
     const setup = input({}, ANSWER_FLAGS);
 
     // Act
-    const { outcome, output } = await run(setup, ["n"]);
+    const { outcome, output } = await run(setup, [NO_LABEL, "n"]);
 
     // Assert
-    expect(outcome).toEqual({ ok: false, declined: true });
+    expect(outcome).toEqual({
+      ok: false,
+      declined: true,
+      stopLine: STOPPED_LINE,
+    });
     expect(output.endsWith(CONFIRM_QUESTION)).toBe(true);
   });
 
@@ -227,7 +251,11 @@ describe("runSetup", () => {
     const { outcome, output } = await run(setup);
 
     // Assert
-    expect(outcome).toEqual({ ok: false, declined: true });
+    expect(outcome).toEqual({
+      ok: false,
+      declined: true,
+      stopLine: STOPPED_EOF_LINE,
+    });
     expect(output.endsWith(CONFIRM_QUESTION)).toBe(true);
   });
 
@@ -1015,7 +1043,11 @@ describe("runSetup", () => {
     const { outcome } = await run(setup);
 
     // Assert
-    expect(outcome).toEqual({ ok: false, declined: true });
+    expect(outcome).toEqual({
+      ok: false,
+      declined: true,
+      stopLine: STOPPED_LINE,
+    });
   });
 
   test("should refuse --yes after a guard block", async () => {
@@ -1149,6 +1181,130 @@ function linkedInput(
 ): SetupInput {
   return input({ linkedFolders: () => folders }, flags);
 }
+
+describe("runSetup replace list", () => {
+  test("should list the replaced files and ask [y/N] when no sync point is recorded", async () => {
+    // Arrange
+    const setup = input({ differ: FIRST_RUN_REPLACES }, ANSWER_FLAGS);
+
+    // Act
+    const { output } = await run(setup, [NO_LABEL, ""]);
+
+    // Assert
+    expect(output.endsWith(`${REPLACED_BLOCK}${CONFIRM_NO_QUESTION}`)).toBe(
+      true,
+    );
+  });
+
+  test("should decline on an empty answer after the replace list", async () => {
+    // Arrange
+    const setup = input({ differ: FIRST_RUN_REPLACES }, ANSWER_FLAGS);
+
+    // Act
+    const { outcome } = await run(setup, [NO_LABEL, ""]);
+
+    // Assert
+    expect(outcome).toEqual({
+      ok: false,
+      declined: true,
+      stopLine: STOPPED_LINE,
+    });
+  });
+
+  test("should apply on a typed yes after the replace list", async () => {
+    // Arrange
+    const setup = input({ differ: FIRST_RUN_REPLACES }, ANSWER_FLAGS);
+
+    // Act
+    const { outcome } = await run(setup, [NO_LABEL, "y"]);
+
+    // Assert
+    expect(outcome.ok).toBe(true);
+  });
+
+  test("should give the --yes hint when end of input answers the replace list", async () => {
+    // Arrange
+    const setup = input({ differ: FIRST_RUN_REPLACES }, ANSWER_FLAGS);
+
+    // Act
+    const { outcome } = await run(setup, [NO_LABEL]);
+
+    // Assert
+    expect(outcome).toEqual({
+      ok: false,
+      declined: true,
+      stopLine: STOPPED_EOF_LINE,
+    });
+  });
+
+  test("should ask [Y/n] with no list when the import replaces nothing", async () => {
+    // Arrange
+    const setup = input({ differ: differ({ updates: 0 }) }, ANSWER_FLAGS);
+
+    // Act
+    const { output } = await run(setup, [NO_LABEL]);
+
+    // Assert
+    expect(output.endsWith(CONFIRM_QUESTION)).toBe(true);
+    expect(output).not.toContain(REPLACED_A);
+  });
+
+  test("should keep the sync point's path when a sync point is recorded", async () => {
+    // Arrange
+    const setup = input(
+      {
+        differ: differ({
+          ...FIRST_RUN_REPLACES,
+          hasSyncPoint: true,
+          diff: {
+            ok: true,
+            inCount: 2,
+            outCount: 0,
+            bothCount: 0,
+            blocked: [],
+          },
+        }),
+      },
+      ANSWER_FLAGS,
+    );
+
+    // Act
+    const { output } = await run(setup, [NO_LABEL]);
+
+    // Assert
+    expect(output.endsWith(CONFIRM_QUESTION)).toBe(true);
+    expect(output).not.toContain(REPLACED_A);
+  });
+
+  test("should list nothing when answer 4 is keep", async () => {
+    // Arrange
+    const setup = input(
+      { differ: FIRST_RUN_REPLACES },
+      { ...ANSWER_FLAGS, existing: "keep" },
+    );
+
+    // Act
+    const { output } = await run(setup, [NO_LABEL]);
+
+    // Assert
+    expect(output).not.toContain(REPLACED_A);
+  });
+
+  test("should print the list and apply under --yes", async () => {
+    // Arrange
+    const setup = input(
+      { differ: FIRST_RUN_REPLACES },
+      { ...ANSWER_FLAGS, yes: true },
+    );
+
+    // Act
+    const { outcome, output } = await run(setup, [NO_LABEL]);
+
+    // Assert
+    expect(outcome.ok).toBe(true);
+    expect(output.endsWith(REPLACED_BLOCK)).toBe(true);
+  });
+});
 
 describe("runSetup linked folders", () => {
   test("should add a profile entry when the answer is this profile", async () => {

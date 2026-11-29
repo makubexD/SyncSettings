@@ -52,6 +52,7 @@ import type {
   Result as LoadResult,
   SanitizeRule,
 } from "../core/config/types.ts";
+import { homeForm } from "../core/machine/linked.ts";
 import { RECORD_ERROR_PREFIX } from "../core/machine/record.ts";
 import type { MachineRecord } from "../core/machine/record.ts";
 import { moveUserValues, placeValue } from "../core/machine/values.ts";
@@ -134,13 +135,16 @@ function updateCount(check: Result): number {
 async function readDiffer(
   repoRoot: string,
   state: string,
+  home: string,
   execute: (command: RunCommand, options?: ExecuteOptions) => Promise<Result>,
 ): Promise<SetupDiffer> {
   const check = await execute(IMPORT_CHECK);
   const updates = updateCount(check);
+  // Contract "Replace list": the local paths, in `~/` form.
+  const replaced = (check.replaced ?? []).map((path) => homeForm(path, home));
   const hasSyncPoint = (await readSyncPoint(repoRoot, state)) !== undefined;
   if (check.code !== 3 || !hasSyncPoint) {
-    return { updates, hasSyncPoint };
+    return { updates, replaced, hasSyncPoint };
   }
   const diff = await execute(DIFF);
   // A file left out for a missing value can hold this machine's change.
@@ -148,10 +152,11 @@ async function readDiffer(
     (diff.code !== 0 && diff.code !== 3) ||
     (diff.diff?.skipped.length ?? 0) > 0
   ) {
-    return { updates, hasSyncPoint, diff: { ok: false } };
+    return { updates, replaced, hasSyncPoint, diff: { ok: false } };
   }
   return {
     updates,
+    replaced,
     hasSyncPoint,
     diff: { ok: true, ...diffCounts(diff), blocked: blockedLines(diff) },
   };
@@ -712,7 +717,7 @@ export async function executeSetup(
   }
 
   const scan = await readScan(process.env, os, home, config);
-  const differ = await readDiffer(repoRoot, state, execute);
+  const differ = await readDiffer(repoRoot, state, home, execute);
   const fileValues = parseValuesFile(readText(join(repoRoot, VALUES_FILE)));
   const valueSources: SetupValueSources = {
     repoRoot,
@@ -748,7 +753,7 @@ export async function executeSetup(
   if (!outcome.ok) {
     terminal.close();
     if ("declined" in outcome) {
-      return { code: 0, stdout: "Stopped: nothing was written.\n", stderr: "" };
+      return { code: 0, stdout: `${outcome.stopLine}\n`, stderr: "" };
     }
     return failure(outcome.message, outcome.code);
   }

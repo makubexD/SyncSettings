@@ -135,6 +135,8 @@ export interface Result {
   readonly diff?: DiffReport;
   /** The repo paths an export wrote or removed. */
   readonly repoPaths?: readonly string[];
+  /** Set by the import check: the local paths an import would replace. */
+  readonly replaced?: readonly string[];
 }
 
 /** A failed command: `message` on stderr, exit `code`. */

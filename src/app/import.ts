@@ -12,6 +12,7 @@ import type { SuggestionSource } from "../adapters/suggest.ts";
 import type { RunCommand } from "../cli/parse.ts";
 import { trimAnswer } from "../core/answer.ts";
 import { planCheck } from "../core/plan/check.ts";
+import type { CheckPlan } from "../core/plan/check.ts";
 import {
   importOverwriteQuestions,
   importPlan,
@@ -85,6 +86,11 @@ function applyPlanAndBackup(plan: RunPlan, context: RunContext): AppliedPlan {
 }
 
 /** Apply a plan's steps and render what the run printed. */
+/** The check's output, carrying the local paths it would replace. */
+function checkResult(plan: CheckPlan): Result {
+  return { ...renderStatic(plan), replaced: plan.replaced };
+}
+
 function applyPlan(plan: RunPlan, context: RunContext): Result {
   return applyPlanAndBackup(plan, context).result;
 }
@@ -190,7 +196,7 @@ export async function runImport(
   }
   const { snapshot, context } = await buildRun(env, command);
   const result = command.check
-    ? renderStatic(planCheck(snapshot))
+    ? checkResult(planCheck(snapshot))
     : applyPlan(
         // Pull's `--yes` runs no source, so a suggestion can't fill a value unseen.
         await planWithAnswers(
@@ -199,7 +205,7 @@ export async function runImport(
           command.yes
             ? NO_SUGGESTIONS
             : (suggest ??
-              ((rules) => suggestions(rules, { repoRoot: env.repoRoot }))),
+                ((rules) => suggestions(rules, { repoRoot: env.repoRoot }))),
         ),
         context,
       );
