@@ -9,6 +9,7 @@
 
 import {
   mkdtempSync,
+  readdirSync,
   readFileSync,
   rmSync,
   statSync,
@@ -187,6 +188,38 @@ function syncPaths(repoRoot: string): readonly string[] {
     ...SYNC_PATHS,
     ...(isDirectory(join(repoRoot, PACKAGES_ROOT)) ? [PACKAGES_ROOT] : []),
   ];
+}
+
+/** The repo store's folders: sync paths while the repo is private (contract
+ * "Changes outside the sync paths"). */
+const STORE_ROOTS = ["machines", "profiles"] as const;
+
+/** The store folders that exist in the clone, while the repo is private. */
+function storeRoots(repoRoot: string, isPrivate: boolean): readonly string[] {
+  if (!isPrivate) {
+    return [];
+  }
+  return STORE_ROOTS.filter((root) => isDirectory(join(repoRoot, root)));
+}
+
+/**
+ * What the leak scan and the cached-value check read: the sync paths, with
+ * each store folder replaced by its layer folders (`machines/<name>/`,
+ * `profiles/<profile>/`). A record and a profile hold values by design once
+ * the repo is private, so their own JSON files aren't scanned.
+ */
+function scanPaths(
+  repoRoot: string,
+  paths: readonly string[],
+  stores: readonly string[],
+): readonly string[] {
+  const layers = stores.flatMap((root) =>
+    readdirSync(join(repoRoot, root), { withFileTypes: true })
+      .filter((entry) => entry.isDirectory())
+      .map((entry) => `${root}/${entry.name}`)
+      .sort(),
+  );
+  return [...paths.filter((path) => !stores.includes(path)), ...layers];
 }
 
 /** The error a record without a terminal and without `alias` stops with
@@ -451,14 +484,25 @@ export async function executeCommit(input: CommitInput): Promise<Result> {
     return fail(GH_MISSING);
   }
 
-  const paths = syncPaths(repoRoot);
+  // The guard is read first: while it reads private, the repo store's
+  // folders are sync paths. Its errors still print after the outside lines.
+  const guardResult = await exportGuard(repoRoot, state, config);
+  const stores = storeRoots(
+    repoRoot,
+    guardResult?.visibility === "private",
+  );
+  const paths = [...syncPaths(repoRoot), ...stores];
 
   // Contract "Checks before pushing", Changes outside the sync paths.
   const porcelain = await statusPorcelain(repoRoot);
   if (!porcelain.ok) {
     return fail(STATUS_FAILED);
   }
-  const outside = outsidePaths(porcelain.stdout, paths.includes(PACKAGES_ROOT));
+  const outside = outsidePaths(
+    porcelain.stdout,
+    paths.includes(PACKAGES_ROOT),
+    stores,
+  );
   if (outside.length > 0) {
     return fail(
       [
@@ -473,7 +517,7 @@ export async function executeCommit(input: CommitInput): Promise<Result> {
   if (!status.ok) {
     return fail(STATUS_FAILED);
   }
-  const statusLines = status.stdout.split("\n").filter((line) => line !== "");
+  let statusLines = status.stdout.split("\n").filter((line) => line !== "");
   if (statusLines.length === 0) {
     stdout += `${NOTHING_TO_COMMIT}\n\n`;
     return done(0, "");
@@ -481,7 +525,6 @@ export async function executeCommit(input: CommitInput): Promise<Result> {
 
   // Contract "Checks before pushing", program: the public-repo guard on the
   // tracked paths and on every commit in origin/master..HEAD.
-  const guardResult = await exportGuard(repoRoot, state, config);
   if (guardResult === undefined) {
     return fail(CANNOT_LIST_TRACKED);
   }
@@ -498,8 +541,10 @@ export async function executeCommit(input: CommitInput): Promise<Result> {
     return fail(refusedText(refused));
   }
 
-  // Contract "Checks before pushing", Leak scan.
-  const scan = await runLeakScan(repoRoot, paths);
+  // Contract "Checks before pushing", Leak scan: the record and profile JSON
+  // hold values by design, so the scan reads the store's layer folders only.
+  const scanned = scanPaths(repoRoot, paths, stores);
+  const scan = await runLeakScan(repoRoot, scanned);
   stdout += scan.stdout;
   if (scan.kind === "hits") {
     return done(1, `${scan.stderr}${LEAK_HIT_ERROR}\n`);
@@ -509,7 +554,7 @@ export async function executeCommit(input: CommitInput): Promise<Result> {
   }
 
   // Contract "Checks before pushing", Cached values.
-  const changed = await changedSyncPaths(repoRoot, paths);
+  const changed = await changedSyncPaths(repoRoot, scanned);
   if (!changed.ok) {
     return fail(CACHED_SEARCH_FAILED);
   }
@@ -534,6 +579,19 @@ export async function executeCommit(input: CommitInput): Promise<Result> {
     return fail(machine.error ?? NO_ALIAS);
   }
   const machineAlias = machine.alias;
+  if (
+    record !== undefined &&
+    record.alias === undefined &&
+    !location.privateFiles
+  ) {
+    // The public name was saved in the clone's machines/<name>.json (the
+    // repo store): list it, so it is staged with this commit.
+    const saved = await statusPorcelain(repoRoot, paths);
+    if (!saved.ok) {
+      return fail(STATUS_FAILED);
+    }
+    statusLines = saved.stdout.split("\n").filter((line) => line !== "");
+  }
 
   stdout += "  Changed files:\n";
   for (const line of statusLines) {

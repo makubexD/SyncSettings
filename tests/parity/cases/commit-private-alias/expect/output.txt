@@ -1,0 +1,47 @@
+  WARNING: no sync is recorded on this machine; the differences of 1 file(s) stay in profile work-1, the rest are sent.
+Changes on wk1-laptop (profile work-1):
+
+All machines
+     (none)
+Linux machines
+     (none)
+Profile work-1
+  1  +  unsorted  a.conf  new file, 1 line(s)
+This machine only
+     (none)
+
+  PROFILE    dotfiles/common/parity/a.conf  (1 change(s) kept in profile work-1; 0 shared setting(s) added here)
+  ADDED      profiles/work-1/parity/a.conf
+
+  --------------------------------------------------
+
+  1 file(s) copied to the repo.
+
+  Review the changes, then run  mksync push
+
+  --------------------------------------------------
+
+  UNCHANGED  profiles/work-1/parity/a.conf
+
+  --------------------------------------------------
+
+  0 file(s) applied.
+
+  --------------------------------------------------
+
+?? profiles/work-1/
+
+  +==========================================+
+  |        SyncSettings -- COMMIT           |
+  +==========================================+
+
+  Changed files:
+     M machines/wk1-laptop.json
+    ?? profiles/work-1/
+
+  Commit message: sync: add work-1; update wk1-laptop.json
+
+  PR opened: 
+  Review it, add the 'reviewed' label, merge, then: git pull
+
+  Saved public name: work-1-linux

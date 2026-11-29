@@ -77,6 +77,16 @@ function porcelainOf(...lines: readonly string[]): string {
   return `${lines.join("\n")}\n`;
 }
 
+const STORE_ROOTS = ["machines", "profiles"] as const;
+
+const UNTRACKED_MACHINES = "?? machines/";
+
+const UNTRACKED_PROFILES = "?? profiles/";
+
+const UNTRACKED_PROFILE_LAYER = "?? profiles/work-1/";
+
+const UNTRACKED_NOTES = "?? notes.txt";
+
 function filesOf(
   entries: readonly (readonly [string, SyncFileContent])[],
 ): ReadonlyMap<string, SyncFileContent> {
@@ -194,6 +204,17 @@ describe("checkAlias", () => {
 });
 
 describe("commitMessage", () => {
+  test("should name an untracked folder without its trailing slash", () => {
+    // Arrange
+    const statusLines = [UNTRACKED_MACHINES, UNTRACKED_PROFILE_LAYER];
+
+    // Act
+    const message = commitMessage(undefined, statusLines);
+
+    // Assert
+    expect(message).toBe("sync: add machines, work-1");
+  });
+
   test("should keep a message given with -m", () => {
     // Arrange
     const statusLines = [MODIFIED_GITCONFIG];
@@ -305,6 +326,33 @@ describe("prBody", () => {
 });
 
 describe("outsidePaths", () => {
+  test("should pass the store folders when they are given as store roots", () => {
+    // Arrange
+    const porcelain = porcelainOf(
+      MODIFIED_GITCONFIG,
+      UNTRACKED_MACHINES,
+      UNTRACKED_PROFILES,
+      UNTRACKED_NOTES,
+    );
+
+    // Act
+    const outside = outsidePaths(porcelain, false, STORE_ROOTS);
+
+    // Assert
+    expect(outside).toEqual([UNTRACKED_NOTES]);
+  });
+
+  test("should refuse the store folders when no store roots are given", () => {
+    // Arrange
+    const porcelain = porcelainOf(UNTRACKED_MACHINES, UNTRACKED_PROFILES);
+
+    // Act
+    const outside = outsidePaths(porcelain, true);
+
+    // Assert
+    expect(outside).toEqual([UNTRACKED_MACHINES, UNTRACKED_PROFILES]);
+  });
+
   test("should return nothing when every path is a sync path", () => {
     // Arrange
     const porcelain = porcelainOf(

@@ -120,9 +120,11 @@ export function checkAlias(
   return { alias: answer };
 }
 
-/** The name a status line changes: everything after its last `/`. */
+/** The name a status line changes: everything after its last `/`; an
+ * untracked folder (`?? machines/`) is named without its trailing `/`. */
 function baseName(file: string): string {
-  return file.slice(file.lastIndexOf("/") + 1);
+  const trimmed = file.endsWith("/") ? file.slice(0, -1) : file;
+  return trimmed.slice(trimmed.lastIndexOf("/") + 1);
 }
 
 /**
@@ -346,32 +348,41 @@ function statusPaths(line: string): readonly string[] {
   return [old.path, newPath.path];
 }
 
-/** Whether a status path is one `commit.sh` owns: under `dotfiles/`, the
- * config file itself, or under `packages/` when that folder exists. */
-function isSyncPath(path: string, hasPackages: boolean): boolean {
+/** Whether `path` is the folder `root` or under it. */
+function isUnder(path: string, root: string): boolean {
+  return path === root || path.startsWith(`${root}/`);
+}
+
+/** Whether a status path is one commit owns: under `dotfiles/`, the config
+ * file itself, under `packages/` when that folder exists, or under one of
+ * `storeRoots` (`machines/`, `profiles/` while the repo is private). */
+function isSyncPath(
+  path: string,
+  hasPackages: boolean,
+  storeRoots: readonly string[],
+): boolean {
   const trimmed = path.endsWith("/") ? path.slice(0, -1) : path;
-  if (trimmed === DOTFILES_ROOT || trimmed.startsWith(`${DOTFILES_ROOT}/`)) {
+  if (isUnder(trimmed, DOTFILES_ROOT) || trimmed === CONFIG_FILE) {
     return true;
   }
-  if (trimmed === CONFIG_FILE) {
+  if (hasPackages && isUnder(trimmed, PACKAGES_ROOT)) {
     return true;
   }
-  return (
-    hasPackages &&
-    (trimmed === PACKAGES_ROOT || trimmed.startsWith(`${PACKAGES_ROOT}/`))
-  );
+  return storeRoots.some((root) => isUnder(trimmed, root));
 }
 
 /**
  * Contract "Checks before pushing", Changes outside the sync paths: the
  * `git status --porcelain` lines that name a path outside `dotfiles/`,
- * `sync-config.json` and `packages/` (the last only when the folder exists).
- * A rename counts as outside when either side is. Lines come back as git
- * printed them, in order.
+ * `sync-config.json` and `packages/` (the last only when the folder exists),
+ * and outside `storeRoots`, the repo store's folders while the repo is
+ * private. A rename counts as outside when either side is. Lines come back as
+ * git printed them, in order.
  */
 export function outsidePaths(
   porcelain: string,
   hasPackages: boolean,
+  storeRoots: readonly string[] = [],
 ): readonly string[] {
   const outside: string[] = [];
   for (const line of porcelain.split("\n")) {
@@ -380,7 +391,9 @@ export function outsidePaths(
     }
     const paths = statusPaths(line);
     // A line too short to hold a path is refused rather than let through.
-    const isOutside = paths.some((path) => !isSyncPath(path, hasPackages));
+    const isOutside = paths.some(
+      (path) => !isSyncPath(path, hasPackages, storeRoots),
+    );
     if (paths.length === 0 || isOutside) {
       outside.push(line);
     }

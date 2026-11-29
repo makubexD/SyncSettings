@@ -1,6 +1,6 @@
-  Saved public name: work-1-linux
-  Changed files:
-     M machines/wk1-laptop.json
-    ?? profiles/work-1/
+Changed files:
+M machines/wk1-laptop.json
+?? profiles/work-1/
+Saved public name: work-1-linux
 ! Changes outside sync paths
 ! ERROR:
