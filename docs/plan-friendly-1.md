@@ -12,7 +12,12 @@ their changes are folded into the Decided list and the steps below.
 1. **A machine with no record is told to run setup.** In the status table, right after the `not-git`/`no-origin`
    rule (which still says `run mksync doctor.`), a machine with no record gives `Next: mksync setup`. The rule sits
    above "origin has updates", "exported changes not sent" and "differs", so setup must run in each of those states:
-   it fast-forwards the clone itself, and a shared case proves it with origin ahead. Record-less machines that run on
+   it fast-forwards the clone itself (steps 3 and 4: today it only warns and imports the old files). On `master`
+   with an origin, after its checks and before the scan, setup fetches and fast-forwards as `pull` does: behind by
+   `n` prints `  Pulled <n> commit(s).` and reads the config again; a failed fetch prints
+   `NOTE: could not reach origin; skipping the up-to-date check.` and goes on with the clone as it is; a failed
+   fast-forward stops with `ERROR: pull failed; resolve it and rerun.`, exit 1, nothing written. A pulled config that
+   needs a newer mksync stops as pull does, exit 2. Record-less machines that run on
    `.user-values.json` lose their push/pull hint, as `mksync doctor`'s `WARN no machine record` already tells them. The
    status cases that test other rules get a record so they keep testing them.
 2. **A first run never replaces files on a default.** With no sync point, answer 4 `backup`, and an import that would
@@ -74,7 +79,7 @@ character; type it again.` (or `holds placeholder text`). End of input still sto
 8. **A piped stop says how to go ahead.** When end of input answers setup's confirm (Claude Code's `!`, a closed pipe),
    the line becomes `Stopped: nothing was written. Run it again with --yes to apply without asking.` Exit 0 as today.
    A typed no keeps `Stopped: nothing was written.`
-9. **New logic goes where the phase 3 engine will want it.** Steps 4, 6 and 9 add pure functions to
+9. **New logic goes where the phase 3 engine will want it.** Steps 6, 8 and 11 add pure functions to
    `src/wizard/setup-review.ts`, each taking one `SetupAnswers` object (`profile`, `claude`, `mode`, `existing`,
    `bootstrap`, `linked`, `values`: the future step ids) and the counts: `replacedBlock(paths)`,
    `confirmKind(answers, facts)` (`"Y/n" | "y/N"`), `willLines(answers, counts)`, and `sameAsLine(answers, os)` (moved
@@ -84,20 +89,18 @@ character; type it again.` (or `holds placeholder text`). End of input still sto
 ## Step 1: Contract and cases for status with no record `[inline: contract wording and expectations]`
 
 Files: `docs/sync-contract.md` ("Front door", status table), `tests/parity/cases/status-no-record/` (new),
-`tests/parity/cases/status-no-record-ahead/` (new), `tests/parity/cases/setup-origin-ahead/` (new),
+`tests/parity/cases/status-no-record-ahead/` (new),
 `tests/parity/cases/{status-differs,status-differs-out,status-nothing,status-origin-ahead,status-unsent}/`.
 
 - Contract: Decided 1, as a row after the `no-origin` row.
 - `status-no-record`: a clone with an origin, no `state/machine.json`, files matching → `  Next: mksync setup`, exit 0.
 - `status-no-record-ahead`: the same with origin one commit ahead → still `Next: mksync setup`.
-- `setup-origin-ahead`: setup with origin one commit ahead fast-forwards and runs to the end, exit 0 (if it already
-  passes today, it stays as the proof Decided 1 needs).
 - The five listed cases get a `state/machine.json` record (profile `personal`, as `status-*` cases with a record
   have) so their `Next:` line stays what it is. `status-no-origin` stays as it is (its rule comes first).
 - `expect/` written from the contract: the two `status-no-record` cases fail today; the five still pass.
 
-Test: `bun run build && tests/parity/run.sh --engine dist/mksync status-` and `setup-origin-ahead` (only the two
-`status-no-record` cases fail).
+Test: `bun run build && tests/parity/run.sh --engine dist/mksync status-` (only the two `status-no-record` cases
+fail).
 
 ## Step 2: Status suggests setup without a record `[worker]`
 
@@ -111,7 +114,36 @@ Files: `src/core/front/status.ts`, `src/core/front/status.test.ts`, `src/app/sta
 Test: `bun test src/core/front && bun run lint && bun run build && tests/parity/run.sh --engine dist/mksync status-`
 (all pass, step 1's cases included).
 
-## Step 3: Contract and cases for a safe first run `[inline: contract wording and expectations for the overwrite path]`
+## Step 3: Contract and case for setup on a clone behind origin `[inline: contract wording and expectations]`
+
+Files: `docs/sync-contract.md` (`mksync setup`), `tests/parity/cases/setup-origin-ahead/` (new).
+
+- Contract: the fast-forward of Decided 1, in the setup section.
+- `setup-origin-ahead`: a clone with an origin one commit ahead (it changes the one entry's repo file), setup with every
+  flag and `--yes` → after the checks block, `  Pulled 1 commit(s).`, then the scan; the import creates the local file
+  with origin's content; no `WARNING: repo is … behind` line; the repo at origin's commit; exit 0.
+
+Test: `bun run build && tests/parity/run.sh --engine dist/mksync setup-origin-ahead` (fails today: the warning and the
+old file).
+
+## Step 4: Setup fast-forwards the clone `[worker]`
+
+Files: `src/app/setup.ts`, `src/app/setup.test.ts`, `src/main.ts`.
+
+- `src/main.ts` passes setup the `cloneReady` and `fetchAndFastForward` it already gives pull, and a way to read the
+  config again.
+- `src/app/setup.ts`: after the doctor block, before the scan, when `cloneReady()`: `fetchAndFastForward()`. Pulled
+  `n` > 0 → print `  Pulled <n> commit(s).`, read the config again (a config that needs a newer mksync stops with
+  pull's error, exit 2); the fetch failed → the `NOTE: could not reach origin; skipping the up-to-date check.` line and
+  go on; the fast-forward failed → `ERROR: pull failed; resolve it and rerun.` on stderr, exit 1, nothing written. Not
+  ready (no origin, not on `master`) → no fetch.
+- Unit cases: pulled 1 → the line, then the scan, the config read twice; pulled 0 → no line; fetch failed → the NOTE
+  and setup goes on; fast-forward failed → exit 1, no record written; not ready → no fetch.
+
+Test: `bun test src/app/setup.test.ts && bun run lint && bun run build && tests/parity/run.sh --engine dist/mksync
+setup-` (all pass, `setup-origin-ahead` included).
+
+## Step 5: Contract and cases for a safe first run `[inline: contract wording and expectations for the overwrite path]`
 
 Files: `docs/sync-contract.md` (setup "Confirm" and "Guard block", "Front door" `--yes` sentence),
 `tests/parity/cases/setup-first-run-replaces/` (new), `tests/parity/cases/setup-first-run-replaces-yes/` (new),
@@ -129,7 +161,7 @@ Files: `docs/sync-contract.md` (setup "Confirm" and "Guard block", "Front door" 
 Test: `bun run build && tests/parity/run.sh --engine dist/mksync setup-` (the new and changed cases fail for the list,
 the default and the stop line, and only for them).
 
-## Step 4: Setup lists replaced files and defaults to no `[inline: the overwrite default is the safety rule of this phase]`
+## Step 6: Setup lists replaced files and defaults to no `[inline: the overwrite default is the safety rule of this phase]`
 
 Files: `src/wizard/setup-review.ts` (new), `src/wizard/setup.ts`, `src/wizard/setup.test.ts`, `src/app/setup.ts`.
 
@@ -142,9 +174,9 @@ Files: `src/wizard/setup-review.ts` (new), `src/wizard/setup.ts`, `src/wizard/se
   applies.
 
 Test: `bun test src/wizard && bun run lint && bun run build && tests/parity/run.sh --engine dist/mksync setup-`
-(step 3's cases pass, every other `setup-` case still does).
+(step 5's cases pass, every other `setup-` case still does).
 
-## Step 5: Contract and cases for "This will" `[inline: contract wording and expectations]`
+## Step 7: Contract and cases for "This will" `[inline: contract wording and expectations]`
 
 Files: `docs/sync-contract.md` (setup "Summary"), `tests/parity/cases/setup-*/expect/output.txt` (every case that
 prints a summary), `tests/parity/cases/setup-summary-keep/` (new).
@@ -157,7 +189,7 @@ prints a summary), `tests/parity/cases/setup-summary-keep/` (new).
 Test: `bun run build && tests/parity/run.sh --engine dist/mksync setup-` (every case with a summary fails for the
 missing block, and only for it).
 
-## Step 6: Setup prints "This will" `[worker]`
+## Step 8: Setup prints "This will" `[worker]`
 
 Files: `src/wizard/setup-review.ts`, `src/wizard/setup-review.test.ts` (new), `src/wizard/setup.ts`.
 
@@ -169,7 +201,7 @@ Files: `src/wizard/setup-review.ts`, `src/wizard/setup-review.test.ts` (new), `s
 Test: `bun test src/wizard && bun run lint && bun run build && tests/parity/run.sh --engine dist/mksync setup-` (all
 pass).
 
-## Step 7: Contract and cases for setup's checks and its last line `[inline: contract wording and expectations]`
+## Step 9: Contract and cases for setup's checks and its last line `[inline: contract wording and expectations]`
 
 Files: `docs/sync-contract.md` (setup "Checks" and "After the run"), `tests/parity/cases/sync-setup-doctor-fails/`,
 the other case pinning the MISSING stop line, and every `setup-*` case that runs to the end.
@@ -181,7 +213,7 @@ the other case pinning the MISSING stop line, and every `setup-*` case that runs
 
 Test: `bun run build && tests/parity/run.sh --engine dist/mksync setup` (the changed cases fail for those lines only).
 
-## Step 8: Setup's checks and last line `[worker]`
+## Step 10: Setup's checks and last line `[worker]`
 
 Files: `src/core/front/doctor.ts`, `src/core/front/doctor.test.ts`, `src/app/setup.ts`, `src/app/setup.test.ts`.
 
@@ -194,7 +226,7 @@ doctor` passes nothing and is unchanged.
 Test: `bun test src/core/front src/app/setup.test.ts && bun run lint && bun run build && tests/parity/run.sh --engine
 dist/mksync setup` and `doctor-` (all pass).
 
-## Step 9: Typed answers checked like flags `[worker]`
+## Step 11: Typed answers checked like flags `[worker]`
 
 Files: `src/cli/setup-checks.ts` (new), `src/cli/parse.ts`, `src/wizard/setup.ts`, `src/wizard/setup.test.ts`.
 
@@ -211,7 +243,7 @@ Files: `src/cli/setup-checks.ts` (new), `src/cli/parse.ts`, `src/wizard/setup.ts
 Test: `bun test src/wizard src/cli && bun run lint && bun run build && tests/parity/run.sh --engine dist/mksync setup-`
 and `values-` (all pass, the new case included).
 
-## Step 10: Contract and cases for push and help wording `[inline: contract wording and expectations]`
+## Step 12: Contract and cases for push and help wording `[inline: contract wording and expectations]`
 
 Files: `docs/sync-contract.md` (Help block, push and commit sections), `tests/parity/cases/help-top/`, and the
 `push-*` and `commit-*` cases that pin a changed line.
@@ -222,7 +254,7 @@ Files: `docs/sync-contract.md` (Help block, push and commit sections), `tests/pa
 Test: `bun run build && tests/parity/run.sh --engine dist/mksync push-` then `commit-` and `help-` (the changed cases
 fail for those lines only).
 
-## Step 11: Push and help wording `[worker]`
+## Step 13: Push and help wording `[worker]`
 
 Files: `src/core/plan/run.ts`, `src/app/push.ts`, `src/app/commit.ts`, `src/cli/help.ts`.
 
@@ -233,7 +265,7 @@ Files: `src/core/plan/run.ts`, `src/app/push.ts`, `src/app/commit.ts`, `src/cli/
 Test: `bun test src && bun run lint && bun run build && tests/parity/run.sh --engine dist/mksync push-` then
 `commit-` and `help-` (all pass).
 
-## Step 12: Docs `[inline: user-facing docs]`
+## Step 14: Docs `[inline: user-facing docs]`
 
 Files: `docs/daily-workflow.md`, `README.md`, `CHANGELOG.md`, `docs/plan-friendly.md`.
 
