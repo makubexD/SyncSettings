@@ -2159,10 +2159,9 @@ move.` and the push stops with exit 1. Phase 8's docs step wrote this into the c
   - A removal of a file of a `dir` entry on a work profile isn't asked: `sharedRemovals` covers the narrowed merges
     only (`json`, `whole`, `import`), so a full push removes that file from the base for every machine. Open: ask it
     like the others (it can't move either), or keep it and say why.
-  - Seeding a local-only JSON key can't tell a file that never had the key from one whose owner removed it: a local
-    file without `model` or `effortLevel` takes the merged value on every pull. If Claude Code drops `model` when the
-    default model is picked in `/model`, that choice is undone on the next pull, against Decided 2. Open: check what
-    Claude Code writes, then seed only on the first import if it does.
+  - Settled 2026-11-29: a local-only JSON key is seeded only when the local file is missing (or isn't a JSON object),
+    so a key the machine's file lacks stays out and a `/model` pick of the default isn't undone on the next pull
+    (`json-local-only-unset`).
 - **Speed leftovers (`docs/plan-speed.md`, 2026-11-28).** Left out of `v1.5.1`, which overlaps `status`'s fetch with
   the import check and the public-repo guard with read-only work:
   - `mksync diff` still fetches first, then diffs. Its `theirs` is `origin/master`, so only the machine side (reading

@@ -1,0 +1,34 @@
+{
+  "description": "A key in the entry's localOnlyKeys that an existing local file doesn't hold stays out: the machine left it unset, so diff prints no label and import doesn't seed it (Layers (program only), json entries import; Diff).",
+  "git": "remote",
+  "syncPoint": true,
+  "configV2": {
+    "schemaVersion": 2,
+    "modules": {
+      "parity": {
+        "description": "Parity case files"
+      }
+    },
+    "entries": [
+      {
+        "file": "parity/a.json",
+        "module": "parity",
+        "merge": "json",
+        "localPath": "~/.config/parity/a.json",
+        "localOnlyKeys": ["model"],
+        "description": "Parity JSON settings"
+      }
+    ]
+  },
+  "commands": [
+    {
+      "command": "diff"
+    },
+    {
+      "command": "import",
+      "options": {
+        "force": true
+      }
+    }
+  ]
+}
