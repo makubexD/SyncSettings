@@ -2,14 +2,16 @@
 
 Newest first. Each release is a `v<x.y.z>` tag on `master`; update a machine with `mksync update`.
 
-## Unreleased
+## v1.7.0 (2026-11-29)
 
 ### Changed
 
 - A machine with no record shows `Next: mksync setup` in `mksync`, also when origin has updates or files differ.
-  Setup pulls a clone that is behind before it scans (`Pulled <n> commit(s).`), unless the clone has changes not sent.
+  Setup pulls a clone that is behind before it scans (`Pulled <n> commit(s).`), unless the clone has changes not sent;
+  that fetch gives up after `SYNC_FETCH_TIMEOUT`, as `mksync status` does.
 - A first setup that would replace files already on the machine lists them (each keeps a `.bak`) and asks
-  `Write the record and apply? [y/N]`, so Enter keeps your files; `--yes` still applies.
+  `Write the record and apply? [y/N]`, so Enter keeps your files; `--yes` still applies. GNOME settings the run would
+  load over are listed too, as `<dconf path> (GNOME settings)`.
 - Setup's summary says what a yes does, under `This will:`: the record, how many files it copies or exports, the
   Ubuntu packages and each linked folder.
 - Setup's checks leave out the `no machine record` warning and stop with
