@@ -112,6 +112,16 @@ const WORD_WIDTH = 8;
 
 const MISSING_NEXT = "  Fix the MISSING items, then run mksync doctor again.";
 
+/** Contract "mksync setup": the stop line when the checks run inside setup. */
+const MISSING_NEXT_SETUP =
+  "  Fix the MISSING items, then run mksync setup again.";
+
+/** How the checks are run: `mksync doctor` passes none. */
+export interface DoctorOptions {
+  /** Inside `mksync setup`: no no-record WARN, and the stop line names setup. */
+  readonly insideSetup?: boolean;
+}
+
 const READY = "  Ready.";
 
 /** Contract "Front door", macOS: the only place Homebrew comes from. */
@@ -324,8 +334,23 @@ function gitConfigLines(os: Os, g: GitFacts | undefined): string[] {
   return lines;
 }
 
+/** Contract "Front door": the record line. Inside setup, which writes the
+ * record, a missing one isn't worth a WARN. */
+function recordLines(record: boolean, insideSetup: boolean): string[] {
+  if (record) {
+    return [checkLine("OK", "machine record")];
+  }
+  return insideSetup
+    ? []
+    : [checkLine("WARN", "no machine record; run mksync setup")];
+}
+
 /** Contract "Front door": the doctor lines in order, then the verdict line. */
-export function doctorLines(f: DoctorFacts): DoctorReport {
+export function doctorLines(
+  f: DoctorFacts,
+  options: DoctorOptions = {},
+): DoctorReport {
+  const insideSetup = options.insideSetup === true;
   const lines: string[] = [gitLine(f)];
   if (f.os === "macos") {
     lines.push(brewLine(f));
@@ -336,9 +361,7 @@ export function doctorLines(f: DoctorFacts): DoctorReport {
     f.origin
       ? checkLine("OK", "repo clone with origin")
       : checkLine("WARN", "repo has no origin remote"),
-    f.record
-      ? checkLine("OK", "machine record")
-      : checkLine("WARN", "no machine record; run mksync setup"),
+    ...recordLines(f.record, insideSetup),
     valuesLine(f.unsetValues, f.record),
     ...gitConfigLines(f.os, f.gitFacts),
     bashLine(f),
@@ -352,7 +375,7 @@ export function doctorLines(f: DoctorFacts): DoctorReport {
     );
   }
   if (!f.git || (f.os === "macos" && !hasBrew(f))) {
-    lines.push(MISSING_NEXT);
+    lines.push(insideSetup ? MISSING_NEXT_SETUP : MISSING_NEXT);
     return { lines, code: 1 };
   }
   lines.push(READY);

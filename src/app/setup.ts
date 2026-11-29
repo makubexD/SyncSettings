@@ -487,7 +487,14 @@ async function doctorFirst(
   home: string,
   layers: Layers,
 ): Promise<Result | undefined> {
-  const doctor = await executeDoctor({ repoRoot, config, os, home, layers });
+  const doctor = await executeDoctor({
+    repoRoot,
+    config,
+    os,
+    home,
+    layers,
+    insideSetup: true,
+  });
   process.stdout.write(doctor.stdout);
   process.stderr.write(doctor.stderr);
   return doctor.code === 0 ? undefined : { code: 1, stdout: "", stderr: "" };
@@ -808,6 +815,7 @@ export async function executeSetup(
       return failure(`ERROR: cannot write the machine record: ${message}`);
     }
 
+    const done = doneLine(outcome.action, outcome.record.pullOnly);
     // Contract "Then": only a confirm's yes reaches here, so the record and
     // profile are written. A chosen bootstrap acts on question 4 itself and
     // ends setup with its exit code; otherwise setup acts on it.
@@ -836,25 +844,54 @@ export async function executeSetup(
         outcome.action === "keep",
       );
       if (bootstrapped !== undefined) {
-        return bootstrapped;
+        return withDoneLine(bootstrapped, done);
       }
     }
     if (outcome.action === "stop") {
-      return {
-        code: 0,
-        stdout: "Stopped: the record is written, no file was changed.\n",
-        stderr: "",
-      };
+      return withDoneLine(
+        {
+          code: 0,
+          stdout: "Stopped: the record is written, no file was changed.\n",
+          stderr: "",
+        },
+        done,
+      );
     }
-    return await importAfterSetup(
-      outcome.action,
-      execute,
-      { terminal },
-      differ,
+    return withDoneLine(
+      await importAfterSetup(outcome.action, execute, { terminal }, differ),
+      done,
     );
   } finally {
     terminal.close();
   }
+}
+
+/**
+ * Contract "mksync setup", after the run: the last line, by answer 4 and the
+ * machine's mode.
+ */
+export function doneLine(action: ExistingAction, pullOnly: boolean): string {
+  if (action === "stop") {
+    return "Done. Your files were left as they are; mksync diff shows what differs.";
+  }
+  return pullOnly
+    ? "Done. Next: mksync status any time; mksync pull to take new settings."
+    : "Done. Next: mksync status any time; mksync push after you change a setting.";
+}
+
+/**
+ * Contract "mksync setup", after the run: a run that exits 0 ends with `line`
+ * after exactly one blank line. Output that already ends with a blank line
+ * (the import's summary) gets none added; output the terminal already got
+ * (the bootstrap's) leaves `stdout` empty, so the blank line is written here.
+ * Any other exit code comes back unchanged.
+ */
+export function withDoneLine(result: Result, line: string): Result {
+  if (result.code !== 0) {
+    return result;
+  }
+  const gap = result.stdout.endsWith("\n\n") ? "" : "\n";
+  return { ...result, stdout: `${result.stdout}${gap}${line}\n` };
 }
 
 /** Contract "Then": keep after a failed diff stops with this line. */

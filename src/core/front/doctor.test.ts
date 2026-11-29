@@ -616,3 +616,45 @@ describe("helperIsGhCredential", () => {
     expect(helperIsGhCredential(["manager"])).toBe(false);
   });
 });
+
+describe("doctorLines inside setup", () => {
+  const NO_RECORD_WARN = "  WARN     no machine record; run mksync setup";
+  const SETUP_NEXT = "  Fix the MISSING items, then run mksync setup again.";
+
+  test("without the option, no record gives the WARN line", () => {
+    expect(doctorLines(facts({ record: false })).lines).toContain(
+      NO_RECORD_WARN,
+    );
+  });
+
+  test("inside setup, no record gives no record line at all", () => {
+    const report = doctorLines(facts({ record: false }), { insideSetup: true });
+    expect(report.lines).not.toContain(NO_RECORD_WARN);
+    expect(report.lines.some((l) => l.includes("machine record"))).toBe(false);
+    expect(report.lines.at(-1)).toBe(READY);
+    expect(report.code).toBe(0);
+  });
+
+  test("inside setup, a record still gives the OK line", () => {
+    expect(doctorLines(facts({}), { insideSetup: true }).lines).toContain(
+      "  OK       machine record",
+    );
+  });
+
+  test("without the option, a MISSING item ends with the doctor stop line", () => {
+    const report = doctorLines(facts({ git: false }));
+    expect(report.lines.at(-1)).toBe(MISSING_NEXT);
+    expect(report.code).toBe(1);
+  });
+
+  test("inside setup, a MISSING item ends with the setup stop line", () => {
+    const report = doctorLines(facts({ git: false }), { insideSetup: true });
+    expect(report.lines.at(-1)).toBe(SETUP_NEXT);
+    expect(report.code).toBe(1);
+  });
+
+  test("insideSetup false is the same as no option", () => {
+    const f = facts({ record: false, git: false });
+    expect(doctorLines(f, { insideSetup: false })).toEqual(doctorLines(f));
+  });
+});

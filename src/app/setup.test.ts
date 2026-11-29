@@ -11,10 +11,12 @@ import type { Result } from "./export.ts";
 import {
   bootstrapEnv,
   bootstrapRefusal,
+  doneLine,
   exportKeep,
   fastForwardFirst,
   placeAnswers,
   setupValues,
+  withDoneLine,
 } from "./setup.ts";
 import type { SetupSync, SetupValueSources } from "./setup.ts";
 import type { FetchResult } from "./pull.ts";
@@ -725,5 +727,65 @@ describe("fastForwardFirst", () => {
       pulled: false,
     });
     expect(recorded.fetches).toBe(0);
+  });
+});
+
+describe("doneLine", () => {
+  test("backup on a push machine names status and push", () => {
+    expect(doneLine("backup", false)).toBe(
+      "Done. Next: mksync status any time; mksync push after you change a setting.",
+    );
+  });
+
+  test("keep on a push machine names status and push", () => {
+    expect(doneLine("keep", false)).toBe(
+      "Done. Next: mksync status any time; mksync push after you change a setting.",
+    );
+  });
+
+  test("backup on a pull-only machine names status and pull", () => {
+    expect(doneLine("backup", true)).toBe(
+      "Done. Next: mksync status any time; mksync pull to take new settings.",
+    );
+  });
+
+  test("stop says the files were left, on either mode", () => {
+    const line =
+      "Done. Your files were left as they are; mksync diff shows what differs.";
+    expect(doneLine("stop", false)).toBe(line);
+    expect(doneLine("stop", true)).toBe(line);
+  });
+});
+
+describe("withDoneLine", () => {
+  const LINE = "Done. X.";
+
+  test("output ending in a blank line gets the line with nothing added", () => {
+    const result = withDoneLine(
+      { code: 0, stdout: "  ---\n\n", stderr: "e" },
+      LINE,
+    );
+    expect(result).toEqual({
+      code: 0,
+      stdout: "  ---\n\nDone. X.\n",
+      stderr: "e",
+    });
+  });
+
+  test("output ending in one newline gets one blank line first", () => {
+    expect(
+      withDoneLine({ code: 0, stdout: "Stopped.\n", stderr: "" }, LINE).stdout,
+    ).toBe("Stopped.\n\nDone. X.\n");
+  });
+
+  test("empty output (the bootstrap's went to the terminal) gets a blank line first", () => {
+    expect(withDoneLine({ code: 0, stdout: "", stderr: "" }, LINE).stdout).toBe(
+      "\nDone. X.\n",
+    );
+  });
+
+  test("a failed import gets no Done line", () => {
+    const failed = { code: 1, stdout: "  ---\n\n", stderr: "ERROR: x\n" };
+    expect(withDoneLine(failed, LINE)).toEqual(failed);
   });
 });

@@ -47,6 +47,8 @@ export interface DoctorInput {
   readonly os: Os;
   readonly home: string;
   readonly layers: Layers;
+  /** Contract "mksync setup": the checks run inside setup. */
+  readonly insideSetup?: boolean;
 }
 
 /** The managers each OS probes, in the order the first one found wins. */
@@ -391,6 +393,8 @@ export async function executeDoctor(input: DoctorInput): Promise<Result> {
       valuesFor(input),
     ),
   };
-  const report = doctorLines(facts);
+  const report = doctorLines(facts, {
+    insideSetup: input.insideSetup === true,
+  });
   return { code: report.code, stdout: writeLines(report.lines), stderr: "" };
 }
