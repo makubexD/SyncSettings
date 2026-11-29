@@ -90,7 +90,13 @@ function input(
 }
 
 function differ(overrides: Partial<SetupDiffer> = {}): SetupDiffer {
-  return { updates: 0, replaced: [], hasSyncPoint: false, ...overrides };
+  return {
+    updates: 0,
+    changes: 0,
+    replaced: [],
+    hasSyncPoint: false,
+    ...overrides,
+  };
 }
 
 /** A scripted terminal: answers in order, then end of input. */
@@ -141,6 +147,15 @@ const CONFIRM_NO_QUESTION = "Write the record and apply? [y/N] ";
 const STOPPED_LINE = "Stopped: nothing was written.";
 const STOPPED_EOF_LINE =
   "Stopped: nothing was written. Run it again with --yes to apply without asking.";
+
+/** Contract "This will": the block's lines for the default facts. */
+const WILL_RECORD_WORK =
+  "This will:\n  - save this machine's record (profile work-1)\n";
+const WILL_MATCH =
+  "  - leave every file as it is: this machine matches the repo\n";
+const WILL_STOP = "  - leave every file as it is\n";
+const WILL_KEEP_ALL =
+  "  - copy this machine's changed files into the repo folder; mksync push sends them for review\n";
 
 const REPLACED_A = "~/.config/parity/a.conf";
 const REPLACED_B = "~/.config/parity/b.conf";
@@ -199,6 +214,9 @@ describe("runSetup", () => {
         "",
         `${Q1_PERSONAL}${LABEL_QUESTION("work-1")}${Q2}${Q3}${Q4}`,
         "Machine wk1-laptop: profile work-1, Claude only, push with a preview.",
+        "This will:",
+        "  - save this machine's record (profile work-1)",
+        "  - leave every file as it is: this machine matches the repo",
         "Public name: work-1-linux",
         "Same as: mksync setup --profile work-1 --name wk1-laptop --claude claude --mode push --existing backup --alias work-1-linux",
         "Write the record and apply? [Y/n] ",
@@ -447,7 +465,7 @@ describe("runSetup", () => {
       "Same as: mksync setup --profile work-1 --name wk1-laptop --claude claude-deepseek --mode push --existing keep --alias work-1-linux\n",
     );
     expect(output).toContain(
-      "Machine wk1-laptop: profile work-1, Claude plus DeepSeek, push with a preview.\nPublic name: work-1-linux\n",
+      `Machine wk1-laptop: profile work-1, Claude plus DeepSeek, push with a preview.\n${WILL_RECORD_WORK}${WILL_KEEP_ALL}Public name: work-1-linux\n`,
     );
     if (!outcome.ok) throw new Error("expected ok");
     expect(outcome.action).toBe("keep");
@@ -1505,7 +1523,7 @@ describe("runSetup public name", () => {
     if (!outcome.ok) throw new Error("expected ok");
     expect(outcome.record.alias).toBe("work-1-linux");
     expect(output).toContain(
-      "push with a preview.\nPublic name: work-1-linux\nSame as: ",
+      `push with a preview.\n${WILL_RECORD_WORK}${WILL_STOP}Public name: work-1-linux\nSame as: `,
     );
     expect(output).toContain("--existing stop --alias work-1-linux\n");
   });
@@ -2078,7 +2096,7 @@ describe("runSetup value questions", () => {
 
     // Assert
     expect(output).toContain(
-      "<HOME> [/home/old] \nMachine wk1-laptop: profile work-1, Claude only, push with a preview.\nPublic name: work-1-linux\nValues:\n  <HOME> = /home/old (old machine)\n",
+      `<HOME> [/home/old] \nMachine wk1-laptop: profile work-1, Claude only, push with a preview.\n${WILL_RECORD_WORK}${WILL_MATCH}Public name: work-1-linux\nValues:\n  <HOME> = /home/old (old machine)\n`,
     );
   });
   describe("--value", () => {

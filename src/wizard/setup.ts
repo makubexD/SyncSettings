@@ -19,9 +19,20 @@ import { replaceRecord } from "../core/machine/replace.ts";
 import type { ValuePlace } from "../core/machine/values.ts";
 import { checkAlias, suggestAlias } from "../core/plan/commit.ts";
 import { ASK_HEADER, holdsPlaceholder } from "../core/values/hydrate.ts";
-import { quoteToken } from "./quote.ts";
-import { confirmKind, replacedBlock, showsReplaced } from "./setup-review.ts";
-import type { ReviewFacts, SetupAnswers } from "./setup-review.ts";
+import {
+  bareKey,
+  confirmKind,
+  FROM_FLAG,
+  replacedBlock,
+  sameAsLine,
+  showsReplaced,
+  willLines,
+} from "./setup-review.ts";
+import type {
+  LinkedAnswer,
+  ReviewFacts,
+  SetupAnswers,
+} from "./setup-review.ts";
 
 /** The fourth answer: what setup does with files already on the machine. */
 export type ExistingAction = "backup" | "keep" | "stop";
@@ -73,6 +84,9 @@ export type SetupDiff =
  * recorded, and the diff's outcome when it ran. A `CREATE` never counts. */
 export interface SetupDiffer {
   readonly updates: number;
+  /** The check's `<n> file(s) would change`, `CREATE` lines included; 0 when
+   * it found none. */
+  readonly changes: number;
   /** The local paths of the check's `UPDATE` lines, `~/` form, in its order. */
   readonly replaced: readonly string[];
   readonly hasSyncPoint: boolean;
@@ -208,9 +222,6 @@ export type SetupOutcome =
 /** Keep exports first, which a pull-only machine never does. */
 const KEEP_PULL_ONLY =
   "ERROR: --existing keep pushes first, so it can't be used with --mode pull-only.";
-
-/** The summary's source for a `--value` answer. */
-const FROM_FLAG = "--value";
 
 /** The source for a `--value` that replaces a value already saved. */
 const FROM_FLAG_REPLACING = "--value, replaces the saved value";
@@ -949,8 +960,14 @@ export async function runSetup(
   const recordEntries = [...(record.entries ?? [])];
   const destinations = { ...profile.destinations };
   const folders = input.linkedFolders?.(profile, record) ?? [];
+  const linked: LinkedAnswer[] = [];
   for (const folder of folders) {
     const choice = await linkedAnswer(io, flags, folder);
+    // The loop below reads anything but 1 or 2 as no, and so does the review.
+    linked.push({
+      path: folder.path,
+      choice: choice === 1 ? 1 : choice === 2 ? 2 : 3,
+    });
     if (choice === 1) {
       profileEntries.push(linkedEntry(profileEntries, folder));
     } else if (choice === 2) {
@@ -999,30 +1016,32 @@ export async function runSetup(
   }
   const { answers: valueAnswers, places } = valued;
 
-  const nameFlag =
-    replacing === undefined
-      ? `--name ${record.name}`
-      : `--replace ${record.name}`;
-  const aliasLine = alias === undefined ? "" : `Public name: ${alias}\n`;
-  const aliasFlag = alias === undefined ? "" : ` --alias ${alias}`;
   const bootstrapOffered = input.bootstrapOffered === true && action !== "stop";
-  const bootstrapFlag = !bootstrapOffered
-    ? ""
-    : bootstrap
-      ? " --bootstrap"
-      : " --no-bootstrap";
+  const answers: SetupAnswers = {
+    profile: profileName,
+    // `Same as:` repeats a label only for the profile this run creates.
+    ...(existing === undefined && label !== undefined ? { label } : {}),
+    machine: {
+      flag: replacing === undefined ? "name" : "replace",
+      name: record.name,
+    },
+    claude,
+    mode,
+    existing: action,
+    ...(alias === undefined ? {} : { alias }),
+    bootstrap: !bootstrapOffered ? "not offered" : bootstrap ? "yes" : "no",
+    linked,
+    values: valueAnswers,
+  };
+  const aliasLine = alias === undefined ? "" : `Public name: ${alias}\n`;
   const shownLabel = profile.label;
   const labelShown = shownLabel === undefined ? "" : ` (${shownLabel})`;
-  const labelFlag =
-    existing === undefined && label !== undefined
-      ? ` --label ${quoteToken(label, scan.os)}`
-      : "";
   io.write(
     `Machine ${record.name}: profile ${profileName}${labelShown}, ${CLAUDE_LABELS[claude]}, ${MODE_LABELS[mode]}.\n` +
+      willLines(answers, input.differ) +
       aliasLine +
       valuesBlock(valueAnswers) +
-      `Same as: mksync setup --profile ${profileName}${labelFlag} ${nameFlag} --claude ${claude} --mode ${mode} --existing ${action}${aliasFlag}${bootstrapFlag}${valueFlags(valueAnswers, scan.os)}\n` +
-      valueLeftOut(valueAnswers, scan.os),
+      sameAsLine(answers, scan.os),
   );
   // Contract "Guard block": after `Same as:`, the diff lines and the count when
   // answer 4 is `backup` with a sync point and an `OUT` or `BOTH` file (or a
@@ -1033,7 +1052,6 @@ export async function runSetup(
   }
   // Contract "Replace list": with no sync point, `backup` lists the files the
   // import replaces, also under `--yes`, and the default turns into no.
-  const answers: SetupAnswers = { existing: action };
   const facts: ReviewFacts = {
     hasSyncPoint: input.differ.hasSyncPoint,
     replaced: input.differ.replaced,
@@ -1094,11 +1112,6 @@ const NO_VALUES: SetupValues = { places: [], questions: [] };
  * `.user-values.json` placeholder the value table doesn't name. */
 function placeQuestion(placeholder: string): string {
   return `${placeholder}: kept on 1) this profile 2) this machine [1] `;
-}
-
-/** A placeholder without its `<` `>`, as `--value KEY=VALUE` names it. */
-function bareKey(placeholder: string): string {
-  return placeholder.replace(/^<(.*)>$/, "$1");
 }
 
 /** What the value questions gave: the answers and places, or the stop. */
@@ -1244,40 +1257,6 @@ function valuesBlock(answers: readonly SetupValueAnswer[]): string {
     (answer) => `  ${answer.placeholder} = ${answer.value} (${answer.source})`,
   );
   return `Values:\n${lines.join("\n")}\n`;
-}
-
-/** Whether `Same as:` repeats this answer: a typed or `--value` one (a guess
- * reproduces itself). */
-function isGiven(answer: SetupValueAnswer): boolean {
-  return answer.source === "typed" || answer.source.startsWith(FROM_FLAG);
-}
-
-/** Windows quoting can't carry a `"`, so such a value is left out. */
-function isLeftOut(answer: SetupValueAnswer, os: Os): boolean {
-  return os === "windows" && answer.value.includes('"');
-}
-
-/** Contract "`Same as:`": ` --value KEY=VALUE` for every typed or `--value`
- * answer, the token quoted whole when it needs it. */
-function valueFlags(answers: readonly SetupValueAnswer[], os: Os): string {
-  return answers
-    .filter((answer) => isGiven(answer) && !isLeftOut(answer, os))
-    .map(
-      (answer) =>
-        ` --value ${quoteToken(`${bareKey(answer.placeholder)}=${answer.value}`, os)}`,
-    )
-    .join("");
-}
-
-/** Contract "`Same as:`": one line after it for each value left out on Windows. */
-function valueLeftOut(answers: readonly SetupValueAnswer[], os: Os): string {
-  return answers
-    .filter((answer) => isGiven(answer) && isLeftOut(answer, os))
-    .map(
-      (answer) =>
-        `Same as: leaves out --value ${bareKey(answer.placeholder)} (its value holds a ").\n`,
-    )
-    .join("");
 }
 
 /** The placeholders the config's sanitize rules name. */

@@ -119,6 +119,15 @@ const DIFF: RunCommand = diffCommand([]);
 /** A check line an import would overwrite: `UPDATE`, never `CREATE`. */
 const UPDATE_LINE = /^ {2}UPDATE /;
 
+/** The check's summary line when it found changes. */
+const WOULD_CHANGE = /^ {2}(\d+) file\(s\) would change\./m;
+
+/** Contract "This will": the check's `<n> file(s) would change`, else 0. */
+function changeCount(check: Result): number {
+  const match = WOULD_CHANGE.exec(`${check.stdout}${check.stderr}`);
+  return match?.[1] === undefined ? 0 : Number(match[1]);
+}
+
 /** The check's `UPDATE` count; a `CREATE` never counts. */
 function updateCount(check: Result): number {
   return `${check.stdout}${check.stderr}`
@@ -140,11 +149,12 @@ async function readDiffer(
 ): Promise<SetupDiffer> {
   const check = await execute(IMPORT_CHECK);
   const updates = updateCount(check);
+  const changes = changeCount(check);
   // Contract "Replace list": the local paths, in `~/` form.
   const replaced = (check.replaced ?? []).map((path) => homeForm(path, home));
   const hasSyncPoint = (await readSyncPoint(repoRoot, state)) !== undefined;
   if (check.code !== 3 || !hasSyncPoint) {
-    return { updates, replaced, hasSyncPoint };
+    return { updates, changes, replaced, hasSyncPoint };
   }
   const diff = await execute(DIFF);
   // A file left out for a missing value can hold this machine's change.
@@ -152,10 +162,11 @@ async function readDiffer(
     (diff.code !== 0 && diff.code !== 3) ||
     (diff.diff?.skipped.length ?? 0) > 0
   ) {
-    return { updates, replaced, hasSyncPoint, diff: { ok: false } };
+    return { updates, changes, replaced, hasSyncPoint, diff: { ok: false } };
   }
   return {
     updates,
+    changes,
     replaced,
     hasSyncPoint,
     diff: { ok: true, ...diffCounts(diff), blocked: blockedLines(diff) },
