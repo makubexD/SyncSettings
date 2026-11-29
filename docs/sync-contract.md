@@ -1992,7 +1992,8 @@ layer that holds it, so an entry with one layer keeps its old label.
 The file is written with two-space indent, one key or item per line, `": "` after a key, `{}` and `[]` when empty,
 non-ASCII characters as themselves, and a trailing newline: CRLF on Windows, LF elsewhere. It's compared with the local
 file parsed, so whitespace, key order and line endings alone are `UNCHANGED`. Keys listed in the entry's
-`localOnlyKeys` keep their local value and are never pushed.
+`localOnlyKeys` keep their local value and are never pushed; a key the local file doesn't hold takes the merged
+layers' value.
 
 Import makes the file equal to the merged layers, so a key or array item only this machine has is dropped; that is
 how a removal made on another machine reaches this one. Such a file is `OUT` (or `BOTH`) in the [Diff](#diff), so
