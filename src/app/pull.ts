@@ -58,6 +58,8 @@ export interface FetchResult {
   readonly ok: boolean;
   readonly message?: string;
   readonly pulled?: number;
+  /** The fetch itself failed (origin not reached), not the fast-forward. */
+  readonly offline?: boolean;
 }
 
 /** `front_require_clone pull`. */

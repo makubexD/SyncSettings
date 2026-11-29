@@ -1,0 +1,27 @@
+{
+  "schemaVersion": 2,
+  "modules": {
+    "shell": {
+      "description": "Shell start-up files"
+    },
+    "git": {
+      "description": "Git settings"
+    }
+  },
+  "entries": [
+    {
+      "file": "shell/bashrc",
+      "module": "shell",
+      "merge": "whole",
+      "localPath": "~/.config/parity/bashrc",
+      "description": "Shell start-up file"
+    },
+    {
+      "file": "git/gitconfig",
+      "module": "git",
+      "merge": "whole",
+      "localPath": "~/.config/parity/gitconfig",
+      "description": "Git global config"
+    }
+  ]
+}

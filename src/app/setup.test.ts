@@ -12,10 +12,12 @@ import {
   bootstrapEnv,
   bootstrapRefusal,
   exportKeep,
+  fastForwardFirst,
   placeAnswers,
   setupValues,
 } from "./setup.ts";
-import type { SetupValueSources } from "./setup.ts";
+import type { SetupSync, SetupValueSources } from "./setup.ts";
+import type { FetchResult } from "./pull.ts";
 
 describe("bootstrapRefusal", () => {
   test("on Windows, --bootstrap is refused with the Ubuntu-only line", () => {
@@ -540,5 +542,176 @@ describe("setupValues", () => {
 
     // Assert
     expect(values.saved).toEqual(["<YOUR_NAME>"]);
+  });
+});
+
+describe("fastForwardFirst", () => {
+  const STARTING_CONFIG: ConfigV2 = {
+    schemaVersion: 2,
+    modules: {},
+    entries: [],
+  } as unknown as ConfigV2;
+  const PULLED_CONFIG: ConfigV2 = {
+    ...STARTING_CONFIG,
+    excludePatterns: ["*.pulled"],
+  } as unknown as ConfigV2;
+  const NEWER_CONFIG_ERROR =
+    "ERROR: sync-config.json: this config needs a newer mksync: run mksync update.";
+
+  interface Recorded {
+    fetches: number;
+    configReads: number;
+  }
+
+  function makeSync(
+    fetched: FetchResult,
+    options: { ready?: boolean; unsent?: number; newerConfig?: boolean } = {},
+  ): { sync: SetupSync; recorded: Recorded } {
+    const recorded: Recorded = { fetches: 0, configReads: 0 };
+    const sync: SetupSync = {
+      cloneReady: async () => options.ready ?? true,
+      unsent: async () => options.unsent ?? 0,
+      fetchAndFastForward: async () => {
+        recorded.fetches += 1;
+        return fetched;
+      },
+      readConfig: () => {
+        recorded.configReads += 1;
+        return options.newerConfig === true
+          ? { ok: false, error: { code: 2, message: NEWER_CONFIG_ERROR } }
+          : { ok: true, value: PULLED_CONFIG };
+      },
+    };
+    return { sync, recorded };
+  }
+
+  test("should print the count and read the config again when it pulled", async () => {
+    // Arrange
+    const { sync, recorded } = makeSync({ ok: true, pulled: 1 });
+
+    // Act
+    const outcome = await fastForwardFirst(sync, STARTING_CONFIG);
+
+    // Assert
+    expect(outcome).toEqual({
+      ok: true,
+      config: PULLED_CONFIG,
+      stdout: "  Pulled 1 commit(s).\n",
+      pulled: true,
+    });
+    expect(recorded.configReads).toBe(1);
+  });
+
+  test("should print nothing and keep the config when up to date", async () => {
+    // Arrange
+    const { sync, recorded } = makeSync({ ok: true, pulled: 0 });
+
+    // Act
+    const outcome = await fastForwardFirst(sync, STARTING_CONFIG);
+
+    // Assert
+    expect(outcome).toEqual({
+      ok: true,
+      config: STARTING_CONFIG,
+      stdout: "",
+      pulled: false,
+    });
+    expect(recorded.configReads).toBe(0);
+  });
+
+  test("should go on silently with the clone as it is when the fetch failed", async () => {
+    // Arrange
+    const { sync } = makeSync({
+      ok: false,
+      message: "ERROR: could not reach origin.",
+      offline: true,
+    });
+
+    // Act
+    const outcome = await fastForwardFirst(sync, STARTING_CONFIG);
+
+    // Assert
+    expect(outcome).toEqual({
+      ok: true,
+      config: STARTING_CONFIG,
+      stdout: "",
+      pulled: false,
+    });
+  });
+
+  test("should stop with exit 1 when the fast-forward failed", async () => {
+    // Arrange
+    const { sync } = makeSync({
+      ok: false,
+      message: "ERROR: pull failed; resolve it and rerun.",
+    });
+
+    // Act
+    const outcome = await fastForwardFirst(sync, STARTING_CONFIG);
+
+    // Assert
+    expect(outcome).toEqual({
+      ok: false,
+      result: {
+        code: 1,
+        stdout: "",
+        stderr: "ERROR: pull failed; resolve it and rerun.\n",
+      },
+    });
+  });
+
+  test("should stop with exit 2 after the count when the pulled config needs a newer mksync", async () => {
+    // Arrange
+    const { sync } = makeSync({ ok: true, pulled: 2 }, { newerConfig: true });
+
+    // Act
+    const outcome = await fastForwardFirst(sync, STARTING_CONFIG);
+
+    // Assert
+    expect(outcome).toEqual({
+      ok: false,
+      result: {
+        code: 2,
+        stdout: "  Pulled 2 commit(s).\n",
+        stderr: `${NEWER_CONFIG_ERROR}\n`,
+      },
+    });
+  });
+
+  test("should not fetch when the clone has no origin or is off master", async () => {
+    // Arrange
+    const { sync, recorded } = makeSync(
+      { ok: true, pulled: 1 },
+      { ready: false },
+    );
+
+    // Act
+    const outcome = await fastForwardFirst(sync, STARTING_CONFIG);
+
+    // Assert
+    expect(outcome).toEqual({
+      ok: true,
+      config: STARTING_CONFIG,
+      stdout: "",
+      pulled: false,
+    });
+    expect(recorded.fetches).toBe(0);
+  });
+
+  test("should not fetch when the clone has changes not sent yet", async () => {
+    // Arrange
+    const { sync, recorded } = makeSync({ ok: true, pulled: 1 }, { unsent: 1 });
+
+    // Act
+    const outcome = await fastForwardFirst(sync, STARTING_CONFIG);
+
+    // Assert
+    expect(outcome).toEqual({
+      ok: true,
+      config: STARTING_CONFIG,
+      stdout: "",
+      pulled: false,
+    });
+    expect(recorded.fetches).toBe(0);
   });
 });

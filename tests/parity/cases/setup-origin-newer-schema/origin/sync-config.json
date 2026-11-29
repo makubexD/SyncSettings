@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 3,
+  "modules": {
+    "shell": {
+      "description": "Shell start-up files"
+    }
+  },
+  "entries": [
+    {
+      "file": "shell/bashrc",
+      "module": "shell",
+      "merge": "whole",
+      "localPath": "~/.config/parity/bashrc",
+      "description": "Shell start-up file"
+    }
+  ]
+}

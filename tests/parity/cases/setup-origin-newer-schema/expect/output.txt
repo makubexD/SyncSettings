@@ -1,0 +1,9 @@
+  OK       git
+  OK       gh (signed in)
+  OK       repo clone with origin
+  WARN     no machine record; run mksync setup
+  OK       values
+  OK       bash
+  Ready.
+  Pulled 1 commit(s).
+ERROR: sync-config.json: this config needs a newer mksync: run mksync update.

@@ -210,7 +210,11 @@ async function fetchAndFastForward(repoRoot: string): Promise<FetchResult> {
     GIT_ENV,
   );
   if (!fetched.ok) {
-    return { ok: false, message: "ERROR: could not reach origin." };
+    return {
+      ok: false,
+      message: "ERROR: could not reach origin.",
+      offline: true,
+    };
   }
   const counts = await readAheadBehind(repoRoot);
   if (!counts.ok) {
@@ -387,7 +391,9 @@ async function execute(
               execute(pullImportCommand(false, true, only, command.yes), {
                 terminal,
               }),
-            unsent: async () => (await unsentCount(repoRoot)) ?? 0,
+            // shortcut: an unknown count fetches anyway; a fast-forward the
+          // tree refuses stops with pull's error, nothing written.
+          unsent: async () => (await unsentCount(repoRoot)) ?? 0,
             fetchAndFastForward: () => fetchAndFastForward(repoRoot),
             hasSyncPoint: async () =>
               (await readSyncPoint(repoRoot, state)) !== undefined,
@@ -520,6 +526,14 @@ async function execute(
         state,
         command,
         execute,
+        {
+          cloneReady: () => cloneReady(repoRoot),
+          // shortcut: an unknown count fetches anyway; a fast-forward the
+          // tree refuses stops with pull's error, nothing written.
+          unsent: async () => (await unsentCount(repoRoot)) ?? 0,
+          fetchAndFastForward: () => fetchAndFastForward(repoRoot),
+          readConfig: () => loadConfig(repoRoot),
+        },
       );
     case "machine-retire":
     case "profile-retire":

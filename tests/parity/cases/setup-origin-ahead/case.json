@@ -1,5 +1,5 @@
 {
-  "description": "setup with origin one commit ahead fast-forwards the clone and imports origin's version, exit 0 (Front door, mksync setup).",
+  "description": "setup with origin one commit ahead (a new entry and a changed file) fast-forwards the clone, reads the pulled config again and imports both of origin's files, exit 0 (mksync setup, a clone behind origin).",
   "os": [
     "linux"
   ],

@@ -39,18 +39,26 @@ import {
   pullImportCommand,
 } from "./guard.ts";
 import { importValueAsks } from "./import.ts";
+import type { FetchResult } from "./pull.ts";
 import type { ImportValueAsk, SuggestSources } from "./import.ts";
 import { isInstalledProgram } from "./update.ts";
 import type { ExecuteOptions, Result, SetupTerminal } from "./export.ts";
 import type { RunCommand, SetupCommand } from "../cli/parse.ts";
 import type { Profile } from "../core/config/profile.ts";
-import type { ConfigV2, Os, SanitizeRule } from "../core/config/types.ts";
+import type {
+  ConfigError,
+  ConfigV2,
+  Os,
+  Result as LoadResult,
+  SanitizeRule,
+} from "../core/config/types.ts";
 import { RECORD_ERROR_PREFIX } from "../core/machine/record.ts";
 import type { MachineRecord } from "../core/machine/record.ts";
 import { moveUserValues, placeValue } from "../core/machine/values.ts";
 import type { ValuePlace } from "../core/machine/values.ts";
 import { parseValuesFile } from "../core/values/file.ts";
 import { configuredLocal } from "../core/plan/pick.ts";
+import { PULL_FAILED } from "../core/plan/uptodate.ts";
 import { holdsControlCharacter } from "../core/answer.ts";
 import {
   holdsPlaceholder,
@@ -493,27 +501,27 @@ export function bootstrapRefusal(
     : undefined;
 }
 
+/** The local record and profiles setup starts from, and the doctor's layers. */
+type LocalState =
+  | {
+      readonly ok: true;
+      readonly own: MachineRecord | undefined;
+      readonly localProfiles: readonly Profile[];
+      readonly doctorLayers: Layers;
+    }
+  | { readonly ok: false; readonly result: Result };
+
 /**
- * Run `mksync setup` end to end: run the doctor, read the store and the scan,
- * run the flow, write the record and profile with `.user-values.json` and the
- * values the flow asked, run the Ubuntu bootstrap when the flow chose it, then
- * act on the fourth answer (decision 9). After the confirm nothing is asked.
+ * Read this machine's record and profiles and the layers the doctor sees.
+ * Contract "The record": `setup --replace` reads past a bad local record and
+ * goes on as if this machine had none, so the doctor sees no record either.
  */
-export async function executeSetup(
+function readLocalState(
+  state: string,
   repoRoot: string,
   config: ConfigV2,
-  os: Os,
-  home: string,
-  state: string,
   command: SetupCommand,
-  execute: (command: RunCommand, options?: ExecuteOptions) => Promise<Result>,
-): Promise<Result> {
-  // Contract "mksync setup": `--bootstrap` is Ubuntu only, refused before the
-  // doctor asks or prints anything.
-  const refusal = bootstrapRefusal(os, command);
-  if (refusal !== undefined) {
-    return refusal;
-  }
+): LocalState {
   const store = readStore(state, repoRoot, config);
   let own: MachineRecord | undefined;
   let localProfiles: readonly Profile[];
@@ -530,15 +538,19 @@ export async function executeSetup(
     // record; a bad profile file still stops.
     const local = readRepoStore(state, config);
     if (!local.ok) {
-      return failure(local.error.message, local.error.code);
+      return {
+        ok: false,
+        result: failure(local.error.message, local.error.code),
+      };
     }
     localProfiles = local.value.profiles;
   } else {
-    return failure(store.error.message, store.error.code);
+    return {
+      ok: false,
+      result: failure(store.error.message, store.error.code),
+    };
   }
-  // Contract "mksync setup": the doctor runs after the store is read and
-  // before the scan and any question. `--replace` reads past a bad record and
-  // goes on as if there were none, so the doctor sees no record either.
+  // The doctor runs after the store is read, before the scan and any question.
   const layers = loadLayers(state, repoRoot, config);
   let doctorLayers: Layers;
   if (layers.ok) {
@@ -549,12 +561,141 @@ export async function executeSetup(
   ) {
     doctorLayers = noRecordLayers(state);
   } else {
-    return failure(layers.error.message, layers.error.code);
+    return {
+      ok: false,
+      result: failure(layers.error.message, layers.error.code),
+    };
   }
-  const stopped = await doctorFirst(repoRoot, config, os, home, doctorLayers);
+  return { ok: true, own, localProfiles, doctorLayers };
+}
+
+/** What setup's fast-forward reads and runs; `main.ts` gives pull's. */
+export interface SetupSync {
+  /** On `master` with an `origin` remote. */
+  readonly cloneReady: () => Promise<boolean>;
+  /** Changed files under the sync paths, not sent yet. */
+  readonly unsent: () => Promise<number>;
+  readonly fetchAndFastForward: () => Promise<FetchResult>;
+  /** `sync-config.json` read again, after a fast-forward changed it. */
+  readonly readConfig: () => LoadResult<ConfigV2, ConfigError>;
+}
+
+/** What the fast-forward leaves setup with: the config to go on with. */
+export type FastForwardOutcome =
+  | {
+      readonly ok: true;
+      readonly config: ConfigV2;
+      readonly stdout: string;
+      /** The clone moved, so what setup read from it is read again. */
+      readonly pulled: boolean;
+    }
+  | { readonly ok: false; readonly result: Result };
+
+/**
+ * Contract "mksync setup", a clone behind origin: on `master` with an origin,
+ * fetch and fast-forward as pull does, so the profiles, config and files setup
+ * applies are origin's. A clone with changes not sent yet (keep's export from
+ * an earlier setup) is left as it is: a fast-forward could refuse or take them
+ * over, and setup must still run again before a push. A failed fetch goes on
+ * with the clone as it is and says nothing: the import's up-to-date check
+ * fetches again and prints its own NOTE. A failed fast-forward stops, nothing
+ * written. After a pull the config is read again, and one that needs a newer
+ * mksync stops as pull does.
+ */
+export async function fastForwardFirst(
+  sync: SetupSync,
+  config: ConfigV2,
+): Promise<FastForwardOutcome> {
+  const unchanged = { ok: true, config, stdout: "", pulled: false } as const;
+  if (!(await sync.cloneReady()) || (await sync.unsent()) > 0) {
+    return unchanged;
+  }
+  const fetched = await sync.fetchAndFastForward();
+  if (!fetched.ok) {
+    return fetched.offline === true
+      ? unchanged
+      : { ok: false, result: failure(PULL_FAILED) };
+  }
+  const pulled = fetched.pulled ?? 0;
+  if (pulled === 0) {
+    return unchanged;
+  }
+  const reread = sync.readConfig();
+  if (!reread.ok) {
+    return {
+      ok: false,
+      result: {
+        code: reread.error.code,
+        stdout: pulledCountLine(pulled),
+        stderr: `${reread.error.message}\n`,
+      },
+    };
+  }
+  return {
+    ok: true,
+    config: reread.value,
+    stdout: pulledCountLine(pulled),
+    pulled: true,
+  };
+}
+
+/** Pull's count line, printed right after the fast-forward. */
+function pulledCountLine(count: number): string {
+  return `  Pulled ${count} commit(s).\n`;
+}
+
+/**
+ * Run `mksync setup` end to end: run the doctor, read the store and the scan,
+ * run the flow, write the record and profile with `.user-values.json` and the
+ * values the flow asked, run the Ubuntu bootstrap when the flow chose it, then
+ * act on the fourth answer (decision 9). After the confirm nothing is asked.
+ */
+export async function executeSetup(
+  repoRoot: string,
+  startConfig: ConfigV2,
+  os: Os,
+  home: string,
+  state: string,
+  command: SetupCommand,
+  execute: (command: RunCommand, options?: ExecuteOptions) => Promise<Result>,
+  sync: SetupSync,
+): Promise<Result> {
+  // Contract "mksync setup": `--bootstrap` is Ubuntu only, refused before the
+  // doctor asks or prints anything.
+  const refusal = bootstrapRefusal(os, command);
+  if (refusal !== undefined) {
+    return refusal;
+  }
+  const before = readLocalState(state, repoRoot, startConfig, command);
+  if (!before.ok) {
+    return before.result;
+  }
+  const stopped = await doctorFirst(
+    repoRoot,
+    startConfig,
+    os,
+    home,
+    before.doctorLayers,
+  );
   if (stopped !== undefined) {
     return stopped;
   }
+  // Contract "mksync setup", a clone behind origin: after the checks, before
+  // the scan. A pull changed the repo, so its config, profiles and layers are
+  // read again.
+  const forwarded = await fastForwardFirst(sync, startConfig);
+  if (!forwarded.ok) {
+    return forwarded.result;
+  }
+  process.stdout.write(forwarded.stdout);
+  const config = forwarded.config;
+  const local = forwarded.pulled
+    ? readLocalState(state, repoRoot, config, command)
+    : before;
+  if (!local.ok) {
+    return local.result;
+  }
+  const { own, localProfiles } = local;
   const origins = await readOrigin(repoRoot);
   const isPrivate = (await readVisibility(origins, process.env)) === "private";
   const repoStore = isPrivate ? readRepoStore(repoRoot, config) : undefined;
