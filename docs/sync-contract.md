@@ -299,7 +299,7 @@ its command directly, with no shell, under the same 5-second limit. The sources 
   `getent passwd <user>`, on macOS `id -F`; nothing on Windows, or when the field is empty.
 - `gh-path`: the path of `gh` found on `PATH`, the way `mksync doctor` finds it; nothing when it isn't found.
 
-A source that fails, runs past 5 seconds, prints nothing, prints more than one line, prints a control character (or a Unicode format character: a bidi override, a zero-width mark, a line separator, the BOM) or
+A source that fails, runs past 5 seconds, prints nothing, prints more than one line, prints a control character (or a Unicode format character, the class [the program](#the-program) escapes in echoed arguments) or
 prints placeholder text doesn't answer, and the next source runs; when none answers, the prompt reads as without a
 suggestion.
 
@@ -513,7 +513,11 @@ Commit first prints its banner, then runs the checks:
 ```
 
 **Changes outside the sync paths.** Any `git status --porcelain` line for a path outside `dotfiles/`,
-`sync-config.json` and `packages/` stops the commit, listing each line under a heading:
+`sync-config.json` and `packages/` stops the commit, listing each line under a heading. While the
+[guard](#public-repo-guard) reads private, `machines/` and `profiles/` are sync paths too (each when the folder
+exists, as `packages/`): [the repo store](#retire) lives there, so the status list, the commit message and `git add`
+take them. While public they stay outside, and the guard's refusals are unchanged. Commit reads the guard before this
+check and reports in the order below:
 
 ```text
   Changes outside sync paths:
@@ -521,7 +525,10 @@ Commit first prints its banner, then runs the checks:
 ERROR: commit or stash changes outside dotfiles/ first.
 ```
 
-**Leak scan.** `scripts/ci/leak-scan.sh` runs on the sync paths. Skipping it is not an option: a scan that cannot run stops
+**Leak scan.** `scripts/ci/leak-scan.sh` runs on the sync paths, with `machines/` and `profiles/` replaced by what
+they hold but their records and profiles: the layer folders (`machines/<name>/`, `profiles/<profile>/`) and any other
+file or link. A record and a profile hold values by design once the repo is private, so only the regular files
+`machines/*.json` and `profiles/*.json` aren't scanned; a store folder that can't be listed is scanned whole. Skipping it is not an option: a scan that cannot run stops
 the commit the same way a hit does. A rule that tests a file's path compares it with `/` as the separator, whatever the
 OS: a Windows path given with `\` is folded to `/` first, so an allowance (such as the dconf extension lines below)
 matches on Windows as on Linux. A hit's
@@ -542,7 +549,7 @@ rule and in the order the rules run. A hint never repeats the matched text.
 | `email`                                  | `move it behind a sanitize rule placeholder, such as <YOUR_EMAIL>.`                                               |
 | `private-key`, `github-token`, `api-key` | `remove it from the file; keep secrets in a file the repo doesn't sync.`                                          |
 
-**Cached values.** The changed sync files are searched for every known value, whichever file's rule it belongs to:
+**Cached values.** The changed sync files (the leak scan's paths) are searched for every known value, whichever file's rule it belongs to:
 each value in `.user-values.json` (with a record, the record's and its profile's values, below), ignoring case and
 including the backslash-doubled form, and the machine's hostname (the record's `hostname`; without a record none), in its
 full and short form, as a whole word, ignoring case. A placeholder on its own passes. The value never appears in
@@ -581,7 +588,8 @@ scan, the cached values. Besides:
 pick another public name.`, any other invalid answer with `ERROR: invalid machine alias '<answer>' (use a-z, 0-9, -).`,
   and a usable answer is saved in the record and followed by `Saved public name: <alias>` on stderr. A save that fails
   (a read-only state folder) stops with `ERROR: could not save the public name in <file>; nothing was committed.`,
-  exit 1. A stored `alias` is checked the same way on every push, so one edited by hand or carried to a machine with
+  exit 1. With [the repo store](#retire) the record is the clone's `machines/<name>.json`, so the saved name is in the
+  `Changed files:` list and the same commit. A stored `alias` is checked the same way on every push, so one edited by hand or carried to a machine with
   that hostname stops with the same errors. `push --yes` with a record that has no alias takes the suggestion without
   asking and prints `Saved public name: <alias>` as above; a suggestion the check refuses stops as without a
   terminal. Setup saves the guess at the first run ([`mksync setup`](#mksync-setup)), so most records have one.
@@ -903,7 +911,7 @@ no block. One block per `BOTH` file, in the order of the label lines, after the 
 `mksync` on `PATH` is [the program](#the-program), which the installers download ([Install](#install)):
 `~/.local/bin/mksync` on Linux and macOS, `%LOCALAPPDATA%\mksync\mksync.exe` on Windows. Every `[Y/n]` prompt takes an
 empty answer or end of input as yes, every `[y/N]` prompt as no, except `mksync setup`'s confirm
-([`mksync setup`](#mksync-setup)) and pull's `Apply these changes? [Y/n]`, where end of input is no. Commands, wording and exit codes are the same on every
+([`mksync setup`](#mksync-setup)) and pull's `Apply these changes? [Y/n]`, where end of input is no and an empty answer is yes only at a terminal. Commands, wording and exit codes are the same on every
 system, except where this section says otherwise.
 
 | Command                                            | Does                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              | Exit                                                            |
@@ -926,7 +934,7 @@ since the last sync, and a pull would overwrite them.` and `Run mksync push firs
 them (each keeps a .bak).`, and the pull stops with exit 1 before anything is applied. `IN` lines never block.
 A diff that fails (exit 1), or that leaves out a file whose value is missing (its `SKIPPED … needs` line: that file can
 hold this machine's change), stops the pull with `ERROR: could not tell which side is newer; run mksync diff to see why,
-or mksync pull --force.` `mksync push` asks the value and saves it, so the next pull can compare the file. When the diff lets the pull go on, it asks ` Apply these changes? [Y/n]`: an empty answer or one starting with `y` or `Y` applies; any other answer, and end of input, prints `  Nothing applied.`, exit 0 (end of input is no: nobody is there to answer). `--force` skips the diff and asks ` Apply these changes? [y/N]` instead, where only an answer starting with `y` or `Y` applies; `--yes` answers either. The clone
+or mksync pull --force.` `mksync push` asks the value and saves it, so the next pull can compare the file. When the diff lets the pull go on, it asks ` Apply these changes? [Y/n]`: an answer starting with `y` or `Y` applies, and so does an empty answer when stdin and stdout are a terminal; any other answer, an empty one piped in, and end of input print `  Nothing applied.`, exit 0 (nobody saw the question). `--force` skips the diff and asks ` Apply these changes? [y/N]` instead, where only an answer starting with `y` or `Y` applies; `--yes` answers either. The clone
 fast-forwards before the question, so a declined pull leaves the clone updated and this machine as it was.
 
 Without a sync point every label would be `?`, so the diff doesn't run and the first pull is guarded instead: with
@@ -1129,8 +1137,9 @@ origin remote.`, `ERROR: the repo has changes not sent yet; run mksync push firs
   `Kept in the repo. Run mksync push again, or git restore dotfiles to drop them.` when the repo folder already had
   changes or the export changed local state. `Open a PR with these changes? [y/N]`, and pull's
   `Apply these changes? [y/N]` (with `--force`, or with no sync point), take only an answer starting with `y` or `Y`
-  as yes; pull's `Apply these changes? [Y/n]`, after the diff guard passed, also takes an empty answer as yes and end
-  of input as no.
+  as yes; pull's `Apply these changes? [Y/n]`, after the diff guard passed, also takes an empty answer as yes when
+  stdin and stdout are a terminal, and end of input as no. Piped, an empty answer is no too (`Nothing applied.`, exit
+  0): a newline left in piped input can't apply files nobody saw. `--yes` skips the question.
 - **`diff`** stops on a clone with no commit with `ERROR: --diff needs a git repo with a commit.`, and on a tree git
   can't read with `ERROR: cannot read <ref> from git.`, exit 1.
 
@@ -1522,6 +1531,13 @@ directly; they run and answer `--help`, but stay off the top-level help
   ```
 
   An option in the verb's place stays `Unknown option: <arg>`.
+
+- Every error line that echoes a typed argument (`<arg>`, `<word>`, `<verb>`, a name, profile, path, key, placeholder
+  or ref given on the command line, and the name and path in `ERROR: profile <name> not found: <path>`) shows each
+  control or format character as `\u{<hex>}`, lowercase, no padding: C0 and C1 controls, the soft hyphen, the Arabic letter mark, bidi marks, overrides and isolates, zero-width and invisible characters, line and paragraph separators, the deprecated format controls (U+206A to U+206F), the BOM and the tag characters (U+E0000 to U+E007F). So `mksync status $'--x\e[2J'` prints
+  `Unknown option: --x\u{1b}[2J` and `mksync setup --value $'K\e[2J='` prints `ERROR: --value <K\u{1b}[2J>: empty
+value`; neither can clear the screen. Everything else prints as typed. A value, a typed answer and a suggestion
+  holding a character of the same class are refused, as their sections say.
 
 - It reads the config as [Config](#config) says, `.user-values.json` next to it, and the state folder
   ([Sync point](#sync-point)).
@@ -2488,7 +2504,9 @@ every record under `machines/`. A repo record or profile that can't be read stop
 profile's own (`not valid JSON`, …), or for a file that can't be opened `a folder in its place` or
 `no read permission`. A profile the clone doesn't hold is named repo-relative, as every repo-store line is:
 `ERROR: profile <name> not found: profiles/<name>.json` (shared cases `pointer-profile-show` and
-`pointer-profile-retire-missing`).
+`pointer-profile-retire-missing`). A push commits the store's changes with the rest (the record, its profile, their
+layer folders), including the public name the first push saves in the record (shared cases `commit-private-store`,
+`commit-private-alias`; `commit-public-store-outside` while public).
 
 ### Public-repo guard
 

@@ -8,6 +8,7 @@
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
+import { escapeControl } from "../core/answer.ts";
 import { runPlan } from "../adapters/fs.ts";
 import type { RunContext } from "../adapters/fs.ts";
 import { pathsClean, readOrigin } from "../adapters/git.ts";
@@ -126,7 +127,10 @@ function pickLayers(
   if (profile === undefined) {
     return {
       ok: false,
-      result: failure(`ERROR: unknown profile ${command.profile}`, 2),
+      result: failure(
+        `ERROR: unknown profile ${escapeControl(command.profile)}`,
+        2,
+      ),
     };
   }
   return {
@@ -233,7 +237,9 @@ export async function runProfileShow(
   const profile = store.value.profiles.find((held) => held.name === name);
   if (profile === undefined) {
     const path = missingProfilePath(store.value, name);
-    return failure(`ERROR: profile ${name} not found: ${path}`);
+    return failure(
+      `ERROR: profile ${escapeControl(name)} not found: ${escapeControl(path)}`,
+    );
   }
   const read = await readLayerSnapshot(input, {
     location: input.layers.location,

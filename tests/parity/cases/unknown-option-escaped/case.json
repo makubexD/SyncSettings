@@ -1,0 +1,35 @@
+{
+  "description": "An echoed argument shows each control or format character as \\u{<hex>}, so a stray escape sequence can't drive the terminal: an unknown option with ESC prints Unknown option: --x\\u{1b}[2J, and a --value key with ESC prints it escaped too, exit 2 each (Front door).",
+  "os": ["linux"],
+  "git": "remote",
+  "configV2": {
+    "schemaVersion": 2,
+    "excludePatterns": ["*.bak"],
+    "modules": {
+      "unsorted": {
+        "description": "Entries converted from v1, not sorted yet."
+      }
+    },
+    "entries": [
+      {
+        "file": "parity/a.conf",
+        "module": "unsorted",
+        "merge": "whole",
+        "localPath": "~/.config/parity/a.conf",
+        "description": "Parity case file"
+      }
+    ]
+  },
+  "commands": [
+    {
+      "command": "args",
+      "argv": ["status", "--x\u001b[2J"],
+      "stderr": true
+    },
+    {
+      "command": "args",
+      "argv": ["setup", "--value", "K\u001b[2J="],
+      "stderr": true
+    }
+  ]
+}

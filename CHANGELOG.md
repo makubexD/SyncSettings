@@ -4,7 +4,20 @@ Newest first. Each release is a `v<x.y.z>` tag on `master`; update a machine wit
 
 ## Unreleased
 
+### Changed
+
+- Once the repo is private, `mksync push` commits this machine's record, its profile and their layer folders
+  (`machines/`, `profiles/`) with the files, the public name included; the leak scan still reads everything in them
+  but the record and profile JSON. While public they stay held, as before.
+- At pull's `Apply these changes? [Y/n]`, an empty answer applies only at a terminal; piped, it is no
+  (`Nothing applied.`), as end of input already is.
+
 ### Fixed
+
+- Every error line that echoes a typed argument (`Unknown option:`, an unknown command or verb, a missing profile or
+  machine, a `--value` key, a path) shows control and format characters as `\u{<hex>}`, so a typed escape sequence
+  can't drive the terminal. Values, answers and suggestions also refuse the soft hyphen, invisible operators and tag
+  characters.
 
 - With a repo store, `profile show` and `profile retire` name `profiles/<name>.json` for a missing profile.
 

@@ -1,3 +1,4 @@
+import { escapeControl } from "../answer.ts";
 import type { Profile } from "../config/profile.ts";
 import type { MachineRecord } from "./record.ts";
 
@@ -63,7 +64,7 @@ export function retireMachine(
     return {
       ok: false,
       code: 1,
-      line: `ERROR: no machine ${name} here; records are shared once the repo is private.`,
+      line: `ERROR: no machine ${escapeControl(name)} here; records are shared once the repo is private.`,
     };
   }
   if (record.retired) {
@@ -95,7 +96,7 @@ export function retireProfile(
     return {
       ok: false,
       code: 1,
-      line: `ERROR: profile ${name} not found: ${profilePath}`,
+      line: `ERROR: profile ${escapeControl(name)} not found: ${escapeControl(profilePath)}`,
     };
   }
   const user = records.find(

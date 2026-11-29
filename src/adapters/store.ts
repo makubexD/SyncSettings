@@ -9,6 +9,7 @@ import {
 } from "node:fs";
 import type { Dirent, Stats } from "node:fs";
 import { dirname, join, posix } from "node:path";
+import { escapeControl } from "../core/answer.ts";
 import type { Profile } from "../core/config/profile.ts";
 import { parseProfile } from "../core/config/profile.ts";
 import type {
@@ -225,10 +226,7 @@ export function missingProfilePath(store: Store, name: string): string {
     case "repo":
       return repoProfilePath(name);
     case "state":
-      return join(
-        store.location.profilesFolder,
-        `${name}${PROFILE_EXTENSION}`,
-      );
+      return join(store.location.profilesFolder, `${name}${PROFILE_EXTENSION}`);
     default: {
       const exhaustive: never = store.home;
       throw new Error(`Unhandled store home: ${String(exhaustive)}`);
@@ -262,7 +260,7 @@ interface ProfileErrorLines {
 const STATE_PROFILE_ERRORS: ProfileErrorLines = {
   unreadable: unreadableProfileError,
   missing: (name, path) => ({
-    message: `ERROR: profile ${name} not found: ${path}`,
+    message: `ERROR: profile ${escapeControl(name)} not found: ${escapeControl(path)}`,
     code: 2,
   }),
   parse: (_name, error) => error,
@@ -287,7 +285,7 @@ const REPO_PROFILE_ERRORS: ProfileErrorLines = {
   unreadable: (name, reason) =>
     unreadableRepoError(repoProfilePath(name), reason),
   missing: (name) => ({
-    message: `ERROR: profile ${name} not found: ${repoProfilePath(name)}`,
+    message: `ERROR: profile ${escapeControl(name)} not found: ${escapeControl(repoProfilePath(name))}`,
     code: 2,
   }),
   parse: (name, error) =>

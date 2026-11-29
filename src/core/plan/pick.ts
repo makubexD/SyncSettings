@@ -1,3 +1,4 @@
+import { escapeControl } from "../answer.ts";
 import type { ConfigV2Entry, Os } from "../config/types.ts";
 import type { SelectScope, SelectedEntry } from "../layers/select.ts";
 import { machineScope } from "../machine/scope.ts";
@@ -231,7 +232,10 @@ export function errorPlan(message: string, code: number): RunPlan {
 }
 
 export function onlyFailure(argument: string): RunPlan {
-  return errorPlan(`ERROR: ${argument} is not synced on this machine.`, 1);
+  return errorPlan(
+    `ERROR: ${escapeControl(argument)} is not synced on this machine.`,
+    1,
+  );
 }
 
 /** Contract "Picking files": turn every `--only` path into the repo path it names. */

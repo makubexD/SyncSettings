@@ -398,6 +398,8 @@ async function execute(
               process.stderr.write(shown.stderr);
             },
             cloneReady: () => cloneReady(repoRoot),
+            terminal:
+              process.stdin.isTTY === true && process.stdout.isTTY === true,
           },
         );
       } finally {

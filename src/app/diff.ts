@@ -1,3 +1,4 @@
+import { escapeControl } from "../core/answer.ts";
 import {
   commitExists,
   readCommitStamp,
@@ -63,7 +64,7 @@ function treeFailure(ref: string): Result {
   return {
     code: 1,
     stdout: "",
-    stderr: `ERROR: cannot read ${ref} from git.\n`,
+    stderr: `ERROR: cannot read ${escapeControl(ref)} from git.\n`,
   };
 }
 

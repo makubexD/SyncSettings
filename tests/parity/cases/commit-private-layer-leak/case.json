@@ -1,0 +1,36 @@
+{
+  "description": "While private, the leak scan skips only the store's own JSON (machines/*.json, profiles/*.json): a home path in a profile's layer file and in another file at the top of profiles/ stops the commit, nothing committed (Checks before pushing; The repo store).",
+  "os": ["linux"],
+  "git": "remote",
+  "stubs": ["gh"],
+  "configV2": {
+    "schemaVersion": 2,
+    "excludePatterns": ["*.bak"],
+    "modules": {
+      "unsorted": {
+        "description": "Entries converted from v1, not sorted yet."
+      }
+    },
+    "entries": [
+      {
+        "file": "parity/a.conf",
+        "module": "unsorted",
+        "merge": "whole",
+        "localPath": "~/.config/parity/a.conf",
+        "description": "Parity case file"
+      }
+    ]
+  },
+  "env": {
+    "SYNC_HOSTNAME": "wk1-laptop",
+    "SYNC_DOMAIN": "",
+    "MKSYNC_VISIBILITY": "private"
+  },
+  "commands": [
+    {
+      "command": "commit",
+      "output": "all",
+      "stderr": true
+    }
+  ]
+}

@@ -1,0 +1,9 @@
+
+  +==========================================+
+  |        SyncSettings -- COMMIT           |
+  +==========================================+
+
+  Changes outside sync paths:
+    ?? machines/
+    ?? profiles/
+ERROR: commit or stash changes outside dotfiles/ first.

@@ -7,7 +7,11 @@
 import type { LayerName } from "../core/layers/select.ts";
 import type { ClaudeMode } from "../core/machine/record.ts";
 import { isValidLabel, LABEL_REFUSAL } from "../core/config/profile.ts";
-import { holdsControlCharacter, trimAnswer } from "../core/answer.ts";
+import {
+  escapeControl,
+  holdsControlCharacter,
+  trimAnswer,
+} from "../core/answer.ts";
 import { holdsPlaceholder } from "../core/values/hydrate.ts";
 import type {
   ExistingAction,
@@ -382,7 +386,7 @@ function isCommandName(value: string): value is CommandName {
 /** A first word that is no command and no option (decision 4). */
 function unknownCommand(word: string): ParseError {
   return error(
-    `ERROR: unknown command ${word}\nRun mksync --help for the list of commands.`,
+    `ERROR: unknown command ${escapeControl(word)}\nRun mksync --help for the list of commands.`,
   );
 }
 
@@ -400,7 +404,9 @@ function groupNeedsVerb(group: GroupName): ParseError {
 
 /** A group verb that isn't one of the group's (decision 5). */
 function groupUnknownVerb(group: GroupName, verb: string): ParseError {
-  return error(`ERROR: unknown ${group} command ${verb}\n${groupHint(group)}`);
+  return error(
+    `ERROR: unknown ${group} command ${escapeControl(verb)}\n${groupHint(group)}`,
+  );
 }
 
 function isGroupName(value: string): value is GroupName {
@@ -504,17 +510,16 @@ function parseValueFlag(text: string): ValueFlag | ParseError {
   }
   const key = text.slice(0, equals);
   const placeholder = /^<.*>$/.test(key) ? key : `<${key}>`;
+  const shown = escapeControl(placeholder);
   const value = trimAnswer(text.slice(equals + 1));
   if (value === "") {
-    return setupError(`--value ${placeholder}: empty value`);
+    return setupError(`--value ${shown}: empty value`);
   }
   if (holdsPlaceholder(value)) {
-    return setupError(`missing value for ${placeholder}`);
+    return setupError(`missing value for ${shown}`);
   }
   if (holdsControlCharacter(value)) {
-    return setupError(
-      `--value ${placeholder}: value holds a control character`,
-    );
+    return setupError(`--value ${shown}: value holds a control character`);
   }
   return { placeholder, value };
 }
@@ -560,7 +565,7 @@ function parseRetire(
       continue;
     }
     if (isOption(arg) || target !== undefined) {
-      return error(`${UNKNOWN_OPTION_PREFIX}${arg}`);
+      return error(`${UNKNOWN_OPTION_PREFIX}${escapeControl(arg)}`);
     }
     target = arg;
     index++;
@@ -581,7 +586,7 @@ function parsePaths(
       break;
     }
     if (isOption(arg)) {
-      return error(`${UNKNOWN_OPTION_PREFIX}${arg}`);
+      return error(`${UNKNOWN_OPTION_PREFIX}${escapeControl(arg)}`);
     }
     paths.push(arg);
   }
@@ -622,7 +627,7 @@ function parseDiff(argv: readonly string[]): DiffCommand | ParseError {
 function parsePreview(argv: readonly string[]): RunCommand | ParseError {
   const extra = argv[1];
   if (extra !== undefined) {
-    return error(`${UNKNOWN_OPTION_PREFIX}${extra}`);
+    return error(`${UNKNOWN_OPTION_PREFIX}${escapeControl(extra)}`);
   }
   return {
     kind: "run",
@@ -657,7 +662,7 @@ function parsePull(argv: readonly string[]): PullCommand | ParseError {
     } else if (arg === PULL_FORCE) {
       force = true;
     } else if (isOption(arg)) {
-      return error(`${UNKNOWN_OPTION_PREFIX}${arg}`);
+      return error(`${UNKNOWN_OPTION_PREFIX}${escapeControl(arg)}`);
     } else {
       paths.push(arg);
     }
@@ -705,7 +710,7 @@ function parsePush(argv: readonly string[]): PushCommand | ParseError {
       continue;
     }
     if (isOption(arg)) {
-      return error(`${UNKNOWN_OPTION_PREFIX}${arg}`);
+      return error(`${UNKNOWN_OPTION_PREFIX}${escapeControl(arg)}`);
     }
     paths.push(arg);
     index++;
@@ -769,7 +774,7 @@ function parseSetup(argv: readonly string[]): SetupCommand | ParseError {
       continue;
     }
     if (!isSetupValueFlag(arg)) {
-      return error(`${UNKNOWN_OPTION_PREFIX}${arg}`);
+      return error(`${UNKNOWN_OPTION_PREFIX}${escapeControl(arg)}`);
     }
     const value = argv[index + 1];
     if (value === undefined || isOption(value)) {
@@ -889,12 +894,12 @@ function parseProfileShow(
     return { kind: "profile-show" };
   }
   if (isOption(name)) {
-    return error(`${UNKNOWN_OPTION_PREFIX}${name}`);
+    return error(`${UNKNOWN_OPTION_PREFIX}${escapeControl(name)}`);
   }
   const extra = argv[3];
   return extra === undefined
     ? { kind: "profile-show", target: name }
-    : error(`${UNKNOWN_OPTION_PREFIX}${extra}`);
+    : error(`${UNKNOWN_OPTION_PREFIX}${escapeControl(extra)}`);
 }
 
 /**
@@ -927,7 +932,7 @@ function parseCommit(argv: readonly string[]): CommitCommand | ParseError {
       index++;
       continue;
     }
-    return error(`${UNKNOWN_OPTION_PREFIX}${arg}`);
+    return error(`${UNKNOWN_OPTION_PREFIX}${escapeControl(arg)}`);
   }
 
   return {
@@ -953,7 +958,7 @@ function parseSettingList(
       break;
     }
     if (arg !== SETTING_PROFILE) {
-      return error(`${UNKNOWN_OPTION_PREFIX}${arg}`);
+      return error(`${UNKNOWN_OPTION_PREFIX}${escapeControl(arg)}`);
     }
     if (profile !== undefined) {
       return repeatedFlag(arg);
@@ -1018,7 +1023,7 @@ function parseSettingMove(
       continue;
     }
     if (isOption(arg) || positionals.length === 2) {
-      return error(`${UNKNOWN_OPTION_PREFIX}${arg}`);
+      return error(`${UNKNOWN_OPTION_PREFIX}${escapeControl(arg)}`);
     }
     positionals.push(arg);
     index++;
@@ -1063,7 +1068,7 @@ function parseSetting(
     return parseSettingMove(argv);
   }
   return isOption(verb)
-    ? error(`${UNKNOWN_OPTION_PREFIX}${verb}`)
+    ? error(`${UNKNOWN_OPTION_PREFIX}${escapeControl(verb)}`)
     : groupUnknownVerb("setting", verb);
 }
 
@@ -1088,25 +1093,25 @@ export function parseArgs(argv: readonly string[]): ParsedCommand {
     const extra = argv[1];
     return extra === undefined
       ? { kind: "statusline" }
-      : error(`${UNKNOWN_OPTION_PREFIX}${extra}`);
+      : error(`${UNKNOWN_OPTION_PREFIX}${escapeControl(extra)}`);
   }
   if (command === UPDATE_COMMAND) {
     const extra = argv[1];
     return extra === undefined
       ? { kind: "update" }
-      : error(`${UNKNOWN_OPTION_PREFIX}${extra}`);
+      : error(`${UNKNOWN_OPTION_PREFIX}${escapeControl(extra)}`);
   }
   if (command === STATUS_COMMAND) {
     const extra = argv[1];
     return extra === undefined
       ? { kind: "status" }
-      : error(`${UNKNOWN_OPTION_PREFIX}${extra}`);
+      : error(`${UNKNOWN_OPTION_PREFIX}${escapeControl(extra)}`);
   }
   if (command === DOCTOR_COMMAND) {
     const extra = argv[1];
     return extra === undefined
       ? { kind: "doctor" }
-      : error(`${UNKNOWN_OPTION_PREFIX}${extra}`);
+      : error(`${UNKNOWN_OPTION_PREFIX}${escapeControl(extra)}`);
   }
   if (command === DIFF_COMMAND) {
     return parseDiff(argv);
@@ -1133,13 +1138,13 @@ export function parseArgs(argv: readonly string[]): ParsedCommand {
     }
     if (verb !== MACHINE_SHOW_VERB) {
       return isOption(verb)
-        ? error(`${UNKNOWN_OPTION_PREFIX}${verb}`)
+        ? error(`${UNKNOWN_OPTION_PREFIX}${escapeControl(verb)}`)
         : groupUnknownVerb("machine", verb);
     }
     const extra = argv[2];
     return extra === undefined
       ? { kind: "machine-show" }
-      : error(`${UNKNOWN_OPTION_PREFIX}${extra}`);
+      : error(`${UNKNOWN_OPTION_PREFIX}${escapeControl(extra)}`);
   }
   if (command === PROFILE_COMMAND) {
     const verb = argv[1];
@@ -1153,7 +1158,7 @@ export function parseArgs(argv: readonly string[]): ParsedCommand {
       return parseProfileShow(argv);
     }
     return isOption(verb)
-      ? error(`${UNKNOWN_OPTION_PREFIX}${verb}`)
+      ? error(`${UNKNOWN_OPTION_PREFIX}${escapeControl(verb)}`)
       : groupUnknownVerb("profile", verb);
   }
   if (command === SETTING_COMMAND) {
@@ -1167,7 +1172,7 @@ export function parseArgs(argv: readonly string[]): ParsedCommand {
   }
   if (isOption(command) || !isCommandName(command)) {
     return isOption(command)
-      ? error(`${UNKNOWN_OPTION_PREFIX}${command}`)
+      ? error(`${UNKNOWN_OPTION_PREFIX}${escapeControl(command)}`)
       : unknownCommand(command);
   }
 
@@ -1196,7 +1201,7 @@ export function parseArgs(argv: readonly string[]): ParsedCommand {
       continue;
     }
     if (!flags.includes(arg)) {
-      return error(`${UNKNOWN_OPTION_PREFIX}${arg}`);
+      return error(`${UNKNOWN_OPTION_PREFIX}${escapeControl(arg)}`);
     }
     switch (arg) {
       case "--force":
@@ -1221,7 +1226,7 @@ export function parseArgs(argv: readonly string[]): ParsedCommand {
         yes = true;
         break;
       default:
-        return error(`${UNKNOWN_OPTION_PREFIX}${arg}`);
+        return error(`${UNKNOWN_OPTION_PREFIX}${escapeControl(arg)}`);
     }
     index++;
   }

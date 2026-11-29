@@ -1,0 +1,14 @@
+
+  +==========================================+
+  |        SyncSettings -- COMMIT           |
+  +==========================================+
+
+  Changed files:
+     M dotfiles/common/parity/a.conf
+    ?? machines/
+    ?? profiles/
+
+  Commit message: sync: add machines, profiles; update a.conf
+
+  PR opened: 
+  Review it, add the 'reviewed' label, merge, then: git pull
