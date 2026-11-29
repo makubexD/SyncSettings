@@ -25,8 +25,8 @@ Work #1 is clean of DeepSeek: profile `work1` lists no `claude-worker`, none of 
 
 ## Phases
 
-1. **Work changes stay in the work profile** (`docs/plan-profile-isolation-1.md`): cases A to D. Released, then work
-   #1 pushes with its changes in profile `work1`, and work #2 updates.
+1. **Work changes stay in the work profile** (`docs/plan-profile-isolation-1.md`): cases A to D. **Done** 2026-11-28
+   (unreleased). Released, then work #1 pushes with its changes in profile `work1`, and work #2 updates.
 2. **Modules choose their profiles**: E to H. A module's `profiles` list, enforced by setup, `profile` edits and every
    run; the worker's hooks and permissions move out of the Linux layer (a module-owned fragment of another module's
    JSON file, or the `personal` layer once private); `CLAUDE.md` splits into a base and `CLAUDE.personal.md`;
