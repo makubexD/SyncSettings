@@ -68,6 +68,16 @@ function treeFailure(ref: string): Result {
   };
 }
 
+/**
+ * Contract "Diff": the merges whose profile and machine layer files the diff
+ * reads from local state. A work profile's push keeps a `whole` file there too
+ * (contract "Move a change").
+ */
+const PRIVATE_LAYER_MERGES: ReadonlySet<MergeType> = new Set<MergeType>([
+  "json",
+  "whole",
+]);
+
 /** The type `ownedPaths` reads: a v2 merge type folded to an entry type. */
 function ownedType(merge: MergeType): EntryType {
   if (merge === "dir") {
@@ -95,6 +105,16 @@ function ownedEntries(
     const git = entry.slots.filter((slot) => !isPrivate(slot));
     return [{ ...own, layerPaths: git.map((slot) => slot.repoPath) }];
   }
+  if (merge === "whole") {
+    // The profile and machine copies fold into the entry's `dotfiles/` line.
+    const theirsPath =
+      inTheirs === undefined ? repoPath : primaryRepoPath(inTheirs);
+    const layerPaths = [
+      ...(theirsPath === repoPath ? [] : [theirsPath]),
+      ...entry.slots.filter(isPrivate).map((slot) => slot.repoPath),
+    ];
+    return [{ ...own, layerPaths }];
+  }
   const theirsPath =
     inTheirs === undefined ? repoPath : primaryRepoPath(inTheirs);
   if (theirsPath === repoPath) {
@@ -121,9 +141,10 @@ function isPrivate(slot: Layer): boolean {
 }
 
 /**
- * Contract "Diff": a `json` entry's profile and machine layers are stored
- * outside git, so the snapshot's copies join both sides of the comparison.
- * Other merge types never gain a private file. Each call returns a fresh map;
+ * Contract "Diff": a `json` or `whole` entry's profile and machine layers are
+ * stored outside git, so the snapshot's copies join both sides of the
+ * comparison. Other merge types never gain a private file. Each call returns a
+ * fresh map;
  * the given tree is never changed.
  */
 function withPrivateLayers(
@@ -133,7 +154,7 @@ function withPrivateLayers(
 ): RepoFiles {
   const copy = new Map(tree);
   for (const entry of selected) {
-    if (entry.entry.merge !== "json") {
+    if (!PRIVATE_LAYER_MERGES.has(entry.entry.merge)) {
       continue;
     }
     for (const slot of entry.slots) {
@@ -238,23 +259,26 @@ function removesOnly(
  * Contract "Diff": a private layer has no history, so what it holds and the
  * local file lacks may never have been applied here. Such a layer file goes
  * back to its stored version: when the export would only remove from it, or
- * when the local file is what git's layers alone build.
+ * when the local file is what git's layers alone build. Only a `json` layer
+ * can be removed from; a `whole` copy is replaced.
  */
 function withoutUnapplied(
   mine: RepoFiles,
   base: RepoFiles,
-  jsonEntries: readonly SelectedEntry[],
+  privateEntries: readonly SelectedEntry[],
   gitUnchanged: (path: string) => boolean,
 ): RepoFiles {
   const tree = new Map(mine);
-  for (const { slots } of jsonEntries) {
+  for (const { entry, slots } of privateEntries) {
     const untouched = slots.every(({ repoPath }) => gitUnchanged(repoPath));
     for (const slot of slots) {
       const stored = base.get(slot.repoPath);
       if (!isPrivate(slot) || stored === undefined) {
         continue;
       }
-      if (untouched || removesOnly(stored, mine.get(slot.repoPath))) {
+      const removing =
+        entry.merge === "json" && removesOnly(stored, mine.get(slot.repoPath));
+      if (untouched || removing) {
         tree.set(slot.repoPath, stored);
       }
     }
@@ -435,7 +459,7 @@ export async function diffExport(
   const mine = withoutUnapplied(
     appliedTree(baseTree, exportPlan),
     baseTree,
-    jsonEntries,
+    selected.value.filter(({ entry }) => PRIVATE_LAYER_MERGES.has(entry.merge)),
     (path) => planned(gitPlan) && sameFile(gitMine.get(path), base.get(path)),
   );
   const selectedTheirs = selectEntries(
