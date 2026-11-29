@@ -2,7 +2,6 @@
   OK       brew
   OK       gh (signed in)
   WARN     repo has no origin remote
-  WARN     no machine record; run mksync setup
   OK       values
   OK       bash
   Ready.
@@ -18,6 +17,9 @@ Profiles on this machine:
   1) personal
 
 Machine wk1-laptop: profile work-1, Claude only, push with a preview.
+This will:
+  - save this machine's record (profile work-1)
+  - copy 2 file(s) from the repo; files already here keep a .bak
 Public name: work-1-macos
 Same as: mksync setup --profile work-1 --name wk1-laptop --claude claude --mode push --existing backup --alias work-1-macos
   CREATED    dotfiles/common/shell/bashrc
@@ -29,3 +31,4 @@ Same as: mksync setup --profile work-1 --name wk1-laptop --claude claude --mode 
 
   --------------------------------------------------
 
+Done. Next: mksync status any time; mksync push after you change a setting.

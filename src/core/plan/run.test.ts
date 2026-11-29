@@ -302,3 +302,44 @@ describe("renderRun", () => {
     );
   });
 });
+
+describe("renderRun inside push", () => {
+  const PUSH_LINE = "  Review the changes, then run  mksync push";
+  const COPIED_LINE = "  2 file(s) copied to the repo.";
+
+  function copiedPlan(): RunPlan {
+    return {
+      ...twoFilePlan(),
+      finish: [],
+      summary: { kind: "export", onlyMatchedNothing: false, skipped: 0 },
+    };
+  }
+
+  test("should end the export summary with the push line when run on its own", () => {
+    // Arrange
+    const plan = copiedPlan();
+
+    // Act
+    const { lines } = renderRun(plan, NO_FAILURES);
+
+    // Assert
+    expect(lines).toContain(PUSH_LINE);
+  });
+
+  test("should leave out the push line and its blank line inside push", () => {
+    // Arrange
+    const plan = copiedPlan();
+
+    // Act
+    const { lines } = renderRun(plan, NO_FAILURES, { insidePush: true });
+
+    // Assert
+    const copied = lines.indexOf(COPIED_LINE);
+    expect(lines).not.toContain(PUSH_LINE);
+    expect(lines.slice(copied, copied + 3)).toEqual([
+      COPIED_LINE,
+      "",
+      `  ${"-".repeat(50)}`,
+    ]);
+  });
+});

@@ -1,0 +1,45 @@
+{
+  "description": "setup on a clone with a synced file not sent yet fetches nothing before the scan; it imports the clone as it is and the import warns that origin is ahead, exit 0 (mksync setup, a clone behind origin).",
+  "os": [
+    "linux"
+  ],
+  "configV2": {
+    "schemaVersion": 2,
+    "modules": {
+      "shell": {
+        "description": "Shell start-up files"
+      }
+    },
+    "entries": [
+      {
+        "file": "shell/bashrc",
+        "module": "shell",
+        "merge": "whole",
+        "localPath": "~/.config/parity/bashrc",
+        "description": "Shell start-up file"
+      }
+    ]
+  },
+  "env": {
+    "SYNC_HOSTNAME": "wk1-laptop",
+    "SYNC_DOMAIN": "",
+    "SYNC_TOOLS": "git,gh,claude"
+  },
+  "stubs": [
+    "gh"
+  ],
+  "commands": [
+    {
+      "command": "setup",
+      "options": {
+        "name": "wk1-laptop",
+        "profile": "work-1",
+        "claude": "claude",
+        "mode": "push",
+        "existing": "backup",
+        "yes": true
+      }
+    }
+  ],
+  "git": "remote"
+}

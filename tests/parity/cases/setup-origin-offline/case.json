@@ -1,0 +1,48 @@
+{
+  "description": "setup with an unreachable origin goes on with the clone as it is; only the import prints its could-not-reach NOTE, once, exit 0 (mksync setup, a clone behind origin).",
+  "os": [
+    "linux"
+  ],
+  "configV2": {
+    "schemaVersion": 2,
+    "modules": {
+      "shell": {
+        "description": "Shell start-up files"
+      }
+    },
+    "entries": [
+      {
+        "file": "shell/bashrc",
+        "module": "shell",
+        "merge": "whole",
+        "localPath": "~/.config/parity/bashrc",
+        "description": "Shell start-up file"
+      }
+    ]
+  },
+  "env": {
+    "SYNC_HOSTNAME": "wk1-laptop",
+    "SYNC_DOMAIN": "",
+    "SYNC_TOOLS": "git,gh,claude",
+    "GIT_CONFIG_COUNT": "1",
+    "GIT_CONFIG_KEY_0": "url.file:///nonexistent/origin.git.insteadOf",
+    "GIT_CONFIG_VALUE_0": ""
+  },
+  "stubs": [
+    "gh"
+  ],
+  "commands": [
+    {
+      "command": "setup",
+      "options": {
+        "name": "wk1-laptop",
+        "profile": "work-1",
+        "claude": "claude",
+        "mode": "push",
+        "existing": "backup",
+        "yes": true
+      }
+    }
+  ],
+  "git": "remote"
+}

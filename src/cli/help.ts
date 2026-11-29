@@ -56,8 +56,8 @@ Options:
   -h, --help    show this help; mksync <command> --help shows a command's
   --version     print mksync's version
 
-Exit codes: 0 done, 1 failed or declined, 2 usage error, 3 changes found
-(check, diff).
+Exit codes: 0 done, 1 failed, 2 usage error, 3 changes found (check, diff).
+Saying no exits 0 for pull, push and setup, 1 for retire and setting move.
 `,
   status: `usage: mksync status
 

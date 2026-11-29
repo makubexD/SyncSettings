@@ -14,7 +14,7 @@ import type {
   SetupValues,
   ValueFlag,
 } from "./setup.ts";
-import { guessProfile, runSetup } from "./setup.ts";
+import { askChecked, guessProfile, runSetup } from "./setup.ts";
 
 const TODAY = "2026-11-13";
 
@@ -90,7 +90,13 @@ function input(
 }
 
 function differ(overrides: Partial<SetupDiffer> = {}): SetupDiffer {
-  return { updates: 0, hasSyncPoint: false, ...overrides };
+  return {
+    updates: 0,
+    changes: 0,
+    replaced: [],
+    hasSyncPoint: false,
+    ...overrides,
+  };
 }
 
 /** A scripted terminal: answers in order, then end of input. */
@@ -137,6 +143,35 @@ const BOOTSTRAP_QUESTION =
   "  Also restore apps and packages from packages/linux (uses sudo)? [y/N] ";
 const CONFIRM_QUESTION = "Write the record and apply? [Y/n] ";
 const CONFIRM_STOP_QUESTION = "Write the record? [Y/n] ";
+const CONFIRM_NO_QUESTION = "Write the record and apply? [y/N] ";
+const STOPPED_LINE = "Stopped: nothing was written.";
+const STOPPED_EOF_LINE =
+  "Stopped: nothing was written. Run it again with --yes to apply without asking.";
+
+/** Contract "This will": the block's lines for the default facts. */
+const WILL_RECORD_WORK =
+  "This will:\n  - save this machine's record (profile work-1)\n";
+const WILL_MATCH =
+  "  - leave every file as it is: this machine matches the repo\n";
+const WILL_STOP = "  - leave every file as it is\n";
+const WILL_KEEP_ALL =
+  "  - copy this machine's changed files into the repo folder; mksync push sends them for review\n";
+
+const REPLACED_A = "~/.config/parity/a.conf";
+const REPLACED_B = "~/.config/parity/b.conf";
+/** Contract "Replace list" for the two files above. */
+const REPLACED_BLOCK = [
+  "",
+  "These files on this machine will be replaced (each keeps a .bak):",
+  `  ${REPLACED_A}`,
+  `  ${REPLACED_B}`,
+  "",
+].join("\n");
+/** A first run (no sync point) whose import replaces two local files. */
+const FIRST_RUN_REPLACES = differ({
+  updates: 2,
+  replaced: [REPLACED_A, REPLACED_B],
+});
 
 /** The four flags that answer every question, without `--yes`. */
 const ANSWER_FLAGS: SetupFlags = {
@@ -179,6 +214,9 @@ describe("runSetup", () => {
         "",
         `${Q1_PERSONAL}${LABEL_QUESTION("work-1")}${Q2}${Q3}${Q4}`,
         "Machine wk1-laptop: profile work-1, Claude only, push with a preview.",
+        "This will:",
+        "  - save this machine's record (profile work-1)",
+        "  - leave every file as it is: this machine matches the repo",
         "Public name: work-1-linux",
         "Same as: mksync setup --profile work-1 --name wk1-laptop --claude claude --mode push --existing backup --alias work-1-linux",
         "Write the record and apply? [Y/n] ",
@@ -212,10 +250,14 @@ describe("runSetup", () => {
     const setup = input({}, ANSWER_FLAGS);
 
     // Act
-    const { outcome, output } = await run(setup, ["n"]);
+    const { outcome, output } = await run(setup, [NO_LABEL, "n"]);
 
     // Assert
-    expect(outcome).toEqual({ ok: false, declined: true });
+    expect(outcome).toEqual({
+      ok: false,
+      declined: true,
+      stopLine: STOPPED_LINE,
+    });
     expect(output.endsWith(CONFIRM_QUESTION)).toBe(true);
   });
 
@@ -227,7 +269,11 @@ describe("runSetup", () => {
     const { outcome, output } = await run(setup);
 
     // Assert
-    expect(outcome).toEqual({ ok: false, declined: true });
+    expect(outcome).toEqual({
+      ok: false,
+      declined: true,
+      stopLine: STOPPED_EOF_LINE,
+    });
     expect(output.endsWith(CONFIRM_QUESTION)).toBe(true);
   });
 
@@ -419,7 +465,7 @@ describe("runSetup", () => {
       "Same as: mksync setup --profile work-1 --name wk1-laptop --claude claude-deepseek --mode push --existing keep --alias work-1-linux\n",
     );
     expect(output).toContain(
-      "Machine wk1-laptop: profile work-1, Claude plus DeepSeek, push with a preview.\nPublic name: work-1-linux\n",
+      `Machine wk1-laptop: profile work-1, Claude plus DeepSeek, push with a preview.\n${WILL_RECORD_WORK}${WILL_KEEP_ALL}Public name: work-1-linux\n`,
     );
     if (!outcome.ok) throw new Error("expected ok");
     expect(outcome.action).toBe("keep");
@@ -543,7 +589,7 @@ describe("runSetup", () => {
       "",
     ]);
     expect(output).toContain(
-      `${Q1_PERSONAL}Pick 1 to 1 or type a new profile name.\n${Q1_PERSONAL}Pick 1 to 1 or type a new profile name.\n${Q1_PERSONAL}`,
+      `${Q1_PERSONAL}Pick 1 to 1, or type a new name using a-z, 0-9 and -.\n${Q1_PERSONAL}Pick 1 to 1, or type a new name using a-z, 0-9 and -.\n${Q1_PERSONAL}`,
     );
     if (!outcome.ok) throw new Error("expected ok");
     expect(outcome.profile.name).toBe("personal");
@@ -1015,7 +1061,11 @@ describe("runSetup", () => {
     const { outcome } = await run(setup);
 
     // Assert
-    expect(outcome).toEqual({ ok: false, declined: true });
+    expect(outcome).toEqual({
+      ok: false,
+      declined: true,
+      stopLine: STOPPED_LINE,
+    });
   });
 
   test("should refuse --yes after a guard block", async () => {
@@ -1149,6 +1199,130 @@ function linkedInput(
 ): SetupInput {
   return input({ linkedFolders: () => folders }, flags);
 }
+
+describe("runSetup replace list", () => {
+  test("should list the replaced files and ask [y/N] when no sync point is recorded", async () => {
+    // Arrange
+    const setup = input({ differ: FIRST_RUN_REPLACES }, ANSWER_FLAGS);
+
+    // Act
+    const { output } = await run(setup, [NO_LABEL, ""]);
+
+    // Assert
+    expect(output.endsWith(`${REPLACED_BLOCK}${CONFIRM_NO_QUESTION}`)).toBe(
+      true,
+    );
+  });
+
+  test("should decline on an empty answer after the replace list", async () => {
+    // Arrange
+    const setup = input({ differ: FIRST_RUN_REPLACES }, ANSWER_FLAGS);
+
+    // Act
+    const { outcome } = await run(setup, [NO_LABEL, ""]);
+
+    // Assert
+    expect(outcome).toEqual({
+      ok: false,
+      declined: true,
+      stopLine: STOPPED_LINE,
+    });
+  });
+
+  test("should apply on a typed yes after the replace list", async () => {
+    // Arrange
+    const setup = input({ differ: FIRST_RUN_REPLACES }, ANSWER_FLAGS);
+
+    // Act
+    const { outcome } = await run(setup, [NO_LABEL, "y"]);
+
+    // Assert
+    expect(outcome.ok).toBe(true);
+  });
+
+  test("should give the --yes hint when end of input answers the replace list", async () => {
+    // Arrange
+    const setup = input({ differ: FIRST_RUN_REPLACES }, ANSWER_FLAGS);
+
+    // Act
+    const { outcome } = await run(setup, [NO_LABEL]);
+
+    // Assert
+    expect(outcome).toEqual({
+      ok: false,
+      declined: true,
+      stopLine: STOPPED_EOF_LINE,
+    });
+  });
+
+  test("should ask [Y/n] with no list when the import replaces nothing", async () => {
+    // Arrange
+    const setup = input({ differ: differ({ updates: 0 }) }, ANSWER_FLAGS);
+
+    // Act
+    const { output } = await run(setup, [NO_LABEL]);
+
+    // Assert
+    expect(output.endsWith(CONFIRM_QUESTION)).toBe(true);
+    expect(output).not.toContain(REPLACED_A);
+  });
+
+  test("should keep the sync point's path when a sync point is recorded", async () => {
+    // Arrange
+    const setup = input(
+      {
+        differ: differ({
+          ...FIRST_RUN_REPLACES,
+          hasSyncPoint: true,
+          diff: {
+            ok: true,
+            inCount: 2,
+            outCount: 0,
+            bothCount: 0,
+            blocked: [],
+          },
+        }),
+      },
+      ANSWER_FLAGS,
+    );
+
+    // Act
+    const { output } = await run(setup, [NO_LABEL]);
+
+    // Assert
+    expect(output.endsWith(CONFIRM_QUESTION)).toBe(true);
+    expect(output).not.toContain(REPLACED_A);
+  });
+
+  test("should list nothing when answer 4 is keep", async () => {
+    // Arrange
+    const setup = input(
+      { differ: FIRST_RUN_REPLACES },
+      { ...ANSWER_FLAGS, existing: "keep" },
+    );
+
+    // Act
+    const { output } = await run(setup, [NO_LABEL]);
+
+    // Assert
+    expect(output).not.toContain(REPLACED_A);
+  });
+
+  test("should print the list and apply under --yes", async () => {
+    // Arrange
+    const setup = input(
+      { differ: FIRST_RUN_REPLACES },
+      { ...ANSWER_FLAGS, yes: true },
+    );
+
+    // Act
+    const { outcome, output } = await run(setup, [NO_LABEL]);
+
+    // Assert
+    expect(outcome.ok).toBe(true);
+    expect(output.endsWith(REPLACED_BLOCK)).toBe(true);
+  });
+});
 
 describe("runSetup linked folders", () => {
   test("should add a profile entry when the answer is this profile", async () => {
@@ -1349,7 +1523,7 @@ describe("runSetup public name", () => {
     if (!outcome.ok) throw new Error("expected ok");
     expect(outcome.record.alias).toBe("work-1-linux");
     expect(output).toContain(
-      "push with a preview.\nPublic name: work-1-linux\nSame as: ",
+      `push with a preview.\n${WILL_RECORD_WORK}${WILL_STOP}Public name: work-1-linux\nSame as: `,
     );
     expect(output).toContain("--existing stop --alias work-1-linux\n");
   });
@@ -1820,7 +1994,7 @@ describe("runSetup value questions", () => {
     });
   });
 
-  test("should stop on an answer holding placeholder text", async () => {
+  test("should ask again after an answer holding placeholder text, then stop at end of input", async () => {
     // Arrange
     const setup = input(
       { values: valuesReader(TWO_VALUES).read },
@@ -1828,14 +2002,49 @@ describe("runSetup value questions", () => {
     );
 
     // Act
-    const { outcome } = await run(setup, [NO_LABEL, "", "<YOUR_EMAIL>"]);
+    const { outcome, output } = await run(setup, [
+      NO_LABEL,
+      "",
+      "<YOUR_EMAIL>",
+    ]);
 
     // Assert
+    expect(output).toContain(
+      `${EMAIL_QUESTION.text}  That value holds placeholder text; type it again.\n${EMAIL_QUESTION.text}`,
+    );
     expect(outcome).toEqual({
       ok: false,
       message: "ERROR: missing value for <YOUR_EMAIL>",
       code: 1,
     });
+  });
+
+  test("should ask again after a value with an escape character and take the clean one", async () => {
+    // Arrange
+    const setup = input(
+      { values: valuesReader(TWO_VALUES).read },
+      ANSWER_FLAGS,
+    );
+
+    // Act
+    const { outcome, output } = await run(setup, [
+      NO_LABEL,
+      "",
+      "jane\u001b[31m@example.com",
+      TYPED_EMAIL,
+      "",
+    ]);
+
+    // Assert
+    const retry = "  That value holds a control character; type it again.\n";
+    expect(output).toContain(
+      `${EMAIL_QUESTION.text}${retry}${EMAIL_QUESTION.text}`,
+    );
+    expect(output.split(retry)).toHaveLength(2);
+    if (!outcome.ok) throw new Error("expected ok");
+    expect(
+      outcome.values.find((v) => v.placeholder === "<YOUR_EMAIL>")?.value,
+    ).toBe(TYPED_EMAIL);
   });
 
   test("should take every guess under --yes without asking", async () => {
@@ -1890,6 +2099,20 @@ describe("runSetup value questions", () => {
     expect(outcome.ok && outcome.places).toEqual({ "<OTHER>": "machine" });
   });
 
+  test("should ask the kept-on question again after an answer other than 1 or 2", async () => {
+    // Arrange
+    const values: SetupValues = { places: ["<OTHER>"], questions: [] };
+    const setup = input({ values: valuesReader(values).read }, ANSWER_FLAGS);
+
+    // Act
+    const { outcome, output } = await run(setup, [NO_LABEL, "x", "2", ""]);
+
+    // Assert
+    const question = "<OTHER>: kept on 1) this profile 2) this machine [1] ";
+    expect(output).toContain(`${question}Pick 1 or 2.\n${question}\n`);
+    expect(outcome.ok && outcome.places).toEqual({ "<OTHER>": "machine" });
+  });
+
   test("should print no Values block when nothing is asked", async () => {
     // Arrange
     const values: SetupValues = { places: ["<OTHER>"], questions: [] };
@@ -1922,7 +2145,7 @@ describe("runSetup value questions", () => {
 
     // Assert
     expect(output).toContain(
-      "<HOME> [/home/old] \nMachine wk1-laptop: profile work-1, Claude only, push with a preview.\nPublic name: work-1-linux\nValues:\n  <HOME> = /home/old (old machine)\n",
+      `<HOME> [/home/old] \nMachine wk1-laptop: profile work-1, Claude only, push with a preview.\n${WILL_RECORD_WORK}${WILL_MATCH}Public name: work-1-linux\nValues:\n  <HOME> = /home/old (old machine)\n`,
     );
   });
   describe("--value", () => {
@@ -2148,6 +2371,44 @@ describe("runSetup value questions", () => {
 
       // Assert
       expect(output).not.toContain("YOUR_NAME=");
+    });
+  });
+});
+
+describe("askChecked", () => {
+  async function asked(
+    answers: readonly string[],
+  ): Promise<{ answer: string | undefined; output: string }> {
+    let output = "";
+    const queue = [...answers];
+    const answer = await askChecked(
+      {
+        write: (text) => {
+          output += text;
+        },
+        readLine: async () => queue.shift(),
+      },
+      "Q? ",
+      (text) => (text === "bad" ? "Try again." : undefined),
+    );
+    return { answer, output };
+  }
+
+  test("returns the trimmed answer the check takes", async () => {
+    expect(await asked(["  ok \r"])).toEqual({ answer: "ok", output: "Q? " });
+  });
+
+  test("prints the retry line and asks again after a refused answer", async () => {
+    expect(await asked(["bad", "ok"])).toEqual({
+      answer: "ok",
+      output: "Q? Try again.\nQ? ",
+    });
+  });
+
+  test("returns undefined at end of input, even after a refused answer", async () => {
+    expect(await asked(["bad"])).toEqual({
+      answer: undefined,
+      output: "Q? Try again.\nQ? ",
     });
   });
 });

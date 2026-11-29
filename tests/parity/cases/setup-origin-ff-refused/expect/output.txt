@@ -1,0 +1,7 @@
+  OK       git
+  OK       gh (signed in)
+  OK       repo clone with origin
+  OK       values
+  OK       bash
+  Ready.
+ERROR: pull failed; resolve it and rerun.

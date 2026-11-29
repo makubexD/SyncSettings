@@ -1,14 +1,23 @@
 import type { Scan } from "../adapters/scan.ts";
+import {
+  checkMachineName,
+  checkPlace,
+  checkProfileName,
+  checkValue,
+} from "../cli/setup-checks.ts";
 import type { LinkedFolder } from "../adapters/store.ts";
 import { escapeControl, trimAnswer } from "../core/answer.ts";
-import { isValidLabel, type Profile } from "../core/config/profile.ts";
+import {
+  isValidLabel,
+  LABEL_RULE,
+  type Profile,
+} from "../core/config/profile.ts";
 import type {
   ConfigV2,
   ConfigV2Entry,
   Os,
   SuggestSource,
 } from "../core/config/types.ts";
-import { LAYER_NAME, RESERVED_LAYER_NAMES } from "../core/layers/names.ts";
 import {
   LINKED_DESTINATION_PREFIX,
   linkedQuestion,
@@ -19,7 +28,20 @@ import { replaceRecord } from "../core/machine/replace.ts";
 import type { ValuePlace } from "../core/machine/values.ts";
 import { checkAlias, suggestAlias } from "../core/plan/commit.ts";
 import { ASK_HEADER, holdsPlaceholder } from "../core/values/hydrate.ts";
-import { quoteToken } from "./quote.ts";
+import {
+  bareKey,
+  confirmKind,
+  FROM_FLAG,
+  replacedBlock,
+  sameAsLine,
+  showsReplaced,
+  willLines,
+} from "./setup-review.ts";
+import type {
+  LinkedAnswer,
+  ReviewFacts,
+  SetupAnswers,
+} from "./setup-review.ts";
 
 /** The fourth answer: what setup does with files already on the machine. */
 export type ExistingAction = "backup" | "keep" | "stop";
@@ -71,6 +93,11 @@ export type SetupDiff =
  * recorded, and the diff's outcome when it ran. A `CREATE` never counts. */
 export interface SetupDiffer {
   readonly updates: number;
+  /** The check's `<n> file(s) would change`, `CREATE` lines included; 0 when
+   * it found none. */
+  readonly changes: number;
+  /** The local paths of the check's `UPDATE` lines, `~/` form, in its order. */
+  readonly replaced: readonly string[];
   readonly hasSyncPoint: boolean;
   /** Present when the diff ran (the check found changes and a sync point
    * exists); absent when nothing told it to run. */
@@ -194,14 +221,16 @@ export type SetupOutcome =
     }
   | { readonly ok: false; readonly message: string; readonly code: 1 | 2 }
   /** The confirm was answered no: nothing is written, exit 0. */
-  | { readonly ok: false; readonly declined: true };
+  | {
+      readonly ok: false;
+      readonly declined: true;
+      /** The line printed on stdout: contract "Confirm". */
+      readonly stopLine: string;
+    };
 
 /** Keep exports first, which a pull-only machine never does. */
 const KEEP_PULL_ONLY =
   "ERROR: --existing keep pushes first, so it can't be used with --mode pull-only.";
-
-/** The summary's source for a `--value` answer. */
-const FROM_FLAG = "--value";
 
 /** The source for a `--value` that replaces a value already saved. */
 const FROM_FLAG_REPLACING = "--value, replaces the saved value";
@@ -254,8 +283,16 @@ const CONFIRM_QUESTION = "Write the record and apply? [Y/n] ";
  * "and apply"; `stop` never makes a guard block. */
 const CONFIRM_STOP_QUESTION = "Write the record? [Y/n] ";
 
-/** Contract "Confirm": after a guard block the default is no. */
+/** Contract "Confirm": after a guard block or the replace list the default
+ * is no. */
 const CONFIRM_GUARDED_QUESTION = "Write the record and apply? [y/N] ";
+
+/** Contract "Confirm": a typed no, or end of input after a guard block. */
+const STOPPED_LINE = "Stopped: nothing was written.";
+
+/** Contract "Confirm": end of input where `--yes` would apply. */
+const STOPPED_EOF_LINE =
+  "Stopped: nothing was written. Run it again with --yes to apply without asking.";
 
 /** The modules a new profile takes for each tool the scan found. */
 const TOOL_MODULES: readonly (readonly [string, string])[] = [
@@ -389,10 +426,6 @@ function guardRefusalText(guard: SetupGuard, mode: SetupMode): string {
 function shortHostname(hostname: string): string {
   const dot = hostname.indexOf(".");
   return dot === -1 ? hostname : hostname.slice(0, dot);
-}
-
-function isName(value: string): boolean {
-  return LAYER_NAME.test(value) && !RESERVED_LAYER_NAMES.includes(value);
 }
 
 function renderScan(scan: Scan): string {
@@ -551,9 +584,35 @@ export function guessProfile(
   };
 }
 
+/**
+ * Contract "mksync setup", Answers: writes `prompt` and reads one answer,
+ * trimmed, until `check` passes it; a refused answer prints the retry line
+ * `check` returns and asks again. `undefined` at end of input, which the
+ * caller decides on. Every question that asks again goes through here.
+ */
+export async function askChecked(
+  io: SetupIo,
+  prompt: string,
+  check: (answer: string) => string | undefined,
+): Promise<string | undefined> {
+  for (;;) {
+    io.write(prompt);
+    const line = await io.readLine();
+    if (line === undefined) {
+      return undefined;
+    }
+    const answer = trimAnswer(line);
+    const retry = check(answer);
+    if (retry === undefined) {
+      return answer;
+    }
+    io.write(`${retry}\n`);
+  }
+}
+
 /** Asks one question until it gets a usable answer, or returns `undefined` at
  * end of input when there is no suggestion. A suggestion is a list number or
- * a new profile's name. */
+ * a new profile's name; an empty answer and end of input take it. */
 async function ask<T>(
   io: SetupIo,
   question: string,
@@ -563,19 +622,13 @@ async function ask<T>(
 ): Promise<T | undefined> {
   const prompt =
     suggestion === undefined ? `${question} ` : `${question} [${suggestion}] `;
-  for (;;) {
-    io.write(prompt);
-    const line = await io.readLine();
-    const answer = line === undefined ? "" : trimAnswer(line);
-    if (answer === "") {
-      return suggestion === undefined ? undefined : read(String(suggestion));
-    }
-    const value = read(answer);
-    if (value !== undefined) {
-      return value;
-    }
-    io.write(`${retry}\n`);
+  const answer = await askChecked(io, prompt, (text) =>
+    text === "" || read(text) !== undefined ? undefined : retry,
+  );
+  if (answer === undefined || answer === "") {
+    return suggestion === undefined ? undefined : read(String(suggestion));
   }
+  return read(answer);
 }
 
 function pick<T>(choices: readonly T[]): (answer: string) => T | undefined {
@@ -691,13 +744,16 @@ export async function runSetup(
     }
   }
   const name = flags.name ?? shortHostname(scan.hostname);
-  if (replacing === undefined && !isName(name)) {
+  if (replacing === undefined && checkMachineName(name) !== undefined) {
     return stop(
       `ERROR: ${escapeControl(name)} isn't a valid machine name; use --name <machine>.`,
       2,
     );
   }
-  if (flags.profile !== undefined && !isName(flags.profile)) {
+  if (
+    flags.profile !== undefined &&
+    checkProfileName(flags.profile) !== undefined
+  ) {
     return stop(
       `ERROR: ${escapeControl(flags.profile)} isn't a valid profile name; use --profile <name>.`,
       2,
@@ -783,9 +839,11 @@ export async function runSetup(
             return chosen;
           }
           // A number is always a choice, never a new profile's name.
-          return isName(text) && !DIGITS.test(text) ? text : undefined;
+          return checkProfileName(text) === undefined && !DIGITS.test(text)
+            ? text
+            : undefined;
         },
-        `Pick 1 to ${names.length} or type a new profile name.`,
+        `Pick 1 to ${names.length}, or type a new name using a-z, 0-9 and -.`,
       );
     }
     if (profileName === undefined) {
@@ -932,8 +990,14 @@ export async function runSetup(
   const recordEntries = [...(record.entries ?? [])];
   const destinations = { ...profile.destinations };
   const folders = input.linkedFolders?.(profile, record) ?? [];
+  const linked: LinkedAnswer[] = [];
   for (const folder of folders) {
     const choice = await linkedAnswer(io, flags, folder);
+    // The loop below reads anything but 1 or 2 as no, and so does the review.
+    linked.push({
+      path: folder.path,
+      choice: choice === 1 ? 1 : choice === 2 ? 2 : 3,
+    });
     if (choice === 1) {
       profileEntries.push(linkedEntry(profileEntries, folder));
     } else if (choice === 2) {
@@ -982,30 +1046,32 @@ export async function runSetup(
   }
   const { answers: valueAnswers, places } = valued;
 
-  const nameFlag =
-    replacing === undefined
-      ? `--name ${record.name}`
-      : `--replace ${record.name}`;
-  const aliasLine = alias === undefined ? "" : `Public name: ${alias}\n`;
-  const aliasFlag = alias === undefined ? "" : ` --alias ${alias}`;
   const bootstrapOffered = input.bootstrapOffered === true && action !== "stop";
-  const bootstrapFlag = !bootstrapOffered
-    ? ""
-    : bootstrap
-      ? " --bootstrap"
-      : " --no-bootstrap";
+  const answers: SetupAnswers = {
+    profile: profileName,
+    // `Same as:` repeats a label only for the profile this run creates.
+    ...(existing === undefined && label !== undefined ? { label } : {}),
+    machine: {
+      flag: replacing === undefined ? "name" : "replace",
+      name: record.name,
+    },
+    claude,
+    mode,
+    existing: action,
+    ...(alias === undefined ? {} : { alias }),
+    bootstrap: !bootstrapOffered ? "not offered" : bootstrap ? "yes" : "no",
+    linked,
+    values: valueAnswers,
+  };
+  const aliasLine = alias === undefined ? "" : `Public name: ${alias}\n`;
   const shownLabel = profile.label;
   const labelShown = shownLabel === undefined ? "" : ` (${shownLabel})`;
-  const labelFlag =
-    existing === undefined && label !== undefined
-      ? ` --label ${quoteToken(label, scan.os)}`
-      : "";
   io.write(
     `Machine ${record.name}: profile ${profileName}${labelShown}, ${CLAUDE_LABELS[claude]}, ${MODE_LABELS[mode]}.\n` +
+      willLines(answers, input.differ) +
       aliasLine +
       valuesBlock(valueAnswers) +
-      `Same as: mksync setup --profile ${profileName}${labelFlag} ${nameFlag} --claude ${claude} --mode ${mode} --existing ${action}${aliasFlag}${bootstrapFlag}${valueFlags(valueAnswers, scan.os)}\n` +
-      valueLeftOut(valueAnswers, scan.os),
+      sameAsLine(answers, scan.os),
   );
   // Contract "Guard block": after `Same as:`, the diff lines and the count when
   // answer 4 is `backup` with a sync point and an `OUT` or `BOTH` file (or a
@@ -1014,26 +1080,46 @@ export async function runSetup(
   if (guard !== undefined) {
     io.write(guardBlockText(guard));
   }
-  // Contract "Confirm": `--yes` answers yes without printing it, except after a
-  // guard block, where it stops before anything is written. An empty answer is
-  // yes for `[Y/n]` and no for `[y/N]`. End of input at `[Y/n]` is no too: with
-  // no terminal (Claude Code's `!`, a closed pipe) nobody answered, so nothing
-  // is written; the guarded `[y/N]` already read end of input as no.
+  // Contract "Replace list": with no sync point, `backup` lists the files the
+  // import replaces, also under `--yes`, and the default turns into no.
+  const facts: ReviewFacts = {
+    hasSyncPoint: input.differ.hasSyncPoint,
+    replaced: input.differ.replaced,
+    guarded: guard !== undefined,
+  };
+  if (showsReplaced(answers, facts)) {
+    io.write(replacedBlock(facts.replaced));
+  }
+  // Contract "Confirm": `--yes` answers yes without printing it, also after the
+  // replace list, except after a guard block, where it stops before anything
+  // is written. An empty answer is yes for `[Y/n]` and no for `[y/N]`. End of
+  // input is no at either: with no terminal (Claude Code's `!`, a closed pipe)
+  // nobody answered, so nothing is written, and the line says how to go ahead
+  // unless a guard block made `--yes` refuse.
   if (flags.yes === true) {
     if (guard !== undefined) {
       return stop(guardRefusalText(guard, mode), 1);
     }
   } else {
+    const kind = confirmKind(answers, facts);
     const question =
-      action === "stop" ? CONFIRM_STOP_QUESTION : CONFIRM_QUESTION;
-    io.write(guard === undefined ? question : CONFIRM_GUARDED_QUESTION);
+      kind === "y/N"
+        ? CONFIRM_GUARDED_QUESTION
+        : action === "stop"
+          ? CONFIRM_STOP_QUESTION
+          : CONFIRM_QUESTION;
+    io.write(question);
     const line = await io.readLine();
-    if (guard === undefined && line === undefined) {
-      return { ok: false, declined: true };
+    if (line === undefined) {
+      return {
+        ok: false,
+        declined: true,
+        stopLine: guard === undefined ? STOPPED_EOF_LINE : STOPPED_LINE,
+      };
     }
-    const answer = line === undefined ? "" : trimAnswer(line);
-    if (guard === undefined ? isNo(answer) : !isYes(answer)) {
-      return { ok: false, declined: true };
+    const answer = trimAnswer(line);
+    if (kind === "Y/n" ? isNo(answer) : !isYes(answer)) {
+      return { ok: false, declined: true, stopLine: STOPPED_LINE };
     }
   }
   return {
@@ -1058,9 +1144,16 @@ function placeQuestion(placeholder: string): string {
   return `${placeholder}: kept on 1) this profile 2) this machine [1] `;
 }
 
-/** A placeholder without its `<` `>`, as `--value KEY=VALUE` names it. */
-function bareKey(placeholder: string): string {
-  return placeholder.replace(/^<(.*)>$/, "$1");
+/** Contract "Values on a machine": a "kept on" answer other than 1 or 2. */
+const PLACE_RETRY = "Pick 1 or 2.";
+
+/** Contract "mksync setup", Answers: the retry line for a typed value the
+ * `--value` check refuses; `undefined` for one it takes. */
+function valueRetry(answer: string): string | undefined {
+  const reason = checkValue(answer);
+  return reason === undefined
+    ? undefined
+    : `  That value ${reason}; type it again.`;
 }
 
 /** What the value questions gave: the answers and places, or the stop. */
@@ -1151,10 +1244,10 @@ async function askValues(
   let anyAsked = false;
   for (const placeholder of values.places) {
     anyAsked = true;
-    io.write(placeQuestion(placeholder));
-    const line = await io.readLine();
-    places[placeholder] =
-      trimAnswer(line ?? "") === "2" ? "machine" : "profile";
+    const answer = await askChecked(io, placeQuestion(placeholder), (text) =>
+      checkPlace(text) === undefined ? undefined : PLACE_RETRY,
+    );
+    places[placeholder] = answer === "2" ? "machine" : "profile";
   }
   let headed = false;
   for (const question of values.questions) {
@@ -1168,11 +1261,11 @@ async function askValues(
       io.write(ASK_HEADER);
       headed = true;
     }
-    io.write(question.text);
-    const line = await io.readLine();
-    const typed = line === undefined ? "" : trimAnswer(line);
+    // A typed value is checked as `--value` is and asked again; an empty
+    // answer takes the guess, and end of input stops below.
+    const typed = await askChecked(io, question.text, valueRetry);
     const answer: ValueGuess | undefined =
-      line === undefined
+      typed === undefined
         ? undefined
         : typed !== ""
           ? { value: typed, source: "typed" }
@@ -1206,40 +1299,6 @@ function valuesBlock(answers: readonly SetupValueAnswer[]): string {
     (answer) => `  ${answer.placeholder} = ${answer.value} (${answer.source})`,
   );
   return `Values:\n${lines.join("\n")}\n`;
-}
-
-/** Whether `Same as:` repeats this answer: a typed or `--value` one (a guess
- * reproduces itself). */
-function isGiven(answer: SetupValueAnswer): boolean {
-  return answer.source === "typed" || answer.source.startsWith(FROM_FLAG);
-}
-
-/** Windows quoting can't carry a `"`, so such a value is left out. */
-function isLeftOut(answer: SetupValueAnswer, os: Os): boolean {
-  return os === "windows" && answer.value.includes('"');
-}
-
-/** Contract "`Same as:`": ` --value KEY=VALUE` for every typed or `--value`
- * answer, the token quoted whole when it needs it. */
-function valueFlags(answers: readonly SetupValueAnswer[], os: Os): string {
-  return answers
-    .filter((answer) => isGiven(answer) && !isLeftOut(answer, os))
-    .map(
-      (answer) =>
-        ` --value ${quoteToken(`${bareKey(answer.placeholder)}=${answer.value}`, os)}`,
-    )
-    .join("");
-}
-
-/** Contract "`Same as:`": one line after it for each value left out on Windows. */
-function valueLeftOut(answers: readonly SetupValueAnswer[], os: Os): string {
-  return answers
-    .filter((answer) => isGiven(answer) && isLeftOut(answer, os))
-    .map(
-      (answer) =>
-        `Same as: leaves out --value ${bareKey(answer.placeholder)} (its value holds a ").\n`,
-    )
-    .join("");
 }
 
 /** The placeholders the config's sanitize rules name. */
@@ -1279,7 +1338,7 @@ async function askLabel(
     if (isValidLabel(text)) {
       return text;
     }
-    io.write("Use 1 to 30 letters, digits, spaces or .-_&.\n");
+    io.write(`Use ${LABEL_RULE}.\n`);
   }
 }
 

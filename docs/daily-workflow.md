@@ -55,6 +55,40 @@ gh api -H 'Accept: application/vnd.github.raw' repos/makubexD/SyncSettings/conte
 
 With `gh` signed in, `mksync update` and the installer download the release through it too.
 
+### The first run
+
+The install line ends with `mksync setup`, and a machine with no record shows `Next: mksync setup` in `mksync` until
+it runs. Setup checks the tools first; if one is `MISSING` it stops with `Fix the MISSING items, then run mksync setup
+again.` On a clone that is behind, it pulls first (`Pulled <n> commit(s).`). Then it scans the machine, asks four
+questions with a guess in brackets (Enter takes it), asks any value it needs, and shows what a yes will do:
+
+```text
+Machine box1: profile personal, none, push with a preview.
+This will:
+  - save this machine's record (profile personal)
+  - copy 2 file(s) from the repo; files already here keep a .bak
+Public name: personal-linux
+Same as: mksync setup --profile personal --name box1 --claude none --mode push --existing backup --alias personal-linux
+
+These files on this machine will be replaced (each keeps a .bak):
+  ~/.config/parity/a.conf
+  ~/.config/parity/b.conf
+Write the record and apply? [y/N]
+```
+
+The replace list shows only on a machine that never synced and only for files that are already here; with it, Enter
+is No and nothing is written. `y` applies, and setup ends with what to run next:
+
+```text
+Done. Next: mksync status any time; mksync push after you change a setting.
+```
+
+A pull-only machine reads `mksync pull to take new settings.` instead, and answer 3 ("stop") reads
+`Done. Your files were left as they are; mksync diff shows what differs.` A typed answer setup can't use is asked again
+with the reason (`  That value holds a control character; type it again.`). The `Same as:` line is the same run without
+questions: add `--yes` to it. Without `--yes`, input that ends at the confirm writes nothing and prints
+`Stopped: nothing was written. Run it again with --yes to apply without asking.`
+
 ## Before you pull or push
 
 Three dry runs show what would happen, and none of them writes anything:

@@ -361,6 +361,7 @@ export async function executeStatus(input: StatusInput): Promise<Result> {
     unsent: git.unsent,
     machine,
     pullOnly: input.layers.record?.pullOnly === true,
+    hasRecord: input.layers.record !== undefined,
     linked: readLinkedFolders(
       input.home,
       input.os,

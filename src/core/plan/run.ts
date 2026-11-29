@@ -28,7 +28,9 @@ function importSummaryLines(
     lines.push("");
   }
   if (!failed && summary.syncPoint !== undefined) {
-    lines.push(`  Sync point : ${summary.syncPoint.slice(0, SYNC_POINT_SHOWN)}`);
+    lines.push(
+      `  Sync point : ${summary.syncPoint.slice(0, SYNC_POINT_SHOWN)}`,
+    );
     lines.push("");
   }
   lines.push(DASHES);
@@ -36,17 +38,27 @@ function importSummaryLines(
   return lines;
 }
 
+/** How a run is printed: `mksync export` and `pull` pass none. */
+export interface RenderOptions {
+  /** Inside `mksync push`, which sends the changes itself: the export
+   * summary leaves out its "then run mksync push" line. */
+  readonly insidePush?: boolean;
+}
+
 /** The export summary, as `export.ts`'s `summaryLines` writes it. */
 function exportSummaryLines(
   summary: ExportSummary,
   count: number,
+  insidePush: boolean,
 ): readonly string[] {
   const lines: string[] = ["", DASHES];
   if (count > 0) {
     lines.push("");
     lines.push(`  ${count} file(s) copied to the repo.`);
-    lines.push("");
-    lines.push("  Review the changes, then run  mksync push");
+    if (!insidePush) {
+      lines.push("");
+      lines.push("  Review the changes, then run  mksync push");
+    }
   } else {
     lines.push("");
     lines.push("  Repo is up to date. No changes detected.");
@@ -71,6 +83,7 @@ function summaryLines(
   count: number,
   failed: boolean,
   backups: string | undefined,
+  insidePush: boolean,
 ): readonly string[] {
   const lines: string[] = [];
   if (summary.kind !== "none" && summary.onlyMatchedNothing) {
@@ -83,7 +96,7 @@ function summaryLines(
       lines.push(...importSummaryLines(summary, count, failed, backups));
       break;
     case "export":
-      lines.push(...exportSummaryLines(summary, count));
+      lines.push(...exportSummaryLines(summary, count, insidePush));
       break;
     default: {
       const unhandled: never = summary;
@@ -102,6 +115,7 @@ function summaryLines(
 export function renderRun(
   plan: RunPlan,
   outcome: RunOutcome,
+  options: RenderOptions = {},
 ): { readonly lines: readonly string[]; readonly code: number } {
   const stepAtLine = new Map<number, number>();
   plan.steps.forEach((step, index) => {
@@ -131,6 +145,14 @@ export function renderRun(
   const count = plan.steps.filter(
     (step, index) => step.counted && !outcome.failed.has(index),
   ).length;
-  lines.push(...summaryLines(plan.summary, count, failed, outcome.backups));
+  lines.push(
+    ...summaryLines(
+      plan.summary,
+      count,
+      failed,
+      outcome.backups,
+      options.insidePush === true,
+    ),
+  );
   return { lines, code: plan.code };
 }

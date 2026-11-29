@@ -11,11 +11,15 @@ import type { Result } from "./export.ts";
 import {
   bootstrapEnv,
   bootstrapRefusal,
+  doneLine,
   exportKeep,
+  fastForwardFirst,
   placeAnswers,
   setupValues,
+  withDoneLine,
 } from "./setup.ts";
-import type { SetupValueSources } from "./setup.ts";
+import type { SetupSync, SetupValueSources } from "./setup.ts";
+import type { FetchResult } from "./pull.ts";
 
 describe("bootstrapRefusal", () => {
   test("on Windows, --bootstrap is refused with the Ubuntu-only line", () => {
@@ -108,6 +112,8 @@ describe("exportKeep", () => {
       {},
       {
         updates: 2,
+        changes: 2,
+        replaced: [],
         hasSyncPoint: true,
         diff: {
           ok: true,
@@ -128,6 +134,8 @@ describe("exportKeep", () => {
       {},
       {
         updates: 1,
+        changes: 1,
+        replaced: [],
         hasSyncPoint: true,
         diff: { ok: true, inCount: 1, outCount: 0, bothCount: 0, blocked: [] },
       },
@@ -138,7 +146,11 @@ describe("exportKeep", () => {
 
   test("without a sync point, the whole export runs", async () => {
     const r = recorder([ok]);
-    await exportKeep(r.execute, {}, { updates: 1, hasSyncPoint: false });
+    await exportKeep(
+      r.execute,
+      {},
+      { updates: 1, changes: 1, replaced: [], hasSyncPoint: false },
+    );
     expect(r.calls).toEqual([[]]);
   });
 
@@ -155,6 +167,8 @@ describe("exportKeep", () => {
       {},
       {
         updates: 1,
+        changes: 1,
+        replaced: [],
         hasSyncPoint: true,
         diff: {
           ok: true,
@@ -181,6 +195,8 @@ describe("exportKeep", () => {
       {},
       {
         updates: 1,
+        changes: 1,
+        replaced: [],
         hasSyncPoint: true,
         diff: {
           ok: true,
@@ -332,7 +348,7 @@ function valueSources(
     os: "linux",
     config: VALUES_CONFIG,
     fileValues,
-    differ: { updates: 0, hasSyncPoint: false },
+    differ: { updates: 0, changes: 0, replaced: [], hasSyncPoint: false },
     suggest: () => Promise.resolve({}),
   };
 }
@@ -540,5 +556,236 @@ describe("setupValues", () => {
 
     // Assert
     expect(values.saved).toEqual(["<YOUR_NAME>"]);
+  });
+});
+
+describe("fastForwardFirst", () => {
+  const STARTING_CONFIG: ConfigV2 = {
+    schemaVersion: 2,
+    modules: {},
+    entries: [],
+  } as unknown as ConfigV2;
+  const PULLED_CONFIG: ConfigV2 = {
+    ...STARTING_CONFIG,
+    excludePatterns: ["*.pulled"],
+  } as unknown as ConfigV2;
+  const NEWER_CONFIG_ERROR =
+    "ERROR: sync-config.json: this config needs a newer mksync: run mksync update.";
+
+  interface Recorded {
+    fetches: number;
+    configReads: number;
+  }
+
+  function makeSync(
+    fetched: FetchResult,
+    options: { ready?: boolean; unsent?: number; newerConfig?: boolean } = {},
+  ): { sync: SetupSync; recorded: Recorded } {
+    const recorded: Recorded = { fetches: 0, configReads: 0 };
+    const sync: SetupSync = {
+      cloneReady: async () => options.ready ?? true,
+      unsent: async () => options.unsent ?? 0,
+      fetchAndFastForward: async () => {
+        recorded.fetches += 1;
+        return fetched;
+      },
+      readConfig: () => {
+        recorded.configReads += 1;
+        return options.newerConfig === true
+          ? { ok: false, error: { code: 2, message: NEWER_CONFIG_ERROR } }
+          : { ok: true, value: PULLED_CONFIG };
+      },
+    };
+    return { sync, recorded };
+  }
+
+  test("should print the count and read the config again when it pulled", async () => {
+    // Arrange
+    const { sync, recorded } = makeSync({ ok: true, pulled: 1 });
+
+    // Act
+    const outcome = await fastForwardFirst(sync, STARTING_CONFIG);
+
+    // Assert
+    expect(outcome).toEqual({
+      ok: true,
+      config: PULLED_CONFIG,
+      stdout: "  Pulled 1 commit(s).\n",
+      pulled: true,
+    });
+    expect(recorded.configReads).toBe(1);
+  });
+
+  test("should print nothing and keep the config when up to date", async () => {
+    // Arrange
+    const { sync, recorded } = makeSync({ ok: true, pulled: 0 });
+
+    // Act
+    const outcome = await fastForwardFirst(sync, STARTING_CONFIG);
+
+    // Assert
+    expect(outcome).toEqual({
+      ok: true,
+      config: STARTING_CONFIG,
+      stdout: "",
+      pulled: false,
+    });
+    expect(recorded.configReads).toBe(0);
+  });
+
+  test("should go on silently with the clone as it is when the fetch failed", async () => {
+    // Arrange
+    const { sync } = makeSync({
+      ok: false,
+      message: "ERROR: could not reach origin.",
+      offline: true,
+    });
+
+    // Act
+    const outcome = await fastForwardFirst(sync, STARTING_CONFIG);
+
+    // Assert
+    expect(outcome).toEqual({
+      ok: true,
+      config: STARTING_CONFIG,
+      stdout: "",
+      pulled: false,
+    });
+  });
+
+  test("should stop with exit 1 when the fast-forward failed", async () => {
+    // Arrange
+    const { sync } = makeSync({
+      ok: false,
+      message: "ERROR: pull failed; resolve it and rerun.",
+    });
+
+    // Act
+    const outcome = await fastForwardFirst(sync, STARTING_CONFIG);
+
+    // Assert
+    expect(outcome).toEqual({
+      ok: false,
+      result: {
+        code: 1,
+        stdout: "",
+        stderr: "ERROR: pull failed; resolve it and rerun.\n",
+      },
+    });
+  });
+
+  test("should stop with exit 2 after the count when the pulled config needs a newer mksync", async () => {
+    // Arrange
+    const { sync } = makeSync({ ok: true, pulled: 2 }, { newerConfig: true });
+
+    // Act
+    const outcome = await fastForwardFirst(sync, STARTING_CONFIG);
+
+    // Assert
+    expect(outcome).toEqual({
+      ok: false,
+      result: {
+        code: 2,
+        stdout: "  Pulled 2 commit(s).\n",
+        stderr: `${NEWER_CONFIG_ERROR}\n`,
+      },
+    });
+  });
+
+  test("should not fetch when the clone has no origin or is off master", async () => {
+    // Arrange
+    const { sync, recorded } = makeSync(
+      { ok: true, pulled: 1 },
+      { ready: false },
+    );
+
+    // Act
+    const outcome = await fastForwardFirst(sync, STARTING_CONFIG);
+
+    // Assert
+    expect(outcome).toEqual({
+      ok: true,
+      config: STARTING_CONFIG,
+      stdout: "",
+      pulled: false,
+    });
+    expect(recorded.fetches).toBe(0);
+  });
+
+  test("should not fetch when the clone has changes not sent yet", async () => {
+    // Arrange
+    const { sync, recorded } = makeSync({ ok: true, pulled: 1 }, { unsent: 1 });
+
+    // Act
+    const outcome = await fastForwardFirst(sync, STARTING_CONFIG);
+
+    // Assert
+    expect(outcome).toEqual({
+      ok: true,
+      config: STARTING_CONFIG,
+      stdout: "",
+      pulled: false,
+    });
+    expect(recorded.fetches).toBe(0);
+  });
+});
+
+describe("doneLine", () => {
+  test("backup on a push machine names status and push", () => {
+    expect(doneLine("backup", false)).toBe(
+      "Done. Next: mksync status any time; mksync push after you change a setting.",
+    );
+  });
+
+  test("keep on a push machine names status and push", () => {
+    expect(doneLine("keep", false)).toBe(
+      "Done. Next: mksync status any time; mksync push after you change a setting.",
+    );
+  });
+
+  test("backup on a pull-only machine names status and pull", () => {
+    expect(doneLine("backup", true)).toBe(
+      "Done. Next: mksync status any time; mksync pull to take new settings.",
+    );
+  });
+
+  test("stop says the files were left, on either mode", () => {
+    const line =
+      "Done. Your files were left as they are; mksync diff shows what differs.";
+    expect(doneLine("stop", false)).toBe(line);
+    expect(doneLine("stop", true)).toBe(line);
+  });
+});
+
+describe("withDoneLine", () => {
+  const LINE = "Done. X.";
+
+  test("output ending in a blank line gets the line with nothing added", () => {
+    const result = withDoneLine(
+      { code: 0, stdout: "  ---\n\n", stderr: "e" },
+      LINE,
+    );
+    expect(result).toEqual({
+      code: 0,
+      stdout: "  ---\n\nDone. X.\n",
+      stderr: "e",
+    });
+  });
+
+  test("output ending in one newline gets one blank line first", () => {
+    expect(
+      withDoneLine({ code: 0, stdout: "Stopped.\n", stderr: "" }, LINE).stdout,
+    ).toBe("Stopped.\n\nDone. X.\n");
+  });
+
+  test("empty output (the bootstrap's went to the terminal) gets a blank line first", () => {
+    expect(withDoneLine({ code: 0, stdout: "", stderr: "" }, LINE).stdout).toBe(
+      "\nDone. X.\n",
+    );
+  });
+
+  test("a failed import gets no Done line", () => {
+    const failed = { code: 1, stdout: "  ---\n\n", stderr: "ERROR: x\n" };
+    expect(withDoneLine(failed, LINE)).toEqual(failed);
   });
 });

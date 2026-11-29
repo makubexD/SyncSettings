@@ -33,6 +33,7 @@ const CURRENT: StatusFacts = {
   unsent: 0,
   machine: { kind: "match" },
   pullOnly: false,
+  hasRecord: true,
   linked: [],
 };
 
@@ -41,7 +42,11 @@ function facts(changes: Partial<StatusFacts>): StatusFacts {
 }
 
 /** A diff split whose summary matches its counts. */
-function split(inCount: number, outCount: number, bothCount: number): DiffSplit {
+function split(
+  inCount: number,
+  outCount: number,
+  bothCount: number,
+): DiffSplit {
   const total = inCount + outCount + bothCount;
   return {
     summary: `${total} file(s) differ: ${inCount} in, ${outCount} out, ${bothCount} both`,
@@ -52,7 +57,11 @@ function split(inCount: number, outCount: number, bothCount: number): DiffSplit 
 }
 
 function differ(diff: DiffSplit | null): MachineFact {
-  return { kind: "differ", count: diff === null ? 2 : diff.in + diff.out + diff.both, diff };
+  return {
+    kind: "differ",
+    count: diff === null ? 2 : diff.in + diff.out + diff.both,
+    diff,
+  };
 }
 
 /** The line with a given label, so a test reads only the text it checks. */
@@ -66,6 +75,26 @@ function labelledLine(f: StatusFacts, label: string): string {
 }
 
 describe("nextCommand", () => {
+  test("no record: setup wins over origin updates, unsent changes and a differing machine", () => {
+    const f = facts({
+      hasRecord: false,
+      origin: { kind: "fetched", updates: 2 },
+      unsent: 1,
+      machine: differ(null),
+    });
+    expect(nextCommand(f)).toBe("mksync setup");
+  });
+
+  test("no record on a matching machine suggests setup", () => {
+    expect(nextCommand(facts({ hasRecord: false }))).toBe("mksync setup");
+  });
+
+  test("no record and no origin still suggests doctor", () => {
+    expect(
+      nextCommand(facts({ hasRecord: false, origin: { kind: "no-origin" } })),
+    ).toBe(DOCTOR);
+  });
+
   test("rule 1: not a git clone suggests doctor", () => {
     expect(nextCommand(facts({ origin: { kind: "not-git" } }))).toBe(DOCTOR);
   });
@@ -248,9 +277,9 @@ describe("statusLines unsent text", () => {
 
 describe("statusLines machine text", () => {
   test("unknown names the check", () => {
-    expect(labelledLine(facts({ machine: { kind: "unknown" } }), "Machine")).toBe(
-      "  Machine   : not checked: run mksync check to see why",
-    );
+    expect(
+      labelledLine(facts({ machine: { kind: "unknown" } }), "Machine"),
+    ).toBe("  Machine   : not checked: run mksync check to see why");
   });
 
   test("matches the repo", () => {
@@ -296,7 +325,9 @@ describe("statusLines", () => {
 
   test("a linked line follows Machine and precedes the blank line", () => {
     const lines = statusLines(
-      facts({ linked: ["Linked folder not synced: ~/.config/app (mksync setup asks)"] }),
+      facts({
+        linked: ["Linked folder not synced: ~/.config/app (mksync setup asks)"],
+      }),
     );
     const machine = lines.indexOf("  Machine   : matches the repo");
     const blank = lines.indexOf("", machine);

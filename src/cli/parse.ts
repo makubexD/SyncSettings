@@ -7,12 +7,8 @@
 import type { LayerName } from "../core/layers/select.ts";
 import type { ClaudeMode } from "../core/machine/record.ts";
 import { isValidLabel, LABEL_REFUSAL } from "../core/config/profile.ts";
-import {
-  escapeControl,
-  holdsControlCharacter,
-  trimAnswer,
-} from "../core/answer.ts";
-import { holdsPlaceholder } from "../core/values/hydrate.ts";
+import { escapeControl, trimAnswer } from "../core/answer.ts";
+import { checkValue } from "./setup-checks.ts";
 import type {
   ExistingAction,
   SetupFlags,
@@ -518,13 +514,14 @@ function parseValueFlag(text: string): ValueFlag | ParseError {
   if (value === "") {
     return setupError(`--value ${shown}: empty value`);
   }
-  if (holdsPlaceholder(value)) {
-    return setupError(`missing value for ${shown}`);
+  switch (checkValue(value)) {
+    case "holds placeholder text":
+      return setupError(`missing value for ${shown}`);
+    case "holds a control character":
+      return setupError(`--value ${shown}: value holds a control character`);
+    case undefined:
+      return { placeholder, value };
   }
-  if (holdsControlCharacter(value)) {
-    return setupError(`--value ${shown}: value holds a control character`);
-  }
-  return { placeholder, value };
 }
 
 function flagNeedsValue(flag: string): ParseError {

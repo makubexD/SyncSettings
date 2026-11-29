@@ -1520,6 +1520,16 @@ install").
   merge for git config files, and a profile-layer removal marker, so a work profile can remove a shared setting for
   itself instead of stopping the push.
 
+- **Setup on a diverged clone (friendly phase 1 review, 2026-11-29).** Local commits on `master`, or a dirty file
+  outside the sync paths that origin's commits touch, make setup's fast-forward refuse with the generic
+  `ERROR: pull failed; resolve it and rerun.`, as pull does. Open: name the diverged branch or the dirty path in the
+  stop line, for setup and pull together.
+- **Doctor after setup's fast-forward (friendly phase 1 review).** The doctor checks the config and layers before the
+  fast-forward; after it only the config's schema is read again. Open: run the doctor again when commits were pulled,
+  or fast-forward before the doctor.
+- **The profile retry's reason (friendly phase 1 review).** A reserved name such as `base` at question 1 gets
+  `Pick 1 to <n>, or type a new name using a-z, 0-9 and -.`, which doesn't say why. Open: print the name check's
+  reason (`is a reserved name`) instead; a contract line and a shared case change.
 - **Help leftovers (smart first run phase 4, 2026-11-28).** Not added with `--help`: a `mksync help <command>` verb
   (the `cli` skill's second spelling; a new command name) and "did you mean" suggestions for an unknown command or
   verb.
@@ -1530,6 +1540,11 @@ install").
   2026-11-28 ([Push and pull](#push-and-pull)), but at a terminal an Enter typed while the fetch and check run still
   answers yes. The guard has passed by then and each file keeps its `.bak`. Open: drain typed-ahead input before the
   question; Bun has no `tcflush`.
+- **Setup's checks run on the clone before its pull (friendly phase 1, step 4 review, 2026-11-29).** Setup reads the
+  local store and layers and runs the doctor, then fast-forwards. A store or layer error that origin has since fixed
+  stops setup before the fetch that would fix it, and the doctor's `values` line judges the old config's rules (the
+  values step itself uses the pulled config). Open: fetch first and print the `Pulled` line after the doctor block.
+  A failed fast-forward (a diverged clone) has a unit case only: the shared cases can't make one yet.
 - **Private prep leftovers (private prep review, 2026-11-28).** Open, none needed before the private switch:
   - The guard is read once, before the public-name prompt, the fetch and the merge; a private commit that stages
     `machines/` and `profiles/` pushes on that reading. Read it again before the push when the store is staged.

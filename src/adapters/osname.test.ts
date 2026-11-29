@@ -35,6 +35,7 @@ const STATUS_FACTS: StatusFacts = {
   unsent: 0,
   machine: { kind: "match" },
   pullOnly: false,
+  hasRecord: true,
   linked: [],
 };
 

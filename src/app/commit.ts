@@ -74,7 +74,7 @@ import type { Result } from "./export.ts";
 const BANNER =
   "\n" +
   "  +==========================================+\n" +
-  "  |        SyncSettings -- COMMIT           |\n" +
+  "  |        SyncSettings -- COMMIT            |\n" +
   "  +==========================================+\n" +
   "\n";
 

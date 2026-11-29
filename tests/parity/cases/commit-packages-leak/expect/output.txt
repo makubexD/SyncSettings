@@ -1,6 +1,6 @@
 
   +==========================================+
-  |        SyncSettings -- COMMIT           |
+  |        SyncSettings -- COMMIT            |
   +==========================================+
 
 packages/linux/apt.txt:1: home-path

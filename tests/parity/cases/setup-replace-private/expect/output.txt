@@ -1,7 +1,6 @@
   OK       git
   OK       gh (signed in)
   WARN     repo has no origin remote
-  WARN     no machine record; run mksync setup
   OK       values
   OK       bash
   Ready.
@@ -18,9 +17,14 @@ Profiles in this repo:
   2) work-1      machine wk1-laptop
 
 Machine wk1-laptop: profile work-1, Claude only, push with a preview.
+This will:
+  - save this machine's record (profile work-1)
+  - leave every file as it is
 Public name: work-1-linux
 Same as: mksync setup --profile work-1 --replace wk1-laptop --claude claude --mode push --existing stop --alias work-1-linux
 Write the record? [Y/n] Stopped: the record is written, no file was changed.
+
+Done. Your files were left as they are; mksync diff shows what differs.
 machine   wk1-laptop
 profile   work-1
 os        linux

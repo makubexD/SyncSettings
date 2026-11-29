@@ -1,0 +1,46 @@
+{
+  "description": "setup on a clone whose local edit outside the sync paths blocks the fast-forward stops before the scan with pull's error, nothing written, exit 1 (mksync setup, a clone behind origin).",
+  "os": [
+    "linux"
+  ],
+  "configV2": {
+    "schemaVersion": 2,
+    "modules": {
+      "shell": {
+        "description": "Shell start-up files"
+      }
+    },
+    "entries": [
+      {
+        "file": "shell/bashrc",
+        "module": "shell",
+        "merge": "whole",
+        "localPath": "~/.config/parity/bashrc",
+        "description": "Shell start-up file"
+      }
+    ]
+  },
+  "env": {
+    "SYNC_HOSTNAME": "wk1-laptop",
+    "SYNC_DOMAIN": "",
+    "SYNC_TOOLS": "git,gh,claude"
+  },
+  "stubs": [
+    "gh"
+  ],
+  "commands": [
+    {
+      "command": "setup",
+      "options": {
+        "name": "wk1-laptop",
+        "profile": "work-1",
+        "claude": "claude",
+        "mode": "push",
+        "existing": "backup",
+        "yes": true
+      },
+      "stderr": true
+    }
+  ],
+  "git": "remote"
+}

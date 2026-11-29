@@ -218,6 +218,10 @@ An export that copies nothing but skipped missing local files ends its summary w
 `Note: <n> file(s) skipped because they do not exist locally.` and
 `If this is a new machine, run  mksync setup  first to apply the repo settings.`
 
+An export that copies files ends its summary with `<n> file(s) copied to the repo.` and, run on its own as
+`mksync export`, `Review the changes, then run  mksync push`. Inside `mksync push` that second line is left out, since
+push goes on to send the changes itself.
+
 ### Import
 
 | Case                                                                      | Status      | Note                                                             |
@@ -511,7 +515,7 @@ Commit first prints its banner, then runs the checks:
 ```text
 
   +==========================================+
-  |        SyncSettings -- COMMIT           |
+  |        SyncSettings -- COMMIT            |
   +==========================================+
 
 ```
@@ -1078,8 +1082,8 @@ restore that fails, or that leaves a change behind (`ERROR: the repo folder stil
 status's OS name is `PRETTY_NAME` from `/etc/os-release` (or the file `SYNC_OS_RELEASE` names) on Linux, the
 version `sw_vers -productVersion` prints on macOS, and `SYNC_OS_NAME` or the Windows caption on Windows. `--yes` answers the `[Y/n]` questions, and pull's and push's
 `[y/N]` ones. It never answers the bootstrap
-question, because bootstrap uses `sudo`; `--bootstrap` does. Setup's `--yes` answers its confirm, except after a guard
-block. An unknown option (a remaining argument that starts with
+question, because bootstrap uses `sudo`; `--bootstrap` does. Setup's `--yes` answers its confirm, also after the replace
+list, except after a guard block. An unknown option (a remaining argument that starts with
 `-`) prints `Unknown option: <arg>` on stderr and exits 2, before any fetch or child step.
 
 Status lines and the next command, in this order of precedence:
@@ -1087,6 +1091,7 @@ Status lines and the next command, in this order of precedence:
 | State                             | Next                                                                             |
 | --------------------------------- | -------------------------------------------------------------------------------- |
 | Not a git clone, or no origin     | `run mksync doctor.`                                                             |
+| No machine record                 | `mksync setup`                                                                   |
 | Origin has updates                | `mksync pull`                                                                    |
 | Exported changes not sent         | `mksync push`                                                                    |
 | The machine differs from the repo | `mksync pull to take the repo's version, or mksync push to send this machine's.` |
@@ -1094,6 +1099,9 @@ Status lines and the next command, in this order of precedence:
 
 More rules per command:
 
+- **`status`** on a machine with no record says `mksync setup` whatever else differs, since setup writes the record
+  and takes the repo's files. A machine that runs on `.user-values.json` without a record loses its push or pull hint
+  here; `mksync doctor` tells it `WARN no machine record` too.
 - **`status`** never suggests `mksync push` on a pull-only machine: it skips the unsent row, and a machine that differs
   gets `mksync pull`, or `mksync pull --force to take the repo's version (each keeps a .bak).` when the diff finds an
   `OUT` or `BOTH` file. It adds the [linked folder](#linked-folders) lines after the machine line. When the import
@@ -1601,8 +1609,8 @@ Options:
   -h, --help    show this help; mksync <command> --help shows a command's
   --version     print mksync's version
 
-Exit codes: 0 done, 1 failed or declined, 2 usage error, 3 changes found
-(check, diff).
+Exit codes: 0 done, 1 failed, 2 usage error, 3 changes found (check, diff).
+Saying no exits 0 for pull, push and setup, 1 for retire and setting move.
 ```
 
 `mksync status --help`:
@@ -2148,7 +2156,8 @@ with it:
 <OTHER>: kept on 1) this profile 2) this machine [1]
 ```
 
-An empty answer, end of input or `--yes` takes `1`. With no value after all of this, the run prints
+An empty answer, end of input or `--yes` takes `1`; any answer but `1` or `2` prints `Pick 1 or 2.` and asks again.
+With no value after all of this, the run prints
 `missing value for <PLACEHOLDER>: run mksync push or pull in a terminal to enter it` and exits 1 before writing any file. A
 preview saves nothing ([Export preview](#export-preview)). Without a record, values work as in
 [Sanitize and hydrate](#sanitize-and-hydrate), `.user-values.json` included.
@@ -2181,11 +2190,13 @@ mksync setup [--name <machine>] [--profile <name>] [--replace <machine>] [--labe
              [--bootstrap | --no-bootstrap] [--value KEY=VALUE]... [--yes]
 ```
 
-It runs the doctor first: a `MISSING` line stops it with exit 1, before any question. Then it scans, prints the
+It runs the doctor first: a `MISSING` line stops it with exit 1, before any question. Inside setup the doctor block
+leaves out the `WARN no machine record; run mksync setup` line (setup is what writes the record), and its stop line is
+`  Fix the MISSING items, then run mksync setup again.`; `mksync doctor` on its own is unchanged. Then it scans, prints the
 profile guess when it makes one, lists the profiles, asks four questions (and the label after the first, for a new
 profile), the linked-folder questions and, on Ubuntu, the bootstrap question, then the value questions, prints the
-summary and `Same as:`, then the guard block when one applies, then asks to confirm. Nothing is written before a yes,
-and after it setup asks nothing. After it, setup writes the record and the profile with the values, runs the bootstrap
+summary and `Same as:`, then the guard block when one applies, then asks to confirm. Nothing on this machine is
+written before a yes (only a clone behind origin is fast-forwarded first, as pull does), and after it setup asks nothing. After it, setup writes the record and the profile with the values, runs the bootstrap
 if it was chosen, then acts on the fourth answer. The profiles listed are `personal` and every profile in the store that isn't retired, each with its non-retired
 machines;
 while public the heading is `Profiles on this machine:`, after the switch `Profiles in this repo:`:
@@ -2227,6 +2238,18 @@ Profiles on this machine:
 - **Layout.** The scan block, the profile list, the questions and the summary are separated by one blank line; each
   question is printed with one space after it and no newline, so answers piped on stdin leave the questions on one
   line. A question a flag answers isn't printed.
+- **A clone behind origin.** On `master` with an `origin` remote, after its checks block and before the scan, setup
+  fetches and fast-forwards as `mksync pull` does, so the profiles, config and files it applies are origin's. The fetch
+  runs as `mksync status` runs it, under `SYNC_FETCH_TIMEOUT`, since no question has been asked yet. Behind
+  by `n`, it prints `  Pulled <n> commit(s).` and reads the config again; a pulled config that needs a newer mksync
+  stops as pull does, exit 2, nothing written. A failed fetch prints nothing
+  and setup goes on with the clone as it is; the import's check then prints its `NOTE`, once. A failed
+  fast-forward prints `ERROR: pull failed; resolve it and rerun.` on stderr, exit 1, nothing written. With no origin or
+  on another branch, setup fetches nothing, and neither does a clone with changes not sent yet (an earlier setup's
+  `keep` export, say): setup must still run again before a push, so it goes on with the clone as it is and the
+  import's warning. After a fast-forward the import's [up-to-date check](#up-to-date-check) finds nothing to say. A
+  declined confirm after a fast-forward leaves the clone updated and this machine as it was, as a declined pull does;
+  `Stopped: nothing was written.` speaks of this machine.
 - **Values before the summary.** After the linked-folder and bootstrap questions, setup asks every value this run's
   writes would ask ([Sanitize and hydrate](#sanitize-and-hydrate)): the import's, built from the chosen profile,
   record and entries, and, with `keep`, the whole export's (not only keep's paths, since a path `--only` refuses
@@ -2239,10 +2262,12 @@ Profiles on this machine:
   with its import.
 - **Answers.** A question takes its flag; without one, it's asked on stdin, and an empty answer takes the suggestion
   in brackets. End of input takes it too, except at the confirm, where end of input is no (see below), and at a value
-  question, which stops with `ERROR: missing value for <KEY>`, exit 1, nothing written; so do an empty answer to a
-  value question with no guess and an answer that holds placeholder text. A choice is digits only (`0x2` or `2.0`
+  question, which stops with `ERROR: missing value for <KEY>`, exit 1, nothing written; so does an empty answer to a
+  value question with no guess, or whose guess holds placeholder text. A typed value is checked as `--value` is: one
+  holding placeholder text or a control character prints `  That value holds placeholder text; type it again.` (or
+  `holds a control character`) and asks again. A choice is digits only (`0x2` or `2.0`
   is a bad answer). The first question takes a number or a new profile name; a bad answer prints
-  `Pick 1 to <n> or type a new profile name.` and asks again (end of input stops as below). Answers are trimmed of
+  `Pick 1 to <n>, or type a new name using a-z, 0-9 and -.` and asks again (end of input stops as below). Answers are trimmed of
   spaces, tabs and `\r` at both ends, so an answer that is only spaces counts as empty (phase 9 decision 8). A
   byte order mark before the first line of input is dropped too: Windows PowerShell pipes one when `$OutputEncoding` is
   UTF-8 with a BOM.
@@ -2285,8 +2310,8 @@ Profiles on this machine:
   shell redirect. It also replaces a saved value. Refused before any question, exit 2:
   `ERROR: --value <KEY>: no rule uses this placeholder`, `ERROR: --value <KEY>: empty value`,
   `ERROR: --value <KEY>: value holds a control character` (a value is one line, as a typed answer is; a replace guess
-  from `defaultEnv` holding one is no guess), and a value holding placeholder text, with the typed value's refusal word
-  for word.
+  from `defaultEnv` holding one is no guess), and a value holding placeholder text,
+  `ERROR: missing value for <KEY>`. A typed value meets the same check and is asked again (see Answers).
 - **Name.** `--name`, else the hostname up to its first dot (macOS reports `<name>.local`; the record keeps the
   whole hostname). A name that isn't valid stops with
   `ERROR: <value> isn't a valid machine name; use --name <machine>.`, exit 2; a profile name likewise with
@@ -2313,11 +2338,35 @@ Profiles on this machine:
   Same as: mksync setup ...
   ```
 
-  then the guard block, when there is one. `<profile>` adds ` (<label>)` when it has one. `<Claude>` is `none`,
+  with the `This will:` block right after the `Machine` line, then the guard block, when there is one. `<profile>` adds
+  ` (<label>)` when it has one. `<Claude>` is `none`,
   `Claude only` or `Claude plus DeepSeek`; `<mode>` is `push with a preview` or `pull only`. `Public name:` is left out
   when there is none, `Values:` when no value was asked. The source in brackets is the `suggest` source that answered,
   `typed`, `--value`, `--value, replaces the saved value`, `defaultEnv` (a replace guess from the rule's `defaultEnv`)
   or `old machine`. A repeated `--value` key takes the last value.
+
+- **This will.** Right after the `Machine` line, before `Public name:`, setup says what a yes does:
+
+  ```text
+  This will:
+    - save this machine's record (profile <profile>)
+    - <files line>
+    - install apps and packages from packages/linux (uses sudo)
+    - sync <path> on every <profile> machine
+  ```
+
+  `<profile>` is the name alone. The files line follows the fourth answer: `backup` →
+  `copy <n> file(s) from the repo; files already here keep a .bak`, where `<n>` is the import check's count (its
+  `<n> file(s) would change`), or `leave every file as it is: this machine matches the repo` when that count is 0;
+  `stop` → `leave every file as it is`. `keep` with a sync point and a diff lists both sides:
+  `copy this machine's <o> changed file(s) into the repo folder; mksync push sends them for review` when the diff's
+  `OUT` plus `BOTH` count `<o>` is above 0, then the `backup` line with the diff's `IN` count when it is above 0 (keep's
+  import takes those), and the match line when both are 0. `keep` with no sync point or after a failed diff (no counts)
+  → `copy this machine's changed files into the repo folder; mksync push sends them for review`. Keep only exports into
+  the clone: nothing is sent during setup. The install line is there only when the bootstrap will run (answered `y`, or
+  `--bootstrap`). Each linked folder answered 1 or 2 adds one line, in question order:
+  `sync <path> on every <profile> machine` (1) or `sync <path> only here` (2), `<path>` in `~/` form. Until phase 2,
+  `Same as:` still leaves out the linked-folder and "kept on" answers.
 
 - **`Same as:`** always names `--profile`, then `--replace <name>` or `--name <name>`, `--label <text>` for a new label,
   `--claude`, `--mode`, `--existing`, `--alias <alias>` when there is one, ` --bootstrap` or ` --no-bootstrap` when the
@@ -2341,12 +2390,28 @@ Profiles on this machine:
   When the diff failed instead, it prints
   `  Could not tell which side is newer; back up and replace may overwrite files changed here (each keeps a .bak).`
   `IN` lines never make a guard block, and `keep` or `stop` never do.
-- **Confirm.** `Write the record and apply? [Y/n] `, or `[y/N] ` after a guard block. When the fourth answer is
-  `stop`, nothing is applied, so the question is `Write the record? [Y/n] ` (`stop` never makes a guard block). A no prints
-  `Stopped: nothing was written.` and exits 0, with no record, profile, bootstrap or import. An empty answer is yes;
-  end of input at `[Y/n]` counts as no, printing `Stopped: nothing was written.` and exiting 0, since with no
-  terminal, as under Claude Code's `!`, nobody answered. `--yes` answers yes,
-  except after a guard block: there setup stops before anything is written with
+- **Replace list.** With no sync point, the fourth answer `backup` and an import that would update or replace at
+  least one existing local file (the check's `UPDATE` lines), setup prints after `Same as:` (and its `leaves out` line
+  on Windows) one blank line, then:
+
+  ```text
+  These files on this machine will be replaced (each keeps a .bak):
+    ~/.config/parity/a.conf
+  ```
+
+  one local path per line, in the import check's order, in `~/` form, control characters escaped. A GNOME settings
+  folder the import would load over (its backup goes to the state folder) reads as its dconf path then
+  `(GNOME settings)`, e.g. `/org/gnome/desktop/interface/ (GNOME settings)`. Files the import only creates aren't listed. It
+  isn't a guard block: it prints with `--yes` too, and `--yes` then applies, unlike `pull --yes`, which refuses with no
+  sync point, since setup is the first run the user asked for and every replaced file keeps its `.bak`.
+
+- **Confirm.** `Write the record and apply? [Y/n] `, or `[y/N] ` after a guard block or the replace list. When the
+  fourth answer is `stop`, nothing is applied, so the question is `Write the record? [Y/n] ` (`stop` never makes a
+  guard block or a replace list). A typed no prints `Stopped: nothing was written.` and exits 0, with no record,
+  profile, bootstrap or import. An empty answer is yes at `[Y/n]` and no at `[y/N]`. End of input is no at either, since with no terminal, as under Claude Code's `!`, nobody
+  answered: it prints `Stopped: nothing was written. Run it again with --yes to apply without asking.` and exits 0,
+  or the plain `Stopped: nothing was written.` after a guard block, where `--yes` refuses. `--yes` answers yes, also
+  after the replace list, except after a guard block: there setup stops before anything is written with
   `ERROR: <n> file(s) changed on this machine since the last sync, and setup would overwrite them.` and
   `Run mksync setup --existing keep to push them first, or run it without --yes to confirm.`, exit 1; after a failed
   diff, `ERROR: could not tell which side is newer; run mksync diff to see why, or run setup without --yes to confirm.`,
@@ -2366,7 +2431,7 @@ Profiles on this machine:
   is already done); `stop` prints
   `  SKIPPED    import (mksync setup --existing stop)` and runs no import. The steps after it (links, plugins,
   preview) see the restored files, and the script keeps the terminal for the import's questions. Setup ends with the
-  script's exit code and does nothing after it; a failure leaves the record and profile in place. macOS and Windows never ask, and `--bootstrap`
+  script's exit code, and after it prints only the `Done.` line of "After the run" when the script exits 0; a failure leaves the record and profile in place. macOS and Windows never ask, and `--bootstrap`
   there is `ERROR: --bootstrap is Ubuntu only.`, exit 1, before the doctor. The installed program passes its
   own path to the script as `MKSYNC_PROGRAM`, and the script's import and preview run that program first, then
   `mksync` from `PATH`, then the clone's `./mksync`. A fresh machine whose bin folder is not on `PATH` yet still
@@ -2382,6 +2447,13 @@ Profiles on this machine:
   profile staying written; and when `--only` refuses a path (a layer added since the sync point) the whole export
   runs too; `stop` prints `Stopped: the record is written, no file was changed.` Exit 0, or the
   import's or export's code.
+- **After the run.** Only when the record was written and setup exits 0 (after the import, keep's export and the
+  bootstrap), it prints one line after exactly one blank line (the import's summary already ends with one, so nothing
+  is added there): with `stop`,
+  `Done. Your files were left as they are; mksync diff shows what differs.`; else on a push machine
+  `Done. Next: mksync status any time; mksync push after you change a setting.`, and on a pull-only one
+  `Done. Next: mksync status any time; mksync pull to take new settings.` Never after a no at the confirm, a failed
+  import or export, or a `--yes` refusal.
 
 A flag that can't be read stops before the scan, exit 2, like an unknown option: `ERROR: <flag> needs a value.`,
 `ERROR: <flag> is repeated.`, `ERROR: <flag> must be one of <a>, <b>, <c>.` (the choices in the usage line's order).
@@ -2707,7 +2779,7 @@ isn't asked ("Open" in `docs/design-layers.md`). No, or end of input, stops the 
 written:
 
 ```text
-  Nothing sent: restore <path> on this machine, or remove it from personal.
+  Nothing sent: restore <path> on this machine, or remove it on a personal machine.
 ```
 
 `--yes` stops the same way, naming each removal: the block, then one `Nothing sent` line per removal, exit 1. A removal

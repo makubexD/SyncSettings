@@ -361,7 +361,7 @@ export interface RemovalQuestion {
 /** Contract "Move a change": the line a declined, or `--yes`, removal stops
  * the push with. */
 export function removalStopLine(path: string): string {
-  return `  Nothing sent: restore ${escapeControl(path)} on this machine, or remove it from personal.`;
+  return `  Nothing sent: restore ${escapeControl(path)} on this machine, or remove it on a personal machine.`;
 }
 
 /**

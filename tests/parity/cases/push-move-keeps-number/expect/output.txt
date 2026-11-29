@@ -41,8 +41,6 @@ Move a change? Type its number, or press Enter to go on:   MODIFIED   dotfiles/c
 
   2 file(s) copied to the repo.
 
-  Review the changes, then run  mksync push
-
   --------------------------------------------------
 
  M dotfiles/common/parity/settings.json

@@ -126,7 +126,7 @@ Node version: <from package.json engines or .nvmrc>
 ### Findings
 
 #### Critical
-- `<file>:<line>` — <issue>. **Recommendation:** <action>.
+- `<file>:<line>` — <issue>. **Recommendation:** <action>. rule: `<rule>`
 
 #### High
 - …
@@ -140,6 +140,10 @@ Node version: <from package.json engines or .nvmrc>
 ### Verdict
 <Release-ready / Needs remediation before release.> Critical: N, High: M.
 ```
+
+End every finding with `rule:` and the name of the installed rule it breaks, as the rule's file is
+named without its extension. Write `rule: none` when no installed rule covers the finding. Name one
+rule per finding, and only a rule you have read.
 
 Omit empty tiers. If no issues found, write "No issues found."
 
