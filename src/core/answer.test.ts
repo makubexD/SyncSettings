@@ -20,6 +20,14 @@ describe("escapeControl", () => {
     ["an escape character", WITH_ESCAPE, "a\\u{1b}[31mb"],
     ["a right-to-left override", RTL_OVERRIDE, "\\u{202e}"],
     ["a plain name", "plain-name", "plain-name"],
+    [
+      "several controls, DEL and a C1 control",
+      "a\u0007b\u007fc\u0085",
+      "a\\u{7}b\\u{7f}c\\u{85}",
+    ],
+    ["a soft hyphen and a word joiner", "a\u00adb\u2060", "a\\u{ad}b\\u{2060}"],
+    ["a tag character", "x\u{e0041}", "x\\u{e0041}"],
+    ["a typed backslash form", "\\u{1b}", "\\u{1b}"],
   ])("should echo %s as %p", (_label, text, expected) => {
     // Act
     const result = escapeControl(text);

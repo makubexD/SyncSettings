@@ -64,7 +64,7 @@ export function retireMachine(
     return {
       ok: false,
       code: 1,
-      line: `ERROR: no machine ${name} here; records are shared once the repo is private.`,
+      line: `ERROR: no machine ${escapeControl(name)} here; records are shared once the repo is private.`,
     };
   }
   if (record.retired) {

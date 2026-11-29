@@ -12,10 +12,12 @@ export function trimAnswer(raw: string): string {
 }
 
 /** C0 and C1 control characters, and the Unicode format characters that
- * reorder or hide text (bidi overrides, zero-width marks, line separators,
- * the BOM), which a prompt must not echo to the terminal. */
+ * reorder or hide text (the soft hyphen, the Arabic letter mark, bidi marks,
+ * overrides and isolates, zero-width and invisible operators, line
+ * separators, the deprecated format controls, the BOM, tag characters),
+ * which a prompt must not echo to the terminal. */
 const CONTROL_CHARACTER =
-  /[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2066-\u2069\ufeff]/;
+  /[\u0000-\u001f\u007f-\u009f\u00ad\u061c\u200b-\u200f\u2028-\u202e\u2060-\u2064\u2066-\u206f\ufeff\u{e0000}-\u{e007f}]/u;
 
 /**
  * Whether a value holds a character a typed answer can't: a value is one
@@ -27,7 +29,7 @@ export function holdsControlCharacter(value: string): boolean {
 }
 
 /** Every {@link CONTROL_CHARACTER} in a text, for {@link escapeControl}. */
-const CONTROL_CHARACTERS = new RegExp(CONTROL_CHARACTER.source, "g");
+const CONTROL_CHARACTERS = new RegExp(CONTROL_CHARACTER.source, "gu");
 
 /**
  * An argument as an error line echoes it: each control or format character
@@ -37,7 +39,7 @@ const CONTROL_CHARACTERS = new RegExp(CONTROL_CHARACTER.source, "g");
 export function escapeControl(text: string): string {
   return text.replace(
     CONTROL_CHARACTERS,
-    (found) => `\\u{${found.charCodeAt(0).toString(16)}}`,
+    (found) => `\\u{${found.codePointAt(0)?.toString(16) ?? ""}}`,
   );
 }
 

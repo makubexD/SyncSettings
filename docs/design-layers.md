@@ -873,9 +873,10 @@ update.`, exit 2, before anything else; also after a pull that fast-forwards to 
    group. The old engines keep 1 until they are deleted. Since smart first run phase 4 (`v1.5.0`) a missing or
    unknown group verb names its group (`ERROR: unknown machine command <verb>`) and an unknown command says so; the
    lines are in the contract's [The program](sync-contract.md#the-program). Since `docs/plan-private-prep.md`
-   (2026-11-28) those lines, and the profile not-found line, show each control or format character of the echoed
-   argument as `\u{<hex>}` (ESC is `\u{1b}`): one escaper, `escapeControl` over the `CONTROL_CHARACTER` class in
-   `src/core/answer.ts`; shared case `unknown-option-escaped`.
+   (2026-11-28) every error line that echoes a typed argument shows each control or format character of it as
+   `\u{<hex>}` (ESC is `\u{1b}`): one escaper, `escapeControl` over the `CONTROL_CHARACTER` class in
+   `src/core/answer.ts`, which the review widened to the soft hyphen, U+061C, U+2060 to U+2064, U+206A to U+206F and
+   the tag characters, so values, answers and suggestions refuse those too; shared case `unknown-option-escaped`.
 8. **Typed answers** are trimmed of spaces, tabs and `\r` at both ends; only spaces is empty.
 9. **The overwrite prompt** is asked per file as import reaches it, one line read at a time.
 10. **Links and atomic writes.** State and repo writes go through a temp file and a rename (0600 for state); a state
@@ -1507,6 +1508,19 @@ install").
   2026-11-28 ([Push and pull](#push-and-pull)), but at a terminal an Enter typed while the fetch and check run still
   answers yes. The guard has passed by then and each file keeps its `.bak`. Open: drain typed-ahead input before the
   question; Bun has no `tcflush`.
+- **Private prep leftovers (private prep review, 2026-11-28).** Open, none needed before the private switch:
+  - The guard is read once, before the public-name prompt, the fetch and the merge; a private commit that stages
+    `machines/` and `profiles/` pushes on that reading. Read it again before the push when the store is staged.
+  - With the repo store, commit reads the visibility a second time (export already did), so an offline commit waits
+    for the lookup before `Nothing to commit`. When the lookup fails, `unknown` counts as public and the store's own
+    changes print as `Changes outside sync paths` with "commit or stash" advice; a line saying the repo couldn't be
+    confirmed private would be clearer than advice to stash the live store.
+  - `MKSYNC_VISIBILITY=private` for a non-`github.com` origin now also stages records and profiles. Limit it to
+    local and `file:` origins, or say so in the contract.
+  - Other piped empty answers that still mean yes: import's `Overwrite <file>? [Y/n]` (end of input too) and setup's
+    confirm. Gate them as pull's apply question is.
+  - The public name is saved before the fetch and fast-forward, so with the repo store a failure there leaves
+    `machines/<name>.json` changed in the clone (as before, now visible).
 - **Profile value keys have no shape check (smart first run phase 4 security review).** Echoed arguments are escaped
   since 2026-11-28 ([Decided in phase 9](#decided-in-phase-9), decision 7). Open: a `<KEY>` shape check on profile
   value keys; it changes what a profile may hold.
@@ -2136,6 +2150,10 @@ move.` and the push stops with exit 1. Phase 8's docs step wrote this into the c
     read the script from git that way, or retire it now that the program is the only statusline.
 
 ### Confirm on Windows
+
+- **Pull's Enter under Git Bash (private prep review, 2026-11-28).** Pull's `[Y/n]` takes Enter as yes only when stdin
+  and stdout are a terminal. Under mintty without winpty Bun may see neither as one, so Enter there would be no
+  (`Nothing applied.`). Confirm in Git Bash; PowerShell and Windows Terminal are consoles.
 
 - **End of input with a suggestion (git-values review).** `run.ps1` pipes a case with no `stdin` as `'' | mksync`,
   which Windows PowerShell sends as one empty line, so a prompt there gets Enter, never end of input.

@@ -1,6 +1,6 @@
 import type { Scan } from "../adapters/scan.ts";
 import type { LinkedFolder } from "../adapters/store.ts";
-import { trimAnswer } from "../core/answer.ts";
+import { escapeControl, trimAnswer } from "../core/answer.ts";
 import { isValidLabel, type Profile } from "../core/config/profile.ts";
 import type {
   ConfigV2,
@@ -685,7 +685,7 @@ export async function runSetup(
     );
     if (replacing === undefined) {
       return stop(
-        `ERROR: no machine ${flags.replace} here; records are shared once the repo is private.`,
+        `ERROR: no machine ${escapeControl(flags.replace)} here; records are shared once the repo is private.`,
         1,
       );
     }
@@ -693,13 +693,13 @@ export async function runSetup(
   const name = flags.name ?? shortHostname(scan.hostname);
   if (replacing === undefined && !isName(name)) {
     return stop(
-      `ERROR: ${name} isn't a valid machine name; use --name <machine>.`,
+      `ERROR: ${escapeControl(name)} isn't a valid machine name; use --name <machine>.`,
       2,
     );
   }
   if (flags.profile !== undefined && !isName(flags.profile)) {
     return stop(
-      `ERROR: ${flags.profile} isn't a valid profile name; use --profile <name>.`,
+      `ERROR: ${escapeControl(flags.profile)} isn't a valid profile name; use --profile <name>.`,
       2,
     );
   }
@@ -719,7 +719,7 @@ export async function runSetup(
   for (const given of flags.value ?? []) {
     if (!known.has(given.placeholder)) {
       return stop(
-        `ERROR: --value ${given.placeholder}: no rule uses this placeholder`,
+        `ERROR: --value ${escapeControl(given.placeholder)}: no rule uses this placeholder`,
         2,
       );
     }
@@ -1258,7 +1258,7 @@ function labelOnExisting(
     return undefined;
   }
   return stop(
-    `ERROR: --label names a new profile; ${profile} already exists`,
+    `ERROR: --label names a new profile; ${escapeControl(profile)} already exists`,
     2,
   );
 }

@@ -15,6 +15,7 @@ import {
   statSync,
   writeFileSync,
 } from "node:fs";
+import type { Dirent } from "node:fs";
 import { tmpdir } from "node:os";
 import { createInterface } from "node:readline/promises";
 import { join } from "node:path";
@@ -44,7 +45,11 @@ import { readText, writeStoreRecord } from "../adapters/store.ts";
 import type { StoreLocation } from "../adapters/store.ts";
 import type { CommitCommand } from "../cli/parse.ts";
 import type { ConfigV2, Os } from "../core/config/types.ts";
-import { historyRefusals } from "../core/guard.ts";
+import {
+  historyRefusals,
+  MACHINES_FOLDER,
+  PROFILES_FOLDER,
+} from "../core/guard.ts";
 import type { Values } from "../core/values/sanitize.ts";
 import { machineValues } from "../core/machine/scope.ts";
 import type { MachineRecord } from "../core/machine/record.ts";
@@ -192,7 +197,7 @@ function syncPaths(repoRoot: string): readonly string[] {
 
 /** The repo store's folders: sync paths while the repo is private (contract
  * "Changes outside the sync paths"). */
-const STORE_ROOTS = ["machines", "profiles"] as const;
+const STORE_ROOTS = [MACHINES_FOLDER, PROFILES_FOLDER] as const;
 
 /** The store folders that exist in the clone, while the repo is private. */
 function storeRoots(repoRoot: string, isPrivate: boolean): readonly string[] {
@@ -204,22 +209,34 @@ function storeRoots(repoRoot: string, isPrivate: boolean): readonly string[] {
 
 /**
  * What the leak scan and the cached-value check read: the sync paths, with
- * each store folder replaced by its layer folders (`machines/<name>/`,
- * `profiles/<profile>/`). A record and a profile hold values by design once
- * the repo is private, so their own JSON files aren't scanned.
+ * each store folder replaced by everything in it but its records and
+ * profiles (`machines/*.json`, `profiles/*.json`): the layer folders and any
+ * other file. A record and a profile hold values by design once the repo is
+ * private, so only their own JSON files aren't scanned.
  */
 function scanPaths(
   repoRoot: string,
   paths: readonly string[],
   stores: readonly string[],
 ): readonly string[] {
-  const layers = stores.flatMap((root) =>
-    readdirSync(join(repoRoot, root), { withFileTypes: true })
-      .filter((entry) => entry.isDirectory())
-      .map((entry) => `${root}/${entry.name}`)
-      .sort(),
-  );
-  return [...paths.filter((path) => !stores.includes(path)), ...layers];
+  const held = stores.flatMap((root) => storeScanPaths(repoRoot, root));
+  return [...paths.filter((path) => !stores.includes(path)), ...held];
+}
+
+/** A store folder's scanned paths. A folder that can't be listed is scanned
+ * whole, records included: the check then stops rather than skip a file. */
+function storeScanPaths(repoRoot: string, root: string): readonly string[] {
+  let entries: Dirent[];
+  try {
+    entries = readdirSync(join(repoRoot, root), { withFileTypes: true });
+  } catch {
+    // Fail closed: scanning the whole folder can only add hits.
+    return [root];
+  }
+  return entries
+    .filter((entry) => !(entry.isFile() && entry.name.endsWith(".json")))
+    .map((entry) => `${root}/${entry.name}`)
+    .sort();
 }
 
 /** The error a record without a terminal and without `alias` stops with
@@ -487,10 +504,7 @@ export async function executeCommit(input: CommitInput): Promise<Result> {
   // The guard is read first: while it reads private, the repo store's
   // folders are sync paths. Its errors still print after the outside lines.
   const guardResult = await exportGuard(repoRoot, state, config);
-  const stores = storeRoots(
-    repoRoot,
-    guardResult?.visibility === "private",
-  );
+  const stores = storeRoots(repoRoot, guardResult?.visibility === "private");
   const paths = [...syncPaths(repoRoot), ...stores];
 
   // Contract "Checks before pushing", Changes outside the sync paths.

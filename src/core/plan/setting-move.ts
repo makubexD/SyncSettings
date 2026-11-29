@@ -6,6 +6,7 @@
  * Pure: the snapshot in, the plan of the writes out.
  */
 
+import { escapeControl } from "../answer.ts";
 import type { Result } from "../config/types.ts";
 import { jsonEqual } from "../json/value.ts";
 import type { JsonValue } from "../json/value.ts";
@@ -258,16 +259,23 @@ export function planSettingMove(
   to: LayerName,
 ): Result<SettingMove | AlreadyThere, SettingMoveError> {
   const entry = selected.find((candidate) => candidate.entry.file === target);
+  const shownTarget = escapeControl(target);
   if (entry === undefined) {
-    return refused(`ERROR: no entry ${target} in sync-config.json`, USAGE_CODE);
+    return refused(
+      `ERROR: no entry ${shownTarget} in sync-config.json`,
+      USAGE_CODE,
+    );
   }
   const json = entry.entry.merge === "json";
   if (json && key === undefined) {
-    return refused(`ERROR: ${target} is a json entry; name a key`, USAGE_CODE);
+    return refused(
+      `ERROR: ${shownTarget} is a json entry; name a key`,
+      USAGE_CODE,
+    );
   }
   if (!json && key !== undefined) {
     return refused(
-      `ERROR: ${target} is not a json entry; it moves as a whole file, with no key`,
+      `ERROR: ${shownTarget} is not a json entry; it moves as a whole file, with no key`,
       USAGE_CODE,
     );
   }
@@ -286,8 +294,8 @@ export function planSettingMove(
   if (holder === undefined) {
     return refused(
       key === undefined
-        ? `ERROR: no layer holds ${target}`
-        : `ERROR: no layer sets ${key} in ${target}`,
+        ? `ERROR: no layer holds ${shownTarget}`
+        : `ERROR: no layer sets ${escapeControl(key)} in ${shownTarget}`,
       REFUSED_CODE,
     );
   }

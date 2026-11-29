@@ -1,3 +1,4 @@
+import { escapeControl } from "../answer.ts";
 import type { Os } from "../config/types.ts";
 import type { Values } from "../values/sanitize.ts";
 
@@ -111,11 +112,11 @@ export function checkAlias(
 ): { readonly alias: string } | { readonly error: string } {
   if (namesHostname(answer, record.hostname)) {
     return {
-      error: `ERROR: '${answer}' is this machine's hostname; pick another public name.`,
+      error: `ERROR: '${escapeControl(answer)}' is this machine's hostname; pick another public name.`,
     };
   }
   if (!MACHINE_ALIAS.test(answer)) {
-    return { error: invalidAliasError(answer) };
+    return { error: invalidAliasError(escapeControl(answer)) };
   }
   return { alias: answer };
 }

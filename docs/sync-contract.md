@@ -299,7 +299,7 @@ its command directly, with no shell, under the same 5-second limit. The sources 
   `getent passwd <user>`, on macOS `id -F`; nothing on Windows, or when the field is empty.
 - `gh-path`: the path of `gh` found on `PATH`, the way `mksync doctor` finds it; nothing when it isn't found.
 
-A source that fails, runs past 5 seconds, prints nothing, prints more than one line, prints a control character (or a Unicode format character: a bidi override, a zero-width mark, a line separator, the BOM) or
+A source that fails, runs past 5 seconds, prints nothing, prints more than one line, prints a control character (or a Unicode format character, the class [the program](#the-program) escapes in echoed arguments) or
 prints placeholder text doesn't answer, and the next source runs; when none answers, the prompt reads as without a
 suggestion.
 
@@ -525,9 +525,10 @@ check and reports in the order below:
 ERROR: commit or stash changes outside dotfiles/ first.
 ```
 
-**Leak scan.** `scripts/ci/leak-scan.sh` runs on the sync paths, with `machines/` and `profiles/` replaced by their
-layer folders (`machines/<name>/`, `profiles/<profile>/`): a record and a profile hold values by design once the repo
-is private, so `machines/*.json` and `profiles/*.json` aren't scanned. Skipping it is not an option: a scan that cannot run stops
+**Leak scan.** `scripts/ci/leak-scan.sh` runs on the sync paths, with `machines/` and `profiles/` replaced by what
+they hold but their records and profiles: the layer folders (`machines/<name>/`, `profiles/<profile>/`) and any other
+file or link. A record and a profile hold values by design once the repo is private, so only the regular files
+`machines/*.json` and `profiles/*.json` aren't scanned; a store folder that can't be listed is scanned whole. Skipping it is not an option: a scan that cannot run stops
 the commit the same way a hit does. A rule that tests a file's path compares it with `/` as the separator, whatever the
 OS: a Windows path given with `\` is folded to `/` first, so an allowance (such as the dconf extension lines below)
 matches on Windows as on Linux. A hit's
@@ -1531,11 +1532,12 @@ directly; they run and answer `--help`, but stay off the top-level help
 
   An option in the verb's place stays `Unknown option: <arg>`.
 
-- An argument these lines echo (`<arg>`, `<word>`, `<verb>`, and the name and path in
-  `ERROR: profile <name> not found: <path>`) shows each control or format character as `\u{<hex>}`, lowercase, no
-  padding: C0 and C1 controls, bidi overrides and isolates, zero-width marks, line and paragraph separators, the BOM.
-  So `mksync status $'--x\e[2J'` prints `Unknown option: --x\u{1b}[2J` and can't clear the screen. Everything else
-  prints as typed.
+- Every error line that echoes a typed argument (`<arg>`, `<word>`, `<verb>`, a name, profile, path, key, placeholder
+  or ref given on the command line, and the name and path in `ERROR: profile <name> not found: <path>`) shows each
+  control or format character as `\u{<hex>}`, lowercase, no padding: C0 and C1 controls, the soft hyphen, the Arabic letter mark, bidi marks, overrides and isolates, zero-width and invisible characters, line and paragraph separators, the deprecated format controls (U+206A to U+206F), the BOM and the tag characters (U+E0000 to U+E007F). So `mksync status $'--x\e[2J'` prints
+  `Unknown option: --x\u{1b}[2J` and `mksync setup --value $'K\e[2J='` prints `ERROR: --value <K\u{1b}[2J>: empty
+value`; neither can clear the screen. Everything else prints as typed. A value, a typed answer and a suggestion
+  holding a character of the same class are refused, as their sections say.
 
 - It reads the config as [Config](#config) says, `.user-values.json` next to it, and the state folder
   ([Sync point](#sync-point)).

@@ -1,1 +1,2 @@
 Unknown option: --x\u{1b}[2J
+ERROR: --value <K\u{1b}[2J>: empty value

@@ -127,7 +127,10 @@ function pickLayers(
   if (profile === undefined) {
     return {
       ok: false,
-      result: failure(`ERROR: unknown profile ${command.profile}`, 2),
+      result: failure(
+        `ERROR: unknown profile ${escapeControl(command.profile)}`,
+        2,
+      ),
     };
   }
   return {

@@ -510,17 +510,16 @@ function parseValueFlag(text: string): ValueFlag | ParseError {
   }
   const key = text.slice(0, equals);
   const placeholder = /^<.*>$/.test(key) ? key : `<${key}>`;
+  const shown = escapeControl(placeholder);
   const value = trimAnswer(text.slice(equals + 1));
   if (value === "") {
-    return setupError(`--value ${placeholder}: empty value`);
+    return setupError(`--value ${shown}: empty value`);
   }
   if (holdsPlaceholder(value)) {
-    return setupError(`missing value for ${placeholder}`);
+    return setupError(`missing value for ${shown}`);
   }
   if (holdsControlCharacter(value)) {
-    return setupError(
-      `--value ${placeholder}: value holds a control character`,
-    );
+    return setupError(`--value ${shown}: value holds a control character`);
   }
   return { placeholder, value };
 }
