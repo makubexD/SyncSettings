@@ -5,6 +5,7 @@
  * reads or writes.
  */
 
+import { escapeControl } from "../core/answer.ts";
 import type { Os } from "../core/config/types.ts";
 import type { ClaudeMode } from "../core/machine/record.ts";
 import { quoteToken } from "./quote.ts";
@@ -93,7 +94,7 @@ function copyOutLine(count: number): string {
  * heading, then one indented path per line, each line ending in a newline.
  */
 export function replacedBlock(paths: readonly string[]): string {
-  return `\n${[REPLACED_HEADING, ...paths.map((path) => `  ${path}`)].join("\n")}\n`;
+  return `\n${[REPLACED_HEADING, ...paths.map((path) => `  ${escapeControl(path)}`)].join("\n")}\n`;
 }
 
 /**
@@ -152,9 +153,9 @@ function filesLines(
 function linkedLine(profile: string, answer: LinkedAnswer): string[] {
   switch (answer.choice) {
     case 1:
-      return [`sync ${answer.path} on every ${profile} machine`];
+      return [`sync ${escapeControl(answer.path)} on every ${profile} machine`];
     case 2:
-      return [`sync ${answer.path} only here`];
+      return [`sync ${escapeControl(answer.path)} only here`];
     case 3:
       return [];
     default: {

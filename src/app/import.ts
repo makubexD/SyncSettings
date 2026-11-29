@@ -85,12 +85,12 @@ function applyPlanAndBackup(plan: RunPlan, context: RunContext): AppliedPlan {
   };
 }
 
-/** Apply a plan's steps and render what the run printed. */
 /** The check's output, carrying the local paths it would replace. */
 function checkResult(plan: CheckPlan): Result {
   return { ...renderStatic(plan), replaced: plan.replaced };
 }
 
+/** Apply a plan's steps and render what the run printed. */
 function applyPlan(plan: RunPlan, context: RunContext): Result {
   return applyPlanAndBackup(plan, context).result;
 }

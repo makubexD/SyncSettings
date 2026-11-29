@@ -242,15 +242,24 @@ function replacedPaths(
     if (needsValues.has(step.label)) {
       continue;
     }
+    const kinds = step.actions.map(({ action }) => action.kind);
     for (const { action } of step.actions) {
       if (action.kind === "backup") {
         paths.push(action.path);
+        break;
+      }
+      // A dconf UPDATE backs up into state, then loads over the folder.
+      if (action.kind === "dconfLoad" && kinds.includes("writeState")) {
+        paths.push(`${action.path} ${DCONF_REPLACED_SUFFIX}`);
         break;
       }
     }
   }
   return paths;
 }
+
+/** How a GNOME settings folder reads in the replace list. */
+const DCONF_REPLACED_SUFFIX = "(GNOME settings)";
 
 /**
  * The import check: what an import would change on this machine, from a

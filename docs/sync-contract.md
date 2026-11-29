@@ -2195,8 +2195,8 @@ leaves out the `WARN no machine record; run mksync setup` line (setup is what wr
 `  Fix the MISSING items, then run mksync setup again.`; `mksync doctor` on its own is unchanged. Then it scans, prints the
 profile guess when it makes one, lists the profiles, asks four questions (and the label after the first, for a new
 profile), the linked-folder questions and, on Ubuntu, the bootstrap question, then the value questions, prints the
-summary and `Same as:`, then the guard block when one applies, then asks to confirm. Nothing is written before a yes,
-and after it setup asks nothing. After it, setup writes the record and the profile with the values, runs the bootstrap
+summary and `Same as:`, then the guard block when one applies, then asks to confirm. Nothing on this machine is
+written before a yes (only a clone behind origin is fast-forwarded first, as pull does), and after it setup asks nothing. After it, setup writes the record and the profile with the values, runs the bootstrap
 if it was chosen, then acts on the fourth answer. The profiles listed are `personal` and every profile in the store that isn't retired, each with its non-retired
 machines;
 while public the heading is `Profiles on this machine:`, after the switch `Profiles in this repo:`:
@@ -2239,14 +2239,17 @@ Profiles on this machine:
   question is printed with one space after it and no newline, so answers piped on stdin leave the questions on one
   line. A question a flag answers isn't printed.
 - **A clone behind origin.** On `master` with an `origin` remote, after its checks block and before the scan, setup
-  fetches and fast-forwards as `mksync pull` does, so the profiles, config and files it applies are origin's. Behind
+  fetches and fast-forwards as `mksync pull` does, so the profiles, config and files it applies are origin's. The fetch
+  runs as `mksync status` runs it, under `SYNC_FETCH_TIMEOUT`, since no question has been asked yet. Behind
   by `n`, it prints `  Pulled <n> commit(s).` and reads the config again; a pulled config that needs a newer mksync
   stops as pull does, exit 2, nothing written. A failed fetch prints nothing
   and setup goes on with the clone as it is; the import's check then prints its `NOTE`, once. A failed
   fast-forward prints `ERROR: pull failed; resolve it and rerun.` on stderr, exit 1, nothing written. With no origin or
   on another branch, setup fetches nothing, and neither does a clone with changes not sent yet (an earlier setup's
   `keep` export, say): setup must still run again before a push, so it goes on with the clone as it is and the
-  import's warning. After a fast-forward the import's [up-to-date check](#up-to-date-check) finds nothing to say.
+  import's warning. After a fast-forward the import's [up-to-date check](#up-to-date-check) finds nothing to say. A
+  declined confirm after a fast-forward leaves the clone updated and this machine as it was, as a declined pull does;
+  `Stopped: nothing was written.` speaks of this machine.
 - **Values before the summary.** After the linked-folder and bootstrap questions, setup asks every value this run's
   writes would ask ([Sanitize and hydrate](#sanitize-and-hydrate)): the import's, built from the chosen profile,
   record and entries, and, with `keep`, the whole export's (not only keep's paths, since a path `--only` refuses
@@ -2396,7 +2399,9 @@ Profiles on this machine:
     ~/.config/parity/a.conf
   ```
 
-  one local path per line, in the import check's order, in `~/` form. Files the import only creates aren't listed. It
+  one local path per line, in the import check's order, in `~/` form, control characters escaped. A GNOME settings
+  folder the import would load over (its backup goes to the state folder) reads as its dconf path then
+  `(GNOME settings)`, e.g. `/org/gnome/desktop/interface/ (GNOME settings)`. Files the import only creates aren't listed. It
   isn't a guard block: it prints with `--yes` too, and `--yes` then applies, unlike `pull --yes`, which refuses with no
   sync point, since setup is the first run the user asked for and every replaced file keeps its `.bak`.
 
@@ -2426,7 +2431,7 @@ Profiles on this machine:
   is already done); `stop` prints
   `  SKIPPED    import (mksync setup --existing stop)` and runs no import. The steps after it (links, plugins,
   preview) see the restored files, and the script keeps the terminal for the import's questions. Setup ends with the
-  script's exit code and does nothing after it; a failure leaves the record and profile in place. macOS and Windows never ask, and `--bootstrap`
+  script's exit code, and after it prints only the `Done.` line of "After the run" when the script exits 0; a failure leaves the record and profile in place. macOS and Windows never ask, and `--bootstrap`
   there is `ERROR: --bootstrap is Ubuntu only.`, exit 1, before the doctor. The installed program passes its
   own path to the script as `MKSYNC_PROGRAM`, and the script's import and preview run that program first, then
   `mksync` from `PATH`, then the clone's `./mksync`. A fresh machine whose bin folder is not on `PATH` yet still

@@ -1520,6 +1520,16 @@ install").
   merge for git config files, and a profile-layer removal marker, so a work profile can remove a shared setting for
   itself instead of stopping the push.
 
+- **Setup on a diverged clone (friendly phase 1 review, 2026-11-29).** Local commits on `master`, or a dirty file
+  outside the sync paths that origin's commits touch, make setup's fast-forward refuse with the generic
+  `ERROR: pull failed; resolve it and rerun.`, as pull does. Open: name the diverged branch or the dirty path in the
+  stop line, for setup and pull together.
+- **Doctor after setup's fast-forward (friendly phase 1 review).** The doctor checks the config and layers before the
+  fast-forward; after it only the config's schema is read again. Open: run the doctor again when commits were pulled,
+  or fast-forward before the doctor.
+- **The profile retry's reason (friendly phase 1 review).** A reserved name such as `base` at question 1 gets
+  `Pick 1 to <n>, or type a new name using a-z, 0-9 and -.`, which doesn't say why. Open: print the name check's
+  reason (`is a reserved name`) instead; a contract line and a shared case change.
 - **Help leftovers (smart first run phase 4, 2026-11-28).** Not added with `--help`: a `mksync help <command>` verb
   (the `cli` skill's second spelling; a new command name) and "did you mean" suggestions for an unknown command or
   verb.

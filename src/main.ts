@@ -202,14 +202,17 @@ async function cloneReady(repoRoot: string): Promise<boolean> {
   return branch.ok && branch.stdout.trim() === "master";
 }
 
-/** `git fetch -q origin master`, then `front_pull`'s counted fast-forward. */
-async function fetchAndFastForward(repoRoot: string): Promise<FetchResult> {
-  const fetched = await runGitResult(
-    repoRoot,
-    ["fetch", "-q", "origin", "master"],
-    GIT_ENV,
-  );
-  if (!fetched.ok) {
+/**
+ * `git fetch -q origin master` (or the given `fetch`), then `front_pull`'s
+ * counted fast-forward. A failed fetch reads as offline.
+ */
+async function fetchAndFastForward(
+  repoRoot: string,
+  fetch: () => Promise<boolean> = async () =>
+    (await runGitResult(repoRoot, ["fetch", "-q", "origin", "master"], GIT_ENV))
+      .ok,
+): Promise<FetchResult> {
+  if (!(await fetch())) {
     return {
       ok: false,
       message: "ERROR: could not reach origin.",
@@ -391,9 +394,7 @@ async function execute(
               execute(pullImportCommand(false, true, only, command.yes), {
                 terminal,
               }),
-            // shortcut: an unknown count fetches anyway; a fast-forward the
-          // tree refuses stops with pull's error, nothing written.
-          unsent: async () => (await unsentCount(repoRoot)) ?? 0,
+            unsent: async () => (await unsentCount(repoRoot)) ?? 0,
             fetchAndFastForward: () => fetchAndFastForward(repoRoot),
             hasSyncPoint: async () =>
               (await readSyncPoint(repoRoot, state)) !== undefined,
@@ -528,10 +529,15 @@ async function execute(
         execute,
         {
           cloneReady: () => cloneReady(repoRoot),
-          // shortcut: an unknown count fetches anyway; a fast-forward the
-          // tree refuses stops with pull's error, nothing written.
+          // shortcut: a failed `git status` counts as no changes, so setup
+          // fetches; a fast-forward the tree refuses stops with pull's error.
           unsent: async () => (await unsentCount(repoRoot)) ?? 0,
-          fetchAndFastForward: () => fetchAndFastForward(repoRoot),
+          // Under `SYNC_FETCH_TIMEOUT`, as status fetches: setup asks nothing
+          // yet, so a hung network must not stall it.
+          fetchAndFastForward: () =>
+            fetchAndFastForward(repoRoot, () =>
+              fetchOrigin(repoRoot, process.env),
+            ),
           readConfig: () => loadConfig(repoRoot),
         },
       );

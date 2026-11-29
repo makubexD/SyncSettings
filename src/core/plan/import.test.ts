@@ -2162,6 +2162,28 @@ describe("planImport dconf", () => {
     );
     expect(plan.steps).toEqual([]);
   });
+
+  test("should list a dconf folder the check would update as replaced", () => {
+    // Arrange
+    const snapshot = dconfSnapshot();
+
+    // Act
+    const check = planCheck(snapshot);
+
+    // Assert
+    expect(check.replaced).toEqual([`${DCONF_PATH} (GNOME settings)`]);
+  });
+
+  test("should not list a dconf folder the check would only create", () => {
+    // Arrange
+    const snapshot = dconfSnapshot({ dump: { kind: "ok", text: "" } });
+
+    // Act
+    const check = planCheck(snapshot);
+
+    // Assert
+    expect(check.replaced).toEqual([]);
+  });
 });
 
 const REAL_CONFIG_URL = new URL("../../../sync-config.json", import.meta.url);
