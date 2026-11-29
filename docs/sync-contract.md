@@ -2803,8 +2803,10 @@ left out when empty or when what it reads fails. Colors: gray `ESC[90m`, cyan `E
   Color: green above 60, dim yellow from 30, red below. Text: `Context: <bar> <used>/<size> (<pct>%)` when both token
   counts are there and the size isn't 0, else `Context: <bar> <pct>%`. The bar is `[` plus one `█` per full 10 percent
   left (0 to 10) and `░` for the rest, plus `]`. The part ends with a space, dim yellow `CLEAR` and `ESC[0m`
-  (so the part ends with two resets) when the tokens used reach the clear limit: `CONTEXT_CLEAR_AT` (default 200000), or 70% of the window size
-  when that's smaller.
+  (so the part ends with two resets) when the tokens used reach the clear limit: `CONTEXT_CLEAR_AT`, or 70% of the
+  window size when that's smaller. `CLEAR` is opt-in: with `CONTEXT_CLEAR_AT` unset, `0` or not a whole number, the
+  part has no mark. The Linux layer of `claude/settings.json` sets it to `200000` in its `env`, which Claude Code
+  passes to the status line and hooks.
 - **Token counts:** `1.5k`, `2M`: one decimal over 1000 (`k`) and 1000000 (`M`), a trailing `.0` dropped; below 1000
   the number rounded.
 - **Rounding** is C's `printf` on a double, the cost's 2 places included: the value as stored rounds to the nearest,

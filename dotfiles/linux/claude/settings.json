@@ -168,5 +168,8 @@
       "**Tooling**: node via nvm, rtk (command-output proxy hook), context-mode plugin, jq, git, gh.",
       "**Merges**: the owner allows Claude to merge its own PRs in their repos with `gh pr merge <n> --merge --delete-branch`, without asking, once `pr-ready <n>` exits 0 for a PR from a plan the owner approved with a GO or a feature tested before it was sent. Never with `--admin`, never after a force-push."
     ]
+  },
+  "env": {
+    "CONTEXT_CLEAR_AT": "200000"
   }
 }

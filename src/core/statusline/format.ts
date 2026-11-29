@@ -33,7 +33,6 @@ const TOKEN_MEGA = 1_000_000;
 const COST_GREEN_UNDER = 0.5;
 const COST_YELLOW_UP_TO = 2;
 
-const DEFAULT_CLEAR_AT = 200_000;
 const CLEAR_WINDOW_PERCENT = 70;
 const PERCENT_DIVISOR = 100;
 
@@ -127,7 +126,7 @@ export interface StatusFacts {
   readonly mem?: { readonly usedMiB: number; readonly totalMiB: number };
   /** `~/.claude/state/worker-mode` exists. */
   readonly workerMode?: boolean;
-  /** `CONTEXT_CLEAR_AT`; undefined takes the contract's default. */
+  /** `CONTEXT_CLEAR_AT`; undefined or `0` shows no `CLEAR` (opt-in). */
   readonly clearAt?: number;
 }
 
@@ -365,9 +364,14 @@ function contextPercent(payload: StatusPayload): number | undefined {
   return undefined;
 }
 
-/** `CONTEXT_CLEAR_AT`, lowered to 70% of a smaller window, as the script does. */
-function clearLimit(windowSize: number | undefined, configured: number | undefined): number {
-  let limit = configured ?? DEFAULT_CLEAR_AT;
+/** `CONTEXT_CLEAR_AT`, lowered to 70% of a smaller window, as the script does;
+ * `undefined` when it is unset or `0`, since `CLEAR` is opt-in. */
+function clearLimit(
+  windowSize: number | undefined,
+  configured: number | undefined,
+): number | undefined {
+  if (configured === undefined || configured === 0) return undefined;
+  let limit = configured;
   if (windowSize !== undefined && Number.isInteger(windowSize) && windowSize > 0) {
     const windowLimit = Math.trunc((windowSize * CLEAR_WINDOW_PERCENT) / PERCENT_DIVISOR);
     if (windowLimit < limit) limit = windowLimit;
@@ -382,7 +386,8 @@ function tokensReachClear(
 ): boolean {
   if (totalInputTokens === undefined) return false;
   if (!Number.isInteger(totalInputTokens) || totalInputTokens < 0) return false;
-  return totalInputTokens >= clearLimit(contextWindowSize, configured);
+  const limit = clearLimit(contextWindowSize, configured);
+  return limit !== undefined && totalInputTokens >= limit;
 }
 
 function cachedText(payload: StatusPayload): string {
