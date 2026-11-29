@@ -2231,6 +2231,14 @@ Profiles on this machine:
 - **Layout.** The scan block, the profile list, the questions and the summary are separated by one blank line; each
   question is printed with one space after it and no newline, so answers piped on stdin leave the questions on one
   line. A question a flag answers isn't printed.
+- **A clone behind origin.** On `master` with an `origin` remote, after its checks block and before the scan, setup
+  fetches and fast-forwards as `mksync pull` does, so the profiles, config and files it applies are origin's. Behind
+  by `n`, it prints `  Pulled <n> commit(s).` and reads the config again; a pulled config that needs a newer mksync
+  stops as pull does, exit 2, nothing written. A failed fetch prints
+  `NOTE: could not reach origin; skipping the up-to-date check.` and setup goes on with the clone as it is. A failed
+  fast-forward prints `ERROR: pull failed; resolve it and rerun.` on stderr, exit 1, nothing written. With no origin or
+  on another branch, setup fetches nothing. After a fast-forward the import's
+  [up-to-date check](#up-to-date-check) finds nothing to say.
 - **Values before the summary.** After the linked-folder and bootstrap questions, setup asks every value this run's
   writes would ask ([Sanitize and hydrate](#sanitize-and-hydrate)): the import's, built from the chosen profile,
   record and entries, and, with `keep`, the whole export's (not only keep's paths, since a path `--only` refuses
