@@ -558,6 +558,13 @@ retired machine isn't offered for `--replace` and can't push. Retiring a profile
 retired or moved to another profile on its own, and a profile still used by a record that isn't retired can't be
 retired (`profile work-1 is used by machine wk1-laptop`, exit 1). Both ask `[y/N]` first; `--yes` answers.
 
+**A missing profile names the file the store read** (decided 2026-11-28, `docs/plan-repo-store-not-found.md`, from the
+smart first run phase 4 review). `profile show` and `profile retire` print `ERROR: profile <name> not found: <path>`
+with exit 1: `<state>/profiles/<name>.json` for the state store, and the repo-relative `profiles/<name>.json` for a
+pointer record, as every other repo-store line. The store records which home it read (`Store.home`), and
+`missingProfilePath` is the one place that builds the path; shared cases `pointer-profile-show` and
+`pointer-profile-retire-missing`.
+
 **While public** a new machine has no local records, so `--replace wk1-laptop` there stops with `no machine wk1-laptop
 here; records are shared once the repo is private.` (exit 1). Replace proper needs the repo store, which tests reach
 with `MKSYNC_VISIBILITY=private` fixtures. A rerun of `setup` on a machine that has a record stops too, pointing to
@@ -1488,11 +1495,6 @@ install").
 - **A hint after `Unknown option:` (smart first run phase 4).** `Unknown option: <arg>` keeps its wording and gets no
   hint line. Open: add `Run mksync <command> --help for its options.`; the line appears in about ten contract places
   and no shared case, so it can follow in a later phase.
-- **The not-found path with a repo store (smart first run phase 4 review, 2026-11-28).** `profile show` and
-  `profile retire` print `ERROR: profile <name> not found: <state>/profiles/<name>.json`, as the contract says, but a
-  pointer record reads profiles from the clone's `profiles/`, where `readStore`'s own error says
-  `profiles/<name>.json`. Open: print the folder the store was read from, and add a pointer-record shared case for
-  `profile show` (a missing name and a layer read from the repo store). Settle before the private switch.
 - **Enter at pull's `[Y/n]` without a terminal (smart first run phase 4 security review).** Decision 6 makes an empty
   line consent, so a piped blank line (`yes '' | mksync pull`) or an Enter typed ahead while the fetch and check run
   applies the repo's files. The guard has passed by then and each file keeps its `.bak`. Open: take an empty answer as
