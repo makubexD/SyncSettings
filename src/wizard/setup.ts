@@ -1,14 +1,23 @@
 import type { Scan } from "../adapters/scan.ts";
+import {
+  checkMachineName,
+  checkPlace,
+  checkProfileName,
+  checkValue,
+} from "../cli/setup-checks.ts";
 import type { LinkedFolder } from "../adapters/store.ts";
 import { escapeControl, trimAnswer } from "../core/answer.ts";
-import { isValidLabel, type Profile } from "../core/config/profile.ts";
+import {
+  isValidLabel,
+  LABEL_RULE,
+  type Profile,
+} from "../core/config/profile.ts";
 import type {
   ConfigV2,
   ConfigV2Entry,
   Os,
   SuggestSource,
 } from "../core/config/types.ts";
-import { LAYER_NAME, RESERVED_LAYER_NAMES } from "../core/layers/names.ts";
 import {
   LINKED_DESTINATION_PREFIX,
   linkedQuestion,
@@ -419,10 +428,6 @@ function shortHostname(hostname: string): string {
   return dot === -1 ? hostname : hostname.slice(0, dot);
 }
 
-function isName(value: string): boolean {
-  return LAYER_NAME.test(value) && !RESERVED_LAYER_NAMES.includes(value);
-}
-
 function renderScan(scan: Scan): string {
   const found =
     scan.tools.found.length === 0 ? NONE : scan.tools.found.join(", ");
@@ -579,9 +584,35 @@ export function guessProfile(
   };
 }
 
+/**
+ * Contract "mksync setup", Answers: writes `prompt` and reads one answer,
+ * trimmed, until `check` passes it; a refused answer prints the retry line
+ * `check` returns and asks again. `undefined` at end of input, which the
+ * caller decides on. Every question that asks again goes through here.
+ */
+export async function askChecked(
+  io: SetupIo,
+  prompt: string,
+  check: (answer: string) => string | undefined,
+): Promise<string | undefined> {
+  for (;;) {
+    io.write(prompt);
+    const line = await io.readLine();
+    if (line === undefined) {
+      return undefined;
+    }
+    const answer = trimAnswer(line);
+    const retry = check(answer);
+    if (retry === undefined) {
+      return answer;
+    }
+    io.write(`${retry}\n`);
+  }
+}
+
 /** Asks one question until it gets a usable answer, or returns `undefined` at
  * end of input when there is no suggestion. A suggestion is a list number or
- * a new profile's name. */
+ * a new profile's name; an empty answer and end of input take it. */
 async function ask<T>(
   io: SetupIo,
   question: string,
@@ -591,19 +622,13 @@ async function ask<T>(
 ): Promise<T | undefined> {
   const prompt =
     suggestion === undefined ? `${question} ` : `${question} [${suggestion}] `;
-  for (;;) {
-    io.write(prompt);
-    const line = await io.readLine();
-    const answer = line === undefined ? "" : trimAnswer(line);
-    if (answer === "") {
-      return suggestion === undefined ? undefined : read(String(suggestion));
-    }
-    const value = read(answer);
-    if (value !== undefined) {
-      return value;
-    }
-    io.write(`${retry}\n`);
+  const answer = await askChecked(io, prompt, (text) =>
+    text === "" || read(text) !== undefined ? undefined : retry,
+  );
+  if (answer === undefined || answer === "") {
+    return suggestion === undefined ? undefined : read(String(suggestion));
   }
+  return read(answer);
 }
 
 function pick<T>(choices: readonly T[]): (answer: string) => T | undefined {
@@ -719,13 +744,16 @@ export async function runSetup(
     }
   }
   const name = flags.name ?? shortHostname(scan.hostname);
-  if (replacing === undefined && !isName(name)) {
+  if (replacing === undefined && checkMachineName(name) !== undefined) {
     return stop(
       `ERROR: ${escapeControl(name)} isn't a valid machine name; use --name <machine>.`,
       2,
     );
   }
-  if (flags.profile !== undefined && !isName(flags.profile)) {
+  if (
+    flags.profile !== undefined &&
+    checkProfileName(flags.profile) !== undefined
+  ) {
     return stop(
       `ERROR: ${escapeControl(flags.profile)} isn't a valid profile name; use --profile <name>.`,
       2,
@@ -811,9 +839,11 @@ export async function runSetup(
             return chosen;
           }
           // A number is always a choice, never a new profile's name.
-          return isName(text) && !DIGITS.test(text) ? text : undefined;
+          return checkProfileName(text) === undefined && !DIGITS.test(text)
+            ? text
+            : undefined;
         },
-        `Pick 1 to ${names.length} or type a new profile name.`,
+        `Pick 1 to ${names.length}, or type a new name using a-z, 0-9 and -.`,
       );
     }
     if (profileName === undefined) {
@@ -1114,6 +1144,18 @@ function placeQuestion(placeholder: string): string {
   return `${placeholder}: kept on 1) this profile 2) this machine [1] `;
 }
 
+/** Contract "Values on a machine": a "kept on" answer other than 1 or 2. */
+const PLACE_RETRY = "Pick 1 or 2.";
+
+/** Contract "mksync setup", Answers: the retry line for a typed value the
+ * `--value` check refuses; `undefined` for one it takes. */
+function valueRetry(answer: string): string | undefined {
+  const reason = checkValue(answer);
+  return reason === undefined
+    ? undefined
+    : `  That value ${reason}; type it again.`;
+}
+
 /** What the value questions gave: the answers and places, or the stop. */
 type AskedValues =
   | {
@@ -1202,10 +1244,10 @@ async function askValues(
   let anyAsked = false;
   for (const placeholder of values.places) {
     anyAsked = true;
-    io.write(placeQuestion(placeholder));
-    const line = await io.readLine();
-    places[placeholder] =
-      trimAnswer(line ?? "") === "2" ? "machine" : "profile";
+    const answer = await askChecked(io, placeQuestion(placeholder), (text) =>
+      checkPlace(text) === undefined ? undefined : PLACE_RETRY,
+    );
+    places[placeholder] = answer === "2" ? "machine" : "profile";
   }
   let headed = false;
   for (const question of values.questions) {
@@ -1219,11 +1261,11 @@ async function askValues(
       io.write(ASK_HEADER);
       headed = true;
     }
-    io.write(question.text);
-    const line = await io.readLine();
-    const typed = line === undefined ? "" : trimAnswer(line);
+    // A typed value is checked as `--value` is and asked again; an empty
+    // answer takes the guess, and end of input stops below.
+    const typed = await askChecked(io, question.text, valueRetry);
     const answer: ValueGuess | undefined =
-      line === undefined
+      typed === undefined
         ? undefined
         : typed !== ""
           ? { value: typed, source: "typed" }
@@ -1296,7 +1338,7 @@ async function askLabel(
     if (isValidLabel(text)) {
       return text;
     }
-    io.write("Use 1 to 30 letters, digits, spaces or .-_&.\n");
+    io.write(`Use ${LABEL_RULE}.\n`);
   }
 }
 

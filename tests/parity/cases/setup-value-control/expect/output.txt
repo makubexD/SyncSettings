@@ -1,0 +1,43 @@
+  OK       git
+  OK       gh (signed in)
+  WARN     repo has no origin remote
+  WARN     1 value(s) not set; mksync setup asks for them
+  OK       bash
+  Ready.
+Scanning this machine...
+  OS         linux
+  Hostname   wk1-laptop
+  Domain     none
+  Git email  none
+  Tools      git, gh, claude (not found: jq, code, tmux, starship, wezterm, htop, rtk)
+  Files      0 of 2 linux entries already exist here
+
+Guess: personal (Linux, no domain).
+
+Profiles on this machine:
+  1) personal
+
+1/4 What is this machine for? [1]  Label for work-1, to find it in lists (optional): 2/4 Claude here? 1) none  2) Claude only  3) Claude plus DeepSeek [2] 3/4 Push with a preview, or pull only? 1) push with a preview  2) pull only [1] 4/4 Files that are already here? 1) back up and replace  2) keep mine, push them first  3) stop [1] 
+
+  Enter values to fill the placeholders in the config files:
+
+  Full name (~/.config/parity/gitconfig):   That value holds a control character; type it again.
+  Full name (~/.config/parity/gitconfig): 
+Machine wk1-laptop: profile work-1, Claude only, push with a preview.
+This will:
+  - save this machine's record (profile work-1)
+  - copy 2 file(s) from the repo; files already here keep a .bak
+Public name: work-1-linux
+Values:
+  <YOUR_NAME> = Jane Doe (typed)
+Same as: mksync setup --profile work-1 --name wk1-laptop --claude claude --mode push --existing backup --alias work-1-linux --value 'YOUR_NAME=Jane Doe'
+Write the record and apply? [Y/n]   CREATED    dotfiles/common/shell/bashrc
+  CREATED    dotfiles/common/git/gitconfig
+
+  --------------------------------------------------
+
+  2 file(s) applied.
+
+  --------------------------------------------------
+
+Done. Next: mksync status any time; mksync push after you change a setting.

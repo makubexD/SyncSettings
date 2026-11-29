@@ -14,7 +14,7 @@ import type {
   SetupValues,
   ValueFlag,
 } from "./setup.ts";
-import { guessProfile, runSetup } from "./setup.ts";
+import { askChecked, guessProfile, runSetup } from "./setup.ts";
 
 const TODAY = "2026-11-13";
 
@@ -589,7 +589,7 @@ describe("runSetup", () => {
       "",
     ]);
     expect(output).toContain(
-      `${Q1_PERSONAL}Pick 1 to 1 or type a new profile name.\n${Q1_PERSONAL}Pick 1 to 1 or type a new profile name.\n${Q1_PERSONAL}`,
+      `${Q1_PERSONAL}Pick 1 to 1, or type a new name using a-z, 0-9 and -.\n${Q1_PERSONAL}Pick 1 to 1, or type a new name using a-z, 0-9 and -.\n${Q1_PERSONAL}`,
     );
     if (!outcome.ok) throw new Error("expected ok");
     expect(outcome.profile.name).toBe("personal");
@@ -1994,7 +1994,7 @@ describe("runSetup value questions", () => {
     });
   });
 
-  test("should stop on an answer holding placeholder text", async () => {
+  test("should ask again after an answer holding placeholder text, then stop at end of input", async () => {
     // Arrange
     const setup = input(
       { values: valuesReader(TWO_VALUES).read },
@@ -2002,14 +2002,49 @@ describe("runSetup value questions", () => {
     );
 
     // Act
-    const { outcome } = await run(setup, [NO_LABEL, "", "<YOUR_EMAIL>"]);
+    const { outcome, output } = await run(setup, [
+      NO_LABEL,
+      "",
+      "<YOUR_EMAIL>",
+    ]);
 
     // Assert
+    expect(output).toContain(
+      `${EMAIL_QUESTION.text}  That value holds placeholder text; type it again.\n${EMAIL_QUESTION.text}`,
+    );
     expect(outcome).toEqual({
       ok: false,
       message: "ERROR: missing value for <YOUR_EMAIL>",
       code: 1,
     });
+  });
+
+  test("should ask again after a value with an escape character and take the clean one", async () => {
+    // Arrange
+    const setup = input(
+      { values: valuesReader(TWO_VALUES).read },
+      ANSWER_FLAGS,
+    );
+
+    // Act
+    const { outcome, output } = await run(setup, [
+      NO_LABEL,
+      "",
+      "jane\u001b[31m@example.com",
+      TYPED_EMAIL,
+      "",
+    ]);
+
+    // Assert
+    const retry = "  That value holds a control character; type it again.\n";
+    expect(output).toContain(
+      `${EMAIL_QUESTION.text}${retry}${EMAIL_QUESTION.text}`,
+    );
+    expect(output.split(retry)).toHaveLength(2);
+    if (!outcome.ok) throw new Error("expected ok");
+    expect(
+      outcome.values.find((v) => v.placeholder === "<YOUR_EMAIL>")?.value,
+    ).toBe(TYPED_EMAIL);
   });
 
   test("should take every guess under --yes without asking", async () => {
@@ -2061,6 +2096,20 @@ describe("runSetup value questions", () => {
     expect(output).toContain(
       "<OTHER>: kept on 1) this profile 2) this machine [1] \nMachine wk1-laptop:",
     );
+    expect(outcome.ok && outcome.places).toEqual({ "<OTHER>": "machine" });
+  });
+
+  test("should ask the kept-on question again after an answer other than 1 or 2", async () => {
+    // Arrange
+    const values: SetupValues = { places: ["<OTHER>"], questions: [] };
+    const setup = input({ values: valuesReader(values).read }, ANSWER_FLAGS);
+
+    // Act
+    const { outcome, output } = await run(setup, [NO_LABEL, "x", "2", ""]);
+
+    // Assert
+    const question = "<OTHER>: kept on 1) this profile 2) this machine [1] ";
+    expect(output).toContain(`${question}Pick 1 or 2.\n${question}\n`);
     expect(outcome.ok && outcome.places).toEqual({ "<OTHER>": "machine" });
   });
 
@@ -2322,6 +2371,44 @@ describe("runSetup value questions", () => {
 
       // Assert
       expect(output).not.toContain("YOUR_NAME=");
+    });
+  });
+});
+
+describe("askChecked", () => {
+  async function asked(
+    answers: readonly string[],
+  ): Promise<{ answer: string | undefined; output: string }> {
+    let output = "";
+    const queue = [...answers];
+    const answer = await askChecked(
+      {
+        write: (text) => {
+          output += text;
+        },
+        readLine: async () => queue.shift(),
+      },
+      "Q? ",
+      (text) => (text === "bad" ? "Try again." : undefined),
+    );
+    return { answer, output };
+  }
+
+  test("returns the trimmed answer the check takes", async () => {
+    expect(await asked(["  ok \r"])).toEqual({ answer: "ok", output: "Q? " });
+  });
+
+  test("prints the retry line and asks again after a refused answer", async () => {
+    expect(await asked(["bad", "ok"])).toEqual({
+      answer: "ok",
+      output: "Q? Try again.\nQ? ",
+    });
+  });
+
+  test("returns undefined at end of input, even after a refused answer", async () => {
+    expect(await asked(["bad"])).toEqual({
+      answer: undefined,
+      output: "Q? Try again.\nQ? ",
     });
   });
 });

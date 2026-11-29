@@ -1,9 +1,4 @@
-import type {
-  ConfigError,
-  ConfigV2,
-  ConfigV2Entry,
-  Result,
-} from "./types.ts";
+import type { ConfigError, ConfigV2, ConfigV2Entry, Result } from "./types.ts";
 
 /** A profile file: the modules one kind of machine gets, plus what's personal
  * to that job, per the design's "Modules and profiles". */
@@ -25,9 +20,11 @@ export interface Profile {
  * `<` or `>`, so a label can never hold placeholder text. */
 const LABEL_PATTERN = /^[A-Za-z0-9 .\-_&]{1,30}$/;
 
+/** The label rule in words, for the flag's refusal and the typed retry. */
+export const LABEL_RULE = "1 to 30 letters, digits, spaces or .-_&";
+
 /** The refusal for a label that breaks the rule (exit 2). */
-export const LABEL_REFUSAL =
-  "ERROR: --label: use 1 to 30 letters, digits, spaces or .-_&";
+export const LABEL_REFUSAL = `ERROR: --label: use ${LABEL_RULE}`;
 
 /** Whether `value` is a label the contract allows. */
 export function isValidLabel(value: string): boolean {
@@ -145,8 +142,7 @@ function linkedEntry(
     typeof moduleName !== "string" ||
     !Object.hasOwn(config.modules, moduleName)
   ) {
-    const shownModule =
-      typeof moduleName === "string" ? moduleName : "none";
+    const shownModule = typeof moduleName === "string" ? moduleName : "none";
     return {
       ok: false,
       error: `entry ${file} names unknown module ${shownModule}`,
@@ -260,8 +256,7 @@ export function parseProfile(
     return failure(name, "modules has the wrong type");
   }
 
-  const values =
-    parsed.values === undefined ? {} : stringRecord(parsed.values);
+  const values = parsed.values === undefined ? {} : stringRecord(parsed.values);
   if (values === undefined) {
     return failure(name, "values has the wrong type");
   }
@@ -292,7 +287,10 @@ export function parseProfile(
       return failure(name, "label has the wrong type");
     }
     if (!isValidLabel(parsed.label)) {
-      return failure(name, "label is not 1 to 30 letters, digits, spaces or .-_&");
+      return failure(
+        name,
+        "label is not 1 to 30 letters, digits, spaces or .-_&",
+      );
     }
   }
 

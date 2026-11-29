@@ -2152,7 +2152,8 @@ with it:
 <OTHER>: kept on 1) this profile 2) this machine [1]
 ```
 
-An empty answer, end of input or `--yes` takes `1`. With no value after all of this, the run prints
+An empty answer, end of input or `--yes` takes `1`; any answer but `1` or `2` prints `Pick 1 or 2.` and asks again.
+With no value after all of this, the run prints
 `missing value for <PLACEHOLDER>: run mksync push or pull in a terminal to enter it` and exits 1 before writing any file. A
 preview saves nothing ([Export preview](#export-preview)). Without a record, values work as in
 [Sanitize and hydrate](#sanitize-and-hydrate), `.user-values.json` included.
@@ -2254,10 +2255,12 @@ Profiles on this machine:
   with its import.
 - **Answers.** A question takes its flag; without one, it's asked on stdin, and an empty answer takes the suggestion
   in brackets. End of input takes it too, except at the confirm, where end of input is no (see below), and at a value
-  question, which stops with `ERROR: missing value for <KEY>`, exit 1, nothing written; so do an empty answer to a
-  value question with no guess and an answer that holds placeholder text. A choice is digits only (`0x2` or `2.0`
+  question, which stops with `ERROR: missing value for <KEY>`, exit 1, nothing written; so does an empty answer to a
+  value question with no guess, or whose guess holds placeholder text. A typed value is checked as `--value` is: one
+  holding placeholder text or a control character prints `  That value holds placeholder text; type it again.` (or
+  `holds a control character`) and asks again. A choice is digits only (`0x2` or `2.0`
   is a bad answer). The first question takes a number or a new profile name; a bad answer prints
-  `Pick 1 to <n> or type a new profile name.` and asks again (end of input stops as below). Answers are trimmed of
+  `Pick 1 to <n>, or type a new name using a-z, 0-9 and -.` and asks again (end of input stops as below). Answers are trimmed of
   spaces, tabs and `\r` at both ends, so an answer that is only spaces counts as empty (phase 9 decision 8). A
   byte order mark before the first line of input is dropped too: Windows PowerShell pipes one when `$OutputEncoding` is
   UTF-8 with a BOM.
@@ -2300,8 +2303,8 @@ Profiles on this machine:
   shell redirect. It also replaces a saved value. Refused before any question, exit 2:
   `ERROR: --value <KEY>: no rule uses this placeholder`, `ERROR: --value <KEY>: empty value`,
   `ERROR: --value <KEY>: value holds a control character` (a value is one line, as a typed answer is; a replace guess
-  from `defaultEnv` holding one is no guess), and a value holding placeholder text, with the typed value's refusal word
-  for word.
+  from `defaultEnv` holding one is no guess), and a value holding placeholder text,
+  `ERROR: missing value for <KEY>`. A typed value meets the same check and is asked again (see Answers).
 - **Name.** `--name`, else the hostname up to its first dot (macOS reports `<name>.local`; the record keeps the
   whole hostname). A name that isn't valid stops with
   `ERROR: <value> isn't a valid machine name; use --name <machine>.`, exit 2; a profile name likewise with
