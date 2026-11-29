@@ -1,5 +1,6 @@
 {
   "description": "A key in the entry's localOnlyKeys that the local file does not hold takes the merged layers' value: import of a missing local file writes it (Layers (program only), json entries import).",
+  "differences": ["Entry selection"],
   "configV2": {
     "schemaVersion": 2,
     "modules": {
