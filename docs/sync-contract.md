@@ -1087,6 +1087,7 @@ Status lines and the next command, in this order of precedence:
 | State                             | Next                                                                             |
 | --------------------------------- | -------------------------------------------------------------------------------- |
 | Not a git clone, or no origin     | `run mksync doctor.`                                                             |
+| No machine record                 | `mksync setup`                                                                   |
 | Origin has updates                | `mksync pull`                                                                    |
 | Exported changes not sent         | `mksync push`                                                                    |
 | The machine differs from the repo | `mksync pull to take the repo's version, or mksync push to send this machine's.` |
@@ -1094,6 +1095,9 @@ Status lines and the next command, in this order of precedence:
 
 More rules per command:
 
+- **`status`** on a machine with no record says `mksync setup` whatever else differs, since setup writes the record
+  and takes the repo's files. A machine that runs on `.user-values.json` without a record loses its push or pull hint
+  here; `mksync doctor` tells it `WARN no machine record` too.
 - **`status`** never suggests `mksync push` on a pull-only machine: it skips the unsent row, and a machine that differs
   gets `mksync pull`, or `mksync pull --force to take the repo's version (each keeps a .bak).` when the diff finds an
   `OUT` or `BOTH` file. It adds the [linked folder](#linked-folders) lines after the machine line. When the import
