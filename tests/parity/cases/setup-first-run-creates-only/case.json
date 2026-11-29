@@ -1,0 +1,57 @@
+{
+  "description": "Setup on a first run where the import only creates files prints no replace list and the plain [Y/n] confirm; an empty answer applies, exit 0 (mksync setup, Replace list, Confirm).",
+  "os": [
+    "linux"
+  ],
+  "git": "remote",
+  "configV2": {
+    "schemaVersion": 2,
+    "excludePatterns": [
+      "*.bak"
+    ],
+    "modules": {
+      "shell": {
+        "description": "Shell start-up files"
+      },
+      "git": {
+        "description": "Git settings"
+      }
+    },
+    "entries": [
+      {
+        "file": "shell/a.conf",
+        "module": "shell",
+        "merge": "whole",
+        "localPath": "~/.config/parity/a.conf",
+        "description": "Parity case file"
+      },
+      {
+        "file": "shell/b.conf",
+        "module": "shell",
+        "merge": "whole",
+        "localPath": "~/.config/parity/b.conf",
+        "description": "Second parity case file"
+      }
+    ]
+  },
+  "env": {
+    "SYNC_HOSTNAME": "wk1-laptop",
+    "SYNC_DOMAIN": "",
+    "SYNC_TOOLS": "git,gh,claude"
+  },
+  "stubs": [
+    "gh"
+  ],
+  "commands": [
+    {
+      "command": "setup",
+      "options": {
+        "profile": "personal",
+        "name": "box1",
+        "claude": "none",
+        "mode": "push"
+      },
+      "stdin": "\n\n"
+    }
+  ]
+}

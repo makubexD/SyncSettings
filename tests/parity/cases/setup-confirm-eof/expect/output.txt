@@ -22,4 +22,4 @@ Profiles on this machine:
 Machine wk1-laptop: profile personal, none, push with a preview.
 Public name: personal-linux
 Same as: mksync setup --profile personal --name wk1-laptop --claude none --mode push --existing backup --alias personal-linux
-Write the record and apply? [Y/n] Stopped: nothing was written.
+Write the record and apply? [Y/n] Stopped: nothing was written. Run it again with --yes to apply without asking.

@@ -1078,8 +1078,8 @@ restore that fails, or that leaves a change behind (`ERROR: the repo folder stil
 status's OS name is `PRETTY_NAME` from `/etc/os-release` (or the file `SYNC_OS_RELEASE` names) on Linux, the
 version `sw_vers -productVersion` prints on macOS, and `SYNC_OS_NAME` or the Windows caption on Windows. `--yes` answers the `[Y/n]` questions, and pull's and push's
 `[y/N]` ones. It never answers the bootstrap
-question, because bootstrap uses `sudo`; `--bootstrap` does. Setup's `--yes` answers its confirm, except after a guard
-block. An unknown option (a remaining argument that starts with
+question, because bootstrap uses `sudo`; `--bootstrap` does. Setup's `--yes` answers its confirm, also after the replace
+list, except after a guard block. An unknown option (a remaining argument that starts with
 `-`) prints `Unknown option: <arg>` on stderr and exits 2, before any fetch or child step.
 
 Status lines and the next command, in this order of precedence:
@@ -2354,12 +2354,25 @@ Profiles on this machine:
   When the diff failed instead, it prints
   `  Could not tell which side is newer; back up and replace may overwrite files changed here (each keeps a .bak).`
   `IN` lines never make a guard block, and `keep` or `stop` never do.
-- **Confirm.** `Write the record and apply? [Y/n] `, or `[y/N] ` after a guard block. When the fourth answer is
-  `stop`, nothing is applied, so the question is `Write the record? [Y/n] ` (`stop` never makes a guard block). A no prints
-  `Stopped: nothing was written.` and exits 0, with no record, profile, bootstrap or import. An empty answer is yes;
-  end of input at `[Y/n]` counts as no, printing `Stopped: nothing was written.` and exiting 0, since with no
-  terminal, as under Claude Code's `!`, nobody answered. `--yes` answers yes,
-  except after a guard block: there setup stops before anything is written with
+- **Replace list.** With no sync point, the fourth answer `backup` and an import that would update or replace at
+  least one existing local file (the check's `UPDATE` lines), setup prints after `Same as:` (and its `leaves out` line
+  on Windows) one blank line, then:
+
+  ```text
+  These files on this machine will be replaced (each keeps a .bak):
+    ~/.config/parity/a.conf
+  ```
+
+  one local path per line, in the import check's order, in `~/` form. Files the import only creates aren't listed. It
+  isn't a guard block: it prints with `--yes` too, and `--yes` then applies, unlike `pull --yes`, which refuses with no
+  sync point, since setup is the first run the user asked for and every replaced file keeps its `.bak`.
+- **Confirm.** `Write the record and apply? [Y/n] `, or `[y/N] ` after a guard block or the replace list. When the
+  fourth answer is `stop`, nothing is applied, so the question is `Write the record? [Y/n] ` (`stop` never makes a
+  guard block or a replace list). A typed no prints `Stopped: nothing was written.` and exits 0, with no record,
+  profile, bootstrap or import. An empty answer is yes at `[Y/n]` and no at `[y/N]`. End of input is no at either, since with no terminal, as under Claude Code's `!`, nobody
+  answered: it prints `Stopped: nothing was written. Run it again with --yes to apply without asking.` and exits 0,
+  or the plain `Stopped: nothing was written.` after a guard block, where `--yes` refuses. `--yes` answers yes, also
+  after the replace list, except after a guard block: there setup stops before anything is written with
   `ERROR: <n> file(s) changed on this machine since the last sync, and setup would overwrite them.` and
   `Run mksync setup --existing keep to push them first, or run it without --yes to confirm.`, exit 1; after a failed
   diff, `ERROR: could not tell which side is newer; run mksync diff to see why, or run setup without --yes to confirm.`,

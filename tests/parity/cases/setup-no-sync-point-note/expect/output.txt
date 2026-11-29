@@ -21,7 +21,10 @@ Profiles on this machine:
 Machine box1: profile personal, none, push with a preview.
 Public name: personal-linux
 Same as: mksync setup --profile personal --name box1 --claude none --mode push --existing backup --alias personal-linux
-Write the record and apply? [Y/n]   UPDATED    dotfiles/common/shell/a.conf  (backup saved as a.conf.bak)
+
+These files on this machine will be replaced (each keeps a .bak):
+  ~/.config/parity/a.conf
+Write the record and apply? [y/N]   UPDATED    dotfiles/common/shell/a.conf  (backup saved as a.conf.bak)
 
   --------------------------------------------------
 
