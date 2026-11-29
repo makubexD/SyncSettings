@@ -53,7 +53,12 @@ import {
   withoutNewSettings,
 } from "../core/plan/groups.ts";
 import type { KeptNumbers } from "../core/plan/groups.ts";
-import { applyMove, keepInProfile } from "../core/plan/move.ts";
+import {
+  applyMove,
+  keepInProfile,
+  keptInProfileLines,
+  narrowToProfile,
+} from "../core/plan/move.ts";
 import {
   MATCHES_HEAD,
   NOTHING_WRITTEN,
@@ -391,6 +396,7 @@ async function askSettings(
   settings: readonly NewSettingLine[],
   question: NewSettingQuestion,
   io: SetupIo,
+  tail: readonly string[] = [],
 ): Promise<readonly NewSettingChoice[]> {
   const grouped = groupedBlock(
     withoutNewSettings(changeLines(tentative, snapshot), settings),
@@ -426,6 +432,9 @@ async function askSettings(
     for (const member of group) {
       choices[member] = choice ?? question.suggestion;
     }
+  }
+  for (const line of tail) {
+    io.write(`${line}\n`);
   }
   return Array.from(choices, (choice) => choice ?? question.suggestion);
 }
@@ -539,17 +548,15 @@ function printBlock(
   lines: readonly ChangeLine[],
   snapshot: Snapshot,
   settings: readonly NewSettingLine[] = [],
+  tail: readonly string[] = [],
 ): boolean {
   if (lines.length === 0 && settings.length === 0) {
     return false;
   }
-  for (const line of groupBlock(
-    lines,
-    snapshot.record,
-    snapshot.os,
-    "push",
-    settings,
-  )) {
+  for (const line of [
+    ...groupBlock(lines, snapshot.record, snapshot.os, "push", settings),
+    ...tail,
+  ]) {
     io.write(`${line}\n`);
   }
   return true;
@@ -805,6 +812,7 @@ function runExportPlan(
   answers?: ReadonlyMap<string, BackupSide>,
   blockPrinted = false,
   notes: readonly string[] = [],
+  tail: readonly string[] = [],
 ): ExportRun {
   const lines = withoutNewSettings(changeLines(plan, snapshot), settings);
   const refused = exportRefusal(plan, snapshot, lines);
@@ -812,7 +820,16 @@ function runExportPlan(
     const block =
       blockPrinted || (lines.length === 0 && settings.length === 0)
         ? []
-        : groupBlock(lines, snapshot.record, snapshot.os, "push", settings);
+        : [
+            ...groupBlock(
+              lines,
+              snapshot.record,
+              snapshot.os,
+              "push",
+              settings,
+            ),
+            ...tail,
+          ];
     return {
       result: {
         code: 1,
@@ -841,9 +858,10 @@ function runExportPlan(
     result: {
       ...applied.result,
       stdout:
-        writeLines(
-          groupBlock(lines, snapshot.record, snapshot.os, "push", settings),
-        ) + applied.result.stdout,
+        writeLines([
+          ...groupBlock(lines, snapshot.record, snapshot.os, "push", settings),
+          ...tail,
+        ]) + applied.result.stdout,
     },
   };
 }
@@ -1189,8 +1207,11 @@ export async function askPushValues(
   unansweredGoesOn = false,
 ): Promise<Result> {
   const { snapshot, context } = await buildRun(env, command);
-  const asked = await askExportValues(snapshot, terminal.io, command.yes, (rules) =>
-    suggestions(rules, { repoRoot: context.repoRoot }),
+  const asked = await askExportValues(
+    snapshot,
+    terminal.io,
+    command.yes,
+    (rules) => suggestions(rules, { repoRoot: context.repoRoot }),
   );
   if (!asked.ok) {
     if (!unansweredGoesOn) {
@@ -1257,15 +1278,43 @@ type KeptPlan =
       readonly ok: true;
       readonly plan: RunPlan;
       readonly notes: readonly string[];
+      /** The lines the first block ends with: the narrowing's Kept line. */
+      readonly tail?: readonly string[];
     }
   | { readonly ok: false; readonly error: string };
+
+/**
+ * `planKeptFiles`, then, with `narrow` (the push's answered new settings), a
+ * work profile's narrowing (contract "Move a change"): every other change for
+ * the base or OS layer moves to the profile, and `tail` holds the Kept line.
+ */
+function planKept(
+  snapshot: Snapshot,
+  answers: ReadonlyMap<string, LayerName>,
+  keep: readonly string[],
+  narrow?: readonly NewSettingLine[],
+): KeptPlan {
+  const kept = planKeptFiles(snapshot, answers, keep);
+  if (!kept.ok || narrow === undefined) {
+    return kept;
+  }
+  const narrowed = narrowToProfile(kept.plan, snapshot, narrow);
+  if (!narrowed.ok) {
+    return { ok: false, error: narrowed.error };
+  }
+  return {
+    ...kept,
+    plan: narrowed.value.plan,
+    tail: keptInProfileLines(snapshot.record?.profile, narrowed.value.moved),
+  };
+}
 
 /**
  * Contract "No sync point, interactive", `p`: plan with `answers`, then keep
  * each `keep` file's differences in the record's profile, in path order.
  * Without a `keep` file or a record the plan is `planExport`'s.
  */
-function planKept(
+function planKeptFiles(
   snapshot: Snapshot,
   answers: ReadonlyMap<string, LayerName>,
   keep: readonly string[],
@@ -1318,8 +1367,11 @@ export async function executeExport(
   // reader closes.
   const terminal = shared ?? setupTerminal();
   try {
-    const asked = await askExportValues(snapshot, terminal.io, command.yes, (rules) =>
-      suggestions(rules, { repoRoot: context.repoRoot }),
+    const asked = await askExportValues(
+      snapshot,
+      terminal.io,
+      command.yes,
+      (rules) => suggestions(rules, { repoRoot: context.repoRoot }),
     );
     if (!asked.ok) {
       return { code: 1, stdout: "", stderr: `${asked.line}\n` };
@@ -1343,7 +1395,12 @@ export async function executeExport(
     ): ReadonlyMap<string, LayerName> => new Map([...keptAnswers, ...answers]);
     const question = newSettingChoices(snapshot.record, snapshot.os);
     if (question === undefined || settings.length === 0) {
-      const planned = planKept(snapshot, keptAnswers, keep);
+      const planned = planKept(
+        snapshot,
+        keptAnswers,
+        keep,
+        moves ? settings : undefined,
+      );
       if (!planned.ok) {
         return { code: 1, stdout: "", stderr: `${planned.error}\n` };
       }
@@ -1358,7 +1415,13 @@ export async function executeExport(
       // "Move a change").
       if (moves && !command.yes && snapshot.record !== undefined) {
         if (plannedLines.length > 0) {
-          blockPrinted = printBlock(terminal.io, plannedLines, snapshot);
+          blockPrinted = printBlock(
+            terminal.io,
+            plannedLines,
+            snapshot,
+            [],
+            planned.tail,
+          );
           const loop = await askMoveQuestions(
             plan,
             snapshot,
@@ -1379,7 +1442,13 @@ export async function executeExport(
       if (refused === undefined && backup !== undefined) {
         // The block comes before the first-backup questions (decision 2).
         if (!blockPrinted) {
-          blockPrinted = printBlock(terminal.io, lines, snapshot);
+          blockPrinted = printBlock(
+            terminal.io,
+            lines,
+            snapshot,
+            [],
+            planned.tail,
+          );
         }
         answers = await askFirstBackup(backup, terminal.io);
       }
@@ -1393,6 +1462,7 @@ export async function executeExport(
         answers,
         blockPrinted,
         planned.notes,
+        planned.tail,
       );
       return finishFirstBackup(backup, applied.prepared, applied.result);
     }
@@ -1403,6 +1473,7 @@ export async function executeExport(
         snapshot,
         withKept(answersOf(settings, choices)),
         keep,
+        moves ? settings : undefined,
       );
       if (!planned.ok) {
         return { code: 1, stdout: "", stderr: `${planned.error}\n` };
@@ -1414,7 +1485,13 @@ export async function executeExport(
       let answers: ReadonlyMap<string, BackupSide> | undefined;
       if (refused === undefined && backup !== undefined) {
         // The block comes before the first-backup questions (decision 2).
-        blockPrinted = printBlock(terminal.io, lines, snapshot, settings);
+        blockPrinted = printBlock(
+          terminal.io,
+          lines,
+          snapshot,
+          settings,
+          planned.tail,
+        );
         answers = await askFirstBackup(backup, terminal.io);
       }
       const applied = runExportPlan(
@@ -1427,6 +1504,7 @@ export async function executeExport(
         answers,
         blockPrinted,
         planned.notes,
+        planned.tail,
       );
       return finishFirstBackup(backup, applied.prepared, applied.result);
     }
@@ -1435,6 +1513,7 @@ export async function executeExport(
       snapshot,
       withKept(suggestionAnswers(settings, question)),
       keep,
+      moves ? settings : undefined,
     );
     if (!tentative.ok) {
       return { code: 1, stdout: "", stderr: `${tentative.error}\n` };
@@ -1445,11 +1524,13 @@ export async function executeExport(
       settings,
       question,
       terminal.io,
+      tentative.tail,
     );
     const planned = planKept(
       snapshot,
       withKept(answersOf(settings, choices)),
       keep,
+      moves ? settings : undefined,
     );
     if (!planned.ok) {
       return { code: 1, stdout: "", stderr: `${planned.error}\n` };
@@ -1633,6 +1714,7 @@ export async function runExport(
       snapshot,
       previewWorkingTree(env.repoRoot, snapshot.repoFiles),
       firstBackup,
+      command.narrow === true,
     );
     result =
       preview.tree !== undefined

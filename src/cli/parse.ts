@@ -46,6 +46,9 @@ export interface RunCommand {
   /** Repo paths a first-sync push keeps in the profile (`p`); set by the
    * program, no flag sets it. */
   readonly keep?: readonly string[];
+  /** The front door's `preview`: show the push's block, with a work
+   * profile's changes narrowed to it (contract "Move a change"). */
+  readonly narrow?: boolean;
   readonly only: readonly string[];
 }
 
@@ -638,6 +641,7 @@ function parsePreview(argv: readonly string[]): RunCommand | ParseError {
     resetValues: false,
     yes: false,
     only: [],
+    narrow: true,
   };
 }
 

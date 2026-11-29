@@ -1,5 +1,5 @@
 {
-  "description": "push --yes with a record that has no public name takes the suggestion work1-linux without asking, prints Saved public name: work1-linux, saves it in the record, and opens the PR, exit 0 (Checks before pushing, The PR). The branch name sync/linux-work1-linux-<stamp> isn't visible to the runner (gh.log keeps two words per call).",
+  "description": "Push --yes with a record that has no public name takes the suggestion work1-linux without asking, prints Saved public name: work1-linux, saves it in the record, and opens the PR, exit 0; on a private repo the work profile keeps the change in its repo profile copy (Checks before pushing, The PR; Move a change (program only), a work machine narrows). The branch name sync/linux-work1-linux-<stamp> isn't visible to the runner (gh.log keeps two words per call).",
   "os": [
     "linux"
   ],
@@ -11,7 +11,7 @@
     "GIT_CONFIG_GLOBAL": "../home/gitconfig",
     "SYNC_HOSTNAME": "wk1-laptop",
     "SYNC_DOMAIN": "",
-    "MKSYNC_VISIBILITY": "public"
+    "MKSYNC_VISIBILITY": "private"
   },
   "configV2": {
     "schemaVersion": 2,

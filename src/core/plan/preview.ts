@@ -6,6 +6,7 @@ import type { KnownValueHit } from "./commit.ts";
 import { exportValueGaps, planExport } from "./export.ts";
 import type { ValueGap } from "./export.ts";
 import { groupBlock, withoutNewSettings } from "./groups.ts";
+import { keptInProfileLines, narrowToProfile } from "./move.ts";
 import {
   newSettingChoices,
   settingGroups,
@@ -287,7 +288,9 @@ function changedFiles(tree: RepoFiles, head: RepoFiles): RepoFiles {
  * `sync-config.json`, which belongs in the comparison but never in the export
  * plan. Without it the snapshot's own repo files are compared. `firstBackup`
  * is the paths a first backup would add, already sorted; the preview ends with
- * their group. It never returns a write action.
+ * their group. With `narrow` (the front door's `preview`), a work profile's
+ * changes are narrowed to it first, as the push does. It never returns a write
+ * action.
  *
  * The app leak-scans `tree` and prints git's stat and diff of it before the
  * NOTHING_WRITTEN line.
@@ -296,6 +299,7 @@ export function planPreview(
   snapshot: Snapshot,
   workingTree?: RepoFiles,
   firstBackup: readonly string[] = [],
+  narrow = false,
 ): PreviewPlan {
   if (snapshot.only.length > 0) {
     return { actions: [], lines: [ONLY_ERROR], code: 1 };
@@ -326,10 +330,24 @@ export function planPreview(
     settings.length > 0
       ? newSettingChoices(snapshot.record, snapshot.os)
       : undefined;
-  const plan =
+  const answered =
     question === undefined
       ? exported
       : planExport(scoped, suggestionAnswers(settings, question));
+  // Contract "Move a change": `mksync preview` (`narrow`) shows the push's
+  // block, so a work profile's changes are narrowed to it here too;
+  // `export --preview` shows what `export --yes` writes.
+  const narrowed = narrow
+    ? narrowToProfile(answered, scoped, question === undefined ? [] : settings)
+    : { ok: true as const, value: { plan: answered, moved: 0 } };
+  if (!narrowed.ok) {
+    return { actions: [], lines: [narrowed.error], code: 1 };
+  }
+  const plan = narrowed.value.plan;
+  const kept = keptInProfileLines(
+    snapshot.record?.profile,
+    narrowed.value.moved,
+  );
   const rendered = renderRun(plan, NO_FAILURES);
   if (rendered.code !== 0) {
     return { actions: [], lines: rendered.lines, code: rendered.code };
@@ -337,7 +355,7 @@ export function planPreview(
   const changes = changeLines(plan, scoped);
   const lines =
     question === undefined ? changes : withoutNewSettings(changes, settings);
-  const block =
+  const grouped =
     question === undefined
       ? lines.length === 0
         ? []
@@ -350,6 +368,7 @@ export function planPreview(
           settings,
           goesToNotes(settings, question),
         );
+  const block = [...grouped, ...kept];
   // Contract "Profile values (program only)": a hit stops the preview with the
   // refused lines after the block, instead of the summary and exit 0.
   const hits = profileValueHits(plan, scoped, lines);

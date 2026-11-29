@@ -2252,3 +2252,8 @@ doctor`'s `bash` line is `OK`. A work machine without Git Bash still can't push 
   with `npm update -g` for updates. Against it, for now: it publishes to the public npm registry (a release decision),
   `package.json` is `private`, and an install from npm is as visible on a work machine as the clone's `mksync.cmd`
   shim, which needs no registry. Revisit after v1.0.0.
+- **The preview's summary leaves out profile and machine layers (open, 2026-11-28).** `mksync preview` compares only
+  `dotfiles/` and `sync-config.json` against `HEAD`, so on a repo-store machine a change planned in
+  `profiles/<p>/` or `machines/<m>/` prints its status line and block but the summary says `Nothing would be sent`.
+  A work profile's narrowing (`docs/plan-profile-isolation-1.md`, Decided 3) makes this the usual case on a work
+  machine. Fix: compare the store's folders too when the store is the clone.

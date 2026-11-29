@@ -2684,8 +2684,9 @@ block prints, through the same move as below. After the first block, one line:
 ```
 
 "Move a change?" can still send any of them to "all machines" or "<OS> machines". `--yes` keeps them in the profile.
-`personal` is unchanged: its changes go to the layer that holds them. A removal (`-`) isn't moved. `mksync preview`
-shows the same narrowed block.
+`personal` is unchanged: its changes go to the layer that holds them. A removal (`-`) isn't moved, nor is a file of a
+`dir` entry, which has no profile copy. A move the rules below refuse stops the push with its error, so nothing is sent
+wider without a word. `mksync preview` shows the same narrowed block; `export --preview`, like `export`, doesn't narrow.
 
 `mksync push`, with a record and without `--yes`, asks after the block and the new-setting questions:
 
@@ -2708,7 +2709,8 @@ Move a change? Type its number, or press Enter to go on:
   change differs. A `json` move that would change it (a layer between the two, or a narrower one, setting the same key
   differently) is refused with `moving <path> to <layer> would change the merged result`, and the push stops with
   exit 1 before anything is written. A key is found by its own key path, so a name holding a `.` (`"[python]"` >
-  `"editor.formatOnSave"`) moves whole. A move that removes the last key of an object removes the emptied object too.
+  `"editor.formatOnSave"`) moves whole. A move that removes the last key of an object removes the emptied object too,
+  and a layer file only the export created that a move leaves as `{}` isn't written.
 - A layer file a move creates prints its `ADDED` or `MODIFIED` line right after its entry's other lines, before any
   `ORPHAN` line.
 - The block prints again after each move, with the change under its new group and its number kept. A change's number
