@@ -933,7 +933,7 @@ since the last sync, and a pull would overwrite them.` and `Run mksync push firs
 them (each keeps a .bak).`, and the pull stops with exit 1 before anything is applied. `IN` lines never block.
 A diff that fails (exit 1), or that leaves out a file whose value is missing (its `SKIPPED … needs` line: that file can
 hold this machine's change), stops the pull with `ERROR: could not tell which side is newer; run mksync diff to see why,
-or mksync pull --force.` `mksync push` asks the value and saves it, so the next pull can compare the file. When the diff lets the pull go on, it asks ` Apply these changes? [Y/n]`: an empty answer or one starting with `y` or `Y` applies; any other answer, and end of input, prints `  Nothing applied.`, exit 0 (end of input is no: nobody is there to answer). `--force` skips the diff and asks ` Apply these changes? [y/N]` instead, where only an answer starting with `y` or `Y` applies; `--yes` answers either. The clone
+or mksync pull --force.` `mksync push` asks the value and saves it, so the next pull can compare the file. When the diff lets the pull go on, it asks ` Apply these changes? [Y/n]`: an answer starting with `y` or `Y` applies, and so does an empty answer when stdin and stdout are a terminal; any other answer, an empty one piped in, and end of input print `  Nothing applied.`, exit 0 (nobody saw the question). `--force` skips the diff and asks ` Apply these changes? [y/N]` instead, where only an answer starting with `y` or `Y` applies; `--yes` answers either. The clone
 fast-forwards before the question, so a declined pull leaves the clone updated and this machine as it was.
 
 Without a sync point every label would be `?`, so the diff doesn't run and the first pull is guarded instead: with

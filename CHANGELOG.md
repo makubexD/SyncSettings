@@ -4,7 +4,17 @@ Newest first. Each release is a `v<x.y.z>` tag on `master`; update a machine wit
 
 ## Unreleased
 
+### Changed
+
+- Once the repo is private, `mksync push` commits this machine's record, its profile and their layer folders
+  (`machines/`, `profiles/`) with the files, the public name included; while public they stay held, as before.
+- At pull's `Apply these changes? [Y/n]`, an empty answer applies only at a terminal; piped, it is no
+  (`Nothing applied.`), as end of input already is.
+
 ### Fixed
+
+- An error line that echoes an argument (`Unknown option:`, an unknown command or verb, a missing profile) shows
+  control and format characters as `\u{<hex>}`, so a typed escape sequence can't drive the terminal.
 
 - With a repo store, `profile show` and `profile retire` name `profiles/<name>.json` for a missing profile.
 
