@@ -1128,8 +1128,8 @@ https://git-scm.com` without `winget`; on Windows the line is `OK` when Git's ow
 again.`, with no PR question.
 - **`push`** on a pull-only machine prints `this machine is pull-only (see mksync machine show)` and exits 1, before the
   diff guard. Otherwise it runs the export with its grouped block and questions ([Push preview](#push-preview)), then
-  [Move a change](#move-a-change), the profile-value rule and the guard, then `Open a PR with these changes? [y/N]`
-  and `mksync commit`.
+  a work profile's narrowing and [Move a change](#move-a-change), the profile-value rule and the guard, then
+  `Open a PR with these changes? [y/N]` and `mksync commit`.
 - **`pull`** and **`push`** share these lines: `ERROR: <command> needs the repo clone on master with an
 origin remote.`, `ERROR: the repo has changes not sent yet; run mksync push first, or git restore them.`,
   `Nothing applied.` after a declined apply, `Nothing to send: the repo matches this machine.` (`Nothing to send.` when
@@ -2675,6 +2675,18 @@ New settings
 
 ### Move a change
 
+A work machine narrows by default. On any profile but `personal`, every change export would place in the base or OS
+layer (a changed JSON key or item, a whole file, an `import` side file) is moved to the profile layer before the push
+block prints, through the same move as below. After the first block, one line:
+
+```text
+  Kept in profile <p>: <n> change(s) to shared settings; move one to send it wider.
+```
+
+"Move a change?" can still send any of them to "all machines" or "<OS> machines". `--yes` keeps them in the profile.
+`personal` is unchanged: its changes go to the layer that holds them. A removal (`-`) isn't moved. `mksync preview`
+shows the same narrowed block.
+
 `mksync push`, with a record and without `--yes`, asks after the block and the new-setting questions:
 
 ```text
@@ -2705,7 +2717,7 @@ Move a change? Type its number, or press Enter to go on:
   names the same change.
 - The [profile-value rule](#profile-values) and the [guard](#public-repo-guard) run after the
   last move, so moving a change to `profile <p>` lets a refused value through.
-- `--yes` and a machine without a record never ask; nothing moves.
+- `--yes` and a machine without a record never ask; nothing moves but a work profile's narrowing above.
 
 ### Profile values
 
