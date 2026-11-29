@@ -1,7 +1,6 @@
   OK       git
   OK       gh (signed in)
   WARN     repo has no origin remote
-  WARN     no machine record; run mksync setup
   WARN     2 value(s) not set; mksync setup asks for them
   OK       bash
   Ready.
@@ -28,3 +27,5 @@ Values:
   <YOUR_EMAIL> = old@example.com (old machine)
 Same as: mksync setup --profile work-1 --replace wk1-laptop --claude claude --mode pull-only --existing stop --alias work-1-old
 Write the record? [Y/n] Stopped: the record is written, no file was changed.
+
+Done. Your files were left as they are; mksync diff shows what differs.

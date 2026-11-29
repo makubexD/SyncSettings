@@ -1,7 +1,6 @@
   OK       git
   OK       gh (signed in)
   OK       repo clone with origin
-  WARN     no machine record; run mksync setup
   OK       values
   OK       bash
   Ready.
@@ -37,3 +36,4 @@ Write the record and apply? [y/N]   UPDATED    dotfiles/common/shell/a.conf  (ba
 
   --------------------------------------------------
 
+Done. Next: mksync status any time; mksync push after you change a setting.

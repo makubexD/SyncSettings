@@ -2,7 +2,6 @@
   MISSING  brew: install from https://brew.sh
   OK       gh (signed in)
   WARN     repo has no origin remote
-  WARN     no machine record; run mksync setup
   OK       values
   OK       bash
-  Fix the MISSING items, then run mksync doctor again.
+  Fix the MISSING items, then run mksync setup again.

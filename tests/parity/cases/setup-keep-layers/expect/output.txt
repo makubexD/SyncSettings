@@ -56,3 +56,5 @@ Pushed into the repo folder; commit it with mksync push.
   Backups    : <HOME>/.local/state/sync-settings/backups/RUN
 
   --------------------------------------------------
+
+Done. Next: mksync status any time; mksync push after you change a setting.

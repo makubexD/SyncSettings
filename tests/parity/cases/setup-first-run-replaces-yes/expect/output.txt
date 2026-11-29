@@ -1,7 +1,6 @@
   OK       git
   OK       gh (signed in)
   OK       repo clone with origin
-  WARN     no machine record; run mksync setup
   OK       values
   OK       bash
   Ready.
@@ -40,3 +39,4 @@ These files on this machine will be replaced (each keeps a .bak):
 
   --------------------------------------------------
 
+Done. Next: mksync status any time; mksync push after you change a setting.

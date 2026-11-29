@@ -1,7 +1,6 @@
   OK       git
   OK       gh (signed in)
   OK       repo clone with origin
-  WARN     no machine record; run mksync setup
   OK       values
   OK       bash
   Ready.
@@ -54,3 +53,4 @@ Pushed into the repo folder; commit it with mksync push.
 
   --------------------------------------------------
 
+Done. Next: mksync status any time; mksync push after you change a setting.

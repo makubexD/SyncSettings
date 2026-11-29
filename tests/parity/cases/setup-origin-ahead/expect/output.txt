@@ -1,7 +1,6 @@
   OK       git
   OK       gh (signed in)
   OK       repo clone with origin
-  WARN     no machine record; run mksync setup
   OK       values
   OK       bash
   Ready.
@@ -34,3 +33,4 @@ Same as: mksync setup --profile work-1 --name wk1-laptop --claude claude --mode 
 
   --------------------------------------------------
 
+Done. Next: mksync status any time; mksync push after you change a setting.

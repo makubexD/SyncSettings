@@ -2,7 +2,6 @@
   OK       brew
   OK       gh (signed in)
   WARN     repo has no origin remote
-  WARN     no machine record; run mksync setup
   OK       values
   OK       bash
   Ready.
@@ -32,3 +31,4 @@ Same as: mksync setup --profile work-1 --name wk1-laptop --claude claude --mode 
 
   --------------------------------------------------
 
+Done. Next: mksync status any time; mksync push after you change a setting.

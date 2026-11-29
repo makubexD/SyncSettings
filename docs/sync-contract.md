@@ -2185,7 +2185,9 @@ mksync setup [--name <machine>] [--profile <name>] [--replace <machine>] [--labe
              [--bootstrap | --no-bootstrap] [--value KEY=VALUE]... [--yes]
 ```
 
-It runs the doctor first: a `MISSING` line stops it with exit 1, before any question. Then it scans, prints the
+It runs the doctor first: a `MISSING` line stops it with exit 1, before any question. Inside setup the doctor block
+leaves out the `WARN no machine record; run mksync setup` line (setup is what writes the record), and its stop line is
+`  Fix the MISSING items, then run mksync setup again.`; `mksync doctor` on its own is unchanged. Then it scans, prints the
 profile guess when it makes one, lists the profiles, asks four questions (and the label after the first, for a new
 profile), the linked-folder questions and, on Ubuntu, the bootstrap question, then the value questions, prints the
 summary and `Same as:`, then the guard block when one applies, then asks to confirm. Nothing is written before a yes,
@@ -2433,6 +2435,13 @@ Profiles on this machine:
   profile staying written; and when `--only` refuses a path (a layer added since the sync point) the whole export
   runs too; `stop` prints `Stopped: the record is written, no file was changed.` Exit 0, or the
   import's or export's code.
+- **After the run.** Only when the record was written and setup exits 0 (after the import, keep's export and the
+  bootstrap), it prints one line after exactly one blank line (the import's summary already ends with one, so nothing
+  is added there): with `stop`,
+  `Done. Your files were left as they are; mksync diff shows what differs.`; else on a push machine
+  `Done. Next: mksync status any time; mksync push after you change a setting.`, and on a pull-only one
+  `Done. Next: mksync status any time; mksync pull to take new settings.` Never after a no at the confirm, a failed
+  import or export, or a `--yes` refusal.
 
 A flag that can't be read stops before the scan, exit 2, like an unknown option: `ERROR: <flag> needs a value.`,
 `ERROR: <flag> is repeated.`, `ERROR: <flag> must be one of <a>, <b>, <c>.` (the choices in the usage line's order).
