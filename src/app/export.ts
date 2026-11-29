@@ -895,6 +895,7 @@ function runExportPlan(
   blockPrinted = false,
   notes: readonly string[] = [],
   tail: readonly string[] = [],
+  insidePush = false,
 ): ExportRun {
   const lines = withoutNewSettings(changeLines(plan, snapshot), settings);
   const refused = exportRefusal(plan, snapshot, lines);
@@ -931,6 +932,7 @@ function runExportPlan(
     backup,
     answers,
     notes,
+    insidePush,
   );
   if (blockPrinted || (lines.length === 0 && settings.length === 0)) {
     return applied;
@@ -1121,6 +1123,7 @@ function applyExportPlan(
   backup: FirstBackupRun | undefined,
   answers: ReadonlyMap<string, BackupSide> | undefined,
   notes: readonly string[] = [],
+  insidePush = false,
 ): ExportRun {
   const outcome = runPlan(plan, context);
   // A failed write fails the export: nothing more is stored or backed up.
@@ -1161,7 +1164,7 @@ function applyExportPlan(
     ...(prepared?.files ?? []),
   ];
   const planned = withWrittenFiles(plan, written);
-  const rendered = renderRun(planned, outcome);
+  const rendered = renderRun(planned, outcome, { insidePush });
   return {
     result: {
       code,
@@ -1569,6 +1572,8 @@ export async function executeExport(
         blockPrinted,
         planned.notes,
         planned.tail,
+        // Only push asks the moves, so `moves` also says this runs inside it.
+        moves,
       );
       return finishFirstBackup(backup, applied.prepared, applied.result);
     }
@@ -1631,6 +1636,8 @@ export async function executeExport(
         blockPrinted,
         planned.notes,
         planned.tail,
+        // Only push asks the moves, so `moves` also says this runs inside it.
+        moves,
       );
       return finishFirstBackup(backup, applied.prepared, applied.result);
     }
@@ -1704,6 +1711,7 @@ export async function executeExport(
       backup,
       answers,
       planned.notes,
+      moves,
     );
     return finishFirstBackup(backup, applied.prepared, applied.result);
   } finally {

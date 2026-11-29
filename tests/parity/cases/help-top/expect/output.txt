@@ -86,7 +86,7 @@ Saying no exits 0 for pull, push and setup, 1 for retire and setting move.
   Unsent    : none
   Machine   : matches the repo
 
-  Next: nothing to do.
+  Next: mksync setup
 
   SyncSettings  linux (Parity Linux)
   Repo      : <REPO>
@@ -94,4 +94,4 @@ Saying no exits 0 for pull, push and setup, 1 for retire and setting move.
   Unsent    : none
   Machine   : matches the repo
 
-  Next: nothing to do.
+  Next: mksync setup

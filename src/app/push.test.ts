@@ -274,7 +274,7 @@ const REMOVAL: RemovalQuestion = {
 const REMOVAL_QUESTION =
   "  Change 2 removes editor.fontSize from all machines. Send the removal? [y/N] ";
 const REMOVAL_STOP =
-  "  Nothing sent: restore editor.fontSize on this machine, or remove it from personal.";
+  "  Nothing sent: restore editor.fontSize on this machine, or remove it on a personal machine.";
 
 describe("askRemovals", () => {
   test("no removals asks nothing and goes on", async () => {
@@ -336,7 +336,7 @@ describe("askRemovals", () => {
 
     expect(result).toEqual({
       ok: false,
-      error: `${REMOVAL_STOP}\n  Nothing sent: restore list[] on this machine, or remove it from personal.`,
+      error: `${REMOVAL_STOP}\n  Nothing sent: restore list[] on this machine, or remove it on a personal machine.`,
     });
     expect(reader.questions).toEqual([]);
     expect(out.texts).toEqual([]);
@@ -358,7 +358,7 @@ describe("askRemovals", () => {
     expect(result).toEqual({
       ok: false,
       error:
-        "  Nothing sent: restore x\\u{1b}[2J on this machine, or remove it from personal.",
+        "  Nothing sent: restore x\\u{1b}[2J on this machine, or remove it on a personal machine.",
     });
   });
 });
