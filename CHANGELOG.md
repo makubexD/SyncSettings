@@ -7,8 +7,8 @@ Newest first. Each release is a `v<x.y.z>` tag on `master`; update a machine wit
 ### Changed
 
 - Each machine keeps its own Claude Code model and effort: `model`, `effortLevel` and `modelSettings` in
-  `claude/settings.json` are local-only. Push never sends them, pull keeps them, and a machine that lacks one starts
-  from the repo's value.
+  `claude/settings.json` are local-only. Push never sends them, pull keeps them (left unset too), and a fresh machine
+  starts from the repo's value.
 - On a work profile, `mksync push` keeps changes to shared settings in the profile: each change bound for all machines
   or this OS's machines moves to `Profile <p>`, and a `Kept in profile` line says how many. "Move a change?" can still
   send one wider; `--yes` keeps them in the profile. `mksync preview` shows the same. `personal` is unchanged.

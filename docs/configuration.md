@@ -48,7 +48,7 @@ where a new file belongs, see [layout.md](layout.md).
 | `description`       | no                             | A note for people. `mksync` doesn't read it                                                                                                                                           |
 | `sanitize`          | no                             | Placeholders that keep private values out of the repo ([details](#sanitize))                                                                                                          |
 | `dconfPath`, `keys` | `dconf` entries                | The dconf folder to sync, and which keys to keep ([details](#merge-dconf))                                                                                                            |
-| `localOnlyKeys`     | no                             | `json` entries: top-level keys kept from the local file; one the file lacks takes the layers' value ([details](#localonlykeys))                                                       |
+| `localOnlyKeys`     | no                             | `json` entries: top-level keys kept from the local file; only a new file takes the layers' value ([details](#localonlykeys))                                                          |
 | `importName`        | `import` entries               | The side file each layer is written to, e.g. `CLAUDE.{layer}.md`                                                                                                                      |
 | `linked`            | no                             | `true` on a file that names folders to offer as `dir` entries ([details](#linked))                                                                                                    |
 | `elevate`           | no                             | Reserved; only `false` is accepted                                                                                                                                                    |
@@ -56,8 +56,8 @@ where a new file belongs, see [layout.md](layout.md).
 ## `localOnlyKeys`
 
 Top-level keys of a `json` entry that each machine keeps for itself. Export never sends them, and import keeps the
-local value; a machine whose file lacks the key takes the merged layers' value, so a fresh machine starts from the
-repo's and keeps its own pick after that. The `claude/settings.json` entry lists the keys Claude Code's `/model` and
+local value. A fresh machine (no local file yet) takes the merged layers' value; once the file exists, its own pick
+stands, including leaving the key out (Claude Code drops `model` when the default model is picked). The `claude/settings.json` entry lists the keys Claude Code's `/model` and
 `/effort` write:
 
 ```json

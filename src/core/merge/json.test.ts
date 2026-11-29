@@ -265,7 +265,7 @@ describe("mergeJson", () => {
     expect(result).toBe(APPENDED_FILE_TEXT);
   });
 
-  test("a localOnly key the local file lacks keeps the layers' value", () => {
+  test("a localOnly key an existing local file lacks stays out", () => {
     // Arrange
     const layers = [layer(BASE_PATH, LOCAL_ONLY_BASE_TEXT)];
     const local = { bytes: bytes("{}"), localOnlyKeys: [ZOOM_KEY] };
@@ -274,7 +274,10 @@ describe("mergeJson", () => {
     const result = mergeText(layers, LF, local);
 
     // Assert
-    expect(result).toBe(SEEDED_FILE_TEXT);
+    expect(result).toBe(`{
+  "editor.fontSize": 14
+}
+`);
   });
 
   test("a local file that isn't valid JSON holds no localOnly keys, so the layers' value stays", () => {
