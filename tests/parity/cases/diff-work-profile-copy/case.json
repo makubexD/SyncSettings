@@ -1,0 +1,28 @@
+{
+  "description": "Diff on a work profile whose stored profile copy of a whole file is the local file, while the OS layer differs, agrees, exit 0: the push that narrowed the change left nothing to send (Diff, private layers; Move a change (program only)).",
+  "os": ["linux"],
+  "git": "remote",
+  "syncPoint": true,
+  "configV2": {
+    "schemaVersion": 2,
+    "modules": {
+      "parity": {
+        "description": "Parity case files"
+      }
+    },
+    "entries": [
+      {
+        "file": "parity/a.conf",
+        "module": "parity",
+        "merge": "whole",
+        "localPath": "~/.config/parity/a.conf",
+        "description": "Parity case file"
+      }
+    ]
+  },
+  "commands": [
+    {
+      "command": "diff"
+    }
+  ]
+}

@@ -801,7 +801,8 @@ three versions of `dotfiles/`, read from git objects, with no temp folder:
   from `base` means any file export doesn't touch still equals `base`.
   The diff never asks: a [new setting](#new-settings) is planned for its suggested layer, as with `--yes`.
 
-The private layers are the profile's and the machine's layer files of the `json` entries ([Layers](#layers)). No git tree holds them, so
+The private layers are the profile's and the machine's layer files of the `json` and `whole` entries
+([Layers](#layers)); a `whole` entry's private copy folds into its `dotfiles/` line. No git tree holds them, so
 the diff reads the stored ones and adds the same content to `base` and `theirs`, and so to `mine` before the export's
 writes. They never give `IN`: a private layer the export would leave alone gives nothing, and a setting the export
 would write into one gives `OUT`. They have no history, so what one holds and the local file lacks may never have been
