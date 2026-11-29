@@ -60,7 +60,7 @@ yes for WIZ-1, 2, 3, 4, 6 and 7 and CLI-P1, P2, P3 and P10).
 
 ## Phase 2: every answer has a flag
 
-Plan: `docs/plan-friendly-2.md`, written when phase 1 is done. Release `v1.8.0`. Adds to the contract; changes no
+Plan: `docs/plan-friendly-2.md` (13 steps, drafted 2026-11-29, for the user's review). Release `v1.8.0`. Adds to the contract; changes no
 existing output except `Same as:`.
 
 - **P3 (choices):** setup's choice lists (`--claude`, `--mode`, `--existing`) move into `src/cli/setup-checks.ts`,
