@@ -19,6 +19,9 @@ Profiles on this machine:
   1 file(s) differ. No sync is recorded on this machine, so the newer side is unknown.
 4/4 Files that are already here? 1) back up and replace  2) keep mine, push them first  3) stop [1] 
 Machine box1: profile personal, none, push with a preview.
+This will:
+  - save this machine's record (profile personal)
+  - copy 1 file(s) from the repo; files already here keep a .bak
 Public name: personal-linux
 Same as: mksync setup --profile personal --name box1 --claude none --mode push --existing backup --alias personal-linux
 

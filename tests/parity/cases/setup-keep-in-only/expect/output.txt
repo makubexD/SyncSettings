@@ -18,6 +18,9 @@ Profiles on this machine:
 
   1 file(s) differ: 1 in, 0 out, 0 both.
 Machine box1: profile personal, none, push with a preview.
+This will:
+  - save this machine's record (profile personal)
+  - copy 1 file(s) from the repo; files already here keep a .bak
 Public name: personal-linux
 Same as: mksync setup --profile personal --name box1 --claude none --mode push --existing keep --alias personal-linux
   WARNING: repo is 1 commit(s) behind origin/master; run git pull --ff-only.

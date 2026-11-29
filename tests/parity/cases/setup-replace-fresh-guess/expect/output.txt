@@ -19,6 +19,9 @@ Profiles in this repo:
 
   Full name (~/.config/parity/gitconfig) [Jane Doe]:   Email (~/.config/parity/gitconfig) [old@example.com]: 
 Machine wk1-laptop: profile work-1, Claude only, push with a preview.
+This will:
+  - save this machine's record (profile work-1)
+  - leave every file as it is
 Public name: work-1-linux
 Values:
   <YOUR_NAME> = Jane Doe (git-user-name)

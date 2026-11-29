@@ -17,6 +17,9 @@ Profiles on this machine:
   1) personal
 
 Machine wk1-laptop: profile personal, Claude only, push with a preview.
+This will:
+  - save this machine's record (profile personal)
+  - copy 2 file(s) from the repo; files already here keep a .bak
 Public name: personal-linux
 Values:
   <YOUR_EMAIL> = jane@example.com (--value)

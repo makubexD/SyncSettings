@@ -20,6 +20,9 @@ Profiles on this machine:
 
 1/4 What is this machine for? [1] 2/4 Claude here? 1) none  2) Claude only  3) Claude plus DeepSeek [2] 3/4 Push with a preview, or pull only? 1) push with a preview  2) pull only [1] 4/4 Files that are already here? 1) back up and replace  2) keep mine, push them first  3) stop [1] 
 Machine wk1-laptop: profile personal, Claude only, push with a preview.
+This will:
+  - save this machine's record (profile personal)
+  - leave every file as it is
 Public name: personal-linux
 Same as: mksync setup --profile personal --name wk1-laptop --claude claude --mode push --existing stop --alias personal-linux
 Write the record? [Y/n] Stopped: the record is written, no file was changed.

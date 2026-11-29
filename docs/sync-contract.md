@@ -2326,11 +2326,35 @@ Profiles on this machine:
   Same as: mksync setup ...
   ```
 
-  then the guard block, when there is one. `<profile>` adds ` (<label>)` when it has one. `<Claude>` is `none`,
+  with the `This will:` block right after the `Machine` line, then the guard block, when there is one. `<profile>` adds
+  ` (<label>)` when it has one. `<Claude>` is `none`,
   `Claude only` or `Claude plus DeepSeek`; `<mode>` is `push with a preview` or `pull only`. `Public name:` is left out
   when there is none, `Values:` when no value was asked. The source in brackets is the `suggest` source that answered,
   `typed`, `--value`, `--value, replaces the saved value`, `defaultEnv` (a replace guess from the rule's `defaultEnv`)
   or `old machine`. A repeated `--value` key takes the last value.
+
+- **This will.** Right after the `Machine` line, before `Public name:`, setup says what a yes does:
+
+  ```text
+  This will:
+    - save this machine's record (profile <profile>)
+    - <files line>
+    - install apps and packages from packages/linux (uses sudo)
+    - sync <path> on every <profile> machine
+  ```
+
+  `<profile>` is the name alone. The files line follows the fourth answer: `backup` →
+  `copy <n> file(s) from the repo; files already here keep a .bak`, where `<n>` is the import check's count (its
+  `<n> file(s) would change`), or `leave every file as it is: this machine matches the repo` when that count is 0;
+  `stop` → `leave every file as it is`. `keep` with a sync point and a diff lists both sides:
+  `copy this machine's <o> changed file(s) into the repo folder; mksync push sends them for review` when the diff's
+  `OUT` plus `BOTH` count `<o>` is above 0, then the `backup` line with the diff's `IN` count when it is above 0 (keep's
+  import takes those), and the match line when both are 0. `keep` with no sync point or after a failed diff (no counts)
+  → `copy this machine's changed files into the repo folder; mksync push sends them for review`. Keep only exports into
+  the clone: nothing is sent during setup. The install line is there only when the bootstrap will run (answered `y`, or
+  `--bootstrap`). Each linked folder answered 1 or 2 adds one line, in question order:
+  `sync <path> on every <profile> machine` (1) or `sync <path> only here` (2), `<path>` in `~/` form. Until phase 2,
+  `Same as:` still leaves out the linked-folder and "kept on" answers.
 
 - **`Same as:`** always names `--profile`, then `--replace <name>` or `--name <name>`, `--label <text>` for a new label,
   `--claude`, `--mode`, `--existing`, `--alias <alias>` when there is one, ` --bootstrap` or ` --no-bootstrap` when the
@@ -2366,6 +2390,7 @@ Profiles on this machine:
   one local path per line, in the import check's order, in `~/` form. Files the import only creates aren't listed. It
   isn't a guard block: it prints with `--yes` too, and `--yes` then applies, unlike `pull --yes`, which refuses with no
   sync point, since setup is the first run the user asked for and every replaced file keeps its `.bak`.
+
 - **Confirm.** `Write the record and apply? [Y/n] `, or `[y/N] ` after a guard block or the replace list. When the
   fourth answer is `stop`, nothing is applied, so the question is `Write the record? [Y/n] ` (`stop` never makes a
   guard block or a replace list). A typed no prints `Stopped: nothing was written.` and exits 0, with no record,

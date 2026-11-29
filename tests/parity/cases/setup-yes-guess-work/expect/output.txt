@@ -20,6 +20,9 @@ Profiles in this repo:
   2) work1
 
 Machine wk3-laptop: profile work3, Claude only, push with a preview.
+This will:
+  - save this machine's record (profile work3)
+  - leave every file as it is
 Public name: work3-linux
 Same as: mksync setup --profile work3 --name wk3-laptop --claude claude --mode push --existing stop --alias work3-linux
 Stopped: the record is written, no file was changed.

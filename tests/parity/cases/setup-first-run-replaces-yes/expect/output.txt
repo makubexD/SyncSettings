@@ -18,6 +18,9 @@ Profiles on this machine:
 
   2 file(s) differ. No sync is recorded on this machine, so the newer side is unknown.
 Machine box1: profile personal, none, push with a preview.
+This will:
+  - save this machine's record (profile personal)
+  - copy 2 file(s) from the repo; files already here keep a .bak
 Public name: personal-linux
 Same as: mksync setup --profile personal --name box1 --claude none --mode push --existing backup --alias personal-linux
 

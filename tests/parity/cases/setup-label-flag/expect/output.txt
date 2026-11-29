@@ -17,6 +17,9 @@ Profiles on this machine:
   1) personal
 
 Machine wk1-laptop: profile work5 (Big Co), Claude only, push with a preview.
+This will:
+  - save this machine's record (profile work5)
+  - leave every file as it is
 Public name: work5-linux
 Same as: mksync setup --profile work5 --label 'Big Co' --name wk1-laptop --claude claude --mode push --existing stop --alias work5-linux
 Write the record? [Y/n] Stopped: the record is written, no file was changed.
