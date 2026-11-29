@@ -107,10 +107,10 @@ Scope: <files or git range reviewed>
 ### Findings
 
 #### Critical
-- `<file>:<line>` — <description>. <recommendation>.
+- `<file>:<line>` — <description>. <recommendation>. rule: `<rule>`
 
 #### High
-- `<file>:<line>` — <description>. <recommendation>.
+- `<file>:<line>` — <description>. <recommendation>. rule: `<rule>`
 
 #### Medium
 - …
@@ -121,6 +121,10 @@ Scope: <files or git range reviewed>
 ### Verdict
 <One sentence: overall health; mention Critical and High counts if any.>
 ```
+
+End every finding with `rule:` and the name of the installed rule it breaks, as the rule's file is
+named without its extension. Write `rule: none` when no installed rule covers the finding. Name one
+rule per finding, and only a rule you have read.
 
 Omit empty severity tiers. If no issues, write "No issues found." in Findings.
 

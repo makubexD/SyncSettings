@@ -127,7 +127,7 @@ Scope: <source root>
 ### Findings
 
 #### Critical
-- <description>. **Recommendation:** <action>.
+- <description>. **Recommendation:** <action>. rule: `<rule>`
 
 #### High
 - …
@@ -144,6 +144,10 @@ Scope: <source root>
 ### Verdict
 <Structurally healthy / Needs refactoring before scale.> Critical: N, High: M.
 ```
+
+End every finding with `rule:` and the name of the installed rule it breaks, as the rule's file is
+named without its extension. Write `rule: none` when no installed rule covers the finding. Name one
+rule per finding, and only a rule you have read.
 
 Omit empty tiers. In review mode, stop after the report — do not continue to step 6.
 
