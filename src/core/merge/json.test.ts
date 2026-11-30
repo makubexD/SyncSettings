@@ -1,7 +1,12 @@
 import { describe, expect, test } from "bun:test";
 import { jsonEqual, parseJson, writeJson } from "../json/value.ts";
 import type { JsonValue } from "../json/value.ts";
-import { mergeJson, mergeJsonValues, splitJson } from "./json.ts";
+import {
+  BAD_REMOVE_MARKER,
+  mergeJson,
+  mergeJsonValues,
+  splitJson,
+} from "./json.ts";
 import type { JsonLayer, JsonSplit, LayerName, NewSetting } from "./json.ts";
 import type { LayerChange, LayerFile } from "./types.ts";
 
@@ -112,6 +117,14 @@ function layer(repoPath: string, text: string): LayerFile {
   return { repoPath, bytes: bytes(text) };
 }
 
+function mergeOk(values: readonly JsonValue[]): JsonValue {
+  const merged = mergeJsonValues(values);
+  if (!merged.ok) {
+    throw new Error(`expected a merge, got ${merged.error}`);
+  }
+  return merged.value;
+}
+
 function parseOk(text: string): JsonValue {
   const parsed = parseJson(text);
   if (!parsed.ok) {
@@ -168,7 +181,7 @@ describe("mergeJsonValues", () => {
     const windows = parseOk(CLAUDE_WINDOWS_TEXT);
 
     // Act
-    const result = mergeJsonValues([base, windows]);
+    const result = mergeOk([base, windows]);
 
     // Assert
     expect(result).toEqual(parseOk(CLAUDE_MERGED_TEXT));
@@ -180,7 +193,7 @@ describe("mergeJsonValues", () => {
     const later = parseOk(SCALAR_LATER_TEXT);
 
     // Act
-    const result = mergeJsonValues([base, later]);
+    const result = mergeOk([base, later]);
 
     // Assert
     expect(result).toEqual(parseOk(SCALAR_WINS_TEXT));
@@ -192,7 +205,7 @@ describe("mergeJsonValues", () => {
     const later = parseOk(REORDERED_ITEM_LATER_TEXT);
 
     // Act
-    const result = mergeJsonValues([base, later]);
+    const result = mergeOk([base, later]);
 
     // Assert
     expect(result).toEqual(base);
@@ -204,7 +217,7 @@ describe("mergeJsonValues", () => {
     const later = parseOk(ORDER_LATER_TEXT);
 
     // Act
-    const result = mergeJsonValues([base, later]);
+    const result = mergeOk([base, later]);
 
     // Assert
     expect(writeJson(result, LF)).toBe(ORDER_MERGED_TEXT);
@@ -216,6 +229,170 @@ describe("mergeJsonValues", () => {
 
     // Assert
     expect(merge).toThrow(RangeError);
+  });
+});
+
+describe("mergeJsonValues with mksync:remove", () => {
+  test("a later layer's marker removes a key and never reaches the result", () => {
+    // Arrange
+    const base = parseOk('{"a": 1, "b": 2}');
+    const profile = parseOk('{"mksync:remove": [{"key": ["b"]}]}');
+
+    // Act
+    const result = mergeOk([base, profile]);
+
+    // Assert
+    expect(result).toEqual(parseOk('{"a": 1}'));
+  });
+
+  test("a marker removes a nested key and keeps its siblings", () => {
+    // Arrange
+    const base = parseOk('{"o": {"x": 1, "y": 2}}');
+    const profile = parseOk('{"mksync:remove": [{"key": ["o", "y"]}]}');
+
+    // Act
+    const result = mergeOk([base, profile]);
+
+    // Assert
+    expect(result).toEqual(parseOk('{"o": {"x": 1}}'));
+  });
+
+  test("a marker with an item removes that array item by value", () => {
+    // Arrange
+    const base = parseOk('{"l": ["x", {"k": 1, "m": 2}, "y"]}');
+    const profile = parseOk(
+      '{"mksync:remove": [{"key": ["l"], "item": {"m": 2, "k": 1}}]}',
+    );
+
+    // Act
+    const result = mergeOk([base, profile]);
+
+    // Assert
+    expect(result).toEqual(parseOk('{"l": ["x", "y"]}'));
+  });
+
+  test("a layer after the marker's sets the removed key again", () => {
+    // Arrange
+    const base = parseOk('{"a": 1, "b": 2}');
+    const profile = parseOk('{"mksync:remove": [{"key": ["b"]}]}');
+    const machine = parseOk('{"b": 3}');
+
+    // Act
+    const result = mergeOk([base, profile, machine]);
+
+    // Assert
+    expect(result).toEqual(parseOk('{"a": 1, "b": 3}'));
+  });
+
+  test("the marker's own layer sets the key after its removal", () => {
+    // Arrange
+    const base = parseOk('{"o": {"x": 1, "y": 2}}');
+    const profile = parseOk(
+      '{"mksync:remove": [{"key": ["o"]}], "o": {"z": 3}}',
+    );
+
+    // Act
+    const result = mergeOk([base, profile]);
+
+    // Assert
+    expect(result).toEqual(parseOk('{"o": {"z": 3}}'));
+  });
+
+  test("a marker naming a missing key or item changes nothing", () => {
+    // Arrange
+    const base = parseOk('{"a": 1, "l": ["x"], "s": "v"}');
+    const profile = parseOk(
+      '{"mksync:remove": [{"key": ["zz"]}, {"key": ["a", "deep"]}, {"key": ["l"], "item": "q"}, {"key": ["s"], "item": "v"}]}',
+    );
+
+    // Act
+    const result = mergeOk([base, profile]);
+
+    // Assert
+    expect(result).toEqual(base);
+  });
+
+  test.each([
+    ['{"mksync:remove": {"key": ["b"]}}'],
+    ['{"mksync:remove": ["b"]}'],
+    ['{"mksync:remove": [{"key": "b"}]}'],
+    ['{"mksync:remove": [{"key": []}]}'],
+    ['{"mksync:remove": [{"key": ["b", 1]}]}'],
+    ['{"mksync:remove": [{"item": "x"}]}'],
+    ['{"mksync:remove": [{"key": ["b"], "other": 1}]}'],
+  ])("a marker of the wrong shape is the error: %s", (text) => {
+    // Arrange
+    const base = parseOk('{"a": 1, "b": 2}');
+    const profile = parseOk(text);
+
+    // Act
+    const result = mergeJsonValues([base, profile]);
+
+    // Assert
+    expect(result).toEqual({ ok: false, error: BAD_REMOVE_MARKER });
+  });
+
+  test("no marker merges as before", () => {
+    // Arrange
+    const base = parseOk('{"a": 1, "l": ["x"]}');
+    const profile = parseOk('{"b": 2, "l": ["y"]}');
+
+    // Act
+    const result = mergeOk([base, profile]);
+
+    // Assert
+    expect(result).toEqual(parseOk('{"a": 1, "l": ["x", "y"], "b": 2}'));
+  });
+});
+
+describe("mergeJson with mksync:remove", () => {
+  test("a marker in the base layer is the error", () => {
+    // Arrange
+    const base: LayerFile = {
+      ...layer(BASE_PATH, '{"a": 1, "mksync:remove": [{"key": ["a"]}]}'),
+      label: "base",
+    };
+
+    // Act
+    const result = mergeJson([base], LF);
+
+    // Assert
+    expect(result).toEqual({ ok: false, error: BAD_REMOVE_MARKER });
+  });
+
+  test("a profile layer's marker is applied and left out of the file", () => {
+    // Arrange
+    const base: LayerFile = {
+      ...layer(BASE_PATH, '{"a": 1, "b": 2}'),
+      label: "base",
+    };
+    const profile: LayerFile = {
+      ...layer(PROFILE_PATH, '{"mksync:remove": [{"key": ["b"]}]}'),
+      label: "work-1",
+    };
+
+    // Act
+    const result = mergeText([base, profile]);
+
+    // Assert
+    expect(result).toBe('{\n  "a": 1\n}\n');
+  });
+
+  test("an OS layer that is an entry's only layer drops its marker", () => {
+    // Arrange
+    const only: LayerFile = {
+      ...layer(
+        "dotfiles/linux/vscode/settings.json",
+        '{"a": 1, "mksync:remove": [{"key": ["a"]}]}',
+      ),
+      label: "linux",
+    };
+
+    // Act
+    const result = mergeText([only]);
+
+    // Assert
+    expect(result).toBe('{\n  "a": 1\n}\n');
   });
 });
 
@@ -596,7 +773,7 @@ function expectRoundTrip(
   const result = split(localText, layers, options);
   const localOnlyKeys = options.localOnlyKeys ?? [];
   const values = applyChanges(layers, result.changes);
-  const merged = values.length === 0 ? parseOk("{}") : mergeJsonValues(values);
+  const merged = values.length === 0 ? parseOk("{}") : mergeOk(values);
   expect(
     jsonEqual(
       withoutLocalOnly(merged, localOnlyKeys),
@@ -782,7 +959,7 @@ describe("splitJson", () => {
       jsonLayer("os", OS_PATH, PULL_OS_TEXT),
     ];
     const localText = writeJson(
-      mergeJsonValues([parseOk(PULL_BASE_TEXT), parseOk(PULL_OS_TEXT)]),
+      mergeOk([parseOk(PULL_BASE_TEXT), parseOk(PULL_OS_TEXT)]),
       LF,
     );
 

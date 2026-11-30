@@ -37,7 +37,10 @@ function mergeArrayValues(
   return { kind: "array", items };
 }
 
-function mergeValues(earlier: JsonValue, later: JsonValue): JsonValue {
+/** Merges one value over another by the design's rules 1 to 3, as
+ * `mergeJsonValues` does for each layer, with no `mksync:remove` handling: for
+ * values below a layer's top level. */
+export function mergeValues(earlier: JsonValue, later: JsonValue): JsonValue {
   if (earlier.kind === "object" && later.kind === "object") {
     return mergeObjectValues(earlier.entries, later.entries);
   }
@@ -45,6 +48,113 @@ function mergeValues(earlier: JsonValue, later: JsonValue): JsonValue {
     return mergeArrayValues(earlier.items, later.items);
   }
   return later;
+}
+
+/** The top-level key a layer other than the base removes earlier layers'
+ * keys and array items with (contract "Layers", json). */
+export const REMOVE_MARKER = "mksync:remove";
+
+/** The note a marker in the base, or one of the wrong shape, stops with. */
+export const BAD_REMOVE_MARKER =
+  'mksync:remove needs a list of {"key": [...]} items';
+
+/** The base layer's label; `base` is a reserved profile and machine name, so
+ * no other layer has it. */
+const BASE_LABEL = "base";
+
+const MARKER_KEY_FIELD = "key";
+const MARKER_ITEM_FIELD = "item";
+
+/** One `mksync:remove` item: the key at `key`, or, with `item`, that item of
+ * the array at `key`, matched by value. */
+export interface Removal {
+  readonly key: readonly string[];
+  readonly item?: JsonValue;
+}
+
+/** A layer's value with its marker taken out, and the marker's removals. */
+export interface LayerRemovals {
+  readonly value: JsonValue;
+  readonly removals: readonly Removal[];
+}
+
+function readRemoval(value: JsonValue): Removal | undefined {
+  if (value.kind !== "object") {
+    return undefined;
+  }
+  for (const field of value.entries.keys()) {
+    if (field !== MARKER_KEY_FIELD && field !== MARKER_ITEM_FIELD) {
+      return undefined;
+    }
+  }
+  const key = value.entries.get(MARKER_KEY_FIELD);
+  if (key === undefined || key.kind !== "array" || key.items.length === 0) {
+    return undefined;
+  }
+  const segments: string[] = [];
+  for (const segment of key.items) {
+    if (segment.kind !== "string") {
+      return undefined;
+    }
+    segments.push(segment.value);
+  }
+  const item = value.entries.get(MARKER_ITEM_FIELD);
+  return item === undefined ? { key: segments } : { key: segments, item };
+}
+
+/**
+ * Splits a layer's `mksync:remove` from its own keys. A layer that isn't an
+ * object, or has no marker, has no removals. A marker that isn't an array of
+ * `{"key": [<segments>]}` and `{"key": [<segments>], "item": <value>}`, with
+ * at least one string segment and no other field, is `BAD_REMOVE_MARKER`.
+ */
+export function readRemovals(value: JsonValue): Result<LayerRemovals, string> {
+  if (value.kind !== "object") {
+    return { ok: true, value: { value, removals: [] } };
+  }
+  const marker = value.entries.get(REMOVE_MARKER);
+  if (marker === undefined) {
+    return { ok: true, value: { value, removals: [] } };
+  }
+  if (marker.kind !== "array") {
+    return { ok: false, error: BAD_REMOVE_MARKER };
+  }
+  const removals: Removal[] = [];
+  for (const entry of marker.items) {
+    const removal = readRemoval(entry);
+    if (removal === undefined) {
+      return { ok: false, error: BAD_REMOVE_MARKER };
+    }
+    removals.push(removal);
+  }
+  const entries = new Map(value.entries);
+  entries.delete(REMOVE_MARKER);
+  return { ok: true, value: { value: { kind: "object", entries }, removals } };
+}
+
+/** `merged` with each removal taken out; one naming a key or item `merged`
+ * doesn't hold changes nothing. */
+function applyRemovals(
+  merged: JsonValue,
+  removals: readonly Removal[],
+): JsonValue {
+  let result = merged;
+  for (const removal of removals) {
+    if (removal.item === undefined) {
+      result = removeKeyPath(result, removal.key);
+      continue;
+    }
+    const item = removal.item;
+    const array = getAtPath(result, removal.key);
+    if (array === undefined || array.kind !== "array") {
+      continue;
+    }
+    const kept = array.items.filter((existing) => !jsonEqual(existing, item));
+    if (kept.length !== array.items.length) {
+      result = setKeyPath(result, removal.key, { kind: "array", items: kept });
+    }
+  }
+  return result;
 }
 
 /**
@@ -55,21 +165,41 @@ function mergeValues(earlier: JsonValue, later: JsonValue): JsonValue {
  * order is the earliest layer's, then keys only later layers have in their
  * order; a key a later layer replaces keeps its position.
  *
+ * Each layer's `mksync:remove` is taken out of it; a later layer's removals
+ * come out of the result so far before its own keys merge, so a still later
+ * layer can set the key again. The first layer's marker has nothing to remove.
+ * A marker of the wrong shape is the error `BAD_REMOVE_MARKER`; `mergeJson`
+ * also refuses one in the base.
+ *
  * @throws RangeError when `layers` is empty; a caller always has a layer.
  */
-export function mergeJsonValues(layers: readonly JsonValue[]): JsonValue {
+export function mergeJsonValues(
+  layers: readonly JsonValue[],
+): Result<JsonValue, string> {
   const first = layers[0];
   if (first === undefined) {
     throw new RangeError(NO_LAYERS);
   }
-  let merged = first;
+  const firstRead = readRemovals(first);
+  if (!firstRead.ok) {
+    return firstRead;
+  }
+  let merged = firstRead.value.value;
   for (let index = 1; index < layers.length; index++) {
     const layer = layers[index];
-    if (layer !== undefined) {
-      merged = mergeValues(merged, layer);
+    if (layer === undefined) {
+      continue;
     }
+    const read = readRemovals(layer);
+    if (!read.ok) {
+      return read;
+    }
+    merged = mergeValues(
+      applyRemovals(merged, read.value.removals),
+      read.value.value,
+    );
   }
-  return merged;
+  return { ok: true, value: merged };
 }
 
 function decodeUtf8(bytes: Uint8Array): string | undefined {
@@ -89,6 +219,10 @@ export function parseJsonBytes(bytes: Uint8Array): JsonValue | undefined {
   }
   const parsed = parseJson(text);
   return parsed.ok ? parsed.value : undefined;
+}
+
+function hasRemoveMarker(value: JsonValue): boolean {
+  return value.kind === "object" && value.entries.has(REMOVE_MARKER);
 }
 
 function parseLayer(layer: LayerFile): Result<JsonValue, string> {
@@ -164,11 +298,19 @@ export function mergeJson(
     if (!parsed.ok) {
       return parsed;
     }
+    if (layer.label === BASE_LABEL && hasRemoveMarker(parsed.value)) {
+      return { ok: false, error: BAD_REMOVE_MARKER };
+    }
     values.push(parsed.value);
   }
   const merged = mergeJsonValues(values);
+  if (!merged.ok) {
+    return merged;
+  }
   const result =
-    local === undefined ? merged : applyLocalOnlyKeys(merged, local);
+    local === undefined
+      ? merged.value
+      : applyLocalOnlyKeys(merged.value, local);
   return { ok: true, value: new TextEncoder().encode(writeJson(result, eol)) };
 }
 
@@ -555,7 +697,14 @@ export function splitJson(
     }
   }
 
-  const merged = values.length === 0 ? EMPTY_OBJECT : mergeJsonValues(values);
+  const mergedResult =
+    values.length === 0
+      ? { ok: true as const, value: EMPTY_OBJECT }
+      : mergeJsonValues(values);
+  if (!mergedResult.ok) {
+    return mergedResult;
+  }
+  const merged = mergedResult.value;
   const localOnlyKeys = options.localOnlyKeys ?? [];
 
   const context: SplitContext = {

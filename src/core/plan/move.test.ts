@@ -57,7 +57,11 @@ function mergedValues(slots: readonly JsonLayer[]): JsonValue {
       layer.bytes === undefined ? undefined : parseJsonBytes(layer.bytes),
     )
     .filter((value): value is JsonValue => value !== undefined);
-  return mergeJsonValues(values);
+  const merged = mergeJsonValues(values);
+  if (!merged.ok) {
+    throw new Error(`expected a merge, got ${merged.error}`);
+  }
+  return merged.value;
 }
 
 function expectSameMerge(

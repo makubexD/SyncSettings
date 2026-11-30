@@ -1,1 +1,1 @@
-ERROR dotfiles/common/parity/settings.json (mksync:remove needs a list of {"key": [...]} items)
+ERROR dotfiles/common/parity/settings.json mksync:remove needs a list of {"key": [...]} items

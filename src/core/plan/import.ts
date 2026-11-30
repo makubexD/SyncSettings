@@ -286,7 +286,7 @@ function hydratedLayers(
       continue;
     }
     if (rules.length === 0) {
-      layers.push({ repoPath: layer.repoPath, bytes });
+      layers.push({ repoPath: layer.repoPath, bytes, label: layer.label });
       continue;
     }
     const hydrated = hydrate(bytes, rules, state.values, { json });
@@ -295,7 +295,11 @@ function hydratedLayers(
       recordStep(state, label, line, false);
       return undefined;
     }
-    layers.push({ repoPath: layer.repoPath, bytes: hydrated.value });
+    layers.push({
+      repoPath: layer.repoPath,
+      bytes: hydrated.value,
+      label: layer.label,
+    });
   }
   return layers;
 }

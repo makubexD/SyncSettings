@@ -2,7 +2,7 @@ import type { Result } from "../config/types.ts";
 import { jsonEqual, writeJson } from "../json/value.ts";
 import type { JsonValue } from "../json/value.ts";
 import type { LayerName } from "../layers/select.ts";
-import { mergeJsonValues, parseJsonBytes } from "../merge/json.ts";
+import { mergeJsonValues, mergeValues, parseJsonBytes } from "../merge/json.ts";
 import type { JsonLayer } from "../merge/json.ts";
 import { formatLine } from "../status.ts";
 import { changeLines, changeMoveSources } from "./changes.ts";
@@ -198,7 +198,7 @@ function betweenSetsItem(
  * change it. A slot with no file contributes nothing. */
 function mergeSlotValues(
   values: readonly (JsonValue | undefined)[],
-): JsonValue {
+): Result<JsonValue, string> {
   return mergeJsonValues(
     values.filter((value): value is JsonValue => value !== undefined),
   );
@@ -296,8 +296,8 @@ export function moveJsonChange(
       targetValue === undefined
         ? sourceValue
         : wider
-          ? mergeJsonValues([targetValue, sourceValue])
-          : mergeJsonValues([sourceValue, targetValue]);
+          ? mergeValues(targetValue, sourceValue)
+          : mergeValues(sourceValue, targetValue);
     replacements.set(toIndex, setAt(targetRoot, keyPath, written));
     if (wider && !betweenSetsKey(values, toIndex, fromIndex, keyPath)) {
       replacements.set(fromIndex, removeAtPruned(sourceRoot, keyPath));
@@ -338,7 +338,15 @@ export function moveJsonChange(
   const finalValues = values.map(
     (value, index) => replacements.get(index) ?? value,
   );
-  if (!jsonEqual(mergeSlotValues(values), mergeSlotValues(finalValues))) {
+  const before = mergeSlotValues(values);
+  if (!before.ok) {
+    return before;
+  }
+  const after = mergeSlotValues(finalValues);
+  if (!after.ok) {
+    return after;
+  }
+  if (!jsonEqual(before.value, after.value)) {
     return {
       ok: false,
       error: `moving ${path} to ${to} would change the merged result`,
