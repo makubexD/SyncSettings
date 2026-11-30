@@ -7,7 +7,7 @@ switch of `.gitconfig.local` to the new merge and the work-machine updates come 
 
 The DeepSeek balance is out (2026-11-26), so the code steps run inline with Claude until the user recharges.
 
-## Decided (proposed 2026-11-30, for the user's review)
+## Decided (2026-11-30; the user asked Claude to settle the open questions, see "Settled")
 
 1. **A reference is a path in a settings file that names another entry's file.** In a `json` entry, it's a substring of a
    string value that starts with `<HOME>/` or `~/` and runs to the next whitespace or quote, read as `~/…`. It counts
@@ -19,17 +19,17 @@ The DeepSeek balance is out (2026-11-26), so the code steps run inline with Clau
    has that `localPath`:
 
    ```text
-   WARN <repo path of the latest layer holding it>: <reference> is in module <m>, <off reason>.
+   WARN <repo path of the latest layer holding it>: <reference> isn't on this machine (<off reason>).
    ```
 
    `<off reason>` is the module's reason from `mksync machine show` (`claude-worker off, profile personal only`), or
-   `<os> only` when the entry's `os` leaves this system out. Warnings don't change the exit code or the summary. Pull,
-   push and status don't warn (they stay as fast as today).
+   `<entry file> is <os> only` when the entry's `os` leaves this system out. Warnings don't change the exit code or the
+   summary. Pull, push and status don't warn (they stay as fast as today).
 
 3. **CI refuses a shared layer that reaches into a restricted module.** `tools/check-config.ts` reads the base and each
    OS layer of every `json` and `import` entry. A reference to an entry whose module has `profiles`, or whose `os` leaves
    out that layer's system, fails with
-   `ERROR <repo path>: <reference> is in module <m>, which the <layer> layer can't count on.` and exit 1. This is the
+   `ERROR <repo path>: <reference> is in module <m>, which not every machine the <layer> layer reaches has.` and exit 1. This is the
    guard against case F coming back. Both use one pure finder, `src/core/refs/`.
 4. **A layer can remove a key or item an earlier layer sets.** A `json` layer file other than the base may hold a
    top-level key `"mksync:remove"`: an array of `{"key": [<segments>]}` (a key) and `{"key": [<segments>], "item":
@@ -39,30 +39,47 @@ The DeepSeek balance is out (2026-11-26), so the code steps run inline with Clau
    `ERROR <repo path>: mksync:remove needs a list of {"key": [...]} items.` A local file that sets a key a marker removes
    sends the value to the marker's layer and drops the marker.
 5. **A work machine's removal no longer stops its push.** The question from phase 1 becomes
-   `  Change <n> removes <path> from <group>. Remove it there too? [y/N]`. Yes sends the removal as today. No, end of
-   input or `--yes` writes a marker into the profile layer and prints
-   `  Profile <p> removes <path>; <group> keep it.` A whole file's removal still stops as today: there is no file
+   `  Change <n> removes <path> on this machine. Remove it from <group> too? [y/N]`. Yes sends the removal as today.
+   No, end of input or `--yes` writes a marker into the profile layer and prints
+   `  Removed for profile <p> only; <group> keep <path>.` A whole file's removal still stops as today: there is no file
    marker.
 6. **A new merge, `gitconfig`, merges git config files key by key.** A key is (section, subsection, name). Section and
    name compare without case and the subsection with case, as git does. A key's value is the ordered list of its lines,
    so a later layer that sets `helper` replaces every `helper` line of that section (this keeps the empty `helper =`
    reset working). Merge starts from the earliest layer's text. It replaces a key in place (at its first line), adds a
    new key at the end of its section and a new section, with its comments, at the end of the file. Other comments of
-   later layers are dropped. A repeated section header counts as one section. Split compares parsed keys: a changed or
-   new key goes where a `json` key goes, with path `<section>[ "<subsection>"].<name>`. `sanitize` and
-   `escapeBackslashes` work as in `whole`.
+   later layers are dropped. A repeated section header counts as one section. Status, check, pull and split compare
+   parsed keys, as `json` does: a local file that differs only in comments, blank lines or spacing is `UNCHANGED` and
+   pull leaves it alone. A changed or new key goes where a `json` key goes, with path
+   `<section>[ "<subsection>"].<name>`. `sanitize` and `escapeBackslashes` work as in `whole`.
 7. **A gitconfig layer removes with a comment.** `#mksync:remove <name>` inside a section removes that key of the
    earlier layers. git reads it as a comment, so a layer file stays valid git config. Push writes it as in Decided 5.
-8. **Migration.** v1.10.0's `parseV2` rejects an unknown `merge`, so `.gitconfig.local` switches to `gitconfig` only after
+8. **Both git config files switch, after every machine updates.** `.gitconfig` and the three `.gitconfig.local`
+   entries move to `gitconfig`. v1.10.0's `parseV2` rejects an unknown `merge`, so the switch is a separate PR once
    every machine runs the release ("After the finish"). Removal markers live in a profile layer, which only its own
    machine reads, so they need no migration.
 
-## Open questions (for the user's review)
+## Settled (2026-11-30)
 
-1. Decided 2: a `WARN` that leaves exit 0, or count a dangling reference as a change (exit 3)?
-2. Decided 5's wording, and whether `--yes` should write the marker (as planned) or stop as today.
-3. Decided 6 drops a later layer's comments outside its new sections. Keep them instead (more noise on every split)?
-4. Should `.gitconfig` (base, `whole`) also become `gitconfig`, or only `.gitconfig.local`?
+The user asked Claude to settle the four open questions and to test where the answer wasn't clear.
+
+1. **A dangling reference is a `WARN`, and exit stays 0.** Exit 3 means "pull would change files". Pull can't fix a
+   reference: the fix is to turn the module on or remove the setting. Exit 3 would also keep `mksync check` red forever on
+   a machine that is right to leave the module off.
+2. **The default answer, No, keeps a shared setting shared, and `--yes` does the same.** `--yes` takes each question's
+   default, and the marker changes only this profile. This is the safe side, as phase 1's stop was. The question now
+   says where the setting is removed, with "this machine" first and "too" for the wider removal.
+3. **A later layer's comments outside its new sections are dropped.** A test showed that a `json` entry with other
+   formatting and key order reads `UNCHANGED` (`check` on a throwaway case). `gitconfig` compares the same way
+   (Decided 6), so comments never cause a change or an overwrite. Keeping every layer's comments would repeat the
+   header comments of a profile copy that is a full file (work #1's).
+4. **`.gitconfig` switches too.** Its one layer merges to the same bytes, so nothing changes until a profile sets a key
+   (a work `user.email`, an alias). It needs the same release gate as `.gitconfig.local`, so it goes in the same PR.
+   Step 10's round trip covers it (sections `[remote "origin"]`, `[include]`, 26 aliases).
+
+git confirms Decided 6 and 7 (`git config -f` on a test file): a repeated `[Credential "https://github.com"]` header
+adds to the same key (section and key names ignore case), `[credential "https://GitHub.com"]` is another subsection, the
+empty `helper =` is kept as a value, and `#mksync:remove …` is ignored.
 
 ## Step 1: Contract and shared cases for references `[inline: contract wording and expectations]`
 
@@ -74,9 +91,9 @@ Files: `docs/sync-contract.md` ("Import check"), `tests/parity/cases/check-ref-m
 - `check-ref-module-off`: modules `tool`, `worker` (`"profiles": ["personal"]`); record on profile `work-1` listing
   both; entry `tool/settings.json` (`json`) whose `hook` is `"<HOME>/.tool/guard.sh"`; entry `worker/guard.sh`
   (`whole`, module `worker`, `localPath` `~/.tool/guard.sh`); local files match → `UNCHANGED` lines, then
-  `WARN dotfiles/common/tool/settings.json: ~/.tool/guard.sh is in module worker, worker off, profile personal only.`,
+  `WARN dotfiles/common/tool/settings.json: ~/.tool/guard.sh isn't on this machine (worker off, profile personal only).`,
   `This machine matches the repo.`, exit 0.
-- `check-ref-os-only`: no record; the guard entry has `"os": ["windows"]` → the `WARN` line ends `windows only.`,
+- `check-ref-os-only`: no record; the guard entry has `"os": ["windows"]` → the `WARN` line ends `(worker/guard.sh is windows only).`,
   exit 0.
 - `check-ref-ok`: the same as `check-ref-module-off` on profile `personal` → no `WARN`, exit 0.
 - `check-ref-import`: entry `tool/MAIN.md` (`import`) whose first line is `@EXTRA.md`, entry `tool/EXTRA.md` in a
@@ -138,7 +155,7 @@ Files: `docs/sync-contract.md` (json merge; the work-machine removal question), 
 - `import-profile-remove-item`: base `{"l": ["x", "y"]}`, profile marker `{"key": ["l"], "item": "y"}` → `{"l": ["x"]}`.
 - `import-remove-marker-base`: the marker in the base → the `ERROR` line, exit 1.
 - `push-work-removal-marker`: work-1 local drops base key `b`, push answering `n` → the new question, the
-  `Profile work-1 removes b; all machines keep it.` line, the profile layer gains the marker, base unchanged, exit 0.
+  `Removed for profile work-1 only; all machines keep b.` line, the profile layer gains the marker, base unchanged, exit 0.
 - `push-work-removal-asked`/`-yes`: their `expect/` follow Decided 5 (a marker, exit 0); a whole-file removal case
   keeps the old stop.
 
@@ -183,7 +200,8 @@ Test:
 
 Files: `docs/sync-contract.md` (merge types), `docs/configuration.md` (`merge`),
 `tests/parity/cases/import-gitconfig-override/`, `tests/parity/cases/import-gitconfig-multivalue/`,
-`tests/parity/cases/import-gitconfig-remove/`, `tests/parity/cases/push-gitconfig-key/` (new).
+`tests/parity/cases/import-gitconfig-remove/`, `tests/parity/cases/check-gitconfig-comments/`,
+`tests/parity/cases/push-gitconfig-key/` (new).
 
 - Contract: Decided 6 and 7, word for word.
 - `import-gitconfig-override`: base `[user]\n\tname = A\n[core]\n\teditor = vim\n`, Linux layer `[core]\n\teditor = code\n`
@@ -192,6 +210,8 @@ Files: `docs/sync-contract.md` (merge types), `docs/configuration.md` (`merge`),
   profile layer with one `helper = manager` → the section holds only `helper = manager`.
 - `import-gitconfig-remove`: the profile layer `[credential "https://github.com"]\n\t#mksync:remove helper\n` → no
   `helper` line in that section.
+- `check-gitconfig-comments`: the local file has the base's keys plus a comment and other spacing → `UNCHANGED`,
+  exit 0.
 - `push-gitconfig-key`: personal machine changes `core.editor` → the change block shows `M core.editor`, it goes to the
   layer holding it, exit 0.
 
@@ -204,7 +224,7 @@ Files: `src/core/merge/gitconfig-text.ts`, `src/core/merge/gitconfig-text.test.t
 
 - A pure parser keeping every line (header, key, comment, blank) with its section, and a printer that gives back the
   same bytes. `#mksync:remove <name>` lines come back as removals.
-- Unit cases: round trip of the repo's three `.gitconfig.local` files byte for byte; `[a "B"]` vs `[A "B"]` same
+- Unit cases: round trip of the repo's `.gitconfig` and three `.gitconfig.local` files byte for byte; `[a "B"]` vs `[A "B"]` same
   section; `[a "b"]` vs `[a "B"]` different; `Key = v` vs `key = v` same key; a bare `key` (true); a `\` continuation;
   `;` and `#` comments; CRLF kept.
 
@@ -217,8 +237,9 @@ Files: `src/core/merge/gitconfig.ts`, `src/core/merge/gitconfig.test.ts` (new), 
 
 - `MergeType` and `MERGE_TYPES` gain `gitconfig`; `strategyFor` returns the new strategy; `escapeBackslashes` is allowed
   as for `whole`.
-- `merge` and `split` per Decided 6 and 7, with the `SplitResult` shape `JSON_MERGE` uses.
-- Unit cases: step 9's four shapes; a new section with comments added at the end; a key repeated in two later layers →
+- `merge` and `split` per Decided 6 and 7, with the `SplitResult` shape `JSON_MERGE` uses; a `compare` by parsed
+  keys, as `json` has, so comments and spacing aren't a change.
+- Unit cases: step 9's five shapes; a new section with comments added at the end; a key repeated in two later layers →
   the last wins; split of a new key → the write layer; split of a removed key on `personal` → removed from the layer
   holding it; split of a removed key on a work profile → a removal for push to ask about.
 
@@ -254,7 +275,7 @@ Test: `npx prettier --check docs CHANGELOG.md && bun run tools/check-config.ts`.
 ## After the finish (needs the user)
 
 1. Release `v1.11.0`; this machine, then work #1 and #2 run `mksync update` and `mksync status`.
-2. Once all three run it: a PR switches the three `.gitconfig.local` entries to `merge: gitconfig`. Work #1 then runs
+2. Once all three run it: a PR switches `.gitconfig` and the three `.gitconfig.local` entries to `merge: gitconfig`. Work #1 then runs
    `mksync push` and answers No to each `helper` removal, so its profile layer gets the markers in place of its whole
    copy.
 3. The private switch (`docs/plan-work-machines.md`, step 13).
