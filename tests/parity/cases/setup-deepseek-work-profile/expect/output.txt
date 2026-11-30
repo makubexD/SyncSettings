@@ -18,7 +18,7 @@ Profiles on this machine:
 Machine wk1-laptop: profile work-1, Claude plus DeepSeek, push with a preview.
 This will:
   - save this machine's record (profile work-1)
-  - copy 3 file(s) from the repo; files already here keep a .bak
+  - copy 4 file(s) from the repo; files already here keep a .bak
 Public name: work-1-linux
 Same as: mksync setup --profile work-1 --name wk1-laptop --claude claude-deepseek --mode push --existing backup --alias work-1-linux
   CREATED    dotfiles/common/shell/bashrc

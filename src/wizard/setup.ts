@@ -23,6 +23,7 @@ import {
 } from "../core/machine/linked.ts";
 import type { ClaudeMode, MachineRecord } from "../core/machine/record.ts";
 import { replaceRecord } from "../core/machine/replace.ts";
+import { moduleAllowsProfile } from "../core/machine/scope.ts";
 import { placeValue, type ValuePlace } from "../core/machine/values.ts";
 import { checkAlias, suggestAlias } from "../core/plan/commit.ts";
 import { ASK_HEADER, holdsPlaceholder } from "../core/values/hydrate.ts";
@@ -504,10 +505,12 @@ function renderProfiles(
   return `${lines.join("\n")}\n\n`;
 }
 
-/** A new profile's modules, in the config's module order. */
+/** A new profile's modules, in the config's module order, leaving out each
+ * module whose `profiles` doesn't name it (contract "A new profile"). */
 function newProfileModules(
   input: SetupInput,
   claude: ClaudeMode,
+  profileName: string,
 ): readonly string[] {
   const found = new Set(input.scan.tools.found);
   const wanted = new Set(["shell", "git", ...OS_MODULES[input.scan.os]]);
@@ -519,8 +522,10 @@ function newProfileModules(
   if (found.has("claude") && claude === "claude-deepseek") {
     wanted.add("claude-worker");
   }
-  return Object.keys(input.config.modules).filter((module) =>
-    wanted.has(module),
+  return Object.keys(input.config.modules).filter(
+    (module) =>
+      wanted.has(module) &&
+      moduleAllowsProfile(input.config, module, profileName),
   );
 }
 
@@ -1083,7 +1088,7 @@ function resolveFirst(
   const label = state.label;
   const profile: Profile = existing ?? {
     name: profileName,
-    modules: newProfileModules(input, claude),
+    modules: newProfileModules(input, claude, profileName),
     values: {},
     destinations: {},
     retired: false,

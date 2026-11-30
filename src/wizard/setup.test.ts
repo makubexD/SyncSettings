@@ -1230,6 +1230,93 @@ function linkedInput(
   return input({ linkedFolders: () => folders }, flags);
 }
 
+/** CONFIG with `claude-worker` limited to `personal` and a `gh` limited to
+ * `work-1`, per the contract's "A new profile". */
+const CONFIG_WITH_PROFILES: ConfigV2 = {
+  ...CONFIG,
+  modules: {
+    ...CONFIG.modules,
+    gh: { description: "GitHub CLI", profiles: ["work-1"] },
+    "claude-worker": { description: "Worker", profiles: ["personal"] },
+  },
+};
+
+/** Every answer as a flag, Claude plus DeepSeek, for `profileName`. */
+function deepseekFlags(profileName: string): SetupFlags {
+  return {
+    name: profileName === "personal" ? "home-desk" : "wk1-laptop",
+    profile: profileName,
+    claude: "claude-deepseek",
+    mode: "push",
+    existing: "backup",
+    yes: true,
+  };
+}
+
+describe("runSetup a module's profiles", () => {
+  test("should leave claude-worker out of a new work-1 when its profiles name only personal", async () => {
+    // Act
+    const { outcome } = await run(
+      input({ config: CONFIG_WITH_PROFILES }, deepseekFlags("work-1")),
+    );
+
+    // Assert
+    if (!outcome.ok) throw new Error("expected ok");
+    expect(outcome.record.claude).toBe("claude-deepseek");
+    expect(outcome.profile.modules).toEqual([
+      "shell",
+      "git",
+      "gh",
+      "claude",
+      "gnome",
+    ]);
+  });
+
+  test("should add claude-worker to a new personal in the config's module order", async () => {
+    // Act
+    const { outcome } = await run(
+      input({ config: CONFIG_WITH_PROFILES }, deepseekFlags("personal")),
+    );
+
+    // Assert
+    if (!outcome.ok) throw new Error("expected ok");
+    expect(outcome.profile.modules).toEqual([
+      "shell",
+      "git",
+      "claude",
+      "claude-worker",
+      "gnome",
+    ]);
+  });
+
+  test("should keep an existing work-1 that lists claude-worker as it is", async () => {
+    // Arrange
+    const existing = profile("work-1", [
+      "shell",
+      "git",
+      "claude",
+      "claude-worker",
+    ]);
+
+    // Act
+    const { outcome } = await run(
+      input(
+        { config: CONFIG_WITH_PROFILES, profiles: [existing] },
+        deepseekFlags("work-1"),
+      ),
+    );
+
+    // Assert
+    if (!outcome.ok) throw new Error("expected ok");
+    expect(outcome.profile.modules).toEqual([
+      "shell",
+      "git",
+      "claude",
+      "claude-worker",
+    ]);
+  });
+});
+
 describe("runSetup replace list", () => {
   test("should list the replaced files and ask [y/N] when no sync point is recorded", async () => {
     // Arrange
