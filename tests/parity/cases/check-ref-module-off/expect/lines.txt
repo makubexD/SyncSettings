@@ -1,0 +1,2 @@
+WARN dotfiles/common/tool/settings.json: ~/.tool/guard.sh isn't on this machine (worker off, profile personal only).
+This machine matches the repo.

@@ -753,6 +753,23 @@ backup, mode, `.user-values.json` or dconf key, and no prompt.
   missing folder is a `CREATE`. `UNCHANGED`, `SKIPPED` and `EXTRA` are as in an import.
 - dconf runs the import's checks and `dconf dump`, which only reads. An empty dump is `CREATE`, keys the repo would
   change are `UPDATE`.
+- A setting that names a file this machine doesn't get is warned about. A reference is a path in a settings file that
+  names another entry's file. In a `json` entry, it is a substring of a string value that starts with `<HOME>/` or
+  `~/` and runs to the next whitespace or quote, read as `~/…`. It counts only when it equals some entry's
+  `localPath`, on any OS. In an `import` entry, it is a line `@<name>`, resolved against the folder of the entry's
+  `localPath`. `whole`, `dconf` and `dir` entries aren't read, and a path no entry names isn't checked: the check
+  reads the config, never the disk. After the status lines, the check prints one line for each reference in the
+  merged content this machine would get when no entry in this machine's scope has that `localPath`, in entry order:
+
+  ```text
+  WARN <repo path of the latest layer holding it>: <reference> isn't on this machine (<off reason>).
+  ```
+
+  `<off reason>` is the module's reason from [`mksync machine show`](#mksync-machine-show)
+  (`worker off, profile personal only`), or `<entry file> is <os> only` when the entry's `os` leaves this system
+  out. When several entries have that `localPath`, the first in the config gives the reason. Warnings don't change
+  the exit code or the summary line. Pull, push and status don't look for references.
+
 - No changes: `This machine matches the repo.` and exit 0. Changes: `<n> file(s) would change. mksync pull
 overwrites them (each keeps a .bak).` then `If you changed them on this machine, run mksync push first.` and
   exit 3. Any `ERROR` line ends with `<n> error(s); see the ERROR lines above.` and exit 1, so an entry that
