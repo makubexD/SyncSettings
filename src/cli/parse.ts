@@ -12,10 +12,12 @@ import {
   CLAUDE_CHOICES,
   checkValue,
   EXISTING_CHOICES,
+  LINKED_FOLDER_CHOICES,
   MODE_CHOICES,
 } from "./setup-checks.ts";
 import type {
   ExistingAction,
+  LinkedFolderFlag,
   SetupFlags,
   SetupMode,
   ValueFlag,
@@ -359,6 +361,7 @@ const SETUP_VALUE_FLAGS = [
   "--alias",
   "--label",
   "--value",
+  "--linked-folder",
 ] as const;
 
 type SetupValueFlag = (typeof SETUP_VALUE_FLAGS)[number];
@@ -521,6 +524,24 @@ function flagNeedsValue(flag: string): ParseError {
 
 function notAChoice(flag: string, choices: readonly string[]): ParseError {
   return setupError(`${flag} must be one of ${choices.join(", ")}.`);
+}
+
+/**
+ * Contract "mksync setup", `--linked-folder`: `PATH=WHERE`, split at the last
+ * `=` so a path may hold one. Refused here, exit 2: no `=` or an empty path,
+ * and a choice outside the list. Whether the path names a folder found here is
+ * checked by the flow, which reads the linked files.
+ */
+function parseLinkedFolderFlag(text: string): LinkedFolderFlag | ParseError {
+  const equals = text.lastIndexOf("=");
+  if (equals <= 0) {
+    return setupError("--linked-folder needs PATH=profile|machine|no.");
+  }
+  const choice = text.slice(equals + 1);
+  if (!isChoice(LINKED_FOLDER_CHOICES, choice)) {
+    return notAChoice("--linked-folder", LINKED_FOLDER_CHOICES);
+  }
+  return { path: text.slice(0, equals), choice };
 }
 
 /** The retire commands' missing target, in the `needs a …` form. */
@@ -731,6 +752,7 @@ function parseSetup(argv: readonly string[]): SetupCommand | ParseError {
   let alias: string | undefined;
   let label: string | undefined;
   const values: ValueFlag[] = [];
+  const linkedFolders: LinkedFolderFlag[] = [];
   let yes = false;
   let bootstrap = false;
   let noBootstrap = false;
@@ -849,6 +871,22 @@ function parseSetup(argv: readonly string[]): SetupCommand | ParseError {
         }
         break;
       }
+      case "--linked-folder": {
+        const parsed = parseLinkedFolderFlag(value);
+        if ("kind" in parsed) {
+          return parsed;
+        }
+        // The same path given twice: the later answer wins, in its place.
+        const earlier = linkedFolders.findIndex(
+          (given) => given.path === parsed.path,
+        );
+        if (earlier === -1) {
+          linkedFolders.push(parsed);
+        } else {
+          linkedFolders[earlier] = parsed;
+        }
+        break;
+      }
     }
     index += 2;
   }
@@ -868,6 +906,7 @@ function parseSetup(argv: readonly string[]): SetupCommand | ParseError {
     ...(alias === undefined ? {} : { alias }),
     ...(label === undefined ? {} : { label }),
     ...(values.length === 0 ? {} : { value: values }),
+    ...(linkedFolders.length === 0 ? {} : { linkedFolder: linkedFolders }),
     ...(yes ? { yes: true } : {}),
     ...(bootstrap ? { bootstrap: true } : {}),
     ...(noBootstrap ? { noBootstrap: true } : {}),

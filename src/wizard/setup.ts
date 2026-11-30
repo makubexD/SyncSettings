@@ -6,6 +6,7 @@ import {
   checkProfileName,
   checkValue,
   EXISTING_CHOICES,
+  type LinkedFolderChoice,
   MODE_CHOICES,
 } from "../cli/setup-checks.ts";
 import type { LinkedFolder } from "../adapters/store.ts";
@@ -58,6 +59,12 @@ export interface ValueFlag {
   readonly value: string;
 }
 
+/** One `--linked-folder PATH=WHERE`: the path as given, and its answer. */
+export interface LinkedFolderFlag {
+  readonly path: string;
+  readonly choice: LinkedFolderChoice;
+}
+
 /** The setup flags, as `mksync setup` parses them. */
 export interface SetupFlags {
   readonly name?: string;
@@ -73,6 +80,9 @@ export interface SetupFlags {
   /** `--value`, in the order given, each placeholder once (the parser checks
    * the value; the flow checks that a rule uses the placeholder). */
   readonly value?: readonly ValueFlag[];
+  /** `--linked-folder`, in the order given, each raw path once (the flow
+   * matches a path to a found folder). */
+  readonly linkedFolder?: readonly LinkedFolderFlag[];
   readonly yes?: boolean;
   readonly bootstrap?: boolean;
   readonly noBootstrap?: boolean;

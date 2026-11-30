@@ -1057,6 +1057,67 @@ describe("parseArgs", () => {
     });
   });
 
+  const LINKED = "~/work-tool-1-scripts";
+
+  test("should parse one --linked-folder as its path and choice", () => {
+    expect(
+      parseArgs(["setup", "--linked-folder", `${LINKED}=machine`]),
+    ).toEqual({
+      kind: "setup",
+      linkedFolder: [{ path: LINKED, choice: "machine" }],
+    });
+  });
+
+  test("should keep --linked-folder flags in order, the later of one path winning", () => {
+    // Act
+    const parsed = parseArgs([
+      "setup",
+      "--linked-folder",
+      `${LINKED}=machine`,
+      "--linked-folder",
+      "~/other=no",
+      "--linked-folder",
+      `${LINKED}=profile`,
+    ]);
+
+    // Assert
+    expect(parsed).toEqual({
+      kind: "setup",
+      linkedFolder: [
+        { path: LINKED, choice: "profile" },
+        { path: "~/other", choice: "no" },
+      ],
+    });
+  });
+
+  test("should split --linked-folder at its last equals sign", () => {
+    expect(parseArgs(["setup", "--linked-folder", "a=b=machine"])).toEqual({
+      kind: "setup",
+      linkedFolder: [{ path: "a=b", choice: "machine" }],
+    });
+  });
+
+  test.each([
+    ["an empty path", "=machine"],
+    ["no equals sign", LINKED],
+  ])("should refuse a --linked-folder with %s", (_label, text) => {
+    expect(parseArgs(["setup", "--linked-folder", text])).toEqual(
+      usageError("ERROR: --linked-folder needs PATH=profile|machine|no."),
+    );
+  });
+
+  test("should refuse a --linked-folder choice outside its list", () => {
+    expect(parseArgs(["setup", "--linked-folder", `${LINKED}=yes`])).toEqual(
+      usageError("ERROR: --linked-folder must be one of profile, machine, no."),
+    );
+  });
+
+  test("should refuse a --linked-folder with no value after it", () => {
+    expect(parseArgs(["setup", "--linked-folder"])).toEqual(
+      usageError("ERROR: --linked-folder needs a value."),
+    );
+  });
+
   test("should parse --alias as a value flag", () => {
     expect(parseArgs(["setup", "--alias", "desk-a"])).toEqual({
       kind: "setup",
