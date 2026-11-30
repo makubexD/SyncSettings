@@ -31,13 +31,26 @@ function candidates(
   return [...new Set([...listed, ...(record?.modules.add ?? [])])];
 }
 
+/** Whether `module` is on for `profile`: it names no `profiles`, or its list
+ * names this one (contract "Modules on a machine"). */
+export function moduleAllowsProfile(
+  config: ConfigV2,
+  module: string,
+  profile: string,
+): boolean {
+  const profiles = config.modules[module]?.profiles;
+  return profiles === undefined || profiles.includes(profile);
+}
+
 /** Why a candidate is off, or `undefined` when it's on. The first rule that
- * matches wins, in the contract's order: `remove`, the module's own OS, then
- * the Claude mode. Without a record only the OS rule applies. */
+ * matches wins, in the contract's order: `remove`, the module's own OS, its
+ * `profiles`, then the Claude mode. Without a record only the OS rule
+ * applies; without a profile name the `profiles` rule is skipped. */
 function offReason(
   config: ConfigV2,
   module: string,
   record: MachineRecord | undefined,
+  profileName: string | undefined,
   os: Os,
 ): string | undefined {
   if (record !== undefined && record.modules.remove.includes(module)) {
@@ -46,6 +59,15 @@ function offReason(
   const moduleOses = config.modules[module]?.os;
   if (moduleOses !== undefined && !moduleOses.includes(os)) {
     return `${module} off, ${moduleOses.join(" or ")} only`;
+  }
+  const moduleProfiles = config.modules[module]?.profiles;
+  if (
+    profileName !== undefined &&
+    moduleProfiles !== undefined &&
+    !moduleProfiles.includes(profileName)
+  ) {
+    const names = [...new Set(moduleProfiles)];
+    return `${module} off, profile ${names.join(" or ")} only`;
   }
   if (record !== undefined && CLAUDE_MODE_OFF[record.claude].includes(module)) {
     return `${module} off by the Claude mode`;
@@ -66,8 +88,9 @@ export function machineScope(
 ): MachineScope {
   const on: string[] = [];
   const off: { module: string; reason: string }[] = [];
+  const profileName = profile?.name ?? record?.profile;
   for (const module of candidates(config, profile, record)) {
-    const reason = offReason(config, module, record, os);
+    const reason = offReason(config, module, record, profileName, os);
     if (reason === undefined) {
       on.push(module);
     } else {

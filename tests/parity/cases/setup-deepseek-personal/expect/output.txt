@@ -1,0 +1,35 @@
+  OK       git
+  OK       gh (signed in)
+  WARN     repo has no origin remote
+  OK       values
+  OK       bash
+  Ready.
+Scanning this machine...
+  OS         linux
+  Hostname   home-desk
+  Domain     none
+  Git email  none
+  Tools      git, gh, claude (not found: jq, code, tmux, starship, wezterm, htop, rtk)
+  Files      0 of 4 linux entries already exist here
+
+Profiles on this machine:
+  1) personal
+
+Machine home-desk: profile personal, Claude plus DeepSeek, push with a preview.
+This will:
+  - save this machine's record (profile personal)
+  - copy 4 file(s) from the repo; files already here keep a .bak
+Public name: personal-linux
+Same as: mksync setup --profile personal --name home-desk --claude claude-deepseek --mode push --existing backup --alias personal-linux
+  CREATED    dotfiles/common/shell/bashrc
+  CREATED    dotfiles/common/git/gitconfig
+  CREATED    dotfiles/common/claude/settings.txt
+  CREATED    dotfiles/common/claude-worker/worker.txt
+
+  --------------------------------------------------
+
+  4 file(s) applied.
+
+  --------------------------------------------------
+
+Done. Next: mksync status any time; mksync push after you change a setting.

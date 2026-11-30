@@ -1,0 +1,71 @@
+{
+  "description": "setup with Claude plus DeepSeek on a profile claude-worker's profiles leaves out: the new profile gets claude but not claude-worker, the mode is saved as answered and the worker file isn't written, exit 0 (Machines (program only), mksync setup, a new profile).",
+  "os": ["linux"],
+  "configV2": {
+    "schemaVersion": 2,
+    "modules": {
+      "shell": {
+        "description": "Shell start-up files"
+      },
+      "git": {
+        "description": "Git settings"
+      },
+      "claude": {
+        "description": "Claude config"
+      },
+      "claude-worker": {
+        "description": "Claude worker config",
+        "profiles": ["personal"]
+      }
+    },
+    "entries": [
+      {
+        "file": "shell/bashrc",
+        "module": "shell",
+        "merge": "whole",
+        "localPath": "~/.config/parity/bashrc",
+        "description": "Shell start-up file"
+      },
+      {
+        "file": "git/gitconfig",
+        "module": "git",
+        "merge": "whole",
+        "localPath": "~/.config/parity/gitconfig",
+        "description": "Git global config"
+      },
+      {
+        "file": "claude/settings.txt",
+        "module": "claude",
+        "merge": "whole",
+        "localPath": "~/.config/parity/claude.txt",
+        "description": "Claude settings"
+      },
+      {
+        "file": "claude-worker/worker.txt",
+        "module": "claude-worker",
+        "merge": "whole",
+        "localPath": "~/.config/parity/worker.txt",
+        "description": "Claude worker settings"
+      }
+    ]
+  },
+  "env": {
+    "SYNC_HOSTNAME": "wk1-laptop",
+    "SYNC_DOMAIN": "",
+    "SYNC_TOOLS": "git,gh,claude"
+  },
+  "stubs": ["gh"],
+  "commands": [
+    {
+      "command": "setup",
+      "options": {
+        "name": "wk1-laptop",
+        "profile": "work-1",
+        "claude": "claude-deepseek",
+        "mode": "push",
+        "existing": "backup",
+        "yes": true
+      }
+    }
+  ]
+}

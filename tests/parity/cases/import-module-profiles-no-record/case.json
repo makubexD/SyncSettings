@@ -1,0 +1,40 @@
+{
+  "description": "With no record there is no profile, so a module's profiles doesn't apply: every module is on (Machines (program only), modules on a machine).",
+  "os": ["linux"],
+  "configV2": {
+    "schemaVersion": 2,
+    "modules": {
+      "parity": {
+        "description": "Parity case files"
+      },
+      "worker": {
+        "description": "Parity case module for one profile",
+        "profiles": ["personal"]
+      }
+    },
+    "entries": [
+      {
+        "file": "parity/a.txt",
+        "module": "parity",
+        "merge": "whole",
+        "localPath": "~/.config/parity/a.txt",
+        "description": "Parity file"
+      },
+      {
+        "file": "worker/b.txt",
+        "module": "worker",
+        "merge": "whole",
+        "localPath": "~/.config/parity/b.txt",
+        "description": "Parity file of the one-profile module"
+      }
+    ]
+  },
+  "commands": [
+    {
+      "command": "import",
+      "options": {
+        "force": true
+      }
+    }
+  ]
+}

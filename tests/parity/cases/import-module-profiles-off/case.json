@@ -1,0 +1,44 @@
+{
+  "description": "A module whose profiles leaves out the record's profile gets no status line and nothing is written, though the profile lists it (Machines (program only), modules on a machine).",
+  "os": ["linux"],
+  "configV2": {
+    "schemaVersion": 2,
+    "modules": {
+      "parity": {
+        "description": "Parity case files"
+      },
+      "worker": {
+        "description": "Parity case module for one profile",
+        "profiles": ["personal"]
+      }
+    },
+    "entries": [
+      {
+        "file": "parity/a.txt",
+        "module": "parity",
+        "merge": "whole",
+        "localPath": "~/.config/parity/a.txt",
+        "description": "Parity file"
+      },
+      {
+        "file": "worker/b.txt",
+        "module": "worker",
+        "merge": "whole",
+        "localPath": "~/.config/parity/b.txt",
+        "description": "Parity file of the one-profile module"
+      }
+    ]
+  },
+  "env": {
+    "SYNC_HOSTNAME": "wk1-laptop",
+    "SYNC_DOMAIN": ""
+  },
+  "commands": [
+    {
+      "command": "import",
+      "options": {
+        "force": true
+      }
+    }
+  ]
+}

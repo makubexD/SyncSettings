@@ -98,14 +98,14 @@ Every entry in `sync-config.json` today, and where it lands. The columns:
 | `dotfiles/common/vscode/snippets`                       | `vscode`           | base                                                                                   | Linux, macOS (Windows: see Open) | dir        |                                                                          |
 | `dotfiles/windows/windows-terminal/settings.json`       | `windows-terminal` | OS (Windows)                                                                           | Windows                          | whole file |                                                                          |
 | `dotfiles/common/claude/CLAUDE.md`                      | `claude`           | base, profile adds one                                                                 | Linux, macOS; Windows in phase 7 | `@import`  |                                                                          |
-| `dotfiles/common/claude/RTK.md`                         | `claude`           | base                                                                                   | all with Claude                  | whole file |                                                                          |
+| `dotfiles/common/claude/RTK.md`                         | `rtk`              | base, `os`: Linux, macOS                                                               | Linux, macOS                     | whole file |                                                                          |
 | `dotfiles/linux/claude/settings.json`                   | `claude`           | OS (Linux) today; a base part moves to `dotfiles/common/` when Windows joins (phase 7) | Linux                            | JSON       | `<HOME>`: machine; `<YOUR_GH_OWNER>`: profile                            |
 | `dotfiles/linux/claude/statusline.sh`                   | `claude`           | none: replaced by `mksync statusline`                                                  | Linux until cut-over             | whole file |                                                                          |
 | `dotfiles/common/claude/sampleGrok.md`                  | `claude`           | none (see Open)                                                                        | Linux, macOS                     | whole file |                                                                          |
 | `dotfiles/linux/claude/hooks`                           | `claude`           | OS (Linux)                                                                             | Linux                            | dir        |                                                                          |
 | `dotfiles/linux/claude/skills/mk-delegate`              | `claude-worker`    | OS (Linux)                                                                             | Linux with DeepSeek              | dir        |                                                                          |
 | `dotfiles/linux/claude/skills/mk-check`                 | `claude-worker`    | OS (Linux)                                                                             | Linux with DeepSeek              | dir        |                                                                          |
-| `dotfiles/common/claude/docs/token-routing-map.html`    | `claude`           | base                                                                                   | all with Claude                  | whole file |                                                                          |
+| `dotfiles/linux/claude/docs/token-routing-map.html`     | `claude-worker`    | OS (Linux)                                                                             | Linux, `personal` only           | whole file |                                                                          |
 | `dotfiles/linux/claude/bin/mk-exec`                     | `claude-worker`    | OS (Linux)                                                                             | Linux with DeepSeek              | whole file |                                                                          |
 | `dotfiles/linux/claude/bin/workflow-report`             | `claude-worker`    | OS (Linux)                                                                             | Linux with DeepSeek              | whole file |                                                                          |
 | `dotfiles/linux/claude/bin/metrics-archive`             | `claude`           | OS (Linux)                                                                             | Linux                            | whole file |                                                                          |
@@ -187,7 +187,11 @@ What goes in `work-base` comes from the Windows inventory (phase 7). Until then 
 should have is a module that only those profiles list; a value or key that differs per profile goes in that profile's
 layer. Example: the plan workflow (`/next`, `plan-next`, `pr-ready`, the context gate, metrics) and the DeepSeek worker
 (`mk-exec`, `mk-delegate`, `mk-check`, `worker-mode`) are module `claude-worker`, which only `personal` lists, so a
-work profile never gets them on any OS. `claude` keeps what any Claude machine wants. One module holds both, since
+work profile never gets them on any OS. Since profile isolation phase 2 (`docs/plan-profile-isolation-2.md`,
+2026-11-30) the config enforces it: `claude-worker` has `"profiles": ["personal"]`, so it stays off on any other profile
+even when that profile or a record's `modules.add` lists it (`mksync machine show` says
+`claude-worker off, profile personal only`), and setup never adds it to a new profile it doesn't name, whatever the
+Claude mode. A profile file that lists it still parses. `claude` keeps what any Claude machine wants. One module holds both, since
 `/next` sends its steps to the worker; split it only when a profile needs one without the other. Its entries stay
 `os: ["linux"]` until a personal Windows or macOS machine exists ("Open", "Workflow on a personal Windows or macOS
 machine").
@@ -351,6 +355,9 @@ Code may also rewrite the file with its own key order or spacing; push ignores b
 
 Example: on work #1 the user answers "always allow" for `Bash(work-tool-1 status)`. Push shows one new setting,
 suggests "this profile", and stores it in the `work-1` layer. Personal Linux never gets the work tool's permission.
+The same goes the other way: since profile isolation phase 2 the worker's settings (its PR merge permissions, the
+worker-mode guard, the metrics and context-gate hooks, `autoMode` and `env`) live in the `personal` profile layer, not
+in the Linux layer, so a work Linux machine never gets them.
 
 ### Case 6: A new top-level key
 
@@ -363,7 +370,9 @@ has a layer, so a later change to it is case 1 or 2, never a new setting again.
 The local `~/.claude/CLAUDE.md` is the base text followed by the engine's import block (case 8). An edit above the
 block belongs to the base text: push compares that part with the base file, line by line after folding CRLF to LF,
 and stores the new text in the base. The preview lists it under "all machines". Text meant for one profile goes in
-that profile's file instead, which the user edits directly (`~/.claude/CLAUDE.work-1.md`).
+that profile's file instead, which the user edits directly (`~/.claude/CLAUDE.work-1.md`). Since profile isolation
+phase 2 the personal instructions (the machine, running without asking, the `mk-exec` worker, the feature flow and the
+commit trailers) are in the `personal` layer's `CLAUDE.personal.md`; the base keeps only what any Claude machine wants.
 
 ### Case 8: An edit to an `@import` line in `CLAUDE.md`
 
@@ -1522,11 +1531,21 @@ install").
 
 ### Design
 
-- **Modules choose their profiles (profile isolation phase 2, `docs/plan-profile-isolation.md`).** A module's
-  `profiles` list, enforced by setup, `profile` edits and every run; the worker's hooks and permissions move out of
-  the Linux layer of `claude/settings.json` (a module-owned fragment, or the `personal` layer once private), with
-  `CONTEXT_CLEAR_AT`; `CLAUDE.md` splits into a base and `CLAUDE.personal.md`; `RTK.md` moves to the `rtk` module;
-  the routing map gets `os`.
+- **A module-owned settings fragment (profile isolation phase 2, Decided 4's alternative).** The worker's settings went
+  to the `personal` layer, which has no git history until the repo is private. A fragment owned by `claude-worker`
+  would keep them in the repo, at the cost of a fifth layer kind in change blocks, moves, `setting list` and narrowing
+  (about 8 steps) and a config field v1.9.0 can't read.
+- **Settings left in the Linux layer of `claude/settings.json` (profile isolation phase 2).** `Bash(*)` with
+  `defaultMode: auto`, `skipDangerousModePermissionPrompt`, the `rtk hook claude` hook (breaks on a Linux machine
+  without `rtk`) and the `sigil` marketplace stay shared. Open: move any of them to `personal`, or leave them for
+  phase 3.
+- **`@RTK.md` on a machine without `rtk` (profile isolation phase 2).** The base `CLAUDE.md` keeps `@RTK.md`, so a
+  Linux or macOS profile that doesn't list `rtk` has a dangling import (case I, phase 3). Claude Code is believed to
+  skip a missing import; not yet confirmed.
+- **Claude plus DeepSeek on a work profile (profile isolation phase 2).** Setup still offers it and saves the mode as
+  answered, while `claude-worker` stays off. Open: stop offering it on a profile `claude-worker` leaves out, or note it
+  in the summary. Setup's `copy <n> file(s)` count also includes the modules the new profile or the Claude mode turns
+  off, since the import check runs before the record exists.
 - **Checks and finer merges (profile isolation phase 3).** A reference check in `mksync check` and CI, a key-level
   merge for git config files, and a profile-layer removal marker, so a work profile can remove a shared setting for
   itself instead of stopping the push.

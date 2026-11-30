@@ -1,0 +1,34 @@
+{
+  "description": "Import writes the base text, the marker line and @CLAUDE.personal.md, plus the personal profile layer beside it (Layers (program only), import entries).",
+  "os": ["linux"],
+  "configV2": {
+    "schemaVersion": 2,
+    "modules": {
+      "parity": {
+        "description": "Parity case files"
+      }
+    },
+    "entries": [
+      {
+        "file": "claude/CLAUDE.md",
+        "module": "parity",
+        "merge": "import",
+        "localPath": "~/.config/parity/CLAUDE.md",
+        "importName": "CLAUDE.{layer}.md",
+        "description": "Parity import block"
+      }
+    ]
+  },
+  "env": {
+    "SYNC_HOSTNAME": "home-desk",
+    "SYNC_DOMAIN": ""
+  },
+  "commands": [
+    {
+      "command": "import",
+      "options": {
+        "force": true
+      }
+    }
+  ]
+}
