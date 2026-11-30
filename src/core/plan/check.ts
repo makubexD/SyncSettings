@@ -4,6 +4,7 @@ import { importChangeLines } from "./changes.ts";
 import { groupBlock } from "./groups.ts";
 import { planImport } from "./import.ts";
 import { scopeFor } from "./pick.ts";
+import { refWarnings } from "./refs.ts";
 import { renderRun } from "./run.ts";
 import { NO_FAILURES } from "./types.ts";
 import type { ChangeLine, Plan, RunPlan, Snapshot } from "./types.ts";
@@ -295,6 +296,7 @@ export function planCheck(snapshot: Snapshot): CheckPlan {
       `  SyncSettings -- IMPORT CHECK (${snapshot.os})`,
       "",
       ...body.lines,
+      ...refWarnings(snapshot),
       "",
       ...block,
       DASHES,
