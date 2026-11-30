@@ -102,6 +102,19 @@ lists it; `mksync machine show` prints `claude-worker off, profile personal only
 profile the list doesn't name. With no machine record `profiles` doesn't apply. Anything else but such a list stops every
 command with `ERROR: sync-config.json: module <m> needs profiles as a non-empty list of profile names.`, exit 1.
 
+## References
+
+A setting can name another entry's file: a hook command `<HOME>/.claude/hooks/ctx-print-guard.sh` in a `json` entry,
+or an `@RTK.md` line in an `import` entry. A reference counts only when it equals some entry's `localPath`, so a path
+no entry names is never checked. Two checks look for references to a file a machine doesn't get:
+
+- `mksync check` prints `WARN <repo path>: <reference> isn't on this machine (<off reason>).` for each one in what
+  this machine would get, and its exit stays the same ([contract](sync-contract.md#import-check)).
+- `bun run tools/check-config.ts` (and CI) refuses a reference in a base or OS layer to an entry whose module has
+  `profiles`, or whose `os` leaves out a system that layer reaches:
+  `ERROR <repo path>: <reference> is in module <m>, which not every machine the <layer> layer reaches has.` Put such a
+  setting in the profile layer that has the module, as the worker's hooks are in `personal`.
+
 ## `localPath`
 
 | Form                      | JSON example             | Works on                   |

@@ -1,19 +1,15 @@
 // Dev-only: checks sync-config.json against the files in the repo. Never compiled into the program.
-import { existsSync, readdirSync } from "node:fs";
-import type { ConfigV2, ConfigV2Entry, Os } from "../src/core/config/types.ts";
+import { existsSync, readFileSync, readdirSync } from "node:fs";
+import type { Os } from "../src/core/config/types.ts";
 import { parseV2 } from "../src/core/config/v2.ts";
+import { effectiveOs } from "../src/core/layers/select.ts";
+import { sharedRefErrors } from "./config-refs.ts";
 
 const CONFIG_SOURCE = "sync-config.json";
 
 const DOTFILES = "dotfiles";
 
 const BASE_ROOT = "dotfiles/common/";
-
-const ALL_OS: readonly Os[] = ["windows", "linux", "macos"];
-
-function effectiveOs(config: ConfigV2, entry: ConfigV2Entry): readonly Os[] {
-  return entry.os ?? config.modules[entry.module]?.os ?? ALL_OS;
-}
 
 /** The layer roots an entry may hold its file in: the base and each OS layer. */
 function rootsFor(os: readonly Os[]): readonly string[] {
@@ -23,7 +19,9 @@ function rootsFor(os: readonly Os[]): readonly string[] {
 /** Where an entry's file is written when it is new. */
 function writeRootFor(os: readonly Os[]): string {
   const [only] = os;
-  return os.length === 1 && only !== undefined ? `dotfiles/${only}/` : BASE_ROOT;
+  return os.length === 1 && only !== undefined
+    ? `dotfiles/${only}/`
+    : BASE_ROOT;
 }
 
 /** Every file under `folder`, by forward-slash path relative to the repo. */
@@ -70,11 +68,18 @@ for (const entry of config.entries) {
 
 for (const path of repoFiles(DOTFILES).sort()) {
   const owned =
-    ownedFiles.has(path) || ownedFolders.some((folder) => path.startsWith(folder));
+    ownedFiles.has(path) ||
+    ownedFolders.some((folder) => path.startsWith(folder));
   if (!owned) {
     problems.push(`${path}: no config entry covers this file`);
   }
 }
+
+problems.push(
+  ...sharedRefErrors(config, (path) =>
+    existsSync(path) ? readFileSync(path, "utf8") : undefined,
+  ),
+);
 
 for (const problem of problems) {
   console.error(problem);
