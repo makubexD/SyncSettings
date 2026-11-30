@@ -2204,6 +2204,11 @@ move.` and the push stops with exit 1. Phase 8's docs step wrote this into the c
     (`324cfa4`) deleted, so it fails on every payload. Step 8 ran it against that commit's parent's copy of the script
     (`git show 324cfa4^:dotfiles/linux/claude/statusline.sh`), and all three payloads matched. Open: have the tool
     read the script from git that way, or retire it now that the program is the only statusline.
+- **Push and pull's questions on the adapter (friendly phase 3, Decided 10).** Setup's questions run on the step
+  engine and the terminal adapter; push's "Move a change?", removal and new-settings questions and pull's `[Y/n]`
+  stay on today's code, with no hint lines and no `<` back. Open: give each of those questions a flag first (the
+  wizard rules' "a new input gets its flag first"), then move them onto the engine with their hints, as the next
+  adapter work.
 - **Left by friendly phase 3's manual checks (`docs/plan-friendly-3.md` step 18, 2026-11-30).**
   - Ctrl-C right after `1) Run` in conhost gave `ERROR: cannot write the profile personal: powershell.exe could not
 restrict <path>\.personal.json.<pid>.tmp:` and `Done: none. Not started: record, import.`, exit 1, not
