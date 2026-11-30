@@ -28,7 +28,7 @@ where a new file belongs, see [layout.md](layout.md).
 | Field             | Meaning                                                                                                                                                                                                                            |
 | ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `schemaVersion`   | `2`. A `sync-config.json` with none is an old v1 config: every command stops with `ERROR: sync-config.json: needs schemaVersion 2; this is an old config.`, exit 2. A newer number stops with exit 2 and asks for a newer `mksync` |
-| `modules`         | The modules, by name: `description`, and an optional `os` list that every entry of the module gets                                                                                                                                 |
+| `modules`         | The modules, by name: `description`, an optional `os` list that every entry of the module gets, and an optional `profiles` list (see below)                                                                                        |
 | `entries`         | The entries to sync, processed in this order                                                                                                                                                                                       |
 | `excludePatterns` | Files never copied in either direction ([details](#excludepatterns))                                                                                                                                                               |
 
@@ -82,8 +82,25 @@ stands, including leaving the key out (Claude Code drops `model` when the defaul
 | two systems, e.g. `["linux", "macos"]` | each system listed       | `dotfiles/common/` | `~/` form only                 |
 
 A file in `dotfiles/<os>/` overrides the `dotfiles/common/` one on that system. Use a two-system list for a file two
-systems share and the third doesn't have: tmux's config is the same on Linux and macOS. A `dconf` entry runs on Linux
-only.
+systems share and the third doesn't have: tmux's config is the same on Linux and macOS, and `claude/RTK.md` goes where
+`CLAUDE.md`, which imports it, runs. A `dconf` entry runs on Linux only.
+
+## A module's `profiles`
+
+A module may name the profiles it is on for, as a non-empty list of profile names (lowercase letters, digits and `-`,
+not a layer's name such as `linux` or `base`):
+
+```json
+"claude-worker": {
+  "description": "The plan workflow (/next) and the mk-exec DeepSeek worker",
+  "profiles": ["personal"]
+}
+```
+
+On a machine whose profile isn't in the list the module is off, even when the profile or the record's `modules.add`
+lists it; `mksync machine show` prints `claude-worker off, profile personal only`. Setup leaves it out of a new
+profile the list doesn't name. With no machine record every module is on. Anything else but such a list stops every
+command with `ERROR: sync-config.json: module <m> needs profiles as a non-empty list of profile names.`, exit 1.
 
 ## `localPath`
 

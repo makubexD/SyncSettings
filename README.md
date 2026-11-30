@@ -191,7 +191,8 @@ with the tag's message as the release notes.
 | What                                                                                                                                                | Systems      |
 | --------------------------------------------------------------------------------------------------------------------------------------------------- | ------------ |
 | Git: `~/.gitconfig`, the global ignore, and `~/.gitconfig.local` for each system's credentials                                                      | all          |
-| `~/.claude/RTK.md` and the workflow guide page in `~/.claude/docs/`                                                                                 | all          |
+| `~/.claude/RTK.md`                                                                                                                                  | Linux, macOS |
+| The workflow guide page in `~/.claude/docs/`, `personal` only                                                                                       | Linux        |
 | Git Bash: `~/.bashrc`, `~/.bash_profile`, and the folders `.bashrc` puts on `PATH`                                                                  | Windows      |
 | Windows Terminal settings                                                                                                                           | Windows      |
 | tmux, Starship, WezTerm, htop and GitHub CLI settings                                                                                               | Linux, macOS |

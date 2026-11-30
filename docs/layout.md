@@ -104,7 +104,7 @@ and take effect at once ([contract](sync-contract.md#mksync-setting-move)).
 
 | The file                                                                     | Where                                                                         | Example                 |
 | ---------------------------------------------------------------------------- | ----------------------------------------------------------------------------- | ----------------------- |
-| Is the same on every system                                                  | `dotfiles/common/<tool>/`, no `os`                                            | `claude/RTK.md`         |
+| Is the same on every system                                                  | `dotfiles/common/<tool>/`, no `os`                                            | `git/.gitconfig`        |
 | Is the same on two systems only                                              | `dotfiles/common/<tool>/`, `"os": ["linux", "macos"]`                         | `tmux/.tmux.conf`       |
 | Is the same but lives in another folder on one system                        | as above, plus `localPaths` ([configuration.md](configuration.md#localpaths)) | `vscode/settings.json`  |
 | Exists on one system, or differs throughout                                  | `dotfiles/<linux, macos or windows>/<tool>/`, one OS in `os`                  | `windows/shell/.bashrc` |

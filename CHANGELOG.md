@@ -2,6 +2,26 @@
 
 Newest first. Each release is a `v<x.y.z>` tag on `master`; update a machine with `mksync update`.
 
+## Unreleased
+
+### Added
+
+- A module in `sync-config.json` can name its profiles: `"profiles": ["personal"]`. On a machine whose profile isn't in
+  the list the module is off, even when the profile lists it, and `mksync machine show` says
+  `<m> off, profile <p> only`. A value that isn't a non-empty list of profile names stops every command, exit 1.
+  `claude-worker` is `personal` only.
+
+### Changed
+
+- `mksync setup` no longer adds a module to a new profile its `profiles` leaves out: Claude plus DeepSeek on a work
+  profile gives `claude` without `claude-worker`. The Claude mode is still saved as answered.
+- The worker's settings (its PR merge permissions, the worker-mode guard, the metrics and context-gate hooks,
+  `autoMode` and `CONTEXT_CLEAR_AT`) and the personal instructions in `CLAUDE.md` moved from the shared layers to the
+  `personal` profile layer. Work machines no longer get them.
+- `~/.claude/RTK.md` is Linux and macOS only (module `rtk`), where `CLAUDE.md` imports it. On Windows, delete
+  `~/.claude/RTK.md` by hand: mksync never deletes a file whose entry no longer applies.
+- The workflow guide page is Linux only and lives in `dotfiles/linux/claude/docs/`.
+
 ## v1.9.0 (2026-11-30)
 
 ### Added
