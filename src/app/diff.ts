@@ -75,6 +75,7 @@ function treeFailure(ref: string): Result {
  */
 const PRIVATE_LAYER_MERGES: ReadonlySet<MergeType> = new Set<MergeType>([
   "json",
+  "gitconfig",
   "whole",
 ]);
 
@@ -87,8 +88,8 @@ function ownedType(merge: MergeType): EntryType {
 }
 
 /**
- * Contract "Diff": what one entry owns. `json` and `import` read several
- * layers at once, so each layer's file counts. Any other entry reads one layer,
+ * Contract "Diff": what one entry owns. `json`, `gitconfig` and `import` read
+ * several layers at once, so each layer's file counts. Any other entry reads one layer,
  * and `theirs` can read another one than `base`: both count.
  */
 function ownedEntries(
@@ -98,7 +99,7 @@ function ownedEntries(
   const { merge } = entry.entry;
   const repoPath = primaryRepoPath(entry);
   const own = { repoPath, type: ownedType(merge) };
-  if (merge === "json") {
+  if (merge === "json" || merge === "gitconfig") {
     return [{ ...own, layerPaths: entry.slots.map((slot) => slot.repoPath) }];
   }
   if (merge === "import") {
@@ -212,21 +213,21 @@ function planned(plan: RunPlan): boolean {
 }
 
 /**
- * Contract "Diff": the labels of the `json` entries whose local file is what
+ * Contract "Diff": the labels of the `json` and `gitconfig` entries whose local file is what
  * `theirs` already builds. The same change can sit in other layers there than
  * the ones an export would pick, so no layer file alone shows it.
  */
 function settledLabels(
   snapshot: Snapshot,
   theirs: RepoFiles,
-  jsonEntries: readonly SelectedEntry[],
+  keyedEntries: readonly SelectedEntry[],
 ): ReadonlySet<string> {
   const plan = planSuggested(snapshot, theirs);
   if (!planned(plan)) {
     return new Set();
   }
   const after = appliedTree(theirs, plan);
-  const settled = jsonEntries.filter(({ slots }) =>
+  const settled = keyedEntries.filter(({ slots }) =>
     slots.every(({ repoPath }) =>
       sameFile(after.get(repoPath), theirs.get(repoPath)),
     ),
@@ -453,8 +454,8 @@ export async function diffExport(
   // resolved above and can name a label git's layers alone don't have here.
   const gitPlan = planSuggested({ ...scoped, only: [] }, base);
   const gitMine = appliedTree(base, gitPlan);
-  const jsonEntries = selected.value.filter(
-    ({ entry }) => entry.merge === "json",
+  const keyedEntries = selected.value.filter(
+    ({ entry }) => entry.merge === "json" || entry.merge === "gitconfig",
   );
   const mine = withoutUnapplied(
     appliedTree(baseTree, exportPlan),
@@ -491,7 +492,7 @@ export async function diffExport(
   // Only a `BOTH` can be settled: its export changed the base, so the local
   // file was there to compare.
   const settled = verdicts.some(({ label }) => label === "BOTH")
-    ? settledLabels({ ...scoped, only: [] }, theirsTree, jsonEntries)
+    ? settledLabels({ ...scoped, only: [] }, theirsTree, keyedEntries)
     : new Set<string>();
   const gaps = allGaps.filter((gap) => owned.owns(gap.label));
   const labels = verdicts.filter(
@@ -504,11 +505,13 @@ export async function diffExport(
     snapshot.only.length > 0,
     gaps,
   );
-  // Outside `json`, the local file can hold a private layer's content.
+  // Outside `json` and `gitconfig`, the local file can hold a private layer's
+  // content.
   const privatePaths = new Set(
     selected.value.flatMap(({ entry, slots }) => {
       const overridden =
         entry.merge !== "json" &&
+        entry.merge !== "gitconfig" &&
         slots.some(
           (slot) => isPrivate(slot) && snapshot.repoFiles.has(slot.repoPath),
         );

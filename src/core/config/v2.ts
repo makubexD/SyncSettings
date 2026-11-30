@@ -5,7 +5,7 @@ import { LAYER_NAME, RESERVED_LAYER_NAMES } from "../layers/names.ts";
 
 const CONFIG_FILE = "sync-config.json";
 
-const MERGE_TYPES: readonly MergeType[] = ["whole", "json", "import", "dconf", "dir"];
+const MERGE_TYPES: readonly MergeType[] = ["whole", "json", "import", "dconf", "dir", "gitconfig"];
 
 const OSES: readonly Os[] = ["windows", "linux", "macos"];
 
@@ -25,6 +25,7 @@ const DISALLOWED_FIELDS: Readonly<Record<MergeType, readonly string[]>> = {
   whole: ["dconfPath", "keys"],
   json: ["dconfPath", "keys"],
   import: ["dconfPath", "keys"],
+  gitconfig: ["dconfPath", "keys"],
 };
 
 function isRecord(value: unknown): value is Record<string, unknown> {

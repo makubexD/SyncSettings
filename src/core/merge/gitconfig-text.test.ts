@@ -109,8 +109,12 @@ describe("parseGitConfig and printGitConfig", () => {
     expect(printGitConfig(lines)).toBe(text);
   });
 
-  test("should collapse spaces between words and drop them at the ends", () => {
+  test("should keep spaces between words and drop them at the ends", () => {
     expect(onlyKey("[a]\n\tf =  x   y  \n").value).toBe("x   y");
+  });
+
+  test("should keep a tab between words as a tab, as git does", () => {
+    expect(onlyKey("[a]\n\tx = p\tq\n").value).toBe("p\tq");
   });
 
   test.each([

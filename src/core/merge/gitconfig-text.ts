@@ -129,7 +129,11 @@ function isEmptyRest(rest: string): boolean {
   return start === rest.length || COMMENT_START.test(rest[start] ?? "");
 }
 
-/** `[name]`, legacy `[name.sub]`, or `[name "sub"]`, from the `[` on. */
+/**
+ * `[name]`, legacy `[name.sub]`, or `[name "sub"]`, from the `[` on.
+ * shortcut: git reads `[a.b "c"]` and `[a "b.c"]` as one section; here the
+ * first is section `a.b`. git never writes that form, and no synced file has it.
+ */
 function parseHeader(text: string): Step<GitSection> {
   let index = 1;
   while (index < text.length && SECTION_CHAR.test(text[index] ?? "")) {
@@ -197,8 +201,8 @@ interface ParsedValue {
 }
 
 /**
- * git's `parse_value`: spaces outside quotes collapse to one between words
- * and drop at the ends, `#` or `;` outside quotes starts a comment, `"`
+ * git's `parse_value`: spaces and tabs outside quotes drop at the ends and
+ * stay as written between words, `#` or `;` outside quotes starts a comment, `"`
  * toggles quoting, and a `\` at the end of a line goes on to the next.
  */
 function parseValue(
@@ -217,7 +221,7 @@ function parseValue(
     return LF;
   };
   let value = "";
-  let pendingSpaces = 0;
+  let pendingSpace = "";
   let quoted = false;
   let inComment = false;
   for (;;) {
@@ -233,7 +237,7 @@ function parseValue(
     }
     if (!quoted && VALUE_SPACE.test(char)) {
       if (value !== "") {
-        pendingSpaces += 1;
+        pendingSpace += char;
       }
       continue;
     }
@@ -241,8 +245,8 @@ function parseValue(
       inComment = true;
       continue;
     }
-    value += " ".repeat(pendingSpaces);
-    pendingSpaces = 0;
+    value += pendingSpace;
+    pendingSpace = "";
     if (char === "\\") {
       const escaped = nextChar();
       if (escaped === LF) {

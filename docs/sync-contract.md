@@ -832,7 +832,7 @@ three versions of `dotfiles/`, read from git objects, with no temp folder:
   from `base` means any file export doesn't touch still equals `base`.
   The diff never asks: a [new setting](#new-settings) is planned for its suggested layer, as with `--yes`.
 
-The private layers are the profile's and the machine's layer files of the `json` and `whole` entries
+The private layers are the profile's and the machine's layer files of the `json`, `gitconfig` and `whole` entries
 ([Layers](#layers)); a `whole` entry's private copy folds into its `dotfiles/` line. No git tree holds them, so
 the diff reads the stored ones and adds the same content to `base` and `theirs`, and so to `mine` before the export's
 writes. They never give `IN`: a private layer the export would leave alone gives nothing, and a setting the export
@@ -840,7 +840,7 @@ would write into one gives `OUT`. They have no history, so what one holds and th
 applied here (a profile just chosen): it gives nothing, and a pull applies it. That is the case when the export would
 only remove from the layer file, or when the local file is exactly what git's layers alone build.
 
-Only paths this OS's entries own are compared: a `json` entry owns the file of each of its
+Only paths this OS's entries own are compared: a `json` or `gitconfig` entry owns the file of each of its
 [layers](#layers) (base, OS, profile and machine), an `import` entry its base and OS layer files, any other file or
 dconf entry the layer file it reads in `base` and the one it reads in `theirs`, and a dir entry the `<label>/` prefix of
 both. A path in the sync point's tree that no current entry or [linked folder](#linked-folders) owns (a file a later
@@ -2855,8 +2855,8 @@ This machine only
 - **What changed.** For a `json` entry, one line per key path or array item: `<key path>: <old> -> <new>` (`M`),
   `<key path>: <value>` (`+`, `-`), an array item as `<path>[]: <item>`. Values are compact JSON (`"text"`, `14`,
   `{"a":1}`); one longer than 60 characters shows its first 57 and `...`. A `gitconfig` entry has the same lines, one
-  per key path (`core.editor: "vim" -> "code"`); a key's value is its text after `=`, trimmed (`true` for a bare key):
-  a string for a key with one line, an array of strings for one with several. For a whole file, base text or side file:
+  per key path (`core.editor: "vim" -> "code"`); a key's value is the value git reads (quotes, escapes and a
+  trailing comment taken out; `true` for a bare key): one value for a key with one line, an array for one with several. For a whole file, base text or side file:
   `<n> line(s) changed`, `<n>` the larger of the lines added and removed by a line diff; a file new to its layer is
   `+` with `new file, <n> line(s)`. A `dir` entry's file is a whole file.
 - **Order.** Groups as above; inside a group, the config's entry order, then key path in code-unit order, `-` before

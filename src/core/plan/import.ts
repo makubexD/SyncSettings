@@ -5,6 +5,7 @@ import { jsonEqual } from "../json/value.ts";
 import { selectEntries } from "../layers/select.ts";
 import type { SelectedEntry } from "../layers/select.ts";
 import { dconfNeedsLoad } from "../merge/dconf.ts";
+import { sameGitConfig } from "../merge/gitconfig.ts";
 import { mergeImport } from "../merge/import.ts";
 import { parseJsonBytes } from "../merge/json.ts";
 import { strategyFor } from "../merge/strategy.ts";
@@ -453,14 +454,21 @@ function planFile(state: State, selected: SelectedEntry): void {
     return;
   }
 
-  // A json entry compares parsed, so key order, whitespace and line endings
-  // alone leave the local file UNCHANGED, with no prompt and no backup.
-  if (entry.merge === "json") {
+  // A json or gitconfig entry compares parsed, so key order, whitespace,
+  // comments and line endings alone leave the local file UNCHANGED, with no
+  // prompt and no backup.
+  const sameParsed =
+    entry.merge === "json"
+      ? sameJson
+      : entry.merge === "gitconfig"
+        ? sameGitConfig
+        : undefined;
+  if (sameParsed !== undefined) {
     const local = state.snapshot.localFiles.get(localPath);
     if (
       local !== undefined &&
       local.kind === "file" &&
-      sameJson(merged.bytes, local.bytes)
+      sameParsed(merged.bytes, local.bytes)
     ) {
       const line = pushStatus(state, "UNCHANGED", repoPath);
       recordStep(state, repoPath, line, false);

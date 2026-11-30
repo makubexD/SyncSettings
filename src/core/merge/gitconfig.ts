@@ -1,0 +1,583 @@
+import type { Result } from "../config/types.ts";
+import type { JsonValue } from "../json/value.ts";
+import type { LayerName } from "../layers/select.ts";
+import {
+  parseGitConfig,
+  printGitConfig,
+  sameSection,
+  sectionPath,
+} from "./gitconfig-text.ts";
+import type {
+  GitHeaderLine,
+  GitKeyLine,
+  GitLine,
+  GitSection,
+} from "./gitconfig-text.ts";
+import type {
+  LayerChange,
+  LayerFile,
+  MergeStrategy,
+  NewSetting,
+  SplitContext,
+  SplitResult,
+} from "./types.ts";
+
+const NO_LAYER = "no layer holds the file";
+
+const NOT_GIT_CONFIG = "not valid git config";
+
+const LINE_BREAK = /\r?\n/g;
+
+const LF = "\n";
+
+/** A key's values in file order, keyed by `keyPath`. */
+export type GitKeys = ReadonlyMap<string, readonly (string | true)[]>;
+
+/**
+ * A key's path as a change line shows it: `core.editor`,
+ * `credential "https://github.com".helper`.
+ */
+export function keyPath(section: GitSection, name: string): string {
+  return `${sectionPath(section)}.${name}`;
+}
+
+/** Keeps a byte order mark, so the parser's round trip stays byte for byte. */
+function decode(bytes: Uint8Array): string {
+  return new TextDecoder("utf-8", { ignoreBOM: true }).decode(bytes);
+}
+
+function encode(text: string): Uint8Array {
+  return new TextEncoder().encode(text);
+}
+
+function parseBytes(
+  bytes: Uint8Array,
+  label: string | undefined,
+): Result<GitLine[], string> {
+  const parsed = parseGitConfig(decode(bytes));
+  if (!parsed.ok) {
+    const where = label === undefined ? "" : ` ${label}`;
+    return { ok: false, error: `${NOT_GIT_CONFIG}${where}: ${parsed.error}` };
+  }
+  return { ok: true, value: [...parsed.lines] };
+}
+
+/**
+ * The keys git reads from the lines: comments, blank lines, spacing and the
+ * order of different keys don't count, as for a `json` entry.
+ */
+export function readKeys(lines: readonly GitLine[]): GitKeys {
+  const keys = new Map<string, (string | true)[]>();
+  for (const line of lines) {
+    if (line.kind !== "key") {
+      continue;
+    }
+    const path = keyPath(line.section, line.name);
+    const values = keys.get(path) ?? [];
+    values.push(line.value);
+    keys.set(path, values);
+  }
+  return keys;
+}
+
+function sameValues(
+  left: readonly (string | true)[],
+  right: readonly (string | true)[],
+): boolean {
+  return (
+    left.length === right.length &&
+    left.every((value, index) => value === right[index])
+  );
+}
+
+function sameKeys(left: GitKeys, right: GitKeys): boolean {
+  if (left.size !== right.size) {
+    return false;
+  }
+  for (const [path, values] of left) {
+    const other = right.get(path);
+    if (other === undefined || !sameValues(values, other)) {
+      return false;
+    }
+  }
+  return true;
+}
+
+/**
+ * Whether two git config texts set the same keys to the same values. A text
+ * git can't read is the same only as the same bytes.
+ */
+export function sameGitConfig(left: Uint8Array, right: Uint8Array): boolean {
+  const leftParsed = parseGitConfig(decode(left));
+  const rightParsed = parseGitConfig(decode(right));
+  if (!leftParsed.ok || !rightParsed.ok) {
+    return Buffer.compare(left, right) === 0;
+  }
+  return sameKeys(readKeys(leftParsed.lines), readKeys(rightParsed.lines));
+}
+
+/**
+ * A git config text as one flat JSON object, a key path to its value, so a
+ * change block diffs it as it diffs a `json` file; undefined when git can't
+ * read the text.
+ */
+export function gitConfigJson(bytes: Uint8Array): JsonValue | undefined {
+  const parsed = parseGitConfig(decode(bytes));
+  if (!parsed.ok) {
+    return undefined;
+  }
+  const entries = new Map<string, JsonValue>();
+  for (const [path, values] of readKeys(parsed.lines)) {
+    entries.set(path, asJsonValue(values));
+  }
+  return { kind: "object", entries };
+}
+
+function isKeyOf(
+  line: GitLine,
+  section: GitSection,
+  name: string,
+): line is GitKeyLine {
+  return (
+    line.kind === "key" &&
+    line.name === name &&
+    sameSection(line.section, section)
+  );
+}
+
+function hasSection(lines: readonly GitLine[], section: GitSection): boolean {
+  return lines.some(
+    (line) => line.kind === "header" && sameSection(line.section, section),
+  );
+}
+
+/** Where a new key of `section` goes: after the section's last header or key,
+ * so the comments before the next section stay with it. */
+function sectionEnd(lines: readonly GitLine[], section: GitSection): number {
+  let end = -1;
+  lines.forEach((line, index) => {
+    if (
+      (line.kind === "header" || line.kind === "key") &&
+      sameSection(line.section, section)
+    ) {
+      end = index;
+    }
+  });
+  return end + 1;
+}
+
+/** Take every line of a key out. */
+function removeKey(
+  lines: GitLine[],
+  section: GitSection,
+  name: string,
+): boolean {
+  const kept = lines.filter((line) => !isKeyOf(line, section, name));
+  const removed = kept.length !== lines.length;
+  lines.splice(0, lines.length, ...kept);
+  return removed;
+}
+
+/**
+ * Put `keyLines` in place of every line of their key: at the key's first line
+ * when the lines hold it, else at the end of its section, else in a new
+ * section at the end, with `header` (and the comments before it) first.
+ */
+function setKey(
+  lines: GitLine[],
+  section: GitSection,
+  name: string,
+  keyLines: readonly GitLine[],
+  header: readonly GitLine[],
+): void {
+  const first = lines.findIndex((line) => isKeyOf(line, section, name));
+  if (first !== -1) {
+    removeKey(lines, section, name);
+    lines.splice(first, 0, ...keyLines);
+    return;
+  }
+  if (hasSection(lines, section)) {
+    lines.splice(sectionEnd(lines, section), 0, ...keyLines);
+    return;
+  }
+  lines.push(...header, ...keyLines);
+}
+
+/** The comment lines right above a line, which a new section brings along. */
+function commentsAbove(lines: readonly GitLine[], index: number): GitLine[] {
+  let start = index;
+  while (start > 0 && lines[start - 1]?.kind === "comment") {
+    start -= 1;
+  }
+  return lines.slice(start, index);
+}
+
+/** A later layer's key: its lines, in the order the layer writes them. */
+interface LayerKey {
+  readonly section: GitSection;
+  readonly name: string;
+  readonly lines: readonly GitKeyLine[];
+}
+
+function layerKeys(lines: readonly GitLine[]): readonly LayerKey[] {
+  const keys = new Map<
+    string,
+    { section: GitSection; name: string; lines: GitKeyLine[] }
+  >();
+  for (const line of lines) {
+    if (line.kind !== "key") {
+      continue;
+    }
+    const path = keyPath(line.section, line.name);
+    const key = keys.get(path) ?? {
+      section: line.section,
+      name: line.name,
+      lines: [],
+    };
+    key.lines.push(line);
+    keys.set(path, key);
+  }
+  return [...keys.values()];
+}
+
+/** The first header of `section` and the comments right above it. */
+function sectionHeader(
+  lines: readonly GitLine[],
+  section: GitSection,
+): GitLine[] {
+  const index = lines.findIndex(
+    (line) => line.kind === "header" && sameSection(line.section, section),
+  );
+  const header = lines[index];
+  return header === undefined ? [] : [...commentsAbove(lines, index), header];
+}
+
+/**
+ * Lay a later layer over the merged lines: its removals take keys out, then
+ * each of its keys replaces every line of that key. Its other comments are
+ * dropped, except those that come with a new section.
+ */
+function applyLayer(merged: GitLine[], layer: readonly GitLine[]): void {
+  for (const line of layer) {
+    if (line.kind === "remove") {
+      removeKey(merged, line.section, line.name);
+    }
+  }
+  for (const key of layerKeys(layer)) {
+    setKey(
+      merged,
+      key.section,
+      key.name,
+      key.lines,
+      sectionHeader(layer, key.section),
+    );
+  }
+}
+
+/** Every line ends with `eol`, a continued key's inner breaks too; a last
+ * line with no ending keeps none. */
+function withEol(lines: readonly GitLine[], eol: string): GitLine[] {
+  return lines.map((line, index) => ({
+    ...line,
+    text: line.text.replace(LINE_BREAK, eol),
+    eol: index === lines.length - 1 && line.eol === "" ? "" : eol,
+  }));
+}
+
+function mergeLines(
+  layers: readonly (readonly GitLine[])[],
+): GitLine[] | undefined {
+  const [base, ...later] = layers;
+  if (base === undefined) {
+    return undefined;
+  }
+  const merged = [...base];
+  for (const layer of later) {
+    applyLayer(merged, layer);
+  }
+  return merged;
+}
+
+function parseLayers(
+  layers: readonly LayerFile[],
+): Result<GitLine[][], string> {
+  const parsed: GitLine[][] = [];
+  for (const layer of layers) {
+    const lines = parseBytes(layer.bytes, layer.repoPath);
+    if (!lines.ok) {
+      return lines;
+    }
+    parsed.push(lines.value);
+  }
+  return { ok: true, value: parsed };
+}
+
+/** A split's working copy of one layer slot. */
+interface SplitState {
+  readonly name: LayerName | undefined;
+  readonly repoPath: string;
+  readonly present: boolean;
+  lines: GitLine[];
+  changed: boolean;
+}
+
+/** The line ending a layer writes: its first line's, LF when it has none. */
+function layerEol(lines: readonly GitLine[]): string {
+  return lines.find((line) => line.eol !== "")?.eol ?? LF;
+}
+
+function asJsonValue(values: readonly (string | true)[]): JsonValue {
+  const items: JsonValue[] = values.map((value) =>
+    value === true ? { kind: "bool", value: true } : { kind: "string", value },
+  );
+  const [only] = items;
+  return items.length === 1 && only !== undefined
+    ? only
+    : { kind: "array", items };
+}
+
+/** The local file's lines for one key, plus its first header and the comments
+ * above it, for a layer that lacks the section. */
+interface LocalKey {
+  readonly section: GitSection;
+  readonly name: string;
+  readonly lines: readonly GitKeyLine[];
+  readonly header: readonly GitLine[];
+}
+
+function localKeys(lines: readonly GitLine[]): ReadonlyMap<string, LocalKey> {
+  const keys = new Map<string, LocalKey>();
+  for (const key of layerKeys(lines)) {
+    keys.set(keyPath(key.section, key.name), {
+      ...key,
+      header: sectionHeader(lines, key.section).filter(
+        (line): line is GitHeaderLine => line.kind === "header",
+      ),
+    });
+  }
+  return keys;
+}
+
+/** Write a key's local lines into a layer, in the layer's line ending. */
+function writeKey(state: SplitState, key: LocalKey): void {
+  const eol = layerEol(state.lines);
+  const lines = [...state.lines];
+  // A last line with no ending gets one before anything follows it.
+  const last = lines[lines.length - 1];
+  if (last !== undefined && last.eol === "") {
+    lines[lines.length - 1] = { ...last, eol };
+  }
+  setKey(
+    lines,
+    key.section,
+    key.name,
+    withEol(key.lines, eol),
+    withEol(key.header, eol),
+  );
+  state.lines = lines;
+  state.changed = true;
+}
+
+/** The latest layer whose `#mksync:remove` takes the key out: the one whose
+ * removal took effect in the merge. */
+function latestRemovalLayer(
+  states: readonly SplitState[],
+  section: GitSection,
+  name: string,
+): SplitState | undefined {
+  return [...states]
+    .reverse()
+    .find((state) =>
+      state.lines.some(
+        (line) =>
+          line.kind === "remove" &&
+          line.name === name &&
+          sameSection(line.section, section),
+      ),
+    );
+}
+
+function dropRemoval(
+  state: SplitState,
+  section: GitSection,
+  name: string,
+): void {
+  state.lines = state.lines.filter(
+    (line) =>
+      !(
+        line.kind === "remove" &&
+        line.name === name &&
+        sameSection(line.section, section)
+      ),
+  );
+}
+
+/** The slot a new key goes to, as for a `json` entry: its destination's slot,
+ * else, only on a machine with no record, the one present layer. */
+function newKeyTarget(
+  path: string,
+  states: readonly SplitState[],
+  context: SplitContext,
+): SplitState | undefined {
+  const destination = context.destinations?.get(path);
+  if (destination !== undefined) {
+    const named = states.find((state) => state.name === destination);
+    if (named !== undefined) {
+      return named;
+    }
+  }
+  if (context.hasRecord === true) {
+    return undefined;
+  }
+  const present = states.filter((state) => state.present);
+  return present.length === 1 ? present[0] : undefined;
+}
+
+function splitStates(
+  layers: readonly LayerFile[],
+  parsed: readonly GitLine[][],
+  context: SplitContext,
+): SplitState[] {
+  const byPath = new Map(
+    layers.map((layer, index) => [layer.repoPath, parsed[index] ?? []]),
+  );
+  const slots =
+    context.slots ??
+    layers.map((layer) => ({ name: undefined, repoPath: layer.repoPath }));
+  return slots.map((slot) => {
+    const lines = byPath.get(slot.repoPath);
+    return {
+      name: slot.name,
+      repoPath: slot.repoPath,
+      present: lines !== undefined,
+      lines: lines === undefined ? [] : [...lines],
+      changed: false,
+    };
+  });
+}
+
+/**
+ * Send each difference between the local keys and the merged ones to one
+ * layer: a removed key leaves every layer, a changed key goes to the latest
+ * layer that sets it, a new key to the layer whose marker removed it, else to
+ * its destination; with none, it is a new setting and nothing changes.
+ */
+function splitKeys(
+  local: readonly GitLine[],
+  states: SplitState[],
+  context: SplitContext,
+): readonly NewSetting[] {
+  const merged =
+    mergeLines(
+      states.filter((state) => state.present).map((state) => state.lines),
+    ) ?? [];
+  const mergedKeys = readKeys(merged);
+  const locals = localKeys(local);
+  const newSettings: NewSetting[] = [];
+
+  for (const line of merged) {
+    if (line.kind !== "key" || locals.has(keyPath(line.section, line.name))) {
+      continue;
+    }
+    for (const state of states) {
+      if (removeKey(state.lines, line.section, line.name)) {
+        state.changed = true;
+      }
+    }
+  }
+
+  for (const [path, key] of locals) {
+    const values = key.lines.map((line) => line.value);
+    const mergedValues = mergedKeys.get(path);
+    if (mergedValues !== undefined) {
+      if (!sameValues(values, mergedValues)) {
+        const holder = [...states]
+          .reverse()
+          .find((state) =>
+            state.lines.some((line) => isKeyOf(line, key.section, key.name)),
+          );
+        if (holder !== undefined) {
+          writeKey(holder, key);
+        }
+      }
+      continue;
+    }
+    const marked = latestRemovalLayer(states, key.section, key.name);
+    if (marked !== undefined) {
+      dropRemoval(marked, key.section, key.name);
+      writeKey(marked, key);
+      continue;
+    }
+    const target = newKeyTarget(path, states, context);
+    if (target === undefined) {
+      newSettings.push({ path, value: asJsonValue(values) });
+      continue;
+    }
+    writeKey(target, key);
+  }
+  return newSettings;
+}
+
+/**
+ * Contract "Layers (program only)", gitconfig: a merge starts from the base's
+ * text and lays each later layer over it key by key; a split compares parsed
+ * keys and sends each difference to one layer, as a `json` split does.
+ * Values are compared and written as the repo holds them: the split works on
+ * the sanitized local file, and the plan hydrates a merge's result.
+ */
+export const GITCONFIG_MERGE: MergeStrategy = {
+  merge(layers, context) {
+    const parsed = parseLayers(layers);
+    if (!parsed.ok) {
+      return parsed;
+    }
+    const merged = mergeLines(parsed.value);
+    if (merged === undefined) {
+      return { ok: false, error: NO_LAYER };
+    }
+    return {
+      ok: true,
+      value: encode(printGitConfig(withEol(merged, context.eol))),
+    };
+  },
+
+  split(local, layers, context) {
+    const compared =
+      context.sanitize === undefined ? local : context.sanitize(local);
+    const localLines = parseBytes(compared, undefined);
+    if (!localLines.ok) {
+      return localLines;
+    }
+    if (layers.length === 0) {
+      const value: SplitResult = {
+        changes: [{ repoPath: context.writeRepoPath, bytes: local }],
+        newSettings: [],
+        sideFiles: [],
+        label: context.writeRepoPath,
+      };
+      return { ok: true, value };
+    }
+    const parsed = parseLayers(layers);
+    if (!parsed.ok) {
+      return parsed;
+    }
+    const states = splitStates(layers, parsed.value, context);
+    const newSettings = splitKeys(localLines.value, states, context);
+    const changes: LayerChange[] =
+      newSettings.length > 0
+        ? []
+        : states
+            .filter((state) => state.changed)
+            .map((state) => ({
+              repoPath: state.repoPath,
+              bytes: encode(printGitConfig(state.lines)),
+            }));
+    const value: SplitResult = {
+      changes,
+      newSettings,
+      sideFiles: [],
+      label: context.writeRepoPath,
+    };
+    return { ok: true, value };
+  },
+};
