@@ -2159,6 +2159,7 @@ with it:
 ```
 
 An empty answer, end of input or `--yes` takes `1`; any answer but `1` or `2` prints `Pick 1 or 2.` and asks again.
+`mksync setup --value-layer <KEY>=profile|machine` gives the answer without asking ([mksync setup](#mksync-setup)).
 With no value after all of this, the run prints
 `missing value for <PLACEHOLDER>: run mksync push or pull in a terminal to enter it` and exits 1 before writing any file. A
 preview saves nothing ([Export preview](#export-preview)). Without a record, values work as in
@@ -2326,6 +2327,16 @@ Profiles on this machine:
   (answered before or not), `ERROR: --linked-folder <path>: no linked folder here`, `<path>` as given. A flag for a
   folder found here that this run doesn't ask about (an entry syncs it, or the profile answered it) changes nothing.
   `--yes` without one takes each folder's suggestion.
+- **`--value-layer KEY=WHERE`**, repeatable, answers one `<KEY>: kept on` question
+  ([Values on a machine](#values-on-a-machine)) without asking: `profile` is answer `1`, `machine` is `2`. `KEY` is
+  taken with or without its `<` `>`, as `--value` takes it; a key given twice takes the last. Refused before the scan,
+  exit 2, nothing on stdout: no `=` or an empty key, `ERROR: --value-layer needs KEY=profile|machine.`; another
+  choice, `ERROR: --value-layer must be one of profile, machine.` Refused after the checks block, before the scan (as
+  `--value`'s rule check, with the same rules), exit 2, nothing written: a key no config rule uses,
+  `ERROR: --value-layer <KEY>: no rule uses this placeholder`; a key the value table places,
+  `ERROR: --value-layer <KEY>: the value table keeps it on profile` (or `machine`). A key this run doesn't ask about
+  (the profile or record already holds it, or `.user-values.json` doesn't have it) changes nothing. `--yes` without
+  one takes `1`.
 - **Name.** `--name`, else the hostname up to its first dot (macOS reports `<name>.local`; the record keeps the
   whole hostname). A name that isn't valid stops with
   `ERROR: <value> isn't a valid machine name; use --name <machine>.`, exit 2; a profile name likewise with

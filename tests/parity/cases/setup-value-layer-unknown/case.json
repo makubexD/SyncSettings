@@ -1,0 +1,71 @@
+{
+  "description": "setup --value-layer NOPE=machine, a placeholder no rule uses, is refused after the checks block: exit 2, nothing written (mksync setup, --value-layer).",
+  "os": [
+    "linux"
+  ],
+  "configV2": {
+    "schemaVersion": 2,
+    "modules": {
+      "shell": {
+        "description": "Shell start-up files"
+      },
+      "git": {
+        "description": "Git settings"
+      }
+    },
+    "entries": [
+      {
+        "file": "shell/bashrc",
+        "module": "shell",
+        "merge": "whole",
+        "localPath": "~/.config/parity/bashrc",
+        "description": "Shell start-up file"
+      },
+      {
+        "file": "git/gitconfig",
+        "module": "git",
+        "merge": "whole",
+        "localPath": "~/.config/parity/gitconfig",
+        "description": "Git global config",
+        "sanitize": [
+          {
+            "placeholder": "<OTHER>",
+            "prompt": "Other value"
+          },
+          {
+            "placeholder": "<HOME>",
+            "prompt": "Home folder"
+          }
+        ]
+      }
+    ]
+  },
+  "values": {
+    "<OTHER>": "kept"
+  },
+  "env": {
+    "SYNC_HOSTNAME": "wk1-laptop",
+    "SYNC_DOMAIN": "",
+    "SYNC_TOOLS": "git,gh,claude"
+  },
+  "stubs": [
+    "gh"
+  ],
+  "commands": [
+    {
+      "command": "setup",
+      "options": {
+        "name": "wk1-laptop",
+        "profile": "work-1",
+        "claude": "claude",
+        "mode": "push",
+        "existing": "stop",
+        "yes": true,
+        "valueLayer": [
+          "NOPE=machine"
+        ]
+      },
+      "stderr": true
+    }
+  ]
+}
