@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import type { Profile } from "../config/profile.ts";
 import type { ConfigV2, Os } from "../config/types.ts";
 import type { MachineRecord } from "./record.ts";
-import { machineScope, machineValues } from "./scope.ts";
+import { machineScope, machineValues, moduleAllowsProfile } from "./scope.ts";
 
 const CONFIG: ConfigV2 = {
   schemaVersion: 2,
@@ -205,6 +205,194 @@ describe("machineScope", () => {
       ],
     });
   });
+});
+
+function configWithWorker(
+  profiles: readonly string[],
+  os?: readonly Os[],
+): ConfigV2 {
+  const worker =
+    os === undefined
+      ? { description: "Worker", profiles }
+      : { description: "Worker", profiles, os };
+  return { ...CONFIG, modules: { ...CONFIG.modules, worker } };
+}
+
+const PERSONAL: Profile = { ...PROFILE, name: "personal" };
+
+describe("machineScope with a module's profiles", () => {
+  test("should turn a module off when its profiles leave out the profile that lists it", () => {
+    // Act
+    const scope = machineScope(
+      configWithWorker(["personal"]),
+      profileWith(["git", "worker"]),
+      RECORD,
+      "linux",
+    );
+
+    // Assert
+    expect(scope).toEqual({
+      on: ["git"],
+      off: [{ module: "worker", reason: "worker off, profile personal only" }],
+    });
+  });
+
+  test("should keep a module on when its profiles name the machine's profile", () => {
+    // Arrange
+    const profile = { ...PERSONAL, modules: ["git", "worker"] };
+    const record = recordWith({ profile: "personal" });
+
+    // Act
+    const scope = machineScope(
+      configWithWorker(["personal"]),
+      profile,
+      record,
+      "linux",
+    );
+
+    // Assert
+    expect(scope).toEqual({ on: ["git", "worker"], off: [] });
+  });
+
+  test("should join several profile names with or when the module is off", () => {
+    // Act
+    const scope = machineScope(
+      configWithWorker(["personal", "home-2"]),
+      profileWith(["worker"]),
+      RECORD,
+      "linux",
+    );
+
+    // Assert
+    expect(scope.off).toEqual([
+      {
+        module: "worker",
+        reason: "worker off, profile personal or home-2 only",
+      },
+    ]);
+  });
+
+  test("should turn off a module the record adds when its profiles leave out the profile", () => {
+    // Arrange
+    const record = recordWith({ modules: { add: ["worker"], remove: [] } });
+
+    // Act
+    const scope = machineScope(
+      configWithWorker(["personal"]),
+      profileWith(["git"]),
+      record,
+      "linux",
+    );
+
+    // Assert
+    expect(scope).toEqual({
+      on: ["git"],
+      off: [{ module: "worker", reason: "worker off, profile personal only" }],
+    });
+  });
+
+  test("should give the remove reason when remove and profiles both apply", () => {
+    // Arrange
+    const record = recordWith({ modules: { add: [], remove: ["worker"] } });
+
+    // Act
+    const scope = machineScope(
+      configWithWorker(["personal"]),
+      profileWith(["worker"]),
+      record,
+      "linux",
+    );
+
+    // Assert
+    expect(scope.off).toEqual([
+      { module: "worker", reason: "worker off on this machine" },
+    ]);
+  });
+
+  test("should give the OS reason when the module's os and profiles both apply", () => {
+    // Act
+    const scope = machineScope(
+      configWithWorker(["personal"], ["windows"]),
+      profileWith(["worker"]),
+      RECORD,
+      "linux",
+    );
+
+    // Assert
+    expect(scope.off).toEqual([
+      { module: "worker", reason: "worker off, windows only" },
+    ]);
+  });
+
+  test("should keep every module on when there is no record and no profile", () => {
+    // Act
+    const scope = machineScope(
+      configWithWorker(["personal"]),
+      undefined,
+      undefined,
+      "linux",
+    );
+
+    // Assert
+    expect(scope.on).toContain("worker");
+    expect(scope.off).toEqual([]);
+  });
+
+  test("should give the Claude mode reason on a profile the module names", () => {
+    // Arrange
+    const config: ConfigV2 = {
+      ...CONFIG,
+      modules: {
+        ...CONFIG.modules,
+        "claude-worker": {
+          description: "Claude worker config",
+          profiles: ["personal"],
+        },
+      },
+    };
+    const profile = { ...PERSONAL, modules: ["claude", "claude-worker"] };
+    const record = recordWith({ profile: "personal", claude: "claude" });
+
+    // Act
+    const scope = machineScope(config, profile, record, "linux");
+
+    // Assert
+    expect(scope).toEqual({
+      on: ["claude"],
+      off: [
+        {
+          module: "claude-worker",
+          reason: "claude-worker off by the Claude mode",
+        },
+      ],
+    });
+  });
+});
+
+describe("moduleAllowsProfile", () => {
+  test.each([
+    ["no profiles", CONFIG, "other", "work-1", true],
+    [
+      "a list naming the profile",
+      configWithWorker(["personal"]),
+      "worker",
+      "personal",
+      true,
+    ],
+    [
+      "a list leaving the profile out",
+      configWithWorker(["personal"]),
+      "worker",
+      "work-1",
+      false,
+    ],
+  ])(
+    "should answer for a module with %s",
+    (_label, config, module, profile, allowed) => {
+      // Act / Assert
+      expect(moduleAllowsProfile(config, module, profile)).toBe(allowed);
+    },
+  );
 });
 
 describe("machineValues", () => {
