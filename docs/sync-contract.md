@@ -2066,7 +2066,9 @@ to one layer, then that layer is sanitized and written in the layout above with 
 - a removed key is removed from every layer that sets it, so the next pull doesn't bring back an earlier layer's value;
 - a removed array item is removed from the layer that added it;
 - a key or item a layer's `mksync:remove` takes out, and that the local file lacks, is no change; one the local file
-  sets again goes to the marker's layer, and its marker item goes;
+  sets again goes to the marker's layer, and its marker item goes. A key whose value is an object or array keeps its
+  marker item, so earlier layers' keys and items don't merge back in. An item goes into the marker's layer only when no
+  earlier layer holds it; otherwise dropping the marker item brings it back;
 - a new key or a new array item goes to the layer the profile's `destinations` names for it; when this machine has no
   record, an entry with one layer puts it there. With a record it is a [new setting](#new-settings), whatever the
   number of layers. The destination's file may not exist yet: export creates it (and its folders) with `ADDED` and its

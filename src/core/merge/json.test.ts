@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { jsonEqual, parseJson, writeJson } from "../json/value.ts";
 import type { JsonValue } from "../json/value.ts";
 import {
+  addRemoval,
   BAD_REMOVE_MARKER,
   mergeJson,
   mergeJsonValues,
@@ -1199,5 +1200,167 @@ describe("splitJson", () => {
       ok: false,
       error: `not valid JSON: ${OS_PATH}`,
     });
+  });
+});
+
+const MARKER_BASE_TEXT = '{"a": 1, "b": 2, "l": ["x", "y"]}';
+const MARKER_KEY_PROFILE_TEXT = '{"mksync:remove": [{"key": ["b"]}]}';
+const MARKER_ITEM_PROFILE_TEXT =
+  '{"mksync:remove": [{"key": ["l"], "item": "y"}]}';
+const MARKER_REMOVED_LOCAL_TEXT = '{"a": 1, "l": ["x", "y"]}';
+
+describe("splitJson with mksync:remove", () => {
+  test("a key a marker removes that the local file lacks is no change", () => {
+    // Arrange
+    const layers = [
+      jsonLayer("base", BASE_PATH, MARKER_BASE_TEXT),
+      jsonLayer("profile", PROFILE_PATH, MARKER_KEY_PROFILE_TEXT),
+    ];
+
+    // Act
+    const result = expectRoundTrip(MARKER_REMOVED_LOCAL_TEXT, layers);
+
+    // Assert
+    expect(result.changes).toEqual([]);
+    expect(result.newSettings).toEqual([]);
+  });
+
+  test("a key the local file sets again goes to the marker's layer and the marker goes", () => {
+    // Arrange
+    const layers = [
+      jsonLayer("base", BASE_PATH, MARKER_BASE_TEXT),
+      jsonLayer("profile", PROFILE_PATH, MARKER_KEY_PROFILE_TEXT),
+    ];
+
+    // Act
+    const result = expectRoundTrip('{"a": 1, "b": 5, "l": ["x", "y"]}', layers);
+
+    // Assert
+    expectLayerText(result.changes, PROFILE_PATH, '{\n  "b": 5\n}\n');
+    expectNoLayerChange(result.changes, BASE_PATH);
+    expect(result.newSettings).toEqual([]);
+  });
+
+  test("an object set again keeps the marker so earlier keys stay out", () => {
+    // Arrange
+    const layers = [
+      jsonLayer("base", BASE_PATH, '{"o": {"x": 1}}'),
+      jsonLayer("profile", PROFILE_PATH, '{"mksync:remove": [{"key": ["o"]}]}'),
+    ];
+
+    // Act
+    const result = expectRoundTrip('{"o": {"z": 3}}', layers);
+
+    // Assert
+    expectLayerText(
+      result.changes,
+      PROFILE_PATH,
+      '{\n  "mksync:remove": [\n    {\n      "key": [\n        "o"\n      ]\n    }\n  ],\n  "o": {\n    "z": 3\n  }\n}\n',
+    );
+  });
+
+  test("an item the local file holds again drops the marker; the base brings it back", () => {
+    // Arrange
+    const layers = [
+      jsonLayer("base", BASE_PATH, MARKER_BASE_TEXT),
+      jsonLayer("profile", PROFILE_PATH, MARKER_ITEM_PROFILE_TEXT),
+    ];
+
+    // Act
+    const result = expectRoundTrip('{"a": 1, "b": 2, "l": ["x", "y"]}', layers);
+
+    // Assert
+    expectLayerText(result.changes, PROFILE_PATH, "{}\n");
+    expectNoLayerChange(result.changes, BASE_PATH);
+  });
+
+  test("a marker in a layer the split doesn't touch stays", () => {
+    // Arrange
+    const layers = [
+      jsonLayer("base", BASE_PATH, MARKER_BASE_TEXT),
+      jsonLayer("profile", PROFILE_PATH, MARKER_KEY_PROFILE_TEXT),
+    ];
+
+    // Act
+    const result = expectRoundTrip('{"a": 7, "l": ["x", "y"]}', layers);
+
+    // Assert
+    expectLayerText(
+      result.changes,
+      BASE_PATH,
+      '{\n  "a": 7,\n  "b": 2,\n  "l": [\n    "x",\n    "y"\n  ]\n}\n',
+    );
+    expectNoLayerChange(result.changes, PROFILE_PATH);
+  });
+
+  test("a change in the marker's own layer keeps its marker", () => {
+    // Arrange
+    const layers = [
+      jsonLayer("base", BASE_PATH, MARKER_BASE_TEXT),
+      jsonLayer(
+        "profile",
+        PROFILE_PATH,
+        '{"mksync:remove": [{"key": ["b"]}], "p": 1}',
+      ),
+    ];
+
+    // Act
+    const result = expectRoundTrip('{"a": 1, "l": ["x", "y"], "p": 2}', layers);
+
+    // Assert
+    expectLayerText(
+      result.changes,
+      PROFILE_PATH,
+      '{\n  "mksync:remove": [\n    {\n      "key": [\n        "b"\n      ]\n    }\n  ],\n  "p": 2\n}\n',
+    );
+  });
+});
+
+describe("addRemoval", () => {
+  test("a layer without a marker gets one, last", () => {
+    // Arrange
+    const layer = parseOk('{"p": 1}');
+
+    // Act
+    const result = addRemoval(layer, ["o", "b"]);
+
+    // Assert
+    expect(result).toEqual(
+      parseOk('{"p": 1, "mksync:remove": [{"key": ["o", "b"]}]}'),
+    );
+  });
+
+  test("a layer with a marker gets the item appended", () => {
+    // Arrange
+    const layer = parseOk(MARKER_KEY_PROFILE_TEXT);
+
+    // Act
+    const result = addRemoval(layer, ["l"], parseOk('"y"'));
+
+    // Assert
+    expect(result).toEqual(
+      parseOk(
+        '{"mksync:remove": [{"key": ["b"]}, {"key": ["l"], "item": "y"}]}',
+      ),
+    );
+  });
+
+  test("the same removal twice gives one item", () => {
+    // Arrange
+    const once = addRemoval(undefined, ["b"]);
+
+    // Act
+    const twice = addRemoval(once, ["b"]);
+
+    // Assert
+    expect(twice).toEqual(parseOk(MARKER_KEY_PROFILE_TEXT));
+  });
+
+  test("a layer that isn't an object takes no marker", () => {
+    // Act
+    const result = addRemoval(parseOk("[1]"), ["b"]);
+
+    // Assert
+    expect(result).toBeUndefined();
   });
 });
