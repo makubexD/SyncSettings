@@ -1,0 +1,37 @@
+{
+  "description": "On a personal machine a changed gitconfig key shows as one M line with its key path and goes to the layer that holds it, in place; the other keys stay as the layer writes them (Layers (program only), gitconfig entries; Push preview).",
+  "os": [
+    "linux"
+  ],
+  "configV2": {
+    "schemaVersion": 2,
+    "modules": {
+      "parity": {
+        "description": "Parity case files"
+      }
+    },
+    "entries": [
+      {
+        "file": "git/gitconfig",
+        "module": "parity",
+        "merge": "gitconfig",
+        "localPath": "~/.config/parity/gitconfig",
+        "description": "Parity git config"
+      }
+    ]
+  },
+  "env": {
+    "SYNC_HOSTNAME": "wk1-laptop",
+    "SYNC_DOMAIN": "",
+    "MKSYNC_VISIBILITY": "public"
+  },
+  "commands": [
+    {
+      "command": "export",
+      "options": {
+        "yes": true
+      },
+      "output": "all"
+    }
+  ]
+}

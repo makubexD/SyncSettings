@@ -1,0 +1,21 @@
+Changes on wk1-laptop (profile personal):
+
+All machines
+  1  M  parity  gitconfig  core.editor: "vim" -> "code"
+Linux machines
+     (none)
+Profile personal
+     (none)
+This machine only
+     (none)
+
+  MODIFIED   dotfiles/common/git/gitconfig
+
+  --------------------------------------------------
+
+  1 file(s) copied to the repo.
+
+  Review the changes, then run  mksync push
+
+  --------------------------------------------------
+

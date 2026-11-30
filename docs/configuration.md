@@ -229,13 +229,14 @@ value in the file, and import puts it back, so pick values specific enough not t
 
 Each entry has a `merge` that says how its layers combine ([contract](sync-contract.md#layers)):
 
-| `merge`  | Layers combine as                                                                                                          | Extra fields        |
-| -------- | -------------------------------------------------------------------------------------------------------------------------- | ------------------- |
-| `whole`  | the latest layer that holds the file wins, byte for byte                                                                   |                     |
-| `json`   | objects merge key by key, a later layer winning; arrays collect items not there yet; export sends each change to its layer | `localOnlyKeys`     |
-| `import` | the base text, then one `@import` line per later layer, each layer written beside the local file                           | `importName`        |
-| `dir`    | a whole folder, recursively ([details](#merge-dir))                                                                        |                     |
-| `dconf`  | one folder of GNOME settings in one `.ini` file ([details](#merge-dconf))                                                  | `dconfPath`, `keys` |
+| `merge`     | Layers combine as                                                                                                            | Extra fields        |
+| ----------- | ---------------------------------------------------------------------------------------------------------------------------- | ------------------- |
+| `whole`     | the latest layer that holds the file wins, byte for byte                                                                     |                     |
+| `json`      | objects merge key by key, a later layer winning; arrays collect items not there yet; export sends each change to its layer   | `localOnlyKeys`     |
+| `import`    | the base text, then one `@import` line per later layer, each layer written beside the local file                             | `importName`        |
+| `gitconfig` | git config keys merge by section and name, a later layer replacing all of a key's lines; `#mksync:remove <name>` removes one | `escapeBackslashes` |
+| `dir`       | a whole folder, recursively ([details](#merge-dir))                                                                          |                     |
+| `dconf`     | one folder of GNOME settings in one `.ini` file ([details](#merge-dconf))                                                    | `dconfPath`, `keys` |
 
 ### `merge: dir`
 

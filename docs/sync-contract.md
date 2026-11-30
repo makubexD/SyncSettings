@@ -2107,6 +2107,26 @@ compared, on every OS. Text is written with CRLF on Windows and LF elsewhere.
 Side files are local files like any other: import compares each one, asks before overwriting it and backs it up as
 `<file>.bak`. On export, a side file that isn't there locally leaves its layer as it is (`UNCHANGED`).
 
+**`gitconfig` entries** (`.gitconfig`, `.gitconfig.local`) merge git config files key by key. A key is (section,
+subsection, name). Section and name compare without case and the subsection with case, as git does. A key's value is
+the ordered list of its lines, so a later layer that sets `helper` replaces every `helper` line of that section (this
+keeps the empty `helper =` reset working). Merge starts from the earliest layer's text. It replaces a key in place (at
+its first line), adds a new key at the end of its section and a new section, with its comments, at the end of the file.
+Other comments of later layers are dropped. A repeated section header counts as one section. Lines are written as their
+layer writes them, with CRLF on Windows and LF elsewhere. A line is a section header (`[core]`, `[credential "<url>"]`),
+a comment (`#` or `;`), a blank line, or a key: `name = value`, a bare `name` (true), with a `\` at the end of a line
+going on to the next.
+
+Status, check, pull and split compare parsed keys, as `json` does: a local file that differs only in comments, blank
+lines or spacing is `UNCHANGED` and pull leaves it alone. A changed or new key goes where a `json` key goes, with path
+`<section>[ "<subsection>"].<name>` (`core.editor`, `credential "https://github.com".helper`). `sanitize` and
+`escapeBackslashes` work as in `whole`.
+
+A layer other than the base removes a key with a comment: `#mksync:remove <name>` inside a section removes that key of
+the earlier layers. git reads it as a comment, so a layer file stays valid git config. Push writes it as for `json`
+([Move a change](#move-a-change)): No to a work machine's removal adds the line to that section of the profile layer,
+with the section header when the layer lacks it.
+
 As every `ERROR` ([Both](#both)), these affect only their own file, and the run still exits 0.
 
 **Shared cases for layers** give `configV2` like every case, and may set files
@@ -2834,7 +2854,9 @@ This machine only
   `importName` (`CLAUDE.work-1.md`); a file inside a `dir` entry is `<file>/<name inside>`.
 - **What changed.** For a `json` entry, one line per key path or array item: `<key path>: <old> -> <new>` (`M`),
   `<key path>: <value>` (`+`, `-`), an array item as `<path>[]: <item>`. Values are compact JSON (`"text"`, `14`,
-  `{"a":1}`); one longer than 60 characters shows its first 57 and `...`. For a whole file, base text or side file:
+  `{"a":1}`); one longer than 60 characters shows its first 57 and `...`. A `gitconfig` entry has the same lines, one
+  per key path (`core.editor: "vim" -> "code"`); a key's value is its text after `=`, trimmed (`true` for a bare key):
+  a string for a key with one line, an array of strings for one with several. For a whole file, base text or side file:
   `<n> line(s) changed`, `<n>` the larger of the lines added and removed by a line diff; a file new to its layer is
   `+` with `new file, <n> line(s)`. A `dir` entry's file is a whole file.
 - **Order.** Groups as above; inside a group, the config's entry order, then key path in code-unit order, `-` before
