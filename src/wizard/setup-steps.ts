@@ -3,16 +3,27 @@
  * each with its flag, suggestion, check, hint and what ends it. The rows read
  * a fixed context and the answers so far; they print nothing themselves.
  */
+import type { LinkedFolder } from "../adapters/store.ts";
 import {
   CLAUDE_CHOICES,
+  checkPlace,
   checkProfileName,
+  checkValue,
   EXISTING_CHOICES,
+  LINKED_FOLDER_CHOICES,
+  type LinkedFolderChoice,
   MODE_CHOICES,
 } from "../cli/setup-checks.ts";
 import { escapeControl } from "../core/answer.ts";
 import { isValidLabel, LABEL_RULE } from "../core/config/profile.ts";
 import type { Profile } from "../core/config/profile.ts";
+import {
+  linkedQuestion,
+  linkedSuggestionNumber,
+} from "../core/machine/linked.ts";
 import type { ClaudeMode, MachineRecord } from "../core/machine/record.ts";
+import type { ValuePlace } from "../core/machine/values.ts";
+import { ASK_HEADER, holdsPlaceholder } from "../core/values/hydrate.ts";
 import type { Next, Read, Step, StepKind, Table } from "./engine.ts";
 import type {
   ExistingAction,
@@ -21,7 +32,11 @@ import type {
   SetupInput,
   SetupMode,
   SetupOutcome,
+  SetupValueAnswer,
+  SetupValueQuestion,
+  SetupValues,
 } from "./setup.ts";
+import { bareKey, FROM_FLAG } from "./setup-review.ts";
 
 export const PERSONAL = "personal";
 
@@ -47,6 +62,14 @@ export const BOOTSTRAP_QUESTION =
 const QUESTIONS = "questions";
 
 const BOOTSTRAP = "bootstrap";
+
+const LINKED = "linked";
+
+/** The `kept on` and value questions end together. */
+const VALUES = "values";
+
+/** The source for a `--value` that replaces a value already saved. */
+export const FROM_FLAG_REPLACING = "--value, replaces the saved value";
 
 export function stop(message: string, code: 1 | 2): SetupOutcome {
   return { ok: false, message, code };
@@ -136,27 +159,58 @@ export interface SetupContext {
   readonly replacing?: MachineRecord;
   /** `--name`, else the short hostname. */
   readonly name: string;
+  /** The linked folders to ask about once answers 1 to 4 are in; none when
+   * absent. */
+  readonly folders?: (state: FlowAnswers) => readonly LinkedFolder[];
+  /** `--linked-folder`'s answer by the folder's `~/` path, the last flag
+   * winning. */
+  readonly linkedFlags?: ReadonlyMap<string, LinkedFolderChoice>;
+  /** The value questions once every linked folder is answered; none when
+   * absent. */
+  readonly valueQuestions?: (state: FlowAnswers) => Promise<SetupValues>;
 }
 
-/** The answers to questions 1 to 4, the label and the bootstrap. */
-export interface FirstAnswers {
+/** The answers so far: questions 1 to 4, the label, the bootstrap, the
+ * linked folders and the values. */
+export interface FlowAnswers {
   readonly profile?: string;
   readonly label?: string;
   readonly claude?: ClaudeMode;
   readonly mode?: SetupMode;
   readonly action?: ExistingAction;
   readonly bootstrap: boolean;
+  /** Each linked folder's answer by its `~/` path: 1 this profile, 2 this
+   * machine, 3 no. */
+  readonly linked: Readonly<Record<string, LinkedChoice>>;
+  /** Where each `kept on` placeholder goes, when answered or flagged. */
+  readonly places: Readonly<Record<string, ValuePlace>>;
+  /** The value answers, in question order. */
+  readonly values: readonly SetupValueAnswer[];
+  /** The import's header was printed before an asked `fill` value. */
+  readonly headed: boolean;
 }
+
+/** A linked folder's numbered answer. */
+export type LinkedChoice = 1 | 2 | 3;
+
+/** The answers a run starts from: none yet. */
+export const NO_ANSWERS: FlowAnswers = {
+  bootstrap: false,
+  linked: {},
+  places: {},
+  values: [],
+  headed: false,
+};
 
 /** A setup row: an engine step plus the check it answers with, imported from
  * the command's checks, never a copy. */
-export interface SetupStep extends Step<FirstAnswers, SetupOutcome> {
+export interface SetupStep extends Step<FlowAnswers, SetupOutcome> {
   readonly hint: string;
   readonly validator:
     readonly string[] | ((text: string) => string | boolean | undefined);
 }
 
-type Outcome = Next<FirstAnswers, SetupOutcome>;
+type Outcome = Next<FlowAnswers, SetupOutcome>;
 
 /** `--profile`, else the replaced record's profile: decided before asking. */
 export function decidedProfile(ctx: SetupContext): string | undefined {
@@ -180,7 +234,7 @@ export function replacingOf(
 /** Claude's answer: a replaced record keeps its own. */
 export function claudeOf(
   ctx: SetupContext,
-  state: FirstAnswers,
+  state: FlowAnswers,
 ): ClaudeMode | undefined {
   return replacingOf(ctx, state.profile)?.claude ?? state.claude;
 }
@@ -188,7 +242,7 @@ export function claudeOf(
 /** The mode: a replaced record keeps its own. */
 export function modeOf(
   ctx: SetupContext,
-  state: FirstAnswers,
+  state: FlowAnswers,
 ): SetupMode | undefined {
   const replacing = replacingOf(ctx, state.profile);
   if (replacing === undefined) {
@@ -205,7 +259,7 @@ export function modeOf(
  */
 export function afterProfile(
   ctx: SetupContext,
-  state: FirstAnswers,
+  state: FlowAnswers,
   profile: string,
 ): Outcome {
   const { input } = ctx;
@@ -276,7 +330,7 @@ function profileRow(ctx: SetupContext): SetupStep {
   const suggestion = profileSuggestion(ctx);
   const { flags } = ctx.input;
   const yesTakes = ctx.match !== undefined || (ctx.guess?.takenByYes ?? false);
-  const suggested = (state: FirstAnswers): Outcome => {
+  const suggested = (state: FlowAnswers): Outcome => {
     const profile =
       suggestion === undefined
         ? undefined
@@ -307,7 +361,7 @@ function profileRow(ctx: SetupContext): SetupStep {
         ? suggested(state)
         : { stop: stop("ERROR: missing --profile", 2) };
     },
-    read: (text, state): Read<FirstAnswers, SetupOutcome> => {
+    read: (text, state): Read<FlowAnswers, SetupOutcome> => {
       if (text === "") {
         return suggested(state);
       }
@@ -351,7 +405,7 @@ function labelRow(profile: string): SetupStep {
   };
 }
 
-function withoutLabel(state: FirstAnswers): FirstAnswers {
+function withoutLabel(state: FlowAnswers): FlowAnswers {
   const { label: _dropped, ...rest } = state;
   return rest;
 }
@@ -368,7 +422,7 @@ interface ChoiceSpec<T> {
   readonly given: T | undefined;
   /** 1-based. */
   readonly suggestion: number;
-  readonly answer: (state: FirstAnswers, value: T) => Outcome;
+  readonly answer: (state: FlowAnswers, value: T) => Outcome;
 }
 
 /** A numbered question: its flag answers it, `--yes` takes the suggestion,
@@ -444,7 +498,7 @@ function modeRow(ctx: SetupContext): SetupStep {
   });
 }
 
-function existingRow(ctx: SetupContext, state: FirstAnswers): SetupStep {
+function existingRow(ctx: SetupContext, state: FlowAnswers): SetupStep {
   const mode = modeOf(ctx, state) ?? "push";
   const row = choiceRow(ctx, {
     id: "existing",
@@ -499,18 +553,260 @@ function bootstrapRow(ctx: SetupContext): SetupStep {
   };
 }
 
-/** The rows for the answers so far: question 1 unless decided, the label for
- * a new profile, Claude and the mode unless a replaced record keeps them,
- * question 4, and the bootstrap unless not offered or answer 4 is `stop`. */
-export function firstSteps(
-  ctx: SetupContext,
-): Table<FirstAnswers, SetupOutcome> {
-  return (state) => Promise.resolve(firstRows(ctx, state));
+const LINKED_CHOICES: readonly LinkedChoice[] = [1, 2, 3];
+
+function linkedRow(ctx: SetupContext, folder: LinkedFolder): SetupStep {
+  const suggestion = linkedSuggestionNumber(folder.suggestion);
+  const hint =
+    "Profile: every machine on this profile gets the folder; machine: only this one.";
+  const set = (state: FlowAnswers, choice: LinkedChoice): Outcome => ({
+    next: { ...state, linked: { ...state.linked, [folder.path]: choice } },
+  });
+  return {
+    id: `linked:${folder.path}`,
+    kind: "choice",
+    flag: "--linked-folder",
+    hint,
+    validator: LINKED_FOLDER_CHOICES,
+    question: () => ({
+      asks: `${linkedQuestion(folder.file, folder.path, folder.count, folder.bytes)} [${suggestion}] `,
+      title: `folder ${folder.path}`,
+      hint,
+      choices: [
+        { label: "this profile" },
+        { label: "this machine" },
+        { label: "no" },
+      ],
+      suggestion: String(suggestion),
+      group: LINKED,
+    }),
+    given: (state) => {
+      const flagged = ctx.linkedFlags?.get(folder.path);
+      if (flagged !== undefined) {
+        const choice = LINKED_CHOICES[LINKED_FOLDER_CHOICES.indexOf(flagged)];
+        return choice === undefined ? undefined : set(state, choice);
+      }
+      return ctx.input.flags.yes === true ? set(state, suggestion) : undefined;
+    },
+    read: (text, state) => {
+      if (text === "") {
+        return set(state, suggestion);
+      }
+      const choice = pick(LINKED_CHOICES)(text);
+      return choice === undefined
+        ? { retry: "Pick 1 to 3." }
+        : set(state, choice);
+    },
+    atEnd: (state) => set(state, suggestion),
+  };
 }
 
+/** Contract "Values on a machine": the question that places a
+ * `.user-values.json` placeholder the value table doesn't name. */
+function placeQuestion(placeholder: string): string {
+  return `${placeholder}: kept on 1) this profile 2) this machine [1] `;
+}
+
+/** Contract "Values on a machine": a "kept on" answer other than 1 or 2. */
+const PLACE_RETRY = "Pick 1 or 2.";
+
+const PLACE_HINT =
+  "Profile: every machine on this profile shares it; machine: only this one.";
+
+function placeRow(ctx: SetupContext, placeholder: string): SetupStep {
+  const set = (state: FlowAnswers, place: ValuePlace): Outcome => ({
+    next: { ...state, places: { ...state.places, [placeholder]: place } },
+  });
+  return {
+    id: `value-layer:${placeholder}`,
+    kind: "choice",
+    flag: "--value-layer",
+    hint: PLACE_HINT,
+    validator: checkPlace,
+    question: () => ({
+      asks: placeQuestion(placeholder),
+      title: `where ${placeholder} lives`,
+      hint: PLACE_HINT,
+      choices: [{ label: "this profile" }, { label: "this machine" }],
+      suggestion: "1",
+      group: VALUES,
+    }),
+    // `--value-layer` answers it, also under `--yes`; `--yes` alone leaves it
+    // to the value table's default.
+    given: (state) => {
+      const flagged = ctx.input.flags.valueLayer?.find(
+        (flag) => flag.placeholder === placeholder,
+      );
+      if (flagged !== undefined) {
+        return set(state, flagged.layer);
+      }
+      return ctx.input.flags.yes === true ? { next: state } : undefined;
+    },
+    read: (text, state) =>
+      checkPlace(text) === undefined
+        ? set(state, text === "2" ? "machine" : "profile")
+        : { retry: PLACE_RETRY },
+    atEnd: (state) => set(state, "profile"),
+  };
+}
+
+/** Contract "mksync setup", Answers: the retry line for a typed value the
+ * `--value` check refuses; `undefined` for one it takes. */
+function valueRetry(answer: string): string | undefined {
+  const reason = checkValue(answer);
+  return reason === undefined
+    ? undefined
+    : `  That value ${reason}; type it again.`;
+}
+
+/** `--value`'s answer for a question, when one names its placeholder. */
+export function valueFromFlag(
+  ctx: SetupContext,
+  question: SetupValueQuestion,
+): SetupValueAnswer | undefined {
+  const flagged = ctx.input.flags.value?.find(
+    (flag) => flag.placeholder === question.placeholder,
+  );
+  return flagged === undefined
+    ? undefined
+    : {
+        kind: question.kind,
+        placeholder: question.placeholder,
+        value: flagged.value,
+        source: question.kind === "replace" ? FROM_FLAG_REPLACING : FROM_FLAG,
+      };
+}
+
+const VALUE_HINT =
+  "Enter takes the value in brackets; this machine keeps what you type.";
+
+/**
+ * Contract "mksync setup", Values before the summary: an empty answer takes
+ * the guess in brackets and a typed answer wins. End of input, an empty
+ * answer with no guess, or a guess holding placeholder text stops with
+ * `ERROR: missing value for <KEY>`, exit 1. `--yes` takes the guess and stops
+ * on a value with no guess, exit 2.
+ */
+function valueRow(ctx: SetupContext, question: SetupValueQuestion): SetupStep {
+  const missing: Outcome = {
+    stop: stop(`ERROR: missing value for ${question.placeholder}`, 1),
+  };
+  // Only an asked `fill` question prints the header, so only its answer
+  // marks it printed.
+  const add = (
+    state: FlowAnswers,
+    answer: SetupValueAnswer,
+    asked = false,
+  ): Outcome => ({
+    next: {
+      ...state,
+      values: [...state.values, answer],
+      headed: state.headed || (asked && question.kind === "fill"),
+    },
+  });
+  return {
+    id: `value:${question.placeholder}`,
+    kind: "value",
+    flag: "--value",
+    hint: VALUE_HINT,
+    validator: checkValue,
+    question: () => ({
+      asks: question.text,
+      title: question.placeholder,
+      hint: VALUE_HINT,
+      ...(question.guess === undefined
+        ? {}
+        : { suggestion: question.guess.value }),
+      group: VALUES,
+    }),
+    // The import's header goes before the first `fill` question asked; the
+    // engine prints the line and its newline.
+    before: (state, asking) =>
+      asking && question.kind === "fill" && !state.headed
+        ? ASK_HEADER.slice(0, -1)
+        : undefined,
+    given: (state) => {
+      const flagged = valueFromFlag(ctx, question);
+      if (flagged !== undefined) {
+        return add(state, flagged);
+      }
+      if (ctx.input.flags.yes !== true) {
+        return undefined;
+      }
+      if (question.guess === undefined) {
+        return {
+          stop: stop(
+            `ERROR: missing value for ${question.placeholder}; pass --value ${bareKey(question.placeholder)}=<value>`,
+            2,
+          ),
+        };
+      }
+      return add(state, {
+        kind: question.kind,
+        placeholder: question.placeholder,
+        ...question.guess,
+      });
+    },
+    read: (text, state) => {
+      const retry = valueRetry(text);
+      if (retry !== undefined) {
+        return { retry };
+      }
+      const answer =
+        text === ""
+          ? question.guess
+          : { value: text, source: "typed" as const };
+      if (answer === undefined || holdsPlaceholder(answer.value)) {
+        return missing;
+      }
+      return add(
+        state,
+        {
+          kind: question.kind,
+          placeholder: question.placeholder,
+          ...answer,
+        },
+        true,
+      );
+    },
+    atEnd: () => missing,
+  };
+}
+
+/** No value question: a flow given no `valueQuestions` asks none. */
+export const NO_VALUES: SetupValues = { places: [], questions: [] };
+
+/** Setup's whole table: the first rows, then once answers 1 to 4 are in one
+ * row per linked folder, then once every folder is answered the `kept on`
+ * rows and the value rows. */
+export function setupSteps(
+  ctx: SetupContext,
+): Table<FlowAnswers, SetupOutcome> {
+  return async (state) => {
+    const rows: SetupStep[] = [...firstRows(ctx, state)];
+    if (state.action === undefined) {
+      return rows;
+    }
+    const folders = ctx.folders?.(state) ?? [];
+    rows.push(...folders.map((folder) => linkedRow(ctx, folder)));
+    if (folders.some((folder) => !Object.hasOwn(state.linked, folder.path))) {
+      return rows;
+    }
+    const values = (await ctx.valueQuestions?.(state)) ?? NO_VALUES;
+    rows.push(
+      ...values.places.map((placeholder) => placeRow(ctx, placeholder)),
+      ...values.questions.map((question) => valueRow(ctx, question)),
+    );
+    return rows;
+  };
+}
+
+/** The rows for questions 1 to 4: question 1 unless decided, the label for
+ * a new profile, Claude and the mode unless a replaced record keeps them,
+ * question 4, and the bootstrap unless not offered or answer 4 is `stop`. */
 export function firstRows(
   ctx: SetupContext,
-  state: FirstAnswers,
+  state: FlowAnswers,
 ): readonly SetupStep[] {
   const { input } = ctx;
   const { flags } = input;

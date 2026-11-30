@@ -45,7 +45,10 @@ import { plainPrompter } from "./prompter-plain.ts";
 import {
   afterProfile,
   claudeOf,
-  firstSteps,
+  FROM_FLAG_REPLACING,
+  NO_ANSWERS,
+  NO_VALUES,
+  setupSteps,
   isYes,
   labelOnExisting,
   modeOf,
@@ -55,7 +58,7 @@ import {
   replacingOf,
   stop,
 } from "./setup-steps.ts";
-import type { FirstAnswers, SetupContext } from "./setup-steps.ts";
+import type { FlowAnswers, SetupContext } from "./setup-steps.ts";
 
 /** The fourth answer: what setup does with files already on the machine. */
 export type ExistingAction = "backup" | "keep" | "stop";
@@ -267,9 +270,6 @@ export type SetupOutcome =
       readonly stopLine: string;
     };
 
-/** The source for a `--value` that replaces a value already saved. */
-const FROM_FLAG_REPLACING = "--value, replaces the saved value";
-
 const NONE = "none";
 
 /** The profile list pads a name with machines to this width. */
@@ -318,8 +318,6 @@ const TOOL_MODULES: readonly (readonly [string, string])[] = [
 
 /** A linked folder's `dir` entry sits under its layer's `linked/` folder. */
 const LINKED_FOLDER = "linked/";
-
-const LINKED_CHOICES: readonly number[] = [1, 2, 3];
 
 const OS_MODULES: Readonly<Record<Os, readonly string[]>> = {
   linux: ["gnome"],
@@ -551,53 +549,6 @@ export function guessProfile(
   };
 }
 
-/**
- * Contract "mksync setup", Answers: writes `prompt` and reads one answer,
- * trimmed, until `check` passes it; a refused answer prints the retry line
- * `check` returns and asks again. `undefined` at end of input, which the
- * caller decides on. Every question that asks again goes through here.
- */
-export async function askChecked(
-  io: SetupIo,
-  prompt: string,
-  check: (answer: string) => string | undefined,
-): Promise<string | undefined> {
-  for (;;) {
-    io.write(prompt);
-    const line = await io.readLine();
-    if (line === undefined) {
-      return undefined;
-    }
-    const answer = trimAnswer(line);
-    const retry = check(answer);
-    if (retry === undefined) {
-      return answer;
-    }
-    io.write(`${retry}\n`);
-  }
-}
-
-/** Asks one question until it gets a usable answer, or returns `undefined` at
- * end of input when there is no suggestion. A suggestion is a list number or
- * a new profile's name; an empty answer and end of input take it. */
-async function ask<T>(
-  io: SetupIo,
-  question: string,
-  suggestion: number | string | undefined,
-  read: (answer: string) => T | undefined,
-  retry: string,
-): Promise<T | undefined> {
-  const prompt =
-    suggestion === undefined ? `${question} ` : `${question} [${suggestion}] `;
-  const answer = await askChecked(io, prompt, (text) =>
-    text === "" || read(text) !== undefined ? undefined : retry,
-  );
-  if (answer === undefined || answer === "") {
-    return suggestion === undefined ? undefined : read(String(suggestion));
-  }
-  return read(answer);
-}
-
 /** The `dir` entry a linked folder's answer adds to a layer, under a folder
  * name that layer doesn't use yet: a second folder of the same name becomes
  * `<name>-2`, then `<name>-3`. */
@@ -617,32 +568,6 @@ function linkedEntry(
     localPath: folder.path,
     description: `Linked folder ${folder.path}`,
   };
-}
-
-/** The linked-folder question's answer: `--linked-folder`'s when one names
- * the folder, the suggestion under `--yes`, else the user's, ending at end of
- * input on the suggestion. */
-async function linkedAnswer(
-  io: SetupIo,
-  flags: SetupFlags,
-  folder: LinkedFolder,
-  flagged: LinkedFolderChoice | undefined,
-): Promise<number> {
-  if (flagged !== undefined) {
-    return LINKED_FOLDER_CHOICES.indexOf(flagged) + 1;
-  }
-  const suggestion = linkedSuggestionNumber(folder.suggestion);
-  if (flags.yes === true) {
-    return suggestion;
-  }
-  const value = await ask(
-    io,
-    linkedQuestion(folder.file, folder.path, folder.count, folder.bytes),
-    suggestion,
-    pick(LINKED_CHOICES),
-    "Pick 1 to 3.",
-  );
-  return value ?? suggestion;
 }
 
 /**
@@ -784,6 +709,10 @@ export async function runSetup(
   }
   io.write(renderProfiles(input, names, match));
 
+  // The linked folders and value questions are read once per set of answers
+  // they depend on, however often the engine works the table out again.
+  const foldersRead = new Map<string, readonly LinkedFolder[]>();
+  const valuesRead = new Map<string, Promise<SetupValues>>();
   const context: SetupContext = {
     input,
     names,
@@ -791,11 +720,47 @@ export async function runSetup(
     ...(guess === undefined ? {} : { guess }),
     ...(replacing === undefined ? {} : { replacing }),
     name,
+    linkedFlags,
+    folders: (state) => {
+      const first = resolveFirst(context, state);
+      if (first === undefined) {
+        return [];
+      }
+      const key = firstKey(state);
+      const known = foldersRead.get(key);
+      if (known !== undefined) {
+        return known;
+      }
+      const read = input.linkedFolders?.(first.profile, first.record) ?? [];
+      foldersRead.set(key, read);
+      return read;
+    },
+    valueQuestions: (state) => {
+      const first = resolveFirst(context, state);
+      if (first === undefined || input.values === undefined) {
+        return Promise.resolve(NO_VALUES);
+      }
+      const key = `${firstKey(state)}\u0000${JSON.stringify(state.linked)}`;
+      const known = valuesRead.get(key);
+      if (known !== undefined) {
+        return known;
+      }
+      const linkedOn = withLinked(first, context.folders?.(state) ?? [], state);
+      const read = input.values({
+        profile: linkedOn.profile,
+        record: linkedOn.record,
+        action: first.action,
+        mode: first.mode,
+        replaced: first.replacing !== undefined,
+      });
+      valuesRead.set(key, read);
+      return read;
+    },
   };
-  const initial: FirstAnswers = {
+  const initial: FlowAnswers = {
+    ...NO_ANSWERS,
     ...(decidedProfile === undefined ? {} : { profile: decidedProfile }),
     ...(flags.label === undefined ? {} : { label: flags.label }),
-    bootstrap: false,
   };
   // Contract "mksync setup": a decided profile is checked before any
   // question; an asked one is checked by its row.
@@ -805,7 +770,7 @@ export async function runSetup(
       return checked.stop;
     }
   }
-  const steps = await runSteps(firstSteps(context), initial, plainPrompter(io));
+  const steps = await runSteps(setupSteps(context), initial, plainPrompter(io));
   if (steps.kind === "stop") {
     return steps.stop;
   }
@@ -815,104 +780,39 @@ export async function runSetup(
     return { ok: false, declined: true, stopLine: STOPPED_LINE };
   }
   const answered = steps.state;
-  const profileName = answered.profile;
-  const claude = claudeOf(context, answered);
-  const mode = modeOf(context, answered);
-  const action = answered.action;
-  if (
-    profileName === undefined ||
-    claude === undefined ||
-    mode === undefined ||
-    action === undefined
-  ) {
+  const first = resolveFirst(context, answered);
+  if (first === undefined) {
     throw new Error("setup's steps ended without answers 1 to 4");
   }
-  replacing = replacingOf(context, profileName);
-  const label = answered.label;
+  const {
+    profileName,
+    label,
+    claude,
+    mode,
+    action,
+    existing,
+    profile,
+    record,
+    alias,
+  } = first;
+  replacing = first.replacing;
   const bootstrap = answered.bootstrap;
-
-  const existing = profileNamed(input, profileName);
-  const profile: Profile = existing ?? {
-    name: profileName,
-    modules: newProfileModules(input, claude),
-    values: {},
-    destinations: {},
-    retired: false,
-    ...(label === undefined ? {} : { label }),
-  };
-  const built = buildRecord(input, replacing, name, profileName, claude, mode);
-  const alias = publicName(input, replacing, profileName, mode);
-  const { alias: _kept, ...unnamed } = built;
-  const record: MachineRecord =
-    alias === undefined ? unnamed : { ...unnamed, alias };
-
-  const profileEntries = [...(profile.entries ?? [])];
-  const recordEntries = [...(record.entries ?? [])];
-  const destinations = { ...profile.destinations };
-  const folders = input.linkedFolders?.(profile, record) ?? [];
-  const linked: LinkedAnswer[] = [];
-  for (const folder of folders) {
-    const choice = await linkedAnswer(
-      io,
-      flags,
-      folder,
-      linkedFlags.get(folder.path),
-    );
-    // The loop below reads anything but 1 or 2 as no, and so does the review.
-    linked.push({
-      path: folder.path,
-      choice: choice === 1 ? 1 : choice === 2 ? 2 : 3,
-      suggested: linkedSuggestionNumber(folder.suggestion),
-    });
-    if (choice === 1) {
-      profileEntries.push(linkedEntry(profileEntries, folder));
-    } else if (choice === 2) {
-      recordEntries.push(linkedEntry(recordEntries, folder));
-    } else {
-      destinations[`${LINKED_DESTINATION_PREFIX}${folder.path}`] = "no";
-    }
-  }
-  // A question asked ends its line; a flag or `--yes` asks none.
-  const linkedAsked = folders.some((folder) => !linkedFlags.has(folder.path));
-  if (linkedAsked && flags.yes !== true) {
-    io.write("\n");
-  }
-  const answeredProfile: Profile = {
-    ...profile,
-    destinations,
-    ...(profile.entries !== undefined || profileEntries.length > 0
-      ? { entries: profileEntries }
-      : {}),
-  };
-  const answeredRecord: MachineRecord = {
-    ...record,
-    ...(record.entries !== undefined || recordEntries.length > 0
-      ? { entries: recordEntries }
-      : {}),
-  };
-
-  const toAsk =
-    (await input.values?.({
-      profile: answeredProfile,
-      record: answeredRecord,
-      action,
-      mode,
-      replaced: replacing !== undefined,
-    })) ?? NO_VALUES;
-  const valued = await askValues(
-    io,
-    flags,
-    new Set([
-      ...Object.keys(answeredProfile.values),
-      ...Object.keys(answeredRecord.values),
-      ...(toAsk.saved ?? []),
-    ]),
-    toAsk,
-  );
-  if (!valued.ok) {
-    return valued.stop;
-  }
-  const { answers: valueAnswers, places } = valued;
+  const folders = context.folders?.(answered) ?? [];
+  const linkedOn = withLinked(first, folders, answered);
+  const answeredProfile = linkedOn.profile;
+  const answeredRecord = linkedOn.record;
+  const linked = linkedOn.answers;
+  const toAsk = (await context.valueQuestions?.(answered)) ?? NO_VALUES;
+  const saved = new Set([
+    ...Object.keys(answeredProfile.values),
+    ...Object.keys(answeredRecord.values),
+    ...(toAsk.saved ?? []),
+  ]);
+  const valueAnswers = [
+    ...answered.values,
+    ...unaskedValues(flags, toAsk, saved),
+  ];
+  const places = answered.places;
 
   const bootstrapOffered = input.bootstrapOffered === true && action !== "stop";
   const answers: SetupAnswers = {
@@ -1010,173 +910,163 @@ export async function runSetup(
   };
 }
 
-/** No value question: a flow given no `values` reader asks none. */
-const NO_VALUES: SetupValues = { places: [], questions: [] };
-
-/** Contract "Values on a machine": the question that places a
- * `.user-values.json` placeholder the value table doesn't name. */
-function placeQuestion(placeholder: string): string {
-  return `${placeholder}: kept on 1) this profile 2) this machine [1] `;
+/** Answers 1 to 4 resolved, with the profile and record they build before
+ * any linked folder is added. */
+interface ResolvedFirst {
+  readonly profileName: string;
+  readonly label?: string;
+  readonly claude: ClaudeMode;
+  readonly mode: SetupMode;
+  readonly action: ExistingAction;
+  readonly replacing?: MachineRecord;
+  /** The store's profile, when this one already exists. */
+  readonly existing?: Profile;
+  readonly profile: Profile;
+  readonly record: MachineRecord;
+  readonly alias?: string;
 }
 
-/** Contract "Values on a machine": a "kept on" answer other than 1 or 2. */
-const PLACE_RETRY = "Pick 1 or 2.";
-
-/** Contract "mksync setup", Answers: the retry line for a typed value the
- * `--value` check refuses; `undefined` for one it takes. */
-function valueRetry(answer: string): string | undefined {
-  const reason = checkValue(answer);
-  return reason === undefined
-    ? undefined
-    : `  That value ${reason}; type it again.`;
-}
-
-/** What the value questions gave: the answers and places, or the stop. */
-type AskedValues =
-  | {
-      readonly ok: true;
-      readonly answers: readonly SetupValueAnswer[];
-      readonly places: Readonly<Record<string, ValuePlace>>;
-    }
-  | { readonly ok: false; readonly stop: SetupOutcome };
-
-/**
- * Contract "mksync setup", Values before the summary, Answers, `--value`,
- * `--value-layer`, `--yes`: a question whose placeholder `--value` or
- * `--value-layer` names isn't asked. The
- * `kept on` questions come first, then each value question, the import's
- * header before the first `fill` one asked. An empty answer takes the guess in
- * brackets and a typed answer wins. End of input, an empty answer with no
- * guess, or an answer holding placeholder text stops with
- * `ERROR: missing value for <KEY>`, exit 1: end of input never takes a guess.
- * `--yes` asks nothing, takes every guess and each place's `1`, and stops on a
- * value with no guess, exit 2. A `--value` no question asks is saved too, and
- * its source says when it replaces a value already saved (`saved`).
- */
-async function askValues(
-  io: SetupIo,
-  flags: SetupFlags,
-  saved: ReadonlySet<string>,
-  values: SetupValues,
-): Promise<AskedValues> {
-  const places: Record<string, ValuePlace> = {};
-  // `--value-layer` answers a `kept on` question, also under `--yes`; a flag
-  // for a placeholder no question places answers nothing.
-  const layers = new Map(
-    (flags.valueLayer ?? []).map((flag) => [flag.placeholder, flag.layer]),
-  );
-  for (const placeholder of values.places) {
-    const layer = layers.get(placeholder);
-    if (layer !== undefined) {
-      places[placeholder] = layer;
-    }
+/** The profile and record answers 1 to 4 build; `undefined` until all four
+ * are in. */
+function resolveFirst(
+  ctx: SetupContext,
+  state: FlowAnswers,
+): ResolvedFirst | undefined {
+  const profileName = state.profile;
+  const claude = claudeOf(ctx, state);
+  const mode = modeOf(ctx, state);
+  const action = state.action;
+  if (
+    profileName === undefined ||
+    claude === undefined ||
+    mode === undefined ||
+    action === undefined
+  ) {
+    return undefined;
   }
-  const answers: SetupValueAnswer[] = [];
-  const given = new Map(
-    (flags.value ?? []).map((flag) => [flag.placeholder, flag.value]),
-  );
-  const fromFlag = (
-    question: SetupValueQuestion,
-  ): SetupValueAnswer | undefined => {
-    const value = given.get(question.placeholder);
-    return value === undefined
-      ? undefined
-      : {
-          kind: question.kind,
-          placeholder: question.placeholder,
-          value,
-          source: question.kind === "replace" ? FROM_FLAG_REPLACING : FROM_FLAG,
-        };
+  const { input } = ctx;
+  const replacing = replacingOf(ctx, profileName);
+  const existing = profileNamed(input, profileName);
+  const label = state.label;
+  const profile: Profile = existing ?? {
+    name: profileName,
+    modules: newProfileModules(input, claude),
+    values: {},
+    destinations: {},
+    retired: false,
+    ...(label === undefined ? {} : { label }),
   };
-  // A `--value` no question asks: saved too, marked when it replaces one.
-  const unasked = (): SetupValueAnswer[] =>
-    [...given]
-      .filter(
-        ([placeholder]) =>
-          !values.questions.some(
-            (question) => question.placeholder === placeholder,
-          ),
-      )
-      .map(([placeholder, value]) => ({
-        kind: "fill",
-        placeholder,
-        value,
-        source: saved.has(placeholder) ? FROM_FLAG_REPLACING : FROM_FLAG,
-      }));
-  if (flags.yes === true) {
-    for (const question of values.questions) {
-      const flagged = fromFlag(question);
-      if (flagged !== undefined) {
-        answers.push(flagged);
-        continue;
-      }
-      if (question.guess === undefined) {
-        const key = bareKey(question.placeholder);
-        return {
-          ok: false,
-          stop: stop(
-            `ERROR: missing value for ${question.placeholder}; pass --value ${key}=<value>`,
-            2,
-          ),
-        };
-      }
-      answers.push({
-        kind: question.kind,
-        placeholder: question.placeholder,
-        ...question.guess,
-      });
-    }
-    return { ok: true, answers: [...answers, ...unasked()], places };
-  }
-  let anyAsked = false;
-  for (const placeholder of values.places) {
-    if (layers.has(placeholder)) {
+  const built = buildRecord(
+    input,
+    replacing,
+    ctx.name,
+    profileName,
+    claude,
+    mode,
+  );
+  const alias = publicName(input, replacing, profileName, mode);
+  const { alias: _kept, ...unnamed } = built;
+  const record: MachineRecord =
+    alias === undefined ? unnamed : { ...unnamed, alias };
+  return {
+    profileName,
+    ...(label === undefined ? {} : { label }),
+    claude,
+    mode,
+    action,
+    ...(replacing === undefined ? {} : { replacing }),
+    ...(existing === undefined ? {} : { existing }),
+    profile,
+    record,
+    ...(alias === undefined ? {} : { alias }),
+  };
+}
+
+/** What the linked folders and value questions depend on. */
+function firstKey(state: FlowAnswers): string {
+  return JSON.stringify([
+    state.profile,
+    state.label,
+    state.claude,
+    state.mode,
+    state.action,
+  ]);
+}
+
+/** The profile and record with each answered linked folder added: `1` a
+ * `dir` entry on the profile, `2` on the record, `3` a `no` destination. */
+function withLinked(
+  first: ResolvedFirst,
+  folders: readonly LinkedFolder[],
+  state: FlowAnswers,
+): {
+  readonly profile: Profile;
+  readonly record: MachineRecord;
+  readonly answers: readonly LinkedAnswer[];
+} {
+  const { profile, record } = first;
+  const profileEntries = [...(profile.entries ?? [])];
+  const recordEntries = [...(record.entries ?? [])];
+  const destinations = { ...profile.destinations };
+  const answers: LinkedAnswer[] = [];
+  for (const folder of folders) {
+    const choice = Object.hasOwn(state.linked, folder.path)
+      ? state.linked[folder.path]
+      : undefined;
+    if (choice === undefined) {
       continue;
-    }
-    anyAsked = true;
-    const answer = await askChecked(io, placeQuestion(placeholder), (text) =>
-      checkPlace(text) === undefined ? undefined : PLACE_RETRY,
-    );
-    places[placeholder] = answer === "2" ? "machine" : "profile";
-  }
-  let headed = false;
-  for (const question of values.questions) {
-    const flagged = fromFlag(question);
-    if (flagged !== undefined) {
-      answers.push(flagged);
-      continue;
-    }
-    anyAsked = true;
-    if (question.kind === "fill" && !headed) {
-      io.write(ASK_HEADER);
-      headed = true;
-    }
-    // A typed value is checked as `--value` is and asked again; an empty
-    // answer takes the guess, and end of input stops below.
-    const typed = await askChecked(io, question.text, valueRetry);
-    const answer: ValueGuess | undefined =
-      typed === undefined
-        ? undefined
-        : typed !== ""
-          ? { value: typed, source: "typed" }
-          : question.guess;
-    if (answer === undefined || holdsPlaceholder(answer.value)) {
-      io.write("\n");
-      return {
-        ok: false,
-        stop: stop(`ERROR: missing value for ${question.placeholder}`, 1),
-      };
     }
     answers.push({
-      kind: question.kind,
-      placeholder: question.placeholder,
-      ...answer,
+      path: folder.path,
+      choice,
+      suggested: linkedSuggestionNumber(folder.suggestion),
     });
+    if (choice === 1) {
+      profileEntries.push(linkedEntry(profileEntries, folder));
+    } else if (choice === 2) {
+      recordEntries.push(linkedEntry(recordEntries, folder));
+    } else {
+      destinations[`${LINKED_DESTINATION_PREFIX}${folder.path}`] = "no";
+    }
   }
-  if (anyAsked) {
-    io.write("\n");
-  }
-  return { ok: true, answers: [...answers, ...unasked()], places };
+  return {
+    profile: {
+      ...profile,
+      destinations,
+      ...(profile.entries !== undefined || profileEntries.length > 0
+        ? { entries: profileEntries }
+        : {}),
+    },
+    record: {
+      ...record,
+      ...(record.entries !== undefined || recordEntries.length > 0
+        ? { entries: recordEntries }
+        : {}),
+    },
+    answers,
+  };
+}
+
+/** Contract "mksync setup", `--value`: a flag no question asks is saved
+ * too, its source saying when it replaces a value already saved. */
+function unaskedValues(
+  flags: SetupFlags,
+  values: SetupValues,
+  saved: ReadonlySet<string>,
+): readonly SetupValueAnswer[] {
+  return (flags.value ?? [])
+    .filter(
+      (flag) =>
+        !values.questions.some(
+          (question) => question.placeholder === flag.placeholder,
+        ),
+    )
+    .map((flag) => ({
+      kind: "fill",
+      placeholder: flag.placeholder,
+      value: flag.value,
+      source: saved.has(flag.placeholder) ? FROM_FLAG_REPLACING : FROM_FLAG,
+    }));
 }
 
 /** Contract "Summary": the `Values:` block, one line per value asked, with

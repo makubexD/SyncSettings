@@ -15,7 +15,7 @@ import type {
   ValueFlag,
   ValueLayerFlag,
 } from "./setup.ts";
-import { askChecked, guessProfile, runSetup } from "./setup.ts";
+import { guessProfile, runSetup } from "./setup.ts";
 
 const TODAY = "2026-11-13";
 
@@ -2585,44 +2585,6 @@ describe("runSetup value questions", () => {
 
       // Assert
       expect(output).not.toContain("YOUR_NAME=");
-    });
-  });
-});
-
-describe("askChecked", () => {
-  async function asked(
-    answers: readonly string[],
-  ): Promise<{ answer: string | undefined; output: string }> {
-    let output = "";
-    const queue = [...answers];
-    const answer = await askChecked(
-      {
-        write: (text) => {
-          output += text;
-        },
-        readLine: async () => queue.shift(),
-      },
-      "Q? ",
-      (text) => (text === "bad" ? "Try again." : undefined),
-    );
-    return { answer, output };
-  }
-
-  test("returns the trimmed answer the check takes", async () => {
-    expect(await asked(["  ok \r"])).toEqual({ answer: "ok", output: "Q? " });
-  });
-
-  test("prints the retry line and asks again after a refused answer", async () => {
-    expect(await asked(["bad", "ok"])).toEqual({
-      answer: "ok",
-      output: "Q? Try again.\nQ? ",
-    });
-  });
-
-  test("returns undefined at end of input, even after a refused answer", async () => {
-    expect(await asked(["bad"])).toEqual({
-      answer: undefined,
-      output: "Q? Try again.\nQ? ",
     });
   });
 });
