@@ -58,6 +58,8 @@ import {
   keepInProfile,
   keptInProfileLines,
   narrowToProfile,
+  keepSharedRemovals,
+  sharedRemovalId,
   sharedRemovals,
 } from "../core/plan/move.ts";
 import {
@@ -842,38 +844,84 @@ function removalQuestions(
               number,
               path: removal.path,
               group: reachedGroup(removal.layer, snapshot.os),
+              whole: removal.source.kind === "whole",
+              id: sharedRemovalId(removal),
             },
           ];
     })
     .sort((left, right) => left.number - right.number);
 }
 
+/** The plan after the shared-removal questions, and whether the block is on
+ * the terminal now; or the stop's result. */
+type RemovalRun =
+  | {
+      readonly ok: true;
+      readonly plan: RunPlan;
+      readonly blockPrinted: boolean;
+    }
+  | { readonly ok: false; readonly result: Result };
+
 /**
- * Ask the shared removals after the "Move a change" questions, or under
- * `--yes` stop on any; a stop's result, with `before` (the block, when the
- * terminal doesn't have it yet) ahead of the stop lines, or `undefined` to go
- * on (contract "Move a change").
+ * Contract "Move a change": ask the shared removals after the "Move a change"
+ * questions, or under `--yes` answer no to each, and keep the ones answered no
+ * for the profile with a `mksync:remove` marker. A whole file's no stops, with
+ * `before` (the block, when the terminal doesn't have it yet) ahead of the stop
+ * lines. Under `--yes`, `before` is printed ahead of the `Removed for profile`
+ * lines, so the block comes first.
  */
-async function removalStop(
+async function resolveRemovals(
+  plan: RunPlan,
+  snapshot: Snapshot,
+  settings: readonly NewSettingLine[],
   removals: readonly RemovalQuestion[],
   io: SetupIo,
   yes: boolean,
   before: readonly string[] = [],
-): Promise<Result | undefined> {
+): Promise<RemovalRun> {
+  const profile = snapshot.record?.profile;
+  if (removals.length === 0 || profile === undefined) {
+    return { ok: true, plan, blockPrinted: false };
+  }
+  const printsBlock =
+    yes && before.length > 0 && !removals.some((removal) => removal.whole);
+  if (printsBlock) {
+    for (const line of before) {
+      io.write(`${line}\n`);
+    }
+  }
   const asked = await askRemovals(
     removals,
     () => io.readLine(),
     (text) => io.write(text),
-    yes,
+    { profile, yes },
   );
-  if (asked.ok) {
-    return undefined;
+  if (!asked.ok) {
+    return {
+      ok: false,
+      result: {
+        code: 1,
+        stdout: writeLines([...before, ...asked.error.split("\n")]),
+        stderr: "",
+      },
+    };
   }
-  return {
-    code: 1,
-    stdout: writeLines([...before, ...asked.error.split("\n")]),
-    stderr: "",
-  };
+  if (asked.value.length === 0) {
+    return { ok: true, plan, blockPrinted: printsBlock };
+  }
+  const kept = keepSharedRemovals(
+    plan,
+    snapshot,
+    settings,
+    new Set(asked.value.map((removal) => removal.id)),
+  );
+  if (!kept.ok) {
+    return {
+      ok: false,
+      result: { code: 1, stdout: "", stderr: `${kept.error}\n` },
+    };
+  }
+  return { ok: true, plan: kept.value, blockPrinted: printsBlock };
 }
 
 /**
@@ -1516,15 +1564,25 @@ export async function executeExport(
           if (!loop.ok) {
             return { code: 1, stdout: "", stderr: `${loop.error}\n` };
           }
-          plan = loop.plan;
-          const stop = await removalStop(loop.removals, terminal.io, false);
-          if (stop !== undefined) {
-            return stop;
+          const removed = await resolveRemovals(
+            loop.plan,
+            snapshot,
+            settings,
+            loop.removals,
+            terminal.io,
+            false,
+          );
+          if (!removed.ok) {
+            return removed.result;
           }
+          plan = removed.plan;
         }
       }
       if (moves && command.yes) {
-        const stop = await removalStop(
+        const removed = await resolveRemovals(
+          plan,
+          snapshot,
+          settings,
           removalQuestions(plan, snapshot, settings),
           terminal.io,
           true,
@@ -1539,9 +1597,11 @@ export async function executeExport(
             ...(planned.tail ?? []),
           ],
         );
-        if (stop !== undefined) {
-          return stop;
+        if (!removed.ok) {
+          return removed.result;
         }
+        plan = removed.plan;
+        blockPrinted = blockPrinted || removed.blockPrinted;
       }
       // A refused export writes nothing, so its later questions are not asked;
       // the value questions above come first, since the plan needs the values.
@@ -1589,16 +1649,19 @@ export async function executeExport(
       if (!planned.ok) {
         return { code: 1, stdout: "", stderr: `${planned.error}\n` };
       }
-      const plan = planned.plan;
-      const lines = withoutNewSettings(changeLines(plan, snapshot), settings);
+      let plan = planned.plan;
+      let blockPrinted = false;
       if (moves) {
-        const stop = await removalStop(
+        const removed = await resolveRemovals(
+          plan,
+          snapshot,
+          settings,
           removalQuestions(plan, snapshot, settings),
           terminal.io,
           true,
           [
             ...groupBlock(
-              lines,
+              withoutNewSettings(changeLines(plan, snapshot), settings),
               snapshot.record,
               snapshot.os,
               "push",
@@ -1607,12 +1670,14 @@ export async function executeExport(
             ...(planned.tail ?? []),
           ],
         );
-        if (stop !== undefined) {
-          return stop;
+        if (!removed.ok) {
+          return removed.result;
         }
+        plan = removed.plan;
+        blockPrinted = removed.blockPrinted;
       }
+      const lines = withoutNewSettings(changeLines(plan, snapshot), settings);
       const refused = exportRefusal(plan, snapshot, lines);
-      let blockPrinted = false;
       let answers: ReadonlyMap<string, BackupSide> | undefined;
       if (refused === undefined && backup !== undefined) {
         // The block comes before the first-backup questions (decision 2).
@@ -1682,11 +1747,18 @@ export async function executeExport(
       if (!loop.ok) {
         return { code: 1, stdout: "", stderr: `${loop.error}\n` };
       }
-      plan = loop.plan;
-      const stop = await removalStop(loop.removals, terminal.io, false);
-      if (stop !== undefined) {
-        return stop;
+      const removed = await resolveRemovals(
+        loop.plan,
+        snapshot,
+        settings,
+        loop.removals,
+        terminal.io,
+        false,
+      );
+      if (!removed.ok) {
+        return removed.result;
       }
+      plan = removed.plan;
     }
     // The head and the questions are already on the terminal, so only the blank
     // line that ends the last question and the refused lines follow.

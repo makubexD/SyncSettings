@@ -12,9 +12,12 @@ import { changeLines, changeMoveSources } from "./changes.ts";
 import {
   applyMove,
   keepInProfile,
+  keepSharedRemovals,
   moveJsonChange,
   narrowToProfile,
   moveWholeFile,
+  plannedBytes,
+  sharedRemovalId,
   sharedRemovals,
 } from "./move.ts";
 import type {
@@ -1453,7 +1456,9 @@ describe("sharedRemovals", () => {
     const removals = sharedRemovals(plan, snapshot);
 
     // Assert
-    expect(removals).toEqual([{ at: 0, layer: "base", path: "bravo" }]);
+    expect(
+      removals.map(({ at, layer, path }) => ({ at, layer, path })),
+    ).toEqual([{ at: 0, layer: "base", path: "bravo" }]);
   });
 
   test("should name nothing when the change only edits a key", () => {
@@ -1478,5 +1483,115 @@ describe("sharedRemovals", () => {
 
     // Assert
     expect(removals).toEqual([]);
+  });
+});
+
+describe("keepSharedRemovals", () => {
+  function keepSnapshot(
+    repo: Readonly<Record<string, string>>,
+    entry: ConfigV2Entry = JSON_ENTRY,
+  ): Snapshot {
+    return withRecord(
+      snapshotOf({ config: configOf([entry]), repo, profile: PROFILE }),
+      PROFILE_NAME,
+    );
+  }
+
+  function keepAll(plan: RunPlan, snapshot: Snapshot): RunPlan {
+    const ids = new Set(
+      sharedRemovals(plan, snapshot).map((removal) => sharedRemovalId(removal)),
+    );
+    const kept = keepSharedRemovals(plan, snapshot, [], ids);
+    if (!kept.ok) {
+      throw new Error(`expected a plan, got ${kept.error}`);
+    }
+    return kept.value;
+  }
+
+  function written(plan: RunPlan, path: string): string | undefined {
+    const planned = plannedBytes(plan, path);
+    return planned === undefined
+      ? undefined
+      : new TextDecoder().decode(planned);
+  }
+
+  test("should leave the base as it was and mark the key in the profile", () => {
+    // Arrange
+    const snapshot = keepSnapshot({ [BASE_JSON]: '{"alpha":0,"bravo":1}' });
+    const plan = planOf([writeRepo(BASE_JSON, '{"alpha":0}')]);
+
+    // Act
+    const kept = keepAll(plan, snapshot);
+
+    // Assert
+    expect(written(kept, BASE_JSON)).toBeUndefined();
+    expect(written(kept, PROFILE_JSON)).toBe(
+      '{\n  "mksync:remove": [\n    {\n      "key": [\n        "bravo"\n      ]\n    }\n  ]\n}\n',
+    );
+    expect(kept.lines).toContain(formatLine("ADDED", PROFILE_JSON));
+  });
+
+  test("should keep the base's other changes", () => {
+    // Arrange
+    const snapshot = keepSnapshot({ [BASE_JSON]: '{"alpha":0,"bravo":1}' });
+    const plan = planOf([writeRepo(BASE_JSON, '{"alpha":5}')]);
+
+    // Act
+    const kept = keepAll(plan, snapshot);
+
+    // Assert
+    expect(written(kept, BASE_JSON)).toBe(
+      '{\n  "alpha": 5,\n  "bravo": 1\n}\n',
+    );
+  });
+
+  test("should put an array item back at its place and mark the item", () => {
+    // Arrange
+    const snapshot = keepSnapshot({
+      [BASE_JSON]: '{"list":["x","y","z"]}',
+      [PROFILE_JSON]: '{"p":1}',
+    });
+    const plan = planOf([writeRepo(BASE_JSON, '{"list":["x","z"]}')]);
+
+    // Act
+    const kept = keepAll(plan, snapshot);
+
+    // Assert
+    expect(written(kept, BASE_JSON)).toBeUndefined();
+    expect(written(kept, PROFILE_JSON)).toBe(
+      '{\n  "p": 1,\n  "mksync:remove": [\n    {\n      "key": [\n        "list"\n      ],\n      "item": "y"\n    }\n  ]\n}\n',
+    );
+    expect(kept.lines).toContain(formatLine("MODIFIED", PROFILE_JSON));
+  });
+
+  test("should refuse a whole file, which has no marker", () => {
+    // Arrange
+    const snapshot = keepSnapshot(
+      { [BASE_BASHRC]: "alias ll='ls -l'\n" },
+      BASHRC_ENTRY,
+    );
+    const plan = planOf([{ kind: "removeRepo", path: BASE_BASHRC }]);
+    const ids = new Set(
+      sharedRemovals(plan, snapshot).map((removal) => sharedRemovalId(removal)),
+    );
+
+    // Act
+    const kept = keepSharedRemovals(plan, snapshot, [], ids);
+
+    // Assert
+    expect(ids.size).toBe(1);
+    expect(kept.ok).toBe(false);
+  });
+
+  test("should leave the plan alone when no id is named", () => {
+    // Arrange
+    const snapshot = keepSnapshot({ [BASE_JSON]: '{"alpha":0,"bravo":1}' });
+    const plan = planOf([writeRepo(BASE_JSON, '{"alpha":0}')]);
+
+    // Act
+    const kept = keepSharedRemovals(plan, snapshot, [], new Set());
+
+    // Assert
+    expect(kept).toEqual({ ok: true, value: plan });
   });
 });

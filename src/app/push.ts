@@ -350,54 +350,88 @@ export async function askMoves(
 }
 
 /** One removal of a shared setting a work profile's push asks about: the
- * change's number in the block, the setting, and the group it leaves, in lower
- * case (`all machines`, `linux machines`). */
+ * change's number in the block, the setting, the group it leaves, in lower
+ * case (`all machines`, `linux machines`), whether it is a whole file, which
+ * has no marker, and the id `keepSharedRemovals` knows it by. */
 export interface RemovalQuestion {
   readonly number: number;
   readonly path: string;
   readonly group: string;
+  readonly whole: boolean;
+  readonly id: string;
 }
 
-/** Contract "Move a change": the line a declined, or `--yes`, removal stops
- * the push with. */
+/** Contract "Move a change": the line a declined, or `--yes`, whole-file
+ * removal stops the push with. */
 export function removalStopLine(path: string): string {
   return `  Nothing sent: restore ${escapeControl(path)} on this machine, or remove it on a personal machine.`;
 }
 
+/** Contract "Move a change": the line a removal kept for the profile prints. */
+export function removalKeptLine(
+  profile: string,
+  removal: RemovalQuestion,
+): string {
+  return `  Removed for profile ${profile} only; ${removal.group} keep ${escapeControl(removal.path)}.`;
+}
+
 /**
  * Contract "Move a change", a work machine doesn't remove a shared setting by
- * accident: ask each removal in turn, `[y/N]`. A yes goes on to the next; no,
- * an empty answer or end of input stops with the removal's stop line. With
- * `yes` (`--yes`) nothing is asked and any removal stops, naming each one. The
- * error is the stop lines, without a trailing newline.
+ * accident: ask each removal in turn, `[y/N]`. Yes sends it. No, an empty
+ * answer or end of input keeps it for the profile, printing its `Removed for
+ * profile` line, and a blank line after the last question; a whole file has no
+ * marker, so no stops with its stop line. With `yes` (`--yes`) nothing is asked:
+ * any whole-file removal stops, naming each one, and the rest are kept, their
+ * lines and a blank line printed. The value is the removals to keep for the
+ * profile; the error is the stop lines, without a trailing newline.
  */
 export async function askRemovals(
   removals: readonly RemovalQuestion[],
   readAnswer: (question: string) => Promise<string | undefined>,
   write: (text: string) => void,
-  yes = false,
-): Promise<CoreResult<void, string>> {
-  if (yes && removals.length > 0) {
-    return {
-      ok: false,
-      error: removals
-        .map((removal) => removalStopLine(removal.path))
-        .join("\n"),
-    };
+  options: { readonly profile: string; readonly yes?: boolean },
+): Promise<CoreResult<readonly RemovalQuestion[], string>> {
+  if (options.yes === true) {
+    const wholes = removals.filter((removal) => removal.whole);
+    if (wholes.length > 0) {
+      return {
+        ok: false,
+        error: wholes
+          .map((removal) => removalStopLine(removal.path))
+          .join("\n"),
+      };
+    }
+    if (removals.length > 0) {
+      write(
+        removals
+          .map((removal) => `${removalKeptLine(options.profile, removal)}\n`)
+          .join("") + "\n",
+      );
+    }
+    return { ok: true, value: removals };
   }
+  const kept: RemovalQuestion[] = [];
   for (const removal of removals) {
-    const question = `  Change ${removal.number} removes ${escapeControl(removal.path)} from ${removal.group}. Send the removal? [y/N] `;
+    const question = `  Change ${removal.number} removes ${escapeControl(removal.path)} on this machine. Remove it from ${removal.group} too? [y/N] `;
     write(question);
     const answer = await readAnswer(question);
-    if (!yesNoAnswer(answer, DEFAULT_NO)) {
-      if (answer === undefined) {
-        // No answer ended the question's line.
-        write("\n");
-      }
+    if (yesNoAnswer(answer, DEFAULT_NO)) {
+      continue;
+    }
+    if (answer === undefined) {
+      // No answer ended the question's line.
+      write("\n");
+    }
+    if (removal.whole) {
       return { ok: false, error: removalStopLine(removal.path) };
     }
+    write(`${removalKeptLine(options.profile, removal)}\n`);
+    kept.push(removal);
   }
-  return { ok: true, value: undefined };
+  if (kept.length > 0) {
+    write("\n");
+  }
+  return { ok: true, value: kept };
 }
 
 /** What the guard decided: stop with a result, or go on, importing `take`

@@ -266,83 +266,131 @@ describe("askMoves", () => {
   });
 });
 
+const PROFILE = "work-1";
 const REMOVAL: RemovalQuestion = {
   number: 2,
   path: "editor.fontSize",
   group: "all machines",
+  whole: false,
+  id: "dotfiles/common/vscode/settings.json\u0000editor.fontSize",
+};
+const WHOLE_REMOVAL: RemovalQuestion = {
+  number: 3,
+  path: "parity/app.conf",
+  group: "linux machines",
+  whole: true,
+  id: "dotfiles/linux/parity/app.conf\u0000parity/app.conf",
 };
 const REMOVAL_QUESTION =
-  "  Change 2 removes editor.fontSize from all machines. Send the removal? [y/N] ";
-const REMOVAL_STOP =
-  "  Nothing sent: restore editor.fontSize on this machine, or remove it on a personal machine.";
+  "  Change 2 removes editor.fontSize on this machine. Remove it from all machines too? [y/N] ";
+const REMOVAL_KEPT =
+  "  Removed for profile work-1 only; all machines keep editor.fontSize.\n";
+const WHOLE_QUESTION =
+  "  Change 3 removes parity/app.conf on this machine. Remove it from linux machines too? [y/N] ";
+const WHOLE_STOP =
+  "  Nothing sent: restore parity/app.conf on this machine, or remove it on a personal machine.";
 
 describe("askRemovals", () => {
-  test("no removals asks nothing and goes on", async () => {
+  test("should ask nothing and keep nothing when there are no removals", async () => {
     const reader = scripted([]);
     const out = collector();
 
-    const result = await askRemovals([], reader.read, out.write);
+    const result = await askRemovals([], reader.read, out.write, {
+      profile: PROFILE,
+    });
 
-    expect(result).toEqual({ ok: true, value: undefined });
+    expect(result).toEqual({ ok: true, value: [] });
     expect(reader.questions).toEqual([]);
     expect(out.texts).toEqual([]);
   });
 
-  test("a removal answered y goes on", async () => {
+  test("should send the removal when answered y", async () => {
     const reader = scripted(["y"]);
     const out = collector();
 
-    const result = await askRemovals([REMOVAL], reader.read, out.write);
+    const result = await askRemovals([REMOVAL], reader.read, out.write, {
+      profile: PROFILE,
+    });
 
-    expect(result).toEqual({ ok: true, value: undefined });
+    expect(result).toEqual({ ok: true, value: [] });
     expect(out.texts).toEqual([REMOVAL_QUESTION]);
   });
 
-  test("an empty answer stops with the stop line", async () => {
-    const reader = scripted([""]);
+  test("should keep it for the profile and print its line when answered n", async () => {
+    const reader = scripted(["n"]);
     const out = collector();
 
-    const result = await askRemovals([REMOVAL], reader.read, out.write);
+    const result = await askRemovals([REMOVAL], reader.read, out.write, {
+      profile: PROFILE,
+    });
 
-    expect(result).toEqual({ ok: false, error: REMOVAL_STOP });
-    expect(out.texts).toEqual([REMOVAL_QUESTION]);
+    expect(result).toEqual({ ok: true, value: [REMOVAL] });
+    expect(out.texts).toEqual([REMOVAL_QUESTION, REMOVAL_KEPT, "\n"]);
   });
 
-  test("end of input stops and ends the question's line", async () => {
+  test("should keep it for the profile when the input ends, ending the question's line", async () => {
     const reader = scripted([undefined]);
     const out = collector();
 
-    const result = await askRemovals([REMOVAL], reader.read, out.write);
+    const result = await askRemovals([REMOVAL], reader.read, out.write, {
+      profile: PROFILE,
+    });
 
-    expect(result).toEqual({ ok: false, error: REMOVAL_STOP });
-    expect(out.texts).toEqual([REMOVAL_QUESTION, "\n"]);
+    expect(result).toEqual({ ok: true, value: [REMOVAL] });
+    expect(out.texts).toEqual([REMOVAL_QUESTION, "\n", REMOVAL_KEPT, "\n"]);
   });
 
-  test("--yes stops at once, naming each removal", async () => {
+  test("should keep every removal and print their lines when --yes", async () => {
     const reader = scripted([]);
     const out = collector();
     const other: RemovalQuestion = {
-      number: 3,
+      ...REMOVAL,
+      number: 4,
       path: "list[]",
       group: "linux machines",
     };
 
+    const result = await askRemovals([REMOVAL, other], reader.read, out.write, {
+      profile: PROFILE,
+      yes: true,
+    });
+
+    expect(result).toEqual({ ok: true, value: [REMOVAL, other] });
+    expect(reader.questions).toEqual([]);
+    expect(out.texts).toEqual([
+      `${REMOVAL_KEPT}  Removed for profile work-1 only; linux machines keep list[].\n\n`,
+    ]);
+  });
+
+  test("should stop with the stop line when a whole file is answered n", async () => {
+    const reader = scripted([""]);
+    const out = collector();
+
+    const result = await askRemovals([WHOLE_REMOVAL], reader.read, out.write, {
+      profile: PROFILE,
+    });
+
+    expect(result).toEqual({ ok: false, error: WHOLE_STOP });
+    expect(out.texts).toEqual([WHOLE_QUESTION]);
+  });
+
+  test("should stop naming only the whole files when --yes", async () => {
+    const reader = scripted([]);
+    const out = collector();
+
     const result = await askRemovals(
-      [REMOVAL, other],
+      [REMOVAL, WHOLE_REMOVAL],
       reader.read,
       out.write,
-      true,
+      { profile: PROFILE, yes: true },
     );
 
-    expect(result).toEqual({
-      ok: false,
-      error: `${REMOVAL_STOP}\n  Nothing sent: restore list[] on this machine, or remove it on a personal machine.`,
-    });
+    expect(result).toEqual({ ok: false, error: WHOLE_STOP });
     expect(reader.questions).toEqual([]);
     expect(out.texts).toEqual([]);
   });
 
-  test("a control character in the key is escaped in the question and the stop", async () => {
+  test("should escape a control character in the question and the kept line", async () => {
     const reader = scripted(["n"]);
     const out = collector();
 
@@ -350,15 +398,32 @@ describe("askRemovals", () => {
       [{ ...REMOVAL, path: "x\u001b[2J" }],
       reader.read,
       out.write,
+      { profile: PROFILE },
     );
 
+    expect(result.ok).toBe(true);
     expect(out.texts).toEqual([
-      "  Change 2 removes x\\u{1b}[2J from all machines. Send the removal? [y/N] ",
+      "  Change 2 removes x\\u{1b}[2J on this machine. Remove it from all machines too? [y/N] ",
+      "  Removed for profile work-1 only; all machines keep x\\u{1b}[2J.\n",
+      "\n",
     ]);
+  });
+
+  test("should escape a control character in a whole file's stop line", async () => {
+    const reader = scripted(["n"]);
+    const out = collector();
+
+    const result = await askRemovals(
+      [{ ...WHOLE_REMOVAL, path: "a\u0007.conf" }],
+      reader.read,
+      out.write,
+      { profile: PROFILE },
+    );
+
     expect(result).toEqual({
       ok: false,
       error:
-        "  Nothing sent: restore x\\u{1b}[2J on this machine, or remove it on a personal machine.",
+        "  Nothing sent: restore a\\u{7}.conf on this machine, or remove it on a personal machine.",
     });
   });
 });

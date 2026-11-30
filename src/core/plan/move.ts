@@ -2,7 +2,12 @@ import type { Result } from "../config/types.ts";
 import { jsonEqual, writeJson } from "../json/value.ts";
 import type { JsonValue } from "../json/value.ts";
 import type { LayerName } from "../layers/select.ts";
-import { mergeJsonValues, mergeValues, parseJsonBytes } from "../merge/json.ts";
+import {
+  addRemoval,
+  mergeJsonValues,
+  mergeValues,
+  parseJsonBytes,
+} from "../merge/json.ts";
 import type { JsonLayer } from "../merge/json.ts";
 import { formatLine } from "../status.ts";
 import { changeLines, changeMoveSources } from "./changes.ts";
@@ -19,6 +24,8 @@ import type {
 const ENCODER = new TextEncoder();
 /** A repo layer file holds LF; the split writes json changes with it. */
 const REPO_EOL = "\n";
+
+const EMPTY_OBJECT: JsonValue = { kind: "object", entries: new Map() };
 const WRITE_FAILURE = "cannot write repo file";
 const REMOVE_FAILURE = "cannot remove from repo";
 const ITEM_SUFFIX = "[]";
@@ -1081,6 +1088,13 @@ export interface SharedRemoval {
   /** The key path, an array's path ending in `[]`, or the file for a whole
    * file. */
   readonly path: string;
+  /** The change the line stands for. */
+  readonly source: MoveSource;
+}
+
+/** A removal's identity across plans: its layer file and its path. */
+export function sharedRemovalId(removal: SharedRemoval): string {
+  return `${removal.source.repoPath}\u0000${removal.path}`;
 }
 
 /**
@@ -1112,7 +1126,130 @@ export function sharedRemovals(
     ) {
       return;
     }
-    found.push({ at, layer: line.layer, path: source.path ?? line.file });
+    found.push({
+      at,
+      layer: line.layer,
+      path: source.path ?? line.file,
+      source,
+    });
   });
   return found;
+}
+
+/** `current` with the key or item a removal took out of the layer put back as
+ * the repo holds it; an item goes back at its old position. */
+function restoredValue(
+  current: JsonValue,
+  original: JsonValue | undefined,
+  source: MoveSource,
+): JsonValue {
+  const segments = source.keyPath;
+  const before = valueAt(original, segments);
+  if (before === undefined) {
+    return current;
+  }
+  const item = source.item;
+  if (source.kind === "key" || item === undefined) {
+    return setAt(current, segments, before);
+  }
+  const array = valueAt(current, segments);
+  const items =
+    array !== undefined && array.kind === "array" ? array.items : [];
+  if (
+    before.kind !== "array" ||
+    items.some((other) => jsonEqual(other, item))
+  ) {
+    return current;
+  }
+  const position = before.items.findIndex((other) => jsonEqual(other, item));
+  const at = Math.min(Math.max(position, 0), items.length);
+  return setAt(current, segments, {
+    kind: "array",
+    items: [...items.slice(0, at), item, ...items.slice(at)],
+  });
+}
+
+/** One json removal kept for the profile: the shared layer keeps the key or
+ * item, and the profile layer gains a `mksync:remove` item for it. */
+function keepRemoval(
+  plan: RunPlan,
+  snapshot: Snapshot,
+  source: MoveSource,
+): Result<RunPlan, string> {
+  const slots = plannedSlots(plan, snapshot, source);
+  const result: JsonLayer[] = [];
+  for (const slot of slots) {
+    if (slot.name !== source.layer && slot.name !== "profile") {
+      result.push(slot);
+      continue;
+    }
+    const current =
+      slot.bytes === undefined ? undefined : parseJsonBytes(slot.bytes);
+    if (slot.bytes !== undefined && current === undefined) {
+      return { ok: false, error: `not valid JSON: ${slot.repoPath}` };
+    }
+    if (slot.name === "profile") {
+      const marked = addRemoval(current, source.keyPath, source.item);
+      if (marked === undefined) {
+        return {
+          ok: false,
+          error: `${slot.repoPath} can't hold a mksync:remove item`,
+        };
+      }
+      result.push(withValue(slot, marked, REPO_EOL));
+      continue;
+    }
+    const repoBytes = snapshot.repoFiles.get(slot.repoPath);
+    const original =
+      repoBytes === undefined ? undefined : parseJsonBytes(repoBytes);
+    const restored = restoredValue(current ?? EMPTY_OBJECT, original, source);
+    // A layer back to the repo's value keeps the repo's bytes, so its write
+    // goes from the plan even when the repo file isn't in mksync's layout.
+    result.push(
+      original !== undefined && jsonEqual(restored, original)
+        ? { ...slot, bytes: repoBytes }
+        : withValue(slot, restored, REPO_EOL),
+    );
+  }
+  return { ok: true, value: withMovedSlots(plan, snapshot, result) };
+}
+
+/**
+ * Contract "Move a change": the plan with each shared removal `ids` names (by
+ * `sharedRemovalId`) kept for the work profile, so the other machines keep the
+ * setting: its shared layer is left as the repo holds it and the profile
+ * layer's file gains a `mksync:remove` item, created with `ADDED` when the
+ * profile has none. A whole file has no marker: one named is an error.
+ */
+export function keepSharedRemovals(
+  plan: RunPlan,
+  snapshot: Snapshot,
+  settings: readonly NewSettingLine[],
+  ids: ReadonlySet<string>,
+): Result<RunPlan, string> {
+  let current = plan;
+  const done = new Set<string>();
+  // Each pass keeps one removal, so the number of ids bounds the passes.
+  for (let pass = 0; pass <= ids.size; pass++) {
+    const next = sharedRemovals(current, snapshot, settings).find((removal) => {
+      const id = sharedRemovalId(removal);
+      return ids.has(id) && !done.has(id);
+    });
+    if (next === undefined) {
+      return { ok: true, value: current };
+    }
+    done.add(sharedRemovalId(next));
+    if (next.source.kind === "whole") {
+      return {
+        ok: false,
+        error: `${next.path} is a whole file; it has no mksync:remove`,
+      };
+    }
+    const kept = keepRemoval(current, snapshot, next.source);
+    if (!kept.ok) {
+      return kept;
+    }
+    current = kept.value;
+  }
+  return { ok: true, value: current };
 }
