@@ -1434,7 +1434,7 @@ describe("runSetup linked folders", () => {
       path.replace(/^\$HOME\//, "~/").replace(/\/+$/, "");
 
     function flagged(
-      linkedFolder: SetupFlags["linkedFolder"],
+      linkedFolder: NonNullable<SetupFlags["linkedFolder"]>,
       overrides: Partial<SetupInput> = {},
     ): SetupInput {
       return input(
