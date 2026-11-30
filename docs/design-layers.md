@@ -2204,12 +2204,38 @@ move.` and the push stops with exit 1. Phase 8's docs step wrote this into the c
     (`324cfa4`) deleted, so it fails on every payload. Step 8 ran it against that commit's parent's copy of the script
     (`git show 324cfa4^:dotfiles/linux/claude/statusline.sh`), and all three payloads matched. Open: have the tool
     read the script from git that way, or retire it now that the program is the only statusline.
+- **Left by friendly phase 3's manual checks (`docs/plan-friendly-3.md` step 18, 2026-11-30).**
+  - Ctrl-C right after `1) Run` in conhost gave `ERROR: cannot write the profile personal: powershell.exe could not
+restrict <path>\.personal.json.<pid>.tmp:` and `Done: none. Not started: record, import.`, exit 1, not
+    `Interrupted during profile; not started: record, import.`, exit 130. The console sends Ctrl-C to the ACL's
+    `powershell.exe` too; it dies at once, and its exit reaches `runRunSteps` before Bun delivers SIGINT, so
+    `signal.aborted` is still false when the step's result is read. Nothing after the step started, so the "starts
+    nothing after it" rule holds; only the line and exit code differ, and the `.tmp` may be left. Open: let a failing
+    step wait briefly for a pending interrupt before it reports, or treat a child that ended by Ctrl-C
+    (`STATUS_CONTROL_C_EXIT`) as an interrupt; and give the ACL error a reason when the child printed none (the line
+    ends in `:`).
+  - The value question's hint, `Enter takes the value in brackets; this machine keeps what you type.`, shows even when
+    there is no guess and so no brackets (`<YOUR_NAME>` on a fresh machine). Open: a second hint for a value with no
+    guess (`Type the value; this machine keeps it.`), with the contract's hint table.
 
 ### Confirm on Windows
 
-- **Ctrl-C in setup (friendly phase 3, 2026-11-29).** Setup cancels on SIGINT (`Cancelled: nothing was written.`,
-  exit 130) and, during the run, starts nothing after the current step. The spawned tests run on Linux; confirm in the
-  VM that the compiled `mksync.exe` gets Ctrl-C as SIGINT in PowerShell 5.1 conhost and Windows Terminal, and exits 130.
+- **Ctrl-C in setup (friendly phase 3, 2026-11-29). Checked in the VM (2026-11-30, Windows 11, PowerShell 5.1,
+  `dist/mksync.exe` of `fc39c22`).** Each run opened a real console (`conhost.exe`, or `wt.exe -w new`) and sent Ctrl-C
+  with `GenerateConsoleCtrlEvent`: at the first question, conhost and Windows Terminal both print
+  `Cancelled: nothing was written.`, exit 130; at the review menu (conhost), the same. During the run, see "Left by
+  friendly phase 3's manual checks" under "Open": the step's own `powershell.exe` can stop first, and the run then
+  ends exit 1. On Linux (a pty, the compiled program, stubs for `sudo` and the rest) Ctrl-C at a question and at the
+  review gives exit 130, with the terminal and the plain adapter (`TERM=dumb`), and during a slow bootstrap
+  `Interrupted during bootstrap; not started: none.`, exit 130.
+- **Terminal layout on Windows (friendly phase 3, checked 2026-11-30).** conhost: ASCII rules (`-- Your answers --`),
+  `>` for the suggested choice, bold titles and the dim hint. Windows Terminal: the UTF-8 rules (`──`), bold and dim.
+  The review menu (`1) Run  2) Back  3) Change an answer  4) Don't run`) runs to `Done.`, exit 0, in Windows Terminal.
+  `install.ps1` with a folder release runs setup on its own console: the terminal layout, then `Done.` and
+  `Installed. Run mksync any time.`, exit 0. Linux, the same day: the counter (`Step 1 of 5`, growing to `of 8` when
+  the value questions join), `<` back, Change an answer, Back and Don't run (`Stopped: nothing was written.`, exit 0,
+  nothing in the home) at a pty; `TERM=dumb` gives the plain prompts (`1/4 …`), `NO_COLOR=1` no escapes, `LANG=C`
+  the ASCII rules.
 
 - **`--linked-folder` spellings on Windows (friendly phase 2 review, 2026-11-29).** A flag's path matches a found
   folder by its `~/` form, case-sensitively, and a drive folder is read only with an upper-case letter (`C:\Tools`),
