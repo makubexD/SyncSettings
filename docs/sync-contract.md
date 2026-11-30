@@ -281,7 +281,8 @@ counts as no value, wherever it comes from, so hydrate never writes a placeholde
 value. 4. A prompt, only for a placeholder none of these fills.
 
 Before the first question it prints
-`\n  Enter values to fill the placeholders in the config files:\n\n`, then ` <prompt> (<file>, …):` for each, and a
+`\n  Enter values to fill the placeholders in the config files:\n\n` (`mksync setup` prints its own header, see
+[Values before the summary](#mksync-setup)), then ` <prompt> (<file>, …):` for each, and a
 newline after the last answer. The files are the `localPath` of each entry being written (pull) or sent (push) that
 has the rule, as `sync-config.json` writes it (`~/.claude/settings.json`), de-duplicated, in entry order. A value that
 appears in none of those files is still asked: the program can't tell without the value, and skipping would fail open.
@@ -463,8 +464,10 @@ folder that exists, isn't synced by any entry and hasn't been answered is asked 
 four questions:
 
 ```text
-.bashrc uses ~/work-tool-1-scripts (12 files, 40 KB). Sync it as a folder? 1) this profile  2) this machine  3) no [1]
+.bashrc uses ~/work-tool-1-scripts (12 files, 40 KB). Sync this folder too? 1) on every work1 machine  2) only here  3) no [1]
 ```
+
+`work1` is the profile chosen at question 1.
 
 - The suggestion is `1` for a folder in the home with fewer than 1000 files and under 10 MB with no part of its path starting with `.` (a leading `~/.config` aside), else `3`: a folder in or under a hidden one (`~/.nvm`, `~/.cargo/bin`) is a tool's own install. `--yes` takes
   it. An answer other than `1` to `3` prints `Pick 1 to 3.` and asks again.
@@ -932,7 +935,7 @@ system, except where this section says otherwise.
 | `mksync push [--yes] [--force] [-m <msg>] [path…]` | First runs `git fetch -q origin master`: any commit in `HEAD..origin/master` stops it with `ERROR: origin has updates; run mksync pull first.`, nothing exported (a failed fetch skips this check). Then asks for every value of this machine's entries that nothing fills, picked paths or not (with `--yes`, an unknown one stops it), then the diff guards it (with no sync point and no `--yes`, it asks per file instead): an `IN` file is left alone, a `BOTH` file stops it unless `--force`. Then runs the export without the `IN` files. Picked paths go to the diff and the export as `--only`. Any path, an `IN` file left alone, an `r` or `k` answer to the first-sync question, or a failed diff passed with `--force` makes `mksync commit` run with `--partial`, so that push records no sync point. Nothing changed: `Nothing to send`. Otherwise shows `git status --short` (over `dotfiles`, `packages`, `sync-config.json`, `profiles` and `machines`), asks `Open a PR with these changes? [y/N]`, then runs `mksync commit` | 0, or the failing step's code                                   |
 | `mksync diff [path…]`                              | Fetches `origin master` with the status's 15-second timeout; offline prints `Offline: comparing with the last fetch.` and carries on. Then runs `mksync export --diff` ([Diff](#diff)): one line per changed file saying which side changed it. Picked paths go through as `--only`, so only those are labeled and counted. Writes nothing                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        | 0 when nothing differs, 3 when something does, or 1 on an error |
 | `mksync check`, `mksync preview`                   | The [import check](#import-check) and the [export preview](#export-preview); neither writes anything                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              | 0, 3 from a check that found changes, or 1 on an error          |
-| `mksync setup [--yes] [--bootstrap] …`             | Doctor first: a `MISSING` line stops setup with exit 1, before the import check or any question. Then the scan, the profiles, the machine record's questions with the import check's and diff's summary above question 4, and on Ubuntu with an executable `bootstrap/linux.sh` `Also restore apps and packages … [y/N]` (`--bootstrap` chooses it). Then the summary, the guard block and `Write the record and apply?` ([`mksync setup`](#mksync-setup)); only a yes writes anything. The bootstrap runs question 4's choice as its import step; without it, setup acts on question 4. macOS and Windows never ask, and `--bootstrap` there is `ERROR: --bootstrap is Ubuntu only.`, exit 1, before the doctor                                                                                                                                                                                                                                                                                                                                  | 0, or 1 on an error                                             |
+| `mksync setup [--yes] [--bootstrap] …`             | Doctor first: a `MISSING` line stops setup with exit 1, before the import check or any question. Then the scan, the profiles, the machine record's questions with the import check's and diff's summary above question 4, and on Ubuntu with an executable `bootstrap/linux.sh` `Also restore apps and packages … [y/N]` (`--bootstrap` chooses it). Then the summary, the guard block and `Save these choices and copy the settings?` ([`mksync setup`](#mksync-setup)); only a yes writes anything. The bootstrap runs question 4's choice as its import step; without it, setup acts on question 4. macOS and Windows never ask, and `--bootstrap` there is `ERROR: --bootstrap is Ubuntu only.`, exit 1, before the doctor                                                                                                                                                                                                                                                                                                                    | 0, or 1 on an error                                             |
 | `mksync update`                                    | Replaces the installed program with a newer release, checked as the installers check ([Update](#update))                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          | 0, 1 on a failed download or check, 2 run from the clone        |
 | `mksync machine …`, `mksync profile …`             | The machine record, a profile (`mksync profile show`) and retiring a machine or profile ([Machines](#machines))                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   | as there                                                        |
 | `mksync setting list`, `mksync setting move …`     | Lists the settings the layers above the base set, and moves one setting into another layer ([`mksync setting`](#mksync-setting))                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  | as there                                                        |
@@ -2158,11 +2161,12 @@ where it belongs, in the state folder — or, with a pointer record, in the clon
 | `<YOUR_NAME>`, `<YOUR_EMAIL>`, `<YOUR_GH_USERNAME>`, `<YOUR_GH_OWNER>`, `<YOUR_GH_ORG>`, `<YOUR_WORK_MARKETPLACE>` | profile |
 | `<HOME>`, `<GH_CLI_PATH>`                                                                                          | machine |
 
-On `import` and `export`, any other placeholder goes on the profile. `setup` asks about it once, and saves the answer
-with it:
+On `import` and `export`, any other placeholder goes on the profile. `setup` asks about it once (the kept-on
+question), and saves the answer with it. `<prompt>` is the `prompt` of the first `sanitize` rule that uses the
+placeholder, else the placeholder itself; `<profile>` is the profile chosen at question 1:
 
 ```text
-<OTHER>: kept on 1) this profile 2) this machine [1]
+Where should <OTHER> be remembered? 1) every work1 machine 2) only here [1]
 ```
 
 An empty answer, end of input or `--yes` takes `1`; any answer but `1` or `2` prints `Pick 1 or 2.` and asks again.
@@ -2218,11 +2222,11 @@ Profiles on this machine:
   2) work1       machine wk1-laptop
   This looks like wk1-laptop (same hostname): choosing 2 replaces it.
 
-1/4 What is this machine for? [2]
+1/4 Which settings group should this machine use? [2]
 2/4 Claude here? 1) none  2) Claude only  3) Claude plus DeepSeek [2]
-3/4 Push with a preview, or pull only? 1) push with a preview  2) pull only [1]
+3/4 Can this machine send changes back? 1) yes, I review each one first  2) no, only receive [1]
   3 file(s) differ: 3 in, 0 out, 0 both.
-4/4 Files that are already here? 1) back up and replace  2) keep mine, push them first  3) stop [1]
+4/4 Files that are already here? 1) back up and replace  2) keep mine, push them first  3) don't touch my files now [1]
   Also restore apps and packages from packages/linux (uses sudo)? [y/N]
  Home folder (~/.claude/settings.json) [/home/jane]:
 
@@ -2231,7 +2235,7 @@ Public name: work1-linux
 Values:
   <HOME> = /home/jane (old machine)
 Same as: mksync setup --profile work1 --replace wk1-laptop --claude claude --mode push --existing backup --alias work1-linux --no-bootstrap
-Write the record and apply? [Y/n]
+Save these choices and copy the settings? [Y/n]
 ```
 
 With no hostname match, on a fresh work machine while the repo is public:
@@ -2242,9 +2246,29 @@ Guess: new profile work1 (Windows); other machines' profiles can't be seen while
 Profiles on this machine:
   1) personal
 
-1/4 What is this machine for? [work1]
+1/4 Which settings group should this machine use? [work1]
  Label for work1, to find it in lists (optional):
 ```
+
+- **The questions' words.** Each question has one wording and two renderings. Piped (the shared cases, scripts, CI)
+  setup prints the prompt only, byte-exact as below, with the counters `1/4` to `4/4`; the hint line is printed only
+  at a terminal, and never reaches a piped run. `<profile>` is the profile chosen at question 1; `<prompt>` is the
+  `prompt` of the first `sanitize` rule in `sync-config.json` that uses the placeholder, else the placeholder itself.
+
+  | Question      | Prompt (piped and at a terminal)                                                                                            | Hint (at a terminal)                                                             |
+  | ------------- | --------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
+  | profile       | `1/4 Which settings group should this machine use? [<n>]`                                                                   | Pick a number from the list, or type a new name to start a group of settings.    |
+  | label         | `Label for <profile>, to find it in lists (optional):`                                                                      | A few words that tell this group apart in lists; Enter leaves it empty.          |
+  | Claude        | `2/4 Claude here? 1) none  2) Claude only  3) Claude plus DeepSeek [<n>]`                                                   | Claude Code's settings come along only if you use it here.                       |
+  | mode          | `3/4 Can this machine send changes back? 1) yes, I review each one first  2) no, only receive [1]`                          | No never sends anything from this machine; yes shows each change before it goes. |
+  | your files    | `4/4 Files that are already here? 1) back up and replace  2) keep mine, push them first  3) don't touch my files now [<n>]` | Back up and replace keeps a .bak of every file it changes.                       |
+  | apps          | ` Also restore apps and packages from packages/linux (uses sudo)? [y/N]`                                                    | Installs the apps and packages listed in the repo; it asks for your password.    |
+  | folder        | `<file> uses <path> (<n> files, <size>). Sync this folder too? 1) on every <profile> machine  2) only here  3) no [<n>]`    | Every machine in this group gets the folder, or only this one.                   |
+  | where … lives | `Where should <prompt> be remembered? 1) every <profile> machine 2) only here [1] `                                         | Every machine in this group shares it, or only this one keeps it.                |
+  | value         | `<prompt> (<file>, …) [<guess>]:`                                                                                           | Enter takes the value in brackets; this machine keeps what you type.             |
+
+  The summary line keeps its words (`push with a preview`, `pull only`), and so do the retry lines. The confirm is
+  below (Confirm).
 
 - **Layout.** The scan block, the profile list, the questions and the summary are separated by one blank line; each
   question is printed with one space after it and no newline, so answers piped on stdin leave the questions on one
@@ -2265,9 +2289,10 @@ Profiles on this machine:
   writes would ask ([Sanitize and hydrate](#sanitize-and-hydrate)): the import's, built from the chosen profile,
   record and entries, and, with `keep`, the whole export's (not only keep's paths, since a path `--only` refuses
   falls back to the whole export). `stop` writes only the record, so it asks only the `kept on` and replace
-  questions. Each is asked once, in the import's words, with its guess in brackets; the `<KEY>: kept on …` question
-  ([Values on a machine](#values-on-a-machine)) and the replace re-ask come here too, in that order and before the
-  import's header, which is printed once before the first of the others. A value the profile or record already has, or a `--value` gives, isn't asked. The values are saved with
+  questions. Each is asked once, in the import's words, with its guess in brackets; the kept-on question
+  (`Where should <prompt> be remembered? …`, [Values on a machine](#values-on-a-machine)) and the replace re-ask come
+  here too, in that order and before setup's header `\n  A few settings need a value for this machine:\n\n`, which is
+  printed once before the first of the others (push and pull keep the import's header). A value the profile or record already has, or a `--value` gives, isn't asked. The values are saved with
   the record after the confirm (placed by the value table), before the import, the keep export and the bootstrap
   script run, so none of them asks again: after the confirm setup asks nothing. `mksync pull` still shares its input
   with its import.
@@ -2334,7 +2359,7 @@ Profiles on this machine:
   (answered before or not), `ERROR: --linked-folder <path>: no linked folder here`, `<path>` as given. A flag for a
   folder found here that this run doesn't ask about (an entry syncs it, or the profile answered it) changes nothing.
   `--yes` without one takes each folder's suggestion.
-- **`--value-layer KEY=WHERE`**, repeatable, answers one `<KEY>: kept on` question
+- **`--value-layer KEY=WHERE`**, repeatable, answers one kept-on question
   ([Values on a machine](#values-on-a-machine)) without asking: `profile` is answer `1`, `machine` is `2`. `KEY` is
   taken with or without its `<` `>`, as `--value` takes it; a key given twice takes the last. Refused before the scan,
   exit 2, nothing on stdout: no `=` or an empty key, `ERROR: --value-layer needs KEY=profile|machine.`; another
@@ -2441,8 +2466,8 @@ Profiles on this machine:
   isn't a guard block: it prints with `--yes` too, and `--yes` then applies, unlike `pull --yes`, which refuses with no
   sync point, since setup is the first run the user asked for and every replaced file keeps its `.bak`.
 
-- **Confirm.** `Write the record and apply? [Y/n] `, or `[y/N] ` after a guard block or the replace list. When the
-  fourth answer is `stop`, nothing is applied, so the question is `Write the record? [Y/n] ` (`stop` never makes a
+- **Confirm.** `Save these choices and copy the settings? [Y/n] `, or `[y/N] ` after a guard block or the replace
+  list. When the fourth answer is `stop`, nothing is copied, so the question is `Save these choices? [Y/n] ` (`stop` never makes a
   guard block or a replace list). A typed no prints `Stopped: nothing was written.` and exits 0, with no record,
   profile, bootstrap or import. An empty answer is yes at `[Y/n]` and no at `[y/N]`. End of input is no at either, since with no terminal, as under Claude Code's `!`, nobody
   answered: it prints `Stopped: nothing was written. Run it again with --yes to apply without asking.` and exits 0,

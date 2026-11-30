@@ -21,7 +21,7 @@ This will:
   - leave every file as it is
 Public name: work5-linux
 Same as: mksync setup --profile work5 --label 'Big Co' --name wk1-laptop --claude claude --mode push --existing stop --alias work5-linux
-Write the record? [Y/n] Stopped: the record is written, no file was changed.
+Save these choices? [Y/n] Stopped: the record is written, no file was changed.
 
 Done. Your files were left as they are; mksync diff shows what differs.
 ERROR: --label: use 1 to 30 letters, digits, spaces or .-_&

@@ -22,4 +22,4 @@ This will:
   - copy this machine's 1 changed file(s) into the repo folder; mksync push sends them for review
 Public name: personal-linux
 Same as: mksync setup --profile personal --name box1 --claude none --mode push --existing keep --alias personal-linux
-Write the record and apply? [Y/n] Stopped: nothing was written.
+Save these choices and copy the settings? [Y/n] Stopped: nothing was written.

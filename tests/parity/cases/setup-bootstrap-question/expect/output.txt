@@ -24,6 +24,6 @@ This will:
   - install apps and packages from packages/linux (uses sudo)
 Public name: work-1-linux
 Same as: mksync setup --profile work-1 --name wk1-laptop --claude claude --mode push --existing backup --alias work-1-linux --bootstrap
-Write the record and apply? [Y/n] BOOTSTRAP RAN
+Save these choices and copy the settings? [Y/n] BOOTSTRAP RAN
 
 Done. Next: mksync status any time; mksync push after you change a setting.
