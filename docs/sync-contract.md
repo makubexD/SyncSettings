@@ -2064,7 +2064,10 @@ to one layer, then that layer is sanitized and written in the layout above with 
 
 - a changed key goes to the latest layer that sets it;
 - a removed key is removed from every layer that sets it, so the next pull doesn't bring back an earlier layer's value;
-- a removed array item is removed from the layer that added it;
+  the layers up to the latest `mksync:remove` that takes the key (or an object holding it) out are left alone, since
+  they don't reach this machine and other machines may still read them;
+- a removed array item is removed from the layer that added it, with the same exception;
+- a top-level `mksync:remove` key in the local file is never sent, as if it were in `localOnlyKeys`;
 - a key or item a layer's `mksync:remove` takes out, and that the local file lacks, is no change; one the local file
   sets again goes to the marker's layer, and its marker item goes. A key whose value is an object or array keeps its
   marker item, so earlier layers' keys and items don't merge back in. An item goes into the marker's layer only when no
@@ -2119,13 +2122,17 @@ going on to the next.
 
 Status, check, pull and split compare parsed keys, as `json` does: a local file that differs only in comments, blank
 lines or spacing is `UNCHANGED` and pull leaves it alone. A changed or new key goes where a `json` key goes, with path
-`<section>[ "<subsection>"].<name>` (`core.editor`, `credential "https://github.com".helper`). `sanitize` and
-`escapeBackslashes` work as in `whole`.
+`<section>[ "<subsection>"].<name>` (`core.editor`, `credential "https://github.com".helper`), each control or format
+character shown as `\u{<hex>}`. `sanitize` and `escapeBackslashes` work as in `whole`. The merged file ends with a line
+ending when the base layer's does. A byte order mark stays at the start of its own file: a header or comment copied
+into another file goes without it. A file that isn't valid UTF-8 gets `ERROR` with the note
+`not valid git config <layer path>: not valid UTF-8` (no path for the local file), and the local file is left alone.
 
 A layer other than the base removes a key with a comment: `#mksync:remove <name>` inside a section removes that key of
 the earlier layers. git reads it as a comment, so a layer file stays valid git config. Push writes it as for `json`
-([Move a change](#move-a-change)): No to a work machine's removal adds the line to that section of the profile layer,
-with the section header when the layer lacks it.
+([Move a change](#move-a-change)): No to a work machine's removal adds the line at the end of that section of the
+profile layer, after any marker already there, with the section header when the layer lacks it. A key removed from the
+local file leaves the layers after the latest marker that removes it, as for `json`.
 
 As every `ERROR` ([Both](#both)), these affect only their own file, and the run still exits 0.
 

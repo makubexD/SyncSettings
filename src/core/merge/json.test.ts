@@ -1225,6 +1225,40 @@ describe("splitJson with mksync:remove", () => {
     expect(result.newSettings).toEqual([]);
   });
 
+  test("should leave a value a later marker hides when the local file drops the key", () => {
+    // Arrange
+    const layers = [
+      jsonLayer("base", BASE_PATH, '{"y": 0, "x": 1}'),
+      jsonLayer("os", OS_PATH, '{"mksync:remove": [{"key": ["x"]}]}'),
+      jsonLayer("profile", PROFILE_PATH, '{"x": 2}'),
+    ];
+
+    // Act
+    const result = expectRoundTrip('{"y": 0}', layers);
+
+    // Assert
+    expectNoLayerChange(result.changes, BASE_PATH);
+    expectLayerText(result.changes, PROFILE_PATH, "{}\n");
+  });
+
+  test("should never send a local file's own mksync:remove key", () => {
+    // Arrange
+    const layers = [jsonLayer("base", BASE_PATH, '{"a": 1}')];
+
+    // Act
+    const result = splitJson(
+      new TextEncoder().encode('{"a": 2, "mksync:remove": [{"key": ["a"]}]}'),
+      layers,
+      {},
+    );
+
+    // Assert
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      expectLayerText(result.value.changes, BASE_PATH, '{\n  "a": 2\n}\n');
+    }
+  });
+
   test("a key the local file sets again goes to the marker's layer and the marker goes", () => {
     // Arrange
     const layers = [

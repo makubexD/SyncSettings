@@ -2,6 +2,7 @@ import type { Result } from "../config/types.ts";
 import type { JsonValue } from "../json/value.ts";
 import type { LayerName } from "../layers/select.ts";
 import {
+  BYTE_ORDER_MARK,
   parseGitConfig,
   printGitConfig,
   sameSection,
@@ -9,6 +10,7 @@ import {
 } from "./gitconfig-text.ts";
 import type {
   GitHeaderLine,
+  GitParseResult,
   GitKeyLine,
   GitLine,
   GitSection,
@@ -41,9 +43,25 @@ export function keyPath(section: GitSection, name: string): string {
   return `${sectionPath(section)}.${name}`;
 }
 
-/** Keeps a byte order mark, so the parser's round trip stays byte for byte. */
-function decode(bytes: Uint8Array): string {
-  return new TextDecoder("utf-8", { ignoreBOM: true }).decode(bytes);
+const NOT_UTF8 = "not valid UTF-8";
+
+/**
+ * The lines of a git config text. Decoding keeps a byte order mark and refuses
+ * invalid UTF-8, so the parser's round trip stays byte for byte.
+ */
+function parseText(bytes: Uint8Array): GitParseResult {
+  let text: string;
+  try {
+    text = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(
+      bytes,
+    );
+  } catch (error) {
+    if (error instanceof TypeError) {
+      return { ok: false, error: NOT_UTF8 };
+    }
+    throw error;
+  }
+  return parseGitConfig(text);
 }
 
 function encode(text: string): Uint8Array {
@@ -54,7 +72,7 @@ function parseBytes(
   bytes: Uint8Array,
   label: string | undefined,
 ): Result<GitLine[], string> {
-  const parsed = parseGitConfig(decode(bytes));
+  const parsed = parseText(bytes);
   if (!parsed.ok) {
     const where = label === undefined ? "" : ` ${label}`;
     return { ok: false, error: `${NOT_GIT_CONFIG}${where}: ${parsed.error}` };
@@ -108,8 +126,8 @@ function sameKeys(left: GitKeys, right: GitKeys): boolean {
  * git can't read is the same only as the same bytes.
  */
 export function sameGitConfig(left: Uint8Array, right: Uint8Array): boolean {
-  const leftParsed = parseGitConfig(decode(left));
-  const rightParsed = parseGitConfig(decode(right));
+  const leftParsed = parseText(left);
+  const rightParsed = parseText(right);
   if (!leftParsed.ok || !rightParsed.ok) {
     return Buffer.compare(left, right) === 0;
   }
@@ -122,7 +140,7 @@ export function sameGitConfig(left: Uint8Array, right: Uint8Array): boolean {
  * read the text.
  */
 export function gitConfigJson(bytes: Uint8Array): JsonValue | undefined {
-  const parsed = parseGitConfig(decode(bytes));
+  const parsed = parseText(bytes);
   if (!parsed.ok) {
     return undefined;
   }
@@ -151,13 +169,16 @@ function hasSection(lines: readonly GitLine[], section: GitSection): boolean {
   );
 }
 
-/** Where a new key of `section` goes: after the section's last header or key,
- * so the comments before the next section stay with it. */
+/** Where a new key or marker of `section` goes: after the section's last
+ * header, key or marker, so the comments before the next section stay with it
+ * and markers keep the order they were added in. */
 function sectionEnd(lines: readonly GitLine[], section: GitSection): number {
   let end = -1;
   lines.forEach((line, index) => {
     if (
-      (line.kind === "header" || line.kind === "key") &&
+      (line.kind === "header" ||
+        line.kind === "key" ||
+        line.kind === "remove") &&
       sameSection(line.section, section)
     ) {
       end = index;
@@ -240,7 +261,9 @@ function layerKeys(lines: readonly GitLine[]): readonly LayerKey[] {
   return [...keys.values()];
 }
 
-/** The first header of `section` and the comments right above it. */
+/** The first header of `section` and the comments right above it, to copy into
+ * another text: a byte order mark the file's first line holds stays behind,
+ * since git refuses one anywhere but at the start of a file. */
 function sectionHeader(
   lines: readonly GitLine[],
   section: GitSection,
@@ -249,7 +272,14 @@ function sectionHeader(
     (line) => line.kind === "header" && sameSection(line.section, section),
   );
   const header = lines[index];
-  return header === undefined ? [] : [...commentsAbove(lines, index), header];
+  if (header === undefined) {
+    return [];
+  }
+  return [...commentsAbove(lines, index), header].map((line) =>
+    line.text.startsWith(BYTE_ORDER_MARK)
+      ? { ...line, text: line.text.slice(BYTE_ORDER_MARK.length) }
+      : line,
+  );
 }
 
 /**
@@ -368,6 +398,16 @@ function openEnded(lines: readonly GitLine[], eol: string): GitLine[] {
   return copy;
 }
 
+/** Every line ends with `eol`, the last one too: lines going into the middle
+ * of a text, where a missing ending would join them to the next line. */
+function allEnded(lines: readonly GitLine[], eol: string): GitLine[] {
+  return lines.map((line) => ({
+    ...line,
+    text: line.text.replace(LINE_BREAK, eol),
+    eol,
+  }));
+}
+
 /** `lines` with a key's lines set, in the lines' own line ending. */
 function withKey(lines: readonly GitLine[], key: LocalKey): GitLine[] {
   const eol = layerEol(lines);
@@ -376,8 +416,8 @@ function withKey(lines: readonly GitLine[], key: LocalKey): GitLine[] {
     result,
     key.section,
     key.name,
-    withEol(key.lines, eol),
-    withEol(key.header, eol),
+    allEnded(key.lines, eol),
+    allEnded(key.header, eol),
   );
   return result;
 }
@@ -496,7 +536,11 @@ function splitKeys(
     if (line.kind !== "key" || locals.has(keyPath(line.section, line.name))) {
       continue;
     }
-    for (const state of states) {
+    // The layers up to the latest marker removing the key don't reach this
+    // machine, and other machines may still read them: leave them alone.
+    const marked = latestRemovalLayer(states, line.section, line.name);
+    const first = marked === undefined ? 0 : states.indexOf(marked) + 1;
+    for (const state of states.slice(first)) {
       if (removeKey(state.lines, line.section, line.name)) {
         state.changed = true;
       }
@@ -539,7 +583,7 @@ const REMOVE_MARKER_PREFIX = "\t#mksync:remove ";
 
 /** The key the change path `path` names, as `original` holds it. */
 function originalKey(original: Uint8Array, path: string): LocalKey | undefined {
-  const parsed = parseGitConfig(decode(original));
+  const parsed = parseText(original);
   return parsed.ok ? localKeys(parsed.lines).get(path) : undefined;
 }
 
@@ -555,7 +599,7 @@ export function restoreGitKey(
   path: string,
 ): Uint8Array | undefined {
   const key = originalKey(original, path);
-  const parsed = parseGitConfig(decode(current));
+  const parsed = parseText(current);
   if (key === undefined || !parsed.ok) {
     return undefined;
   }
@@ -576,7 +620,7 @@ export function addGitRemoval(
   path: string,
 ): Uint8Array | undefined {
   const key = originalKey(original, path);
-  const parsed = parseGitConfig(layer === undefined ? "" : decode(layer));
+  const parsed = layer === undefined ? parseGitConfig("") : parseText(layer);
   if (key === undefined || !parsed.ok) {
     return undefined;
   }
@@ -595,7 +639,7 @@ export function addGitRemoval(
   if (hasSection(lines, key.section)) {
     lines.splice(sectionEnd(lines, key.section), 0, marker);
   } else {
-    lines.push(...withEol(key.header, eol), marker);
+    lines.push(...allEnded(key.header, eol), marker);
   }
   return encode(printGitConfig(lines));
 }
@@ -617,10 +661,13 @@ export const GITCONFIG_MERGE: MergeStrategy = {
     if (merged === undefined) {
       return { ok: false, error: NO_LAYER };
     }
-    return {
-      ok: true,
-      value: encode(printGitConfig(withEol(merged, context.eol))),
-    };
+    // The result ends as the base does: with a line ending when it has one,
+    // whichever layer's line comes last.
+    const baseEnded = parsed.value[0]?.at(-1)?.eol !== "";
+    const lines = baseEnded
+      ? allEnded(merged, context.eol)
+      : withEol(merged, context.eol);
+    return { ok: true, value: encode(printGitConfig(lines)) };
   },
 
   split(local, layers, context) {

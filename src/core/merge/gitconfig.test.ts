@@ -452,3 +452,91 @@ describe("restoreGitKey", () => {
     expect(restored).toBeUndefined();
   });
 });
+
+describe("GITCONFIG_MERGE review fixes", () => {
+  test("should end an inserted key with a line ending when the local file has none", () => {
+    // Arrange
+    const layers = [layer(BASE_PATH, "[s]\n\tk = 0\n\tz = 3\n")];
+
+    // Act
+    const result = split("[s]\n\tz = 3\n\tk = 1", layers);
+
+    // Assert
+    expect(changedTexts(result)).toEqual({
+      [BASE_PATH]: "[s]\n\tk = 1\n\tz = 3\n",
+    });
+  });
+
+  test("should leave a later layer's byte order mark behind when its section moves", () => {
+    // Act
+    const result = merged([
+      layer(BASE_PATH, "[a]\n\tx = 1\n"),
+      layer(OS_PATH, "\uFEFF[b]\n\ty = 2\n"),
+    ]);
+
+    // Assert
+    expect(result).toBe("[a]\n\tx = 1\n[b]\n\ty = 2\n");
+  });
+
+  test("should end with a line ending when the base does and a later layer doesn't", () => {
+    // Act
+    const result = merged([
+      layer(BASE_PATH, "[a]\n\tx = 1\n"),
+      layer(OS_PATH, "[b]\n\ty = 2"),
+    ]);
+
+    // Assert
+    expect(result).toBe("[a]\n\tx = 1\n[b]\n\ty = 2\n");
+  });
+
+  test("should refuse a layer that isn't valid UTF-8", () => {
+    // Arrange
+    const latin1 = new Uint8Array([
+      ...bytes("[user]\n\tname = Jos"),
+      0xe9,
+      0x0a,
+    ]);
+
+    // Act
+    const result = GITCONFIG_MERGE.merge(
+      [{ repoPath: BASE_PATH, bytes: latin1 }],
+      LF,
+    );
+
+    // Assert
+    expect(result).toEqual({
+      ok: false,
+      error: `not valid git config ${BASE_PATH}: not valid UTF-8`,
+    });
+  });
+
+  test("should leave a value a later marker hides when the local file drops the key", () => {
+    // Arrange
+    const layers = [
+      layer(BASE_PATH, "[a]\n\ty = 0\n\tx = 1\n"),
+      layer(OS_PATH, "[a]\n\t#mksync:remove x\n"),
+      layer(PROFILE_PATH, "[a]\n\tx = 2\n"),
+    ];
+
+    // Act
+    const result = split("[a]\n\ty = 0\n", layers);
+
+    // Assert
+    expect(changedTexts(result)).toEqual({ [PROFILE_PATH]: "[a]\n" });
+  });
+
+  test("should add a second marker after the first", () => {
+    // Arrange
+    const original = bytes("[u]\n\ta = 1\n\tb = 2\n");
+    const first = addGitRemoval(undefined, original, "u.a");
+
+    // Act
+    const second =
+      first === undefined ? undefined : addGitRemoval(first, original, "u.b");
+
+    // Assert
+    expect(second === undefined ? undefined : text(second)).toBe(
+      "[u]\n\t#mksync:remove a\n\t#mksync:remove b\n",
+    );
+  });
+});

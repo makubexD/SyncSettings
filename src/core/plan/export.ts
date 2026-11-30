@@ -1,3 +1,4 @@
+import { escapeControl } from "../answer.ts";
 import { containsNul, foldCrlf, same } from "../compare.ts";
 import { valueEnv } from "../values/env.ts";
 import type {
@@ -437,7 +438,7 @@ function planFile(state: State, selected: SelectedEntry): void {
         state,
         "ERROR",
         repoPath,
-        `new setting ${setting.path}: needs a destination`,
+        `new setting ${escapeControl(setting.path)}: needs a destination`,
       );
       recordStep(state, repoPath, line, false);
       state.newSettings.push({

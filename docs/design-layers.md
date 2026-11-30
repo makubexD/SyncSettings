@@ -2255,7 +2255,13 @@ restrict <path>\.personal.json.<pid>.tmp:` and `Done: none. Not started: record,
   profile layer can't hide it. The reference check reads `json` and `import` entries only: a path named in a
   `gitconfig`, `whole`, `dconf` or `dir` entry (a dconf key holding a file path, a script inside a `dir` folder) isn't
   checked, and a path no entry names isn't either. Open: a whole-file marker (an empty profile file, or a list in the
-  profile), and a reference finder per merge type, each with shared cases.
+  profile), and a reference finder per merge type, each with shared cases. From the finish review, each Open: a value
+  git writes escaped (`Jane \"JD\" Doe`) doesn't match its `sanitize` rule, and a hydrated value isn't git-escaped,
+  for `whole` git config files too (add git's escaped form to the value forms); the CI reference rule matches only
+  `~/…` and `<HOME>/…` up to whitespace or a quote (no `\\`, `$HOME`, trailing punctuation or object keys), and
+  refuses a restricted module's layer that names a file of that same module; a kept gitconfig removal goes back at
+  the end of its section when the shared layer has other changes; a `#mksync:remove` outside any section, or in a
+  gitconfig base, is a plain comment with no warning, while a json base marker stops the merge but not the split.
 
 ### Confirm on Windows
 

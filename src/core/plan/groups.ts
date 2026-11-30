@@ -1,3 +1,4 @@
+import { escapeControl } from "../answer.ts";
 import type { Os } from "../config/types.ts";
 import type { LayerName } from "../layers/select.ts";
 import type { ChangeLine, NewSettingLine } from "./types.ts";
@@ -192,7 +193,8 @@ function formatLine(
   const printedNumber = String(number).padStart(widths.number);
   const module = line.module.padEnd(widths.module);
   const file = line.file.padEnd(widths.file);
-  return `  ${printedNumber}  ${line.kind}  ${module}  ${file}  ${line.what}`;
+  // A key path comes from the file and may hold control characters.
+  return `  ${printedNumber}  ${line.kind}  ${module}  ${file}  ${escapeControl(line.what)}`;
 }
 
 /**

@@ -66,7 +66,8 @@ const CRLF = "\r\n";
 
 const LF = "\n";
 
-const BYTE_ORDER_MARK = "\uFEFF";
+/** A byte order mark, which git reads only at the start of a file. */
+export const BYTE_ORDER_MARK = "\uFEFF";
 
 const REMOVE_MARKER = /^#mksync:remove[ \t]+([A-Za-z][A-Za-z0-9-]*)[ \t]*$/;
 

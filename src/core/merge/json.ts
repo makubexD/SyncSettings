@@ -723,13 +723,60 @@ function addNewArrayItem(
   target.changed = true;
 }
 
-/** A key removed from the local file goes out of every layer that sets it, so
- * an earlier layer's value can't resurface. */
+/** Whether a removal hides `segments` (and `item`) in the merge: a key
+ * removal hides the key and everything under it, an item removal that item. */
+function removalHides(
+  removal: Removal,
+  segments: readonly string[],
+  item: JsonValue | undefined,
+): boolean {
+  if (removal.item === undefined) {
+    return (
+      removal.key.length <= segments.length &&
+      removal.key.every((segment, index) => segment === segments[index])
+    );
+  }
+  return (
+    item !== undefined &&
+    sameSegments(removal.key, segments) &&
+    jsonEqual(removal.item, item)
+  );
+}
+
+/** The first layer a removal from the local file reaches: the one after the
+ * latest marker that hides the key or item, since the layers up to that
+ * marker don't reach this machine and other machines may still read them. */
+function firstReachingLayer(
+  segments: readonly string[],
+  item: JsonValue | undefined,
+  context: SplitContext,
+): number {
+  for (let index = context.states.length - 1; index >= 0; index--) {
+    const value = context.states[index]?.value;
+    if (value === undefined) {
+      continue;
+    }
+    const read = readRemovals(value);
+    if (
+      read.ok &&
+      read.value.removals.some((removal) =>
+        removalHides(removal, segments, item),
+      )
+    ) {
+      return index + 1;
+    }
+  }
+  return 0;
+}
+
+/** A key removed from the local file goes out of every layer that sets it and
+ * that reaches this machine, so an earlier layer's value can't resurface. */
 function removeKeyFromEveryLayer(
   segments: readonly string[],
   context: SplitContext,
 ): void {
-  for (const state of context.states) {
+  const first = firstReachingLayer(segments, undefined, context);
+  for (const state of context.states.slice(first)) {
     const value = state.value;
     if (value !== undefined && hasKeyPath(value, segments)) {
       state.value = removeKeyPath(value, segments);
@@ -739,13 +786,15 @@ function removeKeyFromEveryLayer(
 }
 
 /** An array item removed from the local file goes out of every layer whose
- * array holds it: the layer that added it and any later repeat. */
+ * array holds it and that reaches this machine: the layer that added it and
+ * any later repeat. */
 function removeItemFromEveryLayer(
   segments: readonly string[],
   item: JsonValue,
   context: SplitContext,
 ): void {
-  for (const state of context.states) {
+  const first = firstReachingLayer(segments, item, context);
+  for (const state of context.states.slice(first)) {
     const value = state.value;
     if (value === undefined) {
       continue;
@@ -850,7 +899,7 @@ function diffValues(
  * of the present layers (the empty object with none), and each difference goes
  * to one layer. A new key or array item with no layer to take it lands in
  * `newSettings`, and then nothing of the file changes at all. `localOnlyKeys`
- * are ignored on both sides, and values are written as they are: the caller
+ * and the local file's own top-level `mksync:remove` are ignored on both sides, and values are written as they are: the caller
  * sanitizes.
  *
  * Errors: a present layer that isn't JSON is `not valid JSON: <layer path>`,
@@ -899,7 +948,9 @@ export function splitJson(
     return mergedResult;
   }
   const merged = mergedResult.value;
-  const localOnlyKeys = options.localOnlyKeys ?? [];
+  // A local file's own "mksync:remove" key is never sent: in a shared layer
+  // it would remove the key on other machines.
+  const localOnlyKeys = [...(options.localOnlyKeys ?? []), REMOVE_MARKER];
 
   const context: SplitContext = {
     states,
