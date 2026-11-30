@@ -30,7 +30,9 @@ Work #1 is clean of DeepSeek: profile `work1` lists no `claude-worker`, none of 
 2. **Modules choose their profiles**: E to H. A module's `profiles` list, enforced by setup, `profile` edits and every
    run; the worker's hooks and permissions move out of the Linux layer (a module-owned fragment of another module's
    JSON file, or the `personal` layer once private); `CLAUDE.md` splits into a base and `CLAUDE.personal.md`;
-   `RTK.md` moves to `rtk`; the routing map gets `os`.
+   `RTK.md` moves to `rtk`; the routing map gets `os` (`docs/plan-profile-isolation-2.md`). **Done** 2026-11-30 (the
+   worker's settings went to the `personal` layer); the personal machine's migration and `v1.10.0` follow, in that
+   plan's "After the finish".
 3. **Checks and finer merges**: I and J, and removals a profile can make (C's open half): a reference check in
    `mksync check` and CI, a key-level merge for git config files, and a profile-layer removal marker.
 
