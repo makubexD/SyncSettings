@@ -3,6 +3,7 @@ import type { LinkedEntry } from "./linked.ts";
 import {
   formatSize,
   homeForm,
+  linkedFolderKey,
   linkedFolders,
   linkedQuestion,
   linkedStatusLine,
@@ -351,6 +352,44 @@ describe("suggestLinked", () => {
 
     // Assert
     expect(result).toBe("no");
+  });
+});
+
+describe("linkedFolderKey", () => {
+  test.each([
+    ["a ~ path", "~/scripts"],
+    ["a ~ path with a trailing slash", "~/scripts/"],
+    ["a $HOME path", "$HOME/scripts"],
+    ["the home written out", `${HOME}/scripts`],
+    ["the home written out with a trailing slash", `${HOME}/scripts/`],
+  ])("should give ~/scripts for %s", (_label, path) => {
+    expect(linkedFolderKey(path, HOME)).toBe("~/scripts");
+  });
+
+  test("should give ~/scripts for a %USERPROFILE% path on Windows", () => {
+    expect(linkedFolderKey("%USERPROFILE%\\scripts", WINDOWS_HOME)).toBe(
+      "~/scripts",
+    );
+  });
+
+  test("should drop a drive folder's trailing slash", () => {
+    expect(linkedFolderKey("/c/Tools/", HOME)).toBe("/c/Tools");
+  });
+
+  test("should give a path that reads as no folder as it is", () => {
+    expect(linkedFolderKey("plain words", HOME)).toBe("plain words");
+  });
+
+  test("should read a home written out whose user has a one-letter name", () => {
+    expect(linkedFolderKey("/home/u/scripts/", "/home/u")).toBe("~/scripts");
+  });
+
+  test.each([
+    ["text after it", "~/scripts=old"],
+    ["text before it", "junk ~/scripts"],
+    ["a second path after it", "~/scripts\n~/other"],
+  ])("should not read a folder out of a path with %s", (_label, path) => {
+    expect(linkedFolderKey(path, HOME)).not.toBe("~/scripts");
   });
 });
 

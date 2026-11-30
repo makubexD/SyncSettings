@@ -20,6 +20,7 @@ import type { SuggestionSource } from "../adapters/suggest.ts";
 import { layersOf, loadLayers } from "../adapters/snapshot.ts";
 import type { Layers } from "../adapters/snapshot.ts";
 import {
+  readFoundLinkedPaths,
   readLinkedFolders,
   readRepoStore,
   readStore,
@@ -52,7 +53,7 @@ import type {
   Result as LoadResult,
   SanitizeRule,
 } from "../core/config/types.ts";
-import { homeForm } from "../core/machine/linked.ts";
+import { homeForm, linkedFolderKey } from "../core/machine/linked.ts";
 import { RECORD_ERROR_PREFIX } from "../core/machine/record.ts";
 import type { MachineRecord } from "../core/machine/record.ts";
 import { moveUserValues, placeValue } from "../core/machine/values.ts";
@@ -764,6 +765,8 @@ export async function executeSetup(
       bootstrapOffered: bootstrapScript(repoRoot, os) !== undefined,
       linkedFolders: (profile, record) =>
         readLinkedFolders(home, os, config, profile, record),
+      foundLinked: readFoundLinkedPaths(home, os, config),
+      linkedKey: (path) => linkedFolderKey(path, home),
       values: (choice) => setupValues(valueSources, choice),
     },
     terminal.io,

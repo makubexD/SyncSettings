@@ -1,5 +1,10 @@
 import { describe, expect, test } from "bun:test";
 import {
+  CLAUDE_CHOICES,
+  EXISTING_CHOICES,
+  LINKED_FOLDER_CHOICES,
+  MODE_CHOICES,
+  VALUE_LAYER_CHOICES,
   checkMachineName,
   checkPlace,
   checkProfileName,
@@ -60,5 +65,27 @@ describe("checkPlace", () => {
     expect(checkPlace("x")).toBe("is not 1 or 2");
     expect(checkPlace("3")).toBe("is not 1 or 2");
     expect(checkPlace("02")).toBe("is not 1 or 2");
+  });
+});
+
+describe("setup's choice lists", () => {
+  test("--claude lists none, claude, claude-deepseek", () => {
+    expect(CLAUDE_CHOICES).toEqual(["none", "claude", "claude-deepseek"]);
+  });
+
+  test("--mode lists push, pull-only", () => {
+    expect(MODE_CHOICES).toEqual(["push", "pull-only"]);
+  });
+
+  test("--existing lists backup, keep, stop", () => {
+    expect(EXISTING_CHOICES).toEqual(["backup", "keep", "stop"]);
+  });
+
+  test("--linked-folder lists profile, machine, no: answers 1, 2, 3", () => {
+    expect(LINKED_FOLDER_CHOICES).toEqual(["profile", "machine", "no"]);
+  });
+
+  test("--value-layer lists profile, machine: answers 1, 2", () => {
+    expect(VALUE_LAYER_CHOICES).toEqual(["profile", "machine"]);
   });
 });

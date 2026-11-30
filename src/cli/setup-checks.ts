@@ -6,7 +6,41 @@
  */
 import { holdsControlCharacter } from "../core/answer.ts";
 import { LAYER_NAME, RESERVED_LAYER_NAMES } from "../core/layers/names.ts";
+import type { ClaudeMode } from "../core/machine/record.ts";
+import type { ValuePlace } from "../core/machine/values.ts";
 import { holdsPlaceholder } from "../core/values/hydrate.ts";
+import type { ExistingAction, SetupMode } from "../wizard/setup.ts";
+
+/** `--claude` and question 2, in the usage line's order. */
+export const CLAUDE_CHOICES = [
+  "none",
+  "claude",
+  "claude-deepseek",
+] as const satisfies readonly ClaudeMode[];
+
+/** `--mode` and question 3. */
+export const MODE_CHOICES = [
+  "push",
+  "pull-only",
+] as const satisfies readonly SetupMode[];
+
+/** `--existing` and question 4. */
+export const EXISTING_CHOICES = [
+  "backup",
+  "keep",
+  "stop",
+] as const satisfies readonly ExistingAction[];
+
+/** `--linked-folder`: a linked folder's answer 1, 2 or 3, by position. */
+export const LINKED_FOLDER_CHOICES = ["profile", "machine", "no"] as const;
+
+export type LinkedFolderChoice = (typeof LINKED_FOLDER_CHOICES)[number];
+
+/** `--value-layer`: a "kept on" answer 1 or 2, by position. */
+export const VALUE_LAYER_CHOICES = [
+  "profile",
+  "machine",
+] as const satisfies readonly ValuePlace[];
 
 /** Why a value is refused, as `That value <reason>` and `--value` say it. */
 export type ValueReason =

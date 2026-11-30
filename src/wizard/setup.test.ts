@@ -13,6 +13,7 @@ import type {
   SetupValueQuestion,
   SetupValues,
   ValueFlag,
+  ValueLayerFlag,
 } from "./setup.ts";
 import { askChecked, guessProfile, runSetup } from "./setup.ts";
 
@@ -1427,6 +1428,120 @@ describe("runSetup linked folders", () => {
     ]);
   });
 
+  describe("--linked-folder", () => {
+    const FOUND = ["~/scripts"];
+    // The app's key reads `$HOME/` as the home; enough of it for the flow.
+    const homeKey = (path: string): string =>
+      path.replace(/^\$HOME\//, "~/").replace(/\/+$/, "");
+
+    function flagged(
+      linkedFolder: NonNullable<SetupFlags["linkedFolder"]>,
+      overrides: Partial<SetupInput> = {},
+    ): SetupInput {
+      return input(
+        {
+          linkedFolders: () => [LINKED_SCRIPTS],
+          foundLinked: FOUND,
+          linkedKey: homeKey,
+          ...overrides,
+        },
+        { ...FLAGS_ALL, linkedFolder },
+      );
+    }
+
+    test("should answer a folder without asking when a flag names it", async () => {
+      // Act
+      const { outcome, output } = await run(
+        flagged([{ path: "~/scripts", choice: "machine" }]),
+        [NO_LABEL, ""],
+      );
+
+      // Assert
+      if (!outcome.ok) throw new Error("expected ok");
+      expect(outcome.record.entries).toEqual([scriptsEntry("~/scripts")]);
+      expect(output).not.toContain("Sync it as a folder?");
+    });
+
+    test("should match the folder spelled as $HOME/ with a trailing slash", async () => {
+      // Act
+      const { outcome } = await run(
+        flagged([{ path: "$HOME/scripts/", choice: "no" }]),
+        [NO_LABEL, ""],
+      );
+
+      // Assert
+      if (!outcome.ok) throw new Error("expected ok");
+      expect(outcome.profile.destinations).toEqual({
+        "linked: ~/scripts": "no",
+      });
+    });
+
+    test("should take the last of two spellings of one folder", async () => {
+      // Act
+      const { outcome } = await run(
+        flagged([
+          { path: "~/scripts", choice: "machine" },
+          { path: "$HOME/scripts", choice: "profile" },
+        ]),
+        [NO_LABEL, ""],
+      );
+
+      // Assert
+      if (!outcome.ok) throw new Error("expected ok");
+      expect(outcome.profile.entries).toEqual([scriptsEntry("~/scripts")]);
+      expect(outcome.record.entries).toBeUndefined();
+    });
+
+    test("should take the last flag when one spelling repeats after another", async () => {
+      // Act
+      const { outcome } = await run(
+        flagged([
+          { path: "~/scripts", choice: "machine" },
+          { path: "$HOME/scripts", choice: "profile" },
+          { path: "~/scripts", choice: "no" },
+        ]),
+        [NO_LABEL, ""],
+      );
+
+      // Assert
+      if (!outcome.ok) throw new Error("expected ok");
+      expect(outcome.profile.entries).toBeUndefined();
+      expect(outcome.record.entries).toBeUndefined();
+    });
+
+    test("should stop with exit 2 before any question when no folder here matches", async () => {
+      // Act
+      const { outcome, output } = await run(
+        flagged([{ path: "~/nope", choice: "profile" }]),
+      );
+
+      // Assert
+      expect(outcome).toEqual({
+        ok: false,
+        message: "ERROR: --linked-folder ~/nope: no linked folder here",
+        code: 2,
+      });
+      expect(output).not.toContain("1/4");
+    });
+
+    test("should change nothing for a found folder this run doesn't ask about", async () => {
+      // Act
+      const { outcome, output } = await run(
+        flagged([{ path: "~/scripts", choice: "machine" }], {
+          linkedFolders: () => [],
+        }),
+        [NO_LABEL, ""],
+      );
+
+      // Assert
+      if (!outcome.ok) throw new Error("expected ok");
+      expect(outcome.profile.entries).toBeUndefined();
+      expect(outcome.record.entries).toBeUndefined();
+      expect(outcome.profile.destinations).toEqual({});
+      expect(output).not.toContain("Sync it as a folder?");
+    });
+  });
+
   test("should ask nothing when there are no linked folders", async () => {
     // Act
     const { output } = await run(input({}, FLAGS_ALL));
@@ -2147,6 +2262,105 @@ describe("runSetup value questions", () => {
     expect(output).toContain(
       `<HOME> [/home/old] \nMachine wk1-laptop: profile work-1, Claude only, push with a preview.\n${WILL_RECORD_WORK}${WILL_MATCH}Public name: work-1-linux\nValues:\n  <HOME> = /home/old (old machine)\n`,
     );
+  });
+  describe("--value-layer", () => {
+    const KEPT_ON = "<OTHER>: kept on 1) this profile 2) this machine [1] ";
+    const ON_MACHINE = { placeholder: "<OTHER>", layer: "machine" } as const;
+    const WITH_RULES: ConfigV2 = {
+      ...CONFIG,
+      entries: [
+        {
+          file: "git/gitconfig",
+          module: "git",
+          merge: "whole",
+          localPath: "~/.gitconfig",
+          sanitize: [
+            { placeholder: "<OTHER>", prompt: "Other value" },
+            { placeholder: "<HOME>", prompt: "Home folder" },
+          ],
+        },
+      ],
+    };
+    const ASKS_OTHER: SetupValues = { places: ["<OTHER>"], questions: [] };
+
+    function layered(
+      valueLayer: readonly ValueLayerFlag[],
+      values: SetupValues = ASKS_OTHER,
+      extra: SetupFlags = {},
+    ): SetupInput {
+      return input(
+        { config: WITH_RULES, values: valuesReader(values).read },
+        { ...ANSWER_FLAGS, valueLayer, ...extra },
+      );
+    }
+
+    test("should answer the kept-on question without asking it", async () => {
+      // Arrange
+      const setup = layered([ON_MACHINE]);
+
+      // Act
+      const { outcome, output } = await run(setup, [NO_LABEL, ""]);
+
+      // Assert
+      expect(output).not.toContain(KEPT_ON);
+      expect(outcome.ok && outcome.places).toEqual({ "<OTHER>": "machine" });
+    });
+
+    test("should take the flag's layer under --yes", async () => {
+      // Arrange
+      const setup = layered([ON_MACHINE], ASKS_OTHER, { yes: true });
+
+      // Act
+      const { outcome } = await run(setup, []);
+
+      // Assert
+      expect(outcome.ok && outcome.places).toEqual({ "<OTHER>": "machine" });
+    });
+
+    test("should stop on a placeholder no rule uses before any question", async () => {
+      // Arrange
+      const setup = layered([{ placeholder: "<NOPE>", layer: "machine" }]);
+
+      // Act
+      const { outcome, output } = await run(setup);
+
+      // Assert
+      expect(outcome).toEqual({
+        ok: false,
+        message: "ERROR: --value-layer <NOPE>: no rule uses this placeholder",
+        code: 2,
+      });
+      expect(output).toBe("");
+    });
+
+    test("should stop on a placeholder the value table places, naming its layer", async () => {
+      // Arrange
+      const setup = layered([{ placeholder: "<HOME>", layer: "profile" }]);
+
+      // Act
+      const { outcome, output } = await run(setup);
+
+      // Assert
+      expect(outcome).toEqual({
+        ok: false,
+        message:
+          "ERROR: --value-layer <HOME>: the value table keeps it on machine",
+        code: 2,
+      });
+      expect(output).toBe("");
+    });
+
+    test("should change nothing for a placeholder the profile already holds", async () => {
+      // Arrange
+      const setup = layered([ON_MACHINE], { places: [], questions: [] });
+
+      // Act
+      const { outcome, output } = await run(setup, [NO_LABEL, ""]);
+
+      // Assert
+      expect(output).not.toContain(KEPT_ON);
+      expect(outcome.ok && outcome.places).toEqual({});
+    });
   });
   describe("--value", () => {
     const FLAG_NAME = { placeholder: "<YOUR_NAME>", value: "Ana Lopez" };

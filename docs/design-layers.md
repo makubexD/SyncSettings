@@ -903,6 +903,17 @@ update.`, exit 2, before anything else; also after a pull that fast-forwards to 
     stays hidden and goes with the old engines.
 13. **No ESLint.** `tsc --noEmit` with `strict` and `erasableSyntaxOnly` is the lint.
 
+## Decided in friendly phase 2
+
+From [plan-friendly-2.md](plan-friendly-2.md) (2026-11-29), which holds each one's full text and the steps that build
+it.
+
+1. **The `kept on` answer has a flag.** It was Open since smart first run phase 2 (2026-11-27): no flag answered setup's
+   `<KEY>: kept on …` question, so `Same as:` couldn't repeat answer `2` and `--yes` always took `1`.
+   `--value-layer <KEY>=profile|machine` answers it (plan decision 5), and `Same as:` repeats a `machine` answer as
+   ` --value-layer <KEY>=machine` (decision 7). `--linked-folder <path>=profile|machine|no` does the same for a linked
+   folder's question (decisions 2 to 4).
+
 ## Linked folders
 
 Some shell files point at folders of their own, such as a `scripts` folder that `.bashrc` sources. Today the
@@ -1561,10 +1572,6 @@ install").
 - **Profile value keys have no shape check (smart first run phase 4 security review).** Echoed arguments are escaped
   since 2026-11-28 ([Decided in phase 9](#decided-in-phase-9), decision 7). Open: a `<KEY>` shape check on profile
   value keys; it changes what a profile may hold.
-- **The `kept on` answer has no flag (smart first run phase 2, 2026-11-27).** Setup's `<KEY>: kept on …` question
-  (a `.user-values.json` placeholder the value table doesn't name) now comes before the summary, but no flag answers
-  it, so `Same as:` can't reproduce answer `2` (this machine), and `--yes` always takes `1`. Open: a flag such as
-  `--keep-on-machine KEY`, or leaving it to `mksync machine` once values can be moved there.
 - **Installing on a machine whose active `gh` account can't see the private repo (2026-11-27, `v1.2.2`).** The
   install line itself (`gh api … contents/install.ps1`) runs as `gh`'s active account, so on a new machine where that
   is an employer's account it fails once the repo is private. For now the docs say to run
@@ -2199,6 +2206,12 @@ move.` and the push stops with exit 1. Phase 8's docs step wrote this into the c
     read the script from git that way, or retire it now that the program is the only statusline.
 
 ### Confirm on Windows
+
+- **`--linked-folder` spellings on Windows (friendly phase 2 review, 2026-11-29).** A flag's path matches a found
+  folder by its `~/` form, case-sensitively, and a drive folder is read only with an upper-case letter (`C:\Tools`),
+  so `--linked-folder c:\users\<user>\scripts=no` is refused. A `.bashrc` that names `/c/Users/<user>/scripts` gives a
+  found folder in that MSYS form, which `~/scripts` doesn't match. Confirm in the VM which spellings work-machine files
+  use, then decide on a case-insensitive match and an MSYS home form.
 
 - **Pull's Enter under Git Bash (private prep review, 2026-11-28).** Pull's `[Y/n]` takes Enter as yes only when stdin
   and stdout are a terminal. Under mintty without winpty Bun may see neither as one, so Enter there would be no

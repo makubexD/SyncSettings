@@ -1,0 +1,44 @@
+{
+  "description": "setup --linked-folder <path>=machine answers a linked folder's question without asking: the dir entry goes to the machine record's entries, This will says only here (mksync setup, --linked-folder; Linked folders).",
+  "os": [
+    "linux"
+  ],
+  "configV2": {
+    "schemaVersion": 2,
+    "modules": {
+      "shell": {
+        "description": "Shell start-up files"
+      }
+    },
+    "entries": [
+      {
+        "file": "shell/bashrc",
+        "module": "shell",
+        "merge": "whole",
+        "localPath": "~/.config/parity/bashrc",
+        "description": "Shell start-up file",
+        "linked": true
+      }
+    ]
+  },
+  "env": {
+    "SYNC_HOSTNAME": "wk1-laptop",
+    "SYNC_DOMAIN": "",
+    "SYNC_TOOLS": "git,gh,claude"
+  },
+  "stubs": [
+    "gh"
+  ],
+  "commands": [
+    {
+      "command": "setup",
+      "options": {
+        "profile": "work-1",
+        "yes": true,
+        "linkedFolder": [
+          "~/.config/parity/scripts=machine"
+        ]
+      }
+    }
+  ]
+}

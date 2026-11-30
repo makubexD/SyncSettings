@@ -1,0 +1,1 @@
+ERROR: --linked-folder needs PATH=profile|machine|no.

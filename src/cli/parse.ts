@@ -8,12 +8,21 @@ import type { LayerName } from "../core/layers/select.ts";
 import type { ClaudeMode } from "../core/machine/record.ts";
 import { isValidLabel, LABEL_REFUSAL } from "../core/config/profile.ts";
 import { escapeControl, trimAnswer } from "../core/answer.ts";
-import { checkValue } from "./setup-checks.ts";
+import {
+  CLAUDE_CHOICES,
+  checkValue,
+  EXISTING_CHOICES,
+  LINKED_FOLDER_CHOICES,
+  MODE_CHOICES,
+  VALUE_LAYER_CHOICES,
+} from "./setup-checks.ts";
 import type {
   ExistingAction,
+  LinkedFolderFlag,
   SetupFlags,
   SetupMode,
   ValueFlag,
+  ValueLayerFlag,
 } from "../wizard/setup.ts";
 import type { HelpTopic } from "./help.ts";
 
@@ -354,23 +363,11 @@ const SETUP_VALUE_FLAGS = [
   "--alias",
   "--label",
   "--value",
+  "--linked-folder",
+  "--value-layer",
 ] as const;
 
 type SetupValueFlag = (typeof SETUP_VALUE_FLAGS)[number];
-
-const SETUP_CLAUDE_CHOICES: readonly ClaudeMode[] = [
-  "none",
-  "claude",
-  "claude-deepseek",
-];
-
-const SETUP_MODE_CHOICES: readonly SetupMode[] = ["push", "pull-only"];
-
-const SETUP_EXISTING_CHOICES: readonly ExistingAction[] = [
-  "backup",
-  "keep",
-  "stop",
-];
 
 /** The options each verb accepts besides `--only`, which takes a value. */
 const FLAGS: Readonly<Record<CommandName, readonly string[]>> = {
@@ -507,8 +504,7 @@ function parseValueFlag(text: string): ValueFlag | ParseError {
   if (equals === -1) {
     return setupError("--value needs KEY=VALUE.");
   }
-  const key = text.slice(0, equals);
-  const placeholder = /^<.*>$/.test(key) ? key : `<${key}>`;
+  const placeholder = placeholderOf(text.slice(0, equals));
   const shown = escapeControl(placeholder);
   const value = trimAnswer(text.slice(equals + 1));
   if (value === "") {
@@ -524,12 +520,54 @@ function parseValueFlag(text: string): ValueFlag | ParseError {
   }
 }
 
+/** A flag's key as a placeholder: taken with or without its `<` `>`, since a
+ * bare `<` is a shell redirect (`--value`, `--value-layer`). */
+function placeholderOf(key: string): string {
+  return /^<.*>$/.test(key) ? key : `<${key}>`;
+}
+
+/**
+ * Contract "mksync setup", `--value-layer`: `KEY=WHERE`, split at the first
+ * `=`, the key with or without its `<` `>`. Refused here, exit 2: no `=` or an
+ * empty key, and a choice outside the list. Whether a rule uses the key, and
+ * whether the value table places it, is checked by the flow.
+ */
+function parseValueLayerFlag(text: string): ValueLayerFlag | ParseError {
+  const equals = text.indexOf("=");
+  if (equals <= 0) {
+    return setupError("--value-layer needs KEY=profile|machine.");
+  }
+  const layer = text.slice(equals + 1);
+  if (!isChoice(VALUE_LAYER_CHOICES, layer)) {
+    return notAChoice("--value-layer", VALUE_LAYER_CHOICES);
+  }
+  return { placeholder: placeholderOf(text.slice(0, equals)), layer };
+}
+
 function flagNeedsValue(flag: string): ParseError {
   return setupError(`${flag} needs a value.`);
 }
 
 function notAChoice(flag: string, choices: readonly string[]): ParseError {
   return setupError(`${flag} must be one of ${choices.join(", ")}.`);
+}
+
+/**
+ * Contract "mksync setup", `--linked-folder`: `PATH=WHERE`, split at the last
+ * `=` so a path may hold one. Refused here, exit 2: no `=` or an empty path,
+ * and a choice outside the list. Whether the path names a folder found here is
+ * checked by the flow, which reads the linked files.
+ */
+function parseLinkedFolderFlag(text: string): LinkedFolderFlag | ParseError {
+  const equals = text.lastIndexOf("=");
+  if (equals <= 0) {
+    return setupError("--linked-folder needs PATH=profile|machine|no.");
+  }
+  const choice = text.slice(equals + 1);
+  if (!isChoice(LINKED_FOLDER_CHOICES, choice)) {
+    return notAChoice("--linked-folder", LINKED_FOLDER_CHOICES);
+  }
+  return { path: text.slice(0, equals), choice };
 }
 
 /** The retire commands' missing target, in the `needs a …` form. */
@@ -740,6 +778,8 @@ function parseSetup(argv: readonly string[]): SetupCommand | ParseError {
   let alias: string | undefined;
   let label: string | undefined;
   const values: ValueFlag[] = [];
+  const linkedFolders: LinkedFolderFlag[] = [];
+  const valueLayers: ValueLayerFlag[] = [];
   let yes = false;
   let bootstrap = false;
   let noBootstrap = false;
@@ -804,8 +844,8 @@ function parseSetup(argv: readonly string[]): SetupCommand | ParseError {
         if (claude !== undefined) {
           return repeatedFlag(arg);
         }
-        if (!isChoice(SETUP_CLAUDE_CHOICES, value)) {
-          return notAChoice(arg, SETUP_CLAUDE_CHOICES);
+        if (!isChoice(CLAUDE_CHOICES, value)) {
+          return notAChoice(arg, CLAUDE_CHOICES);
         }
         claude = value;
         break;
@@ -813,8 +853,8 @@ function parseSetup(argv: readonly string[]): SetupCommand | ParseError {
         if (mode !== undefined) {
           return repeatedFlag(arg);
         }
-        if (!isChoice(SETUP_MODE_CHOICES, value)) {
-          return notAChoice(arg, SETUP_MODE_CHOICES);
+        if (!isChoice(MODE_CHOICES, value)) {
+          return notAChoice(arg, MODE_CHOICES);
         }
         mode = value;
         break;
@@ -822,8 +862,8 @@ function parseSetup(argv: readonly string[]): SetupCommand | ParseError {
         if (existing !== undefined) {
           return repeatedFlag(arg);
         }
-        if (!isChoice(SETUP_EXISTING_CHOICES, value)) {
-          return notAChoice(arg, SETUP_EXISTING_CHOICES);
+        if (!isChoice(EXISTING_CHOICES, value)) {
+          return notAChoice(arg, EXISTING_CHOICES);
         }
         existing = value;
         break;
@@ -858,6 +898,32 @@ function parseSetup(argv: readonly string[]): SetupCommand | ParseError {
         }
         break;
       }
+      case "--linked-folder": {
+        const parsed = parseLinkedFolderFlag(value);
+        if ("kind" in parsed) {
+          return parsed;
+        }
+        // Every flag in argv order: one folder may be spelled several ways,
+        // and the flow, which reads each spelling, takes the last.
+        linkedFolders.push(parsed);
+        break;
+      }
+      case "--value-layer": {
+        const parsed = parseValueLayerFlag(value);
+        if ("kind" in parsed) {
+          return parsed;
+        }
+        // A key given twice: the later answer wins, in the first one's place.
+        const earlier = valueLayers.findIndex(
+          (given) => given.placeholder === parsed.placeholder,
+        );
+        if (earlier === -1) {
+          valueLayers.push(parsed);
+        } else {
+          valueLayers[earlier] = parsed;
+        }
+        break;
+      }
     }
     index += 2;
   }
@@ -877,6 +943,8 @@ function parseSetup(argv: readonly string[]): SetupCommand | ParseError {
     ...(alias === undefined ? {} : { alias }),
     ...(label === undefined ? {} : { label }),
     ...(values.length === 0 ? {} : { value: values }),
+    ...(linkedFolders.length === 0 ? {} : { linkedFolder: linkedFolders }),
+    ...(valueLayers.length === 0 ? {} : { valueLayer: valueLayers }),
     ...(yes ? { yes: true } : {}),
     ...(bootstrap ? { bootstrap: true } : {}),
     ...(noBootstrap ? { noBootstrap: true } : {}),

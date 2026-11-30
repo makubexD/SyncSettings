@@ -2,6 +2,22 @@
 
 Newest first. Each release is a `v<x.y.z>` tag on `master`; update a machine with `mksync update`.
 
+## Unreleased
+
+### Added
+
+- Every setup question has a flag: `mksync setup --linked-folder PATH=profile|machine|no` answers a linked folder's
+  question (the path in any spelling: `~/`, `$HOME/`, `%USERPROFILE%\`), and `--value-layer KEY=profile|machine` a
+  value's `kept on` question. Both repeat, the last one for a folder or key winning. A path naming no linked folder
+  here, or a key no rule uses or the value table already places, stops with exit 2 before anything is asked.
+- `Same as:` repeats those answers when they aren't the suggestion, so the line run with `--yes` writes the same
+  record and profile.
+
+### Changed
+
+- `mksync setup --help` lists the two flags. Setup's choice lists live in one place, shared by the parser and the
+  questions.
+
 ## v1.7.0 (2026-11-29)
 
 ### Changed

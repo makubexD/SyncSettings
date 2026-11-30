@@ -1,0 +1,34 @@
+  OK       git
+  OK       gh (signed in)
+  WARN     repo has no origin remote
+  OK       values
+  OK       bash
+  Ready.
+Scanning this machine...
+  OS         linux
+  Hostname   wk1-laptop
+  Domain     none
+  Git email  none
+  Tools      git, gh, claude (not found: jq, code, tmux, starship, wezterm, htop, rtk)
+  Files      1 of 1 linux entries already exist here
+
+Profiles on this machine:
+  1) personal
+
+Machine wk1-laptop: profile work-1, Claude only, push with a preview.
+This will:
+  - save this machine's record (profile work-1)
+  - leave every file as it is: this machine matches the repo
+  - sync ~/.config/parity/scripts only here
+Public name: work-1-linux
+Same as: mksync setup --profile work-1 --name wk1-laptop --claude claude --mode push --existing backup --alias work-1-linux --linked-folder '~/.config/parity/scripts=machine'
+  UNCHANGED  dotfiles/common/shell/bashrc
+  SKIPPED    machines/wk1-laptop/linked/scripts/  (not found in repo)
+
+  --------------------------------------------------
+
+  0 file(s) applied.
+
+  --------------------------------------------------
+
+Done. Next: mksync status any time; mksync push after you change a setting.

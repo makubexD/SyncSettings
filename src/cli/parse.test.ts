@@ -1057,6 +1057,115 @@ describe("parseArgs", () => {
     });
   });
 
+  const LINKED = "~/work-tool-1-scripts";
+
+  test("should parse one --linked-folder as its path and choice", () => {
+    expect(
+      parseArgs(["setup", "--linked-folder", `${LINKED}=machine`]),
+    ).toEqual({
+      kind: "setup",
+      linkedFolder: [{ path: LINKED, choice: "machine" }],
+    });
+  });
+
+  test("should keep every --linked-folder flag in order, for the flow to take the last", () => {
+    // Act
+    const parsed = parseArgs([
+      "setup",
+      "--linked-folder",
+      `${LINKED}=machine`,
+      "--linked-folder",
+      "~/other=no",
+      "--linked-folder",
+      `${LINKED}=profile`,
+    ]);
+
+    // Assert
+    expect(parsed).toEqual({
+      kind: "setup",
+      linkedFolder: [
+        { path: LINKED, choice: "machine" },
+        { path: "~/other", choice: "no" },
+        { path: LINKED, choice: "profile" },
+      ],
+    });
+  });
+
+  test("should split --linked-folder at its last equals sign", () => {
+    expect(parseArgs(["setup", "--linked-folder", "a=b=machine"])).toEqual({
+      kind: "setup",
+      linkedFolder: [{ path: "a=b", choice: "machine" }],
+    });
+  });
+
+  test.each([
+    ["an empty path", "=machine"],
+    ["no equals sign", LINKED],
+  ])("should refuse a --linked-folder with %s", (_label, text) => {
+    expect(parseArgs(["setup", "--linked-folder", text])).toEqual(
+      usageError("ERROR: --linked-folder needs PATH=profile|machine|no."),
+    );
+  });
+
+  test("should refuse a --linked-folder choice outside its list", () => {
+    expect(parseArgs(["setup", "--linked-folder", `${LINKED}=yes`])).toEqual(
+      usageError("ERROR: --linked-folder must be one of profile, machine, no."),
+    );
+  });
+
+  test("should refuse a --linked-folder with no value after it", () => {
+    expect(parseArgs(["setup", "--linked-folder"])).toEqual(
+      usageError("ERROR: --linked-folder needs a value."),
+    );
+  });
+
+  test.each([
+    ["a bare key", "OTHER=machine"],
+    ["a key with its brackets", "<OTHER>=machine"],
+  ])("should parse --value-layer with %s as the same flag", (_label, text) => {
+    expect(parseArgs(["setup", "--value-layer", text])).toEqual({
+      kind: "setup",
+      valueLayer: [{ placeholder: "<OTHER>", layer: "machine" }],
+    });
+  });
+
+  test("should keep --value-layer flags in order, the later of one key winning", () => {
+    // Act
+    const parsed = parseArgs([
+      "setup",
+      "--value-layer",
+      "OTHER=machine",
+      "--value-layer",
+      "SECOND=profile",
+      "--value-layer",
+      "<OTHER>=profile",
+    ]);
+
+    // Assert
+    expect(parsed).toEqual({
+      kind: "setup",
+      valueLayer: [
+        { placeholder: "<OTHER>", layer: "profile" },
+        { placeholder: "<SECOND>", layer: "profile" },
+      ],
+    });
+  });
+
+  test.each([
+    ["an empty key", "=machine"],
+    ["no equals sign", "OTHER"],
+  ])("should refuse a --value-layer with %s", (_label, text) => {
+    expect(parseArgs(["setup", "--value-layer", text])).toEqual(
+      usageError("ERROR: --value-layer needs KEY=profile|machine."),
+    );
+  });
+
+  test("should refuse a --value-layer choice outside its list", () => {
+    expect(parseArgs(["setup", "--value-layer", "OTHER=here"])).toEqual(
+      usageError("ERROR: --value-layer must be one of profile, machine."),
+    );
+  });
+
   test("should parse --alias as a value flag", () => {
     expect(parseArgs(["setup", "--alias", "desk-a"])).toEqual({
       kind: "setup",

@@ -1,0 +1,71 @@
+{
+  "description": "setup --value-layer OTHER=machine then OTHER=profile takes the last: the value goes on the profile, exit 0 (mksync setup, --value-layer).",
+  "os": [
+    "linux"
+  ],
+  "configV2": {
+    "schemaVersion": 2,
+    "modules": {
+      "shell": {
+        "description": "Shell start-up files"
+      },
+      "git": {
+        "description": "Git settings"
+      }
+    },
+    "entries": [
+      {
+        "file": "shell/bashrc",
+        "module": "shell",
+        "merge": "whole",
+        "localPath": "~/.config/parity/bashrc",
+        "description": "Shell start-up file"
+      },
+      {
+        "file": "git/gitconfig",
+        "module": "git",
+        "merge": "whole",
+        "localPath": "~/.config/parity/gitconfig",
+        "description": "Git global config",
+        "sanitize": [
+          {
+            "placeholder": "<OTHER>",
+            "prompt": "Other value"
+          },
+          {
+            "placeholder": "<HOME>",
+            "prompt": "Home folder"
+          }
+        ]
+      }
+    ]
+  },
+  "values": {
+    "<OTHER>": "kept"
+  },
+  "env": {
+    "SYNC_HOSTNAME": "wk1-laptop",
+    "SYNC_DOMAIN": "",
+    "SYNC_TOOLS": "git,gh,claude"
+  },
+  "stubs": [
+    "gh"
+  ],
+  "commands": [
+    {
+      "command": "setup",
+      "options": {
+        "name": "wk1-laptop",
+        "profile": "work-1",
+        "claude": "claude",
+        "mode": "push",
+        "existing": "stop",
+        "yes": true,
+        "valueLayer": [
+          "OTHER=machine",
+          "OTHER=profile"
+        ]
+      }
+    }
+  ]
+}

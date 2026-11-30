@@ -39,6 +39,7 @@ function answers(overrides: Partial<SetupAnswers> = {}): SetupAnswers {
     alias: "work-1-linux",
     bootstrap: "not offered",
     linked: [],
+    layers: [],
     values: [],
     ...overrides,
   };
@@ -135,9 +136,9 @@ describe("willLines", () => {
   test("should add one line per linked folder kept, in order", () => {
     // Arrange
     const linked = [
-      { path: "~/.config/parity/scripts", choice: 1 },
-      { path: "~/notes", choice: 2 },
-      { path: "~/skipped", choice: 3 },
+      { path: "~/.config/parity/scripts", choice: 1, suggested: 1 },
+      { path: "~/notes", choice: 2, suggested: 1 },
+      { path: "~/skipped", choice: 3, suggested: 1 },
     ] as const;
 
     // Act
@@ -209,4 +210,90 @@ describe("sameAsLine", () => {
       "Same as: mksync setup --profile work-1 --replace wk1-laptop --claude claude --mode push --existing backup --alias work-1-linux --value 'YOUR_NAME=Ana O''Neil'\nSame as: leaves out --value NOTE (its value holds a \").\n",
     );
   });
+
+  const BASE =
+    "Same as: mksync setup --profile work-1 --name wk1-laptop --claude claude --mode push --existing backup --alias work-1-linux";
+  const NAME_VALUE = {
+    kind: "fill",
+    placeholder: "<YOUR_NAME>",
+    value: "Ana",
+    source: "typed",
+  } as const;
+
+  test("should add no flag when every linked and kept-on answer is the suggestion", () => {
+    // Arrange
+    const given = answers({
+      linked: [
+        { path: "~/x", choice: 1, suggested: 1 },
+        { path: "~/big", choice: 3, suggested: 3 },
+      ],
+      layers: [{ placeholder: "<OTHER>", layer: "profile" }],
+    });
+
+    // Act
+    const line = sameAsLine(given, "linux");
+
+    // Assert
+    expect(line).toBe(`${BASE}\n`);
+  });
+
+  test.each([
+    ["no to a folder suggested profile", 3, 1, "'~/x=no'"],
+    ["profile to a folder suggested no", 1, 3, "'~/x=profile'"],
+    ["machine to a folder suggested profile", 2, 1, "'~/x=machine'"],
+  ] as const)(
+    "should repeat %s as --linked-folder",
+    (_label, choice, suggested, token) => {
+      // Arrange
+      const given = answers({ linked: [{ path: "~/x", choice, suggested }] });
+
+      // Act
+      const line = sameAsLine(given, "linux");
+
+      // Assert
+      expect(line).toBe(`${BASE} --linked-folder ${token}\n`);
+    },
+  );
+
+  test.each([
+    ["linux", "'~/my '\\''x=no'"],
+    ["windows", "'~/my ''x=no'"],
+  ] as const)(
+    "should quote a linked path with a space and a quote on %s",
+    (os, token) => {
+      // Arrange
+      const given = answers({
+        linked: [{ path: "~/my 'x", choice: 3, suggested: 1 }],
+      });
+
+      // Act
+      const line = sameAsLine(given, os);
+
+      // Assert
+      expect(line).toBe(`${BASE} --linked-folder ${token}\n`);
+    },
+  );
+
+  test.each(["linux", "windows"] as const)(
+    "should repeat a machine kept-on answer as --value-layer before --value on %s",
+    (os) => {
+      // Arrange
+      const given = answers({
+        linked: [{ path: "~/x", choice: 2, suggested: 1 }],
+        layers: [
+          { placeholder: "<OTHER>", layer: "machine" },
+          { placeholder: "<KEEP>", layer: "profile" },
+        ],
+        values: [NAME_VALUE],
+      });
+
+      // Act
+      const line = sameAsLine(given, os);
+
+      // Assert
+      expect(line).toBe(
+        `${BASE} --linked-folder '~/x=machine' --value-layer OTHER=machine --value YOUR_NAME=Ana\n`,
+      );
+    },
+  );
 });

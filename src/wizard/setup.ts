@@ -1,9 +1,14 @@
 import type { Scan } from "../adapters/scan.ts";
 import {
+  CLAUDE_CHOICES,
   checkMachineName,
   checkPlace,
   checkProfileName,
   checkValue,
+  EXISTING_CHOICES,
+  LINKED_FOLDER_CHOICES,
+  type LinkedFolderChoice,
+  MODE_CHOICES,
 } from "../cli/setup-checks.ts";
 import type { LinkedFolder } from "../adapters/store.ts";
 import { escapeControl, trimAnswer } from "../core/answer.ts";
@@ -25,7 +30,7 @@ import {
 } from "../core/machine/linked.ts";
 import type { ClaudeMode, MachineRecord } from "../core/machine/record.ts";
 import { replaceRecord } from "../core/machine/replace.ts";
-import type { ValuePlace } from "../core/machine/values.ts";
+import { placeValue, type ValuePlace } from "../core/machine/values.ts";
 import { checkAlias, suggestAlias } from "../core/plan/commit.ts";
 import { ASK_HEADER, holdsPlaceholder } from "../core/values/hydrate.ts";
 import {
@@ -55,6 +60,19 @@ export interface ValueFlag {
   readonly value: string;
 }
 
+/** One `--linked-folder PATH=WHERE`: the path as given, and its answer. */
+export interface LinkedFolderFlag {
+  readonly path: string;
+  readonly choice: LinkedFolderChoice;
+}
+
+/** One `--value-layer KEY=WHERE`: the placeholder with its `<` `>`, and where
+ * its value is kept. */
+export interface ValueLayerFlag {
+  readonly placeholder: string;
+  readonly layer: ValuePlace;
+}
+
 /** The setup flags, as `mksync setup` parses them. */
 export interface SetupFlags {
   readonly name?: string;
@@ -70,6 +88,12 @@ export interface SetupFlags {
   /** `--value`, in the order given, each placeholder once (the parser checks
    * the value; the flow checks that a rule uses the placeholder). */
   readonly value?: readonly ValueFlag[];
+  /** `--linked-folder`, every flag in the order given (the flow matches a
+   * path to a found folder, the last flag for a folder winning). */
+  readonly linkedFolder?: readonly LinkedFolderFlag[];
+  /** `--value-layer`, in the order given, each placeholder once (the flow
+   * checks the placeholder against the rules and the value table). */
+  readonly valueLayer?: readonly ValueLayerFlag[];
   readonly yes?: boolean;
   readonly bootstrap?: boolean;
   readonly noBootstrap?: boolean;
@@ -190,6 +214,12 @@ export interface SetupInput {
     profile: Profile,
     record: MachineRecord,
   ) => readonly LinkedFolder[];
+  /** Contract "mksync setup", `--linked-folder`: the `~`-form folders a flag
+   * may name (found here, answered or not); none when absent. */
+  readonly foundLinked?: readonly string[];
+  /** The `~` form a flag's path matches a folder by (`linkedFolderKey`
+   * against this home); the path as given when absent. */
+  readonly linkedKey?: (path: string) => string;
   /** The value questions this run's writes would ask, for the answers so far
    * (contract "Values before the summary"); none when absent. */
   readonly values?: (choice: SetupValueChoice) => Promise<SetupValues>;
@@ -244,26 +274,16 @@ const NAME_COLUMN = 12;
 
 const DIGITS = /^[0-9]+$/;
 
-const CLAUDE_CHOICES: readonly ClaudeMode[] = [
-  "none",
-  "claude",
-  "claude-deepseek",
-];
-
 const CLAUDE_LABELS: Readonly<Record<ClaudeMode, string>> = {
   none: "none",
   claude: "Claude only",
   "claude-deepseek": "Claude plus DeepSeek",
 };
 
-const MODE_CHOICES: readonly SetupMode[] = ["push", "pull-only"];
-
 const MODE_LABELS: Readonly<Record<SetupMode, string>> = {
   push: "push with a preview",
   "pull-only": "pull only",
 };
-
-const EXISTING_CHOICES: readonly ExistingAction[] = ["backup", "keep", "stop"];
 
 const Q1 = "1/4 What is this machine for?";
 const Q2 = "2/4 Claude here? 1) none  2) Claude only  3) Claude plus DeepSeek";
@@ -689,13 +709,18 @@ function linkedEntry(
   };
 }
 
-/** The linked-folder question's answer: the suggestion under `--yes`, else the
- * user's, ending at end of input on the suggestion. */
+/** The linked-folder question's answer: `--linked-folder`'s when one names
+ * the folder, the suggestion under `--yes`, else the user's, ending at end of
+ * input on the suggestion. */
 async function linkedAnswer(
   io: SetupIo,
   flags: SetupFlags,
   folder: LinkedFolder,
+  flagged: LinkedFolderChoice | undefined,
 ): Promise<number> {
+  if (flagged !== undefined) {
+    return LINKED_FOLDER_CHOICES.indexOf(flagged) + 1;
+  }
   const suggestion = linkedSuggestionNumber(folder.suggestion);
   if (flags.yes === true) {
     return suggestion;
@@ -780,6 +805,45 @@ export async function runSetup(
       );
     }
   }
+
+  // Contract "mksync setup", `--value-layer`: checked as `--value`'s key is,
+  // then refused for a placeholder the value table already places.
+  for (const given of flags.valueLayer ?? []) {
+    const shown = escapeControl(given.placeholder);
+    if (!known.has(given.placeholder)) {
+      return stop(
+        `ERROR: --value-layer ${shown}: no rule uses this placeholder`,
+        2,
+      );
+    }
+    const place = placeValue(given.placeholder);
+    if (place !== "ask") {
+      return stop(
+        `ERROR: --value-layer ${shown}: the value table keeps it on ${place}`,
+        2,
+      );
+    }
+  }
+
+  // Contract "mksync setup", `--linked-folder`: a path naming no linked
+  // folder found here is refused before the scan, as `--value`'s key is.
+  const found = new Set(input.foundLinked ?? []);
+  const linkedKey = input.linkedKey ?? ((path: string): string => path);
+  for (const given of flags.linkedFolder ?? []) {
+    if (!found.has(linkedKey(given.path))) {
+      return stop(
+        `ERROR: --linked-folder ${escapeControl(given.path)}: no linked folder here`,
+        2,
+      );
+    }
+  }
+  // The last flag for a folder wins, whatever its spelling.
+  const linkedFlags = new Map(
+    (flags.linkedFolder ?? []).map((given) => [
+      linkedKey(given.path),
+      given.choice,
+    ]),
+  );
 
   const names = listedProfiles(input.profiles);
   const decidedProfile = replacing?.profile ?? flags.profile;
@@ -992,11 +1056,17 @@ export async function runSetup(
   const folders = input.linkedFolders?.(profile, record) ?? [];
   const linked: LinkedAnswer[] = [];
   for (const folder of folders) {
-    const choice = await linkedAnswer(io, flags, folder);
+    const choice = await linkedAnswer(
+      io,
+      flags,
+      folder,
+      linkedFlags.get(folder.path),
+    );
     // The loop below reads anything but 1 or 2 as no, and so does the review.
     linked.push({
       path: folder.path,
       choice: choice === 1 ? 1 : choice === 2 ? 2 : 3,
+      suggested: linkedSuggestionNumber(folder.suggestion),
     });
     if (choice === 1) {
       profileEntries.push(linkedEntry(profileEntries, folder));
@@ -1006,7 +1076,9 @@ export async function runSetup(
       destinations[`${LINKED_DESTINATION_PREFIX}${folder.path}`] = "no";
     }
   }
-  if (folders.length > 0 && flags.yes !== true) {
+  // A question asked ends its line; a flag or `--yes` asks none.
+  const linkedAsked = folders.some((folder) => !linkedFlags.has(folder.path));
+  if (linkedAsked && flags.yes !== true) {
     io.write("\n");
   }
   const answeredProfile: Profile = {
@@ -1061,6 +1133,13 @@ export async function runSetup(
     ...(alias === undefined ? {} : { alias }),
     bootstrap: !bootstrapOffered ? "not offered" : bootstrap ? "yes" : "no",
     linked,
+    // In question order: `places` holds a flag's answer before an asked one.
+    layers: toAsk.places.flatMap((placeholder) => {
+      const layer = Object.hasOwn(places, placeholder)
+        ? places[placeholder]
+        : undefined;
+      return layer === undefined ? [] : [{ placeholder, layer }];
+    }),
     values: valueAnswers,
   };
   const aliasLine = alias === undefined ? "" : `Public name: ${alias}\n`;
@@ -1167,7 +1246,8 @@ type AskedValues =
 
 /**
  * Contract "mksync setup", Values before the summary, Answers, `--value`,
- * `--yes`: a question whose placeholder `--value` names isn't asked. The
+ * `--value-layer`, `--yes`: a question whose placeholder `--value` or
+ * `--value-layer` names isn't asked. The
  * `kept on` questions come first, then each value question, the import's
  * header before the first `fill` one asked. An empty answer takes the guess in
  * brackets and a typed answer wins. End of input, an empty answer with no
@@ -1184,6 +1264,17 @@ async function askValues(
   values: SetupValues,
 ): Promise<AskedValues> {
   const places: Record<string, ValuePlace> = {};
+  // `--value-layer` answers a `kept on` question, also under `--yes`; a flag
+  // for a placeholder no question places answers nothing.
+  const layers = new Map(
+    (flags.valueLayer ?? []).map((flag) => [flag.placeholder, flag.layer]),
+  );
+  for (const placeholder of values.places) {
+    const layer = layers.get(placeholder);
+    if (layer !== undefined) {
+      places[placeholder] = layer;
+    }
+  }
   const answers: SetupValueAnswer[] = [];
   const given = new Map(
     (flags.value ?? []).map((flag) => [flag.placeholder, flag.value]),
@@ -1243,6 +1334,9 @@ async function askValues(
   }
   let anyAsked = false;
   for (const placeholder of values.places) {
+    if (layers.has(placeholder)) {
+      continue;
+    }
     anyAsked = true;
     const answer = await askChecked(io, placeQuestion(placeholder), (text) =>
       checkPlace(text) === undefined ? undefined : PLACE_RETRY,

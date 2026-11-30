@@ -133,8 +133,9 @@ Exits 0, 1 on an error, or 2 on a usage error.
                     [--label <text>] [--alias <name>]
                     [--claude none|claude|claude-deepseek]
                     [--mode push|pull-only] [--existing backup|keep|stop]
-                    [--bootstrap | --no-bootstrap] [--value KEY=VALUE]...
-                    [--yes]
+                    [--bootstrap | --no-bootstrap]
+                    [--linked-folder PATH=WHERE]... [--value-layer KEY=WHERE]...
+                    [--value KEY=VALUE]... [--yes]
 
 First run: scans this machine, asks what it is for, shows a summary, and only
 after a yes writes the machine record and its values and takes the first sync.
@@ -154,6 +155,12 @@ Options:
                        (default: backup)
   --bootstrap          also restore apps and packages (Ubuntu only)
   --no-bootstrap       don't ask about apps and packages
+  --linked-folder PATH=WHERE
+                       a linked folder: profile, machine or no (default: the
+                       suggestion); repeat for each
+  --value-layer KEY=WHERE
+                       where <KEY> is kept: profile or machine (default:
+                       profile); repeat for each
   --value KEY=VALUE    a value for <KEY>; repeat for each
   --yes                answer every other question with its suggestion
 

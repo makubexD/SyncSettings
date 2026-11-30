@@ -1,0 +1,7 @@
+  OK       git
+  OK       gh (signed in)
+  WARN     repo has no origin remote
+  OK       values
+  OK       bash
+  Ready.
+ERROR: --linked-folder ~/nope: no linked folder here
