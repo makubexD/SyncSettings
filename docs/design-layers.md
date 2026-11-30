@@ -2207,6 +2207,10 @@ move.` and the push stops with exit 1. Phase 8's docs step wrote this into the c
 
 ### Confirm on Windows
 
+- **Ctrl-C in setup (friendly phase 3, 2026-11-29).** Setup cancels on SIGINT (`Cancelled: nothing was written.`,
+  exit 130) and, during the run, starts nothing after the current step. The spawned tests run on Linux; confirm in the
+  VM that the compiled `mksync.exe` gets Ctrl-C as SIGINT in PowerShell 5.1 conhost and Windows Terminal, and exits 130.
+
 - **`--linked-folder` spellings on Windows (friendly phase 2 review, 2026-11-29).** A flag's path matches a found
   folder by its `~/` form, case-sensitively, and a drive folder is read only with an upper-case letter (`C:\Tools`),
   so `--linked-folder c:\users\<user>\scripts=no` is refused. A `.bashrc` that names `/c/Users/<user>/scripts` gives a

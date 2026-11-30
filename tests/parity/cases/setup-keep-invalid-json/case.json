@@ -1,5 +1,5 @@
 {
-  "description": "Setup --existing keep stops with exit 1 before any export when the diff can't export a local file with invalid JSON; the file and the repo are unchanged (Setup, Then; Diff).",
+  "description": "Setup --existing keep stops with exit 1 before any export when the diff can't export a local file with invalid JSON; the file and the repo are unchanged (Setup, Then; Diff). Its stderr ends with Done: profile, record. Not started: import. (mksync setup, Cancel and interrupt).",
   "os": [
     "linux"
   ],
@@ -43,7 +43,8 @@
         "mode": "push",
         "existing": "keep",
         "yes": true
-      }
+      },
+      "stderr": true
     }
   ]
 }
