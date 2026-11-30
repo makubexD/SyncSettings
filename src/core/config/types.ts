@@ -39,6 +39,8 @@ export type MergeType = "whole" | "json" | "import" | "dconf" | "dir";
 export interface ConfigV2Module {
   readonly description: string;
   readonly os?: readonly Os[];
+  /** The profiles the module is on for; absent means every profile. */
+  readonly profiles?: readonly string[];
 }
 
 export interface ConfigV2Entry {

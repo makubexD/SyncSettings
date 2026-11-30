@@ -115,6 +115,10 @@ function moduleOsError(module: string): string {
   return `ERROR: ${CONFIG_FILE}: module ${module} has an os that is not a list of linux, macos or windows.`;
 }
 
+function moduleProfilesError(module: string): string {
+  return `ERROR: ${CONFIG_FILE}: module ${module} needs profiles as a non-empty list of profile names.`;
+}
+
 function canNotUseError(file: string, field: string, merge: string): string {
   return `ERROR: ${CONFIG_FILE}: entry ${file} can not use ${field} with merge ${merge}.`;
 }
@@ -604,6 +608,45 @@ describe("parseV2", () => {
 
     // Act / Assert
     expectError(text, moduleOsError("git"), 1);
+  });
+
+  test.each([
+    ["one profile", ["personal"]],
+    ["two profiles", ["personal", "home-2"]],
+  ])("should parse a module when profiles lists %s", (_label, profiles) => {
+    // Arrange
+    const modules = { worker: { description: "Worker", profiles } };
+
+    // Act
+    const result = parseV2(configWith([], { modules }));
+
+    // Assert
+    expect(result.ok).toBe(true);
+  });
+
+  test("should parse a module when it has no profiles", () => {
+    // Arrange
+    const modules = { worker: { description: "Worker" } };
+
+    // Act
+    const result = parseV2(configWith([], { modules }));
+
+    // Assert
+    expect(result.ok).toBe(true);
+  });
+
+  test.each([
+    ["a string", "personal"],
+    ["an empty list", []],
+    ["a number in the list", [1]],
+    ["a name with capitals and a space", ["Work 1"]],
+    ["a layer's name", ["linux"]],
+  ])("should stop with exit 1 when profiles is %s", (_label, profiles) => {
+    // Arrange
+    const modules = { worker: { description: "Worker", profiles } };
+
+    // Act / Assert
+    expectError(configWith([], { modules }), moduleProfilesError("worker"), 1);
   });
 
   test("a valid config with one entry of each merge type parses ok", () => {

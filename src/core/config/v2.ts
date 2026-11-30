@@ -1,6 +1,7 @@
 import { hasDotDotSegment, isValidDconfPath } from "./dconf-path.ts";
 import type { ConfigError, ConfigV2, MergeType, Os, Result, SuggestSource } from "./types.ts";
 import { SUGGEST_SOURCES } from "./types.ts";
+import { LAYER_NAME, RESERVED_LAYER_NAMES } from "../layers/names.ts";
 
 const CONFIG_FILE = "sync-config.json";
 
@@ -38,6 +39,18 @@ function isOsList(value: unknown): value is readonly Os[] {
   return (
     Array.isArray(value) &&
     value.every((item) => typeof item === "string" && (OSES as readonly string[]).includes(item))
+  );
+}
+
+/** A non-empty list of profile names that don't name another layer. */
+function isProfileList(value: unknown): value is readonly string[] {
+  return (
+    Array.isArray(value) &&
+    value.length > 0 &&
+    value.every(
+      (item) =>
+        typeof item === "string" && LAYER_NAME.test(item) && !RESERVED_LAYER_NAMES.includes(item),
+    )
   );
 }
 
@@ -187,6 +200,7 @@ interface ConfigMessages {
   readonly entryShape: (file: string) => string;
   readonly entryOs: (file: string) => string;
   readonly moduleOs: (module: string) => string;
+  readonly moduleProfiles: (module: string) => string;
   readonly canNotUse: (file: string, field: string, merge: MergeType) => string;
   readonly insideDir: (file: string, dir: string) => string;
   readonly trailingSlash: (file: string) => string;
@@ -221,6 +235,8 @@ function configMessages(configFile: string): ConfigMessages {
       `${prefix}: entry ${file} has an os that is not a list of linux, macos or windows.`,
     moduleOs: (module) =>
       `${prefix}: module ${module} has an os that is not a list of linux, macos or windows.`,
+    moduleProfiles: (module) =>
+      `${prefix}: module ${module} needs profiles as a non-empty list of profile names.`,
     canNotUse: (file, field, merge) =>
       `${prefix}: entry ${file} can not use ${field} with merge ${merge}.`,
     insideDir: (file, dir) => `${prefix}: entry ${file} is inside dir entry ${dir}.`,
@@ -299,6 +315,13 @@ export function parseV2(
   for (const [name, definition] of Object.entries(modules)) {
     if (isRecord(definition) && Object.hasOwn(definition, "os") && !isOsList(definition.os)) {
       return failure(messages.moduleOs(name), 1);
+    }
+    if (
+      isRecord(definition) &&
+      Object.hasOwn(definition, "profiles") &&
+      !isProfileList(definition.profiles)
+    ) {
+      return failure(messages.moduleProfiles(name), 1);
     }
   }
 
