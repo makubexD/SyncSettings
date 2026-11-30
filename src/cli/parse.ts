@@ -8,7 +8,12 @@ import type { LayerName } from "../core/layers/select.ts";
 import type { ClaudeMode } from "../core/machine/record.ts";
 import { isValidLabel, LABEL_REFUSAL } from "../core/config/profile.ts";
 import { escapeControl, trimAnswer } from "../core/answer.ts";
-import { checkValue } from "./setup-checks.ts";
+import {
+  CLAUDE_CHOICES,
+  checkValue,
+  EXISTING_CHOICES,
+  MODE_CHOICES,
+} from "./setup-checks.ts";
 import type {
   ExistingAction,
   SetupFlags,
@@ -357,20 +362,6 @@ const SETUP_VALUE_FLAGS = [
 ] as const;
 
 type SetupValueFlag = (typeof SETUP_VALUE_FLAGS)[number];
-
-const SETUP_CLAUDE_CHOICES: readonly ClaudeMode[] = [
-  "none",
-  "claude",
-  "claude-deepseek",
-];
-
-const SETUP_MODE_CHOICES: readonly SetupMode[] = ["push", "pull-only"];
-
-const SETUP_EXISTING_CHOICES: readonly ExistingAction[] = [
-  "backup",
-  "keep",
-  "stop",
-];
 
 /** The options each verb accepts besides `--only`, which takes a value. */
 const FLAGS: Readonly<Record<CommandName, readonly string[]>> = {
@@ -804,8 +795,8 @@ function parseSetup(argv: readonly string[]): SetupCommand | ParseError {
         if (claude !== undefined) {
           return repeatedFlag(arg);
         }
-        if (!isChoice(SETUP_CLAUDE_CHOICES, value)) {
-          return notAChoice(arg, SETUP_CLAUDE_CHOICES);
+        if (!isChoice(CLAUDE_CHOICES, value)) {
+          return notAChoice(arg, CLAUDE_CHOICES);
         }
         claude = value;
         break;
@@ -813,8 +804,8 @@ function parseSetup(argv: readonly string[]): SetupCommand | ParseError {
         if (mode !== undefined) {
           return repeatedFlag(arg);
         }
-        if (!isChoice(SETUP_MODE_CHOICES, value)) {
-          return notAChoice(arg, SETUP_MODE_CHOICES);
+        if (!isChoice(MODE_CHOICES, value)) {
+          return notAChoice(arg, MODE_CHOICES);
         }
         mode = value;
         break;
@@ -822,8 +813,8 @@ function parseSetup(argv: readonly string[]): SetupCommand | ParseError {
         if (existing !== undefined) {
           return repeatedFlag(arg);
         }
-        if (!isChoice(SETUP_EXISTING_CHOICES, value)) {
-          return notAChoice(arg, SETUP_EXISTING_CHOICES);
+        if (!isChoice(EXISTING_CHOICES, value)) {
+          return notAChoice(arg, EXISTING_CHOICES);
         }
         existing = value;
         break;

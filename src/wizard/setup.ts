@@ -1,9 +1,12 @@
 import type { Scan } from "../adapters/scan.ts";
 import {
+  CLAUDE_CHOICES,
   checkMachineName,
   checkPlace,
   checkProfileName,
   checkValue,
+  EXISTING_CHOICES,
+  MODE_CHOICES,
 } from "../cli/setup-checks.ts";
 import type { LinkedFolder } from "../adapters/store.ts";
 import { escapeControl, trimAnswer } from "../core/answer.ts";
@@ -244,26 +247,16 @@ const NAME_COLUMN = 12;
 
 const DIGITS = /^[0-9]+$/;
 
-const CLAUDE_CHOICES: readonly ClaudeMode[] = [
-  "none",
-  "claude",
-  "claude-deepseek",
-];
-
 const CLAUDE_LABELS: Readonly<Record<ClaudeMode, string>> = {
   none: "none",
   claude: "Claude only",
   "claude-deepseek": "Claude plus DeepSeek",
 };
 
-const MODE_CHOICES: readonly SetupMode[] = ["push", "pull-only"];
-
 const MODE_LABELS: Readonly<Record<SetupMode, string>> = {
   push: "push with a preview",
   "pull-only": "pull only",
 };
-
-const EXISTING_CHOICES: readonly ExistingAction[] = ["backup", "keep", "stop"];
 
 const Q1 = "1/4 What is this machine for?";
 const Q2 = "2/4 Claude here? 1) none  2) Claude only  3) Claude plus DeepSeek";
