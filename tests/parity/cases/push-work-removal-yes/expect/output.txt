@@ -9,4 +9,26 @@ Profile work-1
 This machine only
      (none)
 
-  Nothing sent: restore b on this machine, or remove it on a personal machine.
+  Removed for profile work-1 only; all machines keep b.
+
+  ADDED      profiles/work-1/parity/settings.json
+
+  --------------------------------------------------
+
+  1 file(s) copied to the repo.
+
+  --------------------------------------------------
+
+?? profiles/work-1/
+
+  +==========================================+
+  |        SyncSettings -- COMMIT            |
+  +==========================================+
+
+  Changed files:
+    ?? profiles/work-1/
+
+  Commit message: sync: add work-1
+
+  PR opened: 
+  Review it, add the 'reviewed' label, merge, then: git pull

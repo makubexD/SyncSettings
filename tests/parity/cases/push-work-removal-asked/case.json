@@ -1,6 +1,8 @@
 {
-  "description": "On a work profile, push without --yes asks before sending a removal of a key the base holds: Enter stops with the Nothing sent line, exit 1, nothing written; y sends it, the base loses the key and the PR opens, exit 0 (Move a change (program only), a work machine doesn't remove a shared setting by accident).",
-  "os": ["linux"],
+  "description": "On a work profile, yes to the removal question sends a removal of a key the base holds: the base loses the key and the PR opens, exit 0 (Move a change (program only), a work machine doesn't remove a shared setting by accident).",
+  "os": [
+    "linux"
+  ],
   "configV2": {
     "schemaVersion": 2,
     "modules": {
@@ -26,13 +28,10 @@
   },
   "git": "remote",
   "syncPoint": true,
-  "stubs": ["gh"],
+  "stubs": [
+    "gh"
+  ],
   "commands": [
-    {
-      "command": "push",
-      "stdin": "\n\n",
-      "output": "all"
-    },
     {
       "command": "push",
       "stdin": "\ny\ny\n",

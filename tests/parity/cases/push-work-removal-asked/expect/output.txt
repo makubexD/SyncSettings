@@ -9,19 +9,7 @@ Profile work-1
 This machine only
      (none)
 
-Move a change? Type its number, or press Enter to go on:   Change 1 removes b from all machines. Send the removal? [y/N]   Nothing sent: restore b on this machine, or remove it on a personal machine.
-Changes on wk1-laptop (profile work-1):
-
-All machines
-  1  -  parity  settings.json  b: 1
-Linux machines
-     (none)
-Profile work-1
-     (none)
-This machine only
-     (none)
-
-Move a change? Type its number, or press Enter to go on:   Change 1 removes b from all machines. Send the removal? [y/N]   MODIFIED   dotfiles/common/parity/settings.json
+Move a change? Type its number, or press Enter to go on:   Change 1 removes b on this machine. Remove it from all machines too? [y/N]   MODIFIED   dotfiles/common/parity/settings.json
 
   --------------------------------------------------
 

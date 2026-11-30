@@ -1,0 +1,41 @@
+{
+  "description": "On a work profile, no to the removal question keeps a key the base holds for every other machine: the push writes a mksync:remove marker into the new profile layer file, prints the Removed for profile line, sends it and opens the PR, exit 0, the base unchanged (Move a change (program only), a work machine doesn't remove a shared setting by accident).",
+  "os": [
+    "linux"
+  ],
+  "configV2": {
+    "schemaVersion": 2,
+    "modules": {
+      "parity": {
+        "description": "Parity case files"
+      }
+    },
+    "entries": [
+      {
+        "file": "parity/settings.json",
+        "module": "parity",
+        "merge": "json",
+        "localPath": "~/.config/parity/settings.json",
+        "description": "Parity JSON settings"
+      }
+    ]
+  },
+  "env": {
+    "GIT_CONFIG_GLOBAL": "../home/gitconfig",
+    "SYNC_HOSTNAME": "wk1-laptop",
+    "SYNC_DOMAIN": "",
+    "MKSYNC_VISIBILITY": "private"
+  },
+  "git": "remote",
+  "syncPoint": true,
+  "stubs": [
+    "gh"
+  ],
+  "commands": [
+    {
+      "command": "push",
+      "stdin": "\n\ny\n",
+      "output": "all"
+    }
+  ]
+}

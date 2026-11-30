@@ -2038,6 +2038,12 @@ layer that holds it, so an entry with one layer keeps its old label.
   same when they are equal as JSON, key order ignored.
 - Keys come in the base's order, then keys only later layers have, in the order those layers list them.
 - Numbers are written as their layer writes them (`1.0` stays `1.0`).
+- A layer other than the base may remove what earlier layers set, with a top-level key `"mksync:remove"`: an array of
+  `{"key": [<segments>]}` (a key) and `{"key": [<segments>], "item": <value>}` (an array item, matched as above). At
+  each layer the merge first takes its removals out of the result so far, then merges the layer's own keys, so a later
+  layer can set the key again. A marker naming something the result doesn't hold changes nothing. `mksync:remove`
+  never reaches the local file. A marker in the base, or one that isn't such an array, gets `ERROR` with the note
+  `mksync:remove needs a list of {"key": [...]} items` and the local file is left alone.
 
 The file is written with two-space indent, one key or item per line, `": "` after a key, `{}` and `[]` when empty,
 non-ASCII characters as themselves, and a trailing newline: CRLF on Windows, LF elsewhere. It's compared with the local
@@ -2059,6 +2065,8 @@ to one layer, then that layer is sanitized and written in the layout above with 
 - a changed key goes to the latest layer that sets it;
 - a removed key is removed from every layer that sets it, so the next pull doesn't bring back an earlier layer's value;
 - a removed array item is removed from the layer that added it;
+- a key or item a layer's `mksync:remove` takes out, and that the local file lacks, is no change; one the local file
+  sets again goes to the marker's layer, and its marker item goes;
 - a new key or a new array item goes to the layer the profile's `destinations` names for it; when this machine has no
   record, an entry with one layer puts it there. With a record it is a [new setting](#new-settings), whatever the
   number of layers. The destination's file may not exist yet: export creates it (and its folders) with `ADDED` and its
@@ -2890,24 +2898,33 @@ block prints, through the same move as below. After the first block, one line:
 wider without a word. `mksync preview` shows the same narrowed block; `export --preview`, like `export`, doesn't narrow.
 
 A work machine doesn't remove a shared setting by accident. A removal (`-`) of a key or item a shared layer holds, from
-a profile other than `personal`, can't move (no layer can remove another's key), so the push asks after the block, and
-after the "Move a change?" questions below, once per removal in number order:
+a profile other than `personal`, can't move, so the push asks after the block, and after the "Move a change?"
+questions below, once per removal in number order:
 
 ```text
-  Change <n> removes <path> from <group>. Send the removal? [y/N]
+  Change <n> removes <path> on this machine. Remove it from <group> too? [y/N]
 ```
 
-`<path>` is the key path (`editor.fontSize`; an array's path ends in `[]`), or the file for a whole file, with each control or format character
-shown as `\u{<hex>}`; `<group>` is `all machines` or `<os> machines`, in lower case. A removal of a `dir` entry's file
-isn't asked ("Open" in `docs/design-layers.md`). No, or end of input, stops the push with exit 1 before anything is
-written:
+`<path>` is the key path (`editor.fontSize`; an array's path ends in `[]`), or the file for a whole file, with each
+control or format character shown as `\u{<hex>}`; `<group>` is `all machines` or `<os> machines`, in lower case. A
+removal of a `dir` entry's file isn't asked ("Open" in `docs/design-layers.md`). Yes sends the removal to the shared
+layers, as on `personal`. No, or end of input, keeps it for the other machines: the push writes a
+[`mksync:remove`](#layers) item for the key or item into the profile layer's file (creating it, with `ADDED`, when the
+profile has none) and prints
+
+```text
+  Removed for profile <p> only; <group> keep <path>.
+```
+
+after the answer, then a blank line, and sends the rest. `--yes` answers no to each: after the block, one
+`Removed for profile` line per removal, in number order, then a blank line. A whole file has no marker, so no (or
+`--yes`) on a whole file's removal still stops the push with exit 1 before anything is written:
 
 ```text
   Nothing sent: restore <path> on this machine, or remove it on a personal machine.
 ```
 
-`--yes` stops the same way, naming each removal: the block, then one `Nothing sent` line per removal, exit 1. A removal
-on `personal` is sent as today. A profile-layer removal marker is phase 3 of `docs/plan-profile-isolation.md`.
+A removal on `personal` is sent as today.
 
 `mksync push`, with a record and without `--yes`, asks after the block and the new-setting questions:
 

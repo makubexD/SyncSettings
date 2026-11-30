@@ -339,9 +339,9 @@ layer. The base's two items stay where they are.
 ### Case 4: A removed array item
 
 Work #1 removes `"github/awesome-copilot#marketplace"`, which the base adds. Push removes it from the base, and the
-preview lists the removal under "all machines". Removing it on one machine only would need a way for a later layer to
-take an item out; there isn't one yet (see "Removing a key in a later layer" in "Open"), so the preview says the
-removal can only go to all machines, or be skipped.
+preview lists the removal under "all machines". Since profile isolation phase 3 a later layer can take an item out
+with a `mksync:remove` marker: push asks whether to remove it from all machines too, and no (the default) writes the
+marker into profile work1's layer, so the item stays for every other machine.
 
 ### Case 5: Claude Code rewrites `settings.json` itself
 
@@ -1755,9 +1755,6 @@ install").
   disk launchers (`disco-datos.desktop`, `mis-discos.desktop`), which name this machine's disks.
 - **Tools that could reach Windows.** `tmux`, `starship`, `wezterm`, `htop`, `gh`, `rtk` and VS Code are Linux and macOS
   today. Whether each also belongs on Windows (`gh` and VS Code likely do) is a profile choice for the work machines.
-- **Removing a key in a later layer.** JSON merge can add and replace keys, not remove one the base sets. Options: a
-  `null` in the later layer removes the key, or removal isn't supported. Claude and VS Code treat some `null` values as
-  meaningful, so `null` may need an explicit marker instead.
 - **`~` instead of `<HOME>` in Claude settings.** Claude Code expands `~` in commands on every OS (see "Statusline and
   hooks on Windows"), so `settings.json` could drop `<HOME>` and its escaping. The `$HOME` check under "Confirm on
   Windows" came back yes on work #1: `~` and `$HOME` both resolve under Git Bash and PowerShell 5.1. So nothing on
@@ -2124,7 +2121,8 @@ move.` and the push stops with exit 1. Phase 8's docs step wrote this into the c
 - **Left out of the first-sync profile plan (v1.1.10).**
   - Promote or demote a key: settled by `mksync setting move` (smart first run phase 3, contract
     [`mksync setting`](sync-contract.md#mksync-setting)). Its leftovers are under "Left by smart first run phase 3".
-  - Removing a key in a later layer stays open. `p` doesn't need it, since it adds the shared key on this machine.
+  - Removing a key in a later layer: settled by the `mksync:remove` marker (profile isolation phase 3). `p` doesn't
+    need it, since it adds the shared key on this machine.
   - work #2's `statusLine`: `p` keeps its PowerShell statusline in profile work2, where it overrides the shared
     `mksync statusline`, so a later shared statusline change won't reach work #2. `mksync setting move` settles it.
   - From the finish review: pull's value questions save nothing when one of them gets end of input or an empty answer,
