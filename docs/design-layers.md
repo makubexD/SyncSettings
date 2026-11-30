@@ -2248,13 +2248,13 @@ restrict <path>\.personal.json.<pid>.tmp:` and `Done: none. Not started: record,
 - **Left by profile-isolation phase 3's `gitconfig` merge (`docs/plan-profile-isolation-3.md` step 11, 2026-11-30).**
   Some `json`-only paths don't cover a `gitconfig` entry yet. Moving a gitconfig change to another group ("Move a
   change") runs the json move and stops with `not valid JSON: <layer>`. Worse, `NARROWED_MERGES` (`move.ts`) leaves
-  `gitconfig` out, so a work machine's gitconfig change is not narrowed to its profile and its removal is not asked:
-  both would reach the shared layer. A gitconfig move (narrowing) is needed before any entry switches, and it is not a
-  step of `docs/plan-profile-isolation-3.md` yet. The no-sync-point
-  picker offers `p` only for `json` and `whole` entries, and diff's "the export would only remove from a private layer"
-  check (`removesOnly`) parses JSON only. `mksync setting` lists a gitconfig entry as one `(whole file)` row and
-  `setting move` refuses its keys. Open: give each a gitconfig branch, with shared cases, before
-  `.gitconfig.local` switches to `gitconfig` (Decided 8's PR).
+  `gitconfig` out, so a work machine's gitconfig change is not narrowed to its profile and reaches the shared layer (its
+  removal is asked and kept with a marker since step 12). A gitconfig move (narrowing) is needed before any entry
+  switches, and it is not a step of `docs/plan-profile-isolation-3.md` yet. The no-sync-point picker offers `p` only for
+  `json` and `whole` entries, and diff's "the export would only remove from a private layer" check (`removesOnly`)
+  parses JSON only. `mksync setting` lists a gitconfig entry as one `(whole file)` row and `setting move` refuses its
+  keys. Open: give each a gitconfig branch, with shared cases, before `.gitconfig.local` switches to `gitconfig`
+  (Decided 8's PR).
 
 ### Confirm on Windows
 

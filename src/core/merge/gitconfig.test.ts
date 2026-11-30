@@ -1,6 +1,12 @@
 import { describe, expect, test } from "bun:test";
 import type { LayerName } from "../layers/select.ts";
-import { GITCONFIG_MERGE, gitConfigJson, sameGitConfig } from "./gitconfig.ts";
+import {
+  GITCONFIG_MERGE,
+  addGitRemoval,
+  gitConfigJson,
+  restoreGitKey,
+  sameGitConfig,
+} from "./gitconfig.ts";
 import { strategyFor } from "./strategy.ts";
 import type {
   LayerFile,
@@ -351,5 +357,98 @@ describe("GITCONFIG_MERGE.split", () => {
     );
 
     expect(result.changes).toEqual([]);
+  });
+});
+
+const HELPER_PATH = 'credential "https://github.com".helper';
+
+const HELPER_MARKER =
+  '[credential "https://github.com"]\n\t#mksync:remove helper\n';
+
+describe("addGitRemoval", () => {
+  test("should write the section header and the marker when the layer has no file", () => {
+    // Act
+    const marked = addGitRemoval(undefined, bytes(HELPER_BASE), HELPER_PATH);
+
+    // Assert
+    expect(marked === undefined ? undefined : text(marked)).toBe(HELPER_MARKER);
+  });
+
+  test("should put the marker at the end of a section the layer has", () => {
+    // Arrange
+    const layer = bytes(
+      '[credential "https://github.com"]\r\n\tusername = w\r\n[core]\r\n\teditor = code',
+    );
+
+    // Act
+    const marked = addGitRemoval(layer, bytes(HELPER_BASE), HELPER_PATH);
+
+    // Assert
+    expect(marked === undefined ? undefined : text(marked)).toBe(
+      '[credential "https://github.com"]\r\n\tusername = w\r\n\t#mksync:remove helper\r\n[core]\r\n\teditor = code\r\n',
+    );
+  });
+
+  test("should leave the layer as it is when it already removes the key", () => {
+    // Act
+    const marked = addGitRemoval(
+      bytes(HELPER_MARKER),
+      bytes(HELPER_BASE),
+      HELPER_PATH,
+    );
+
+    // Assert
+    expect(marked === undefined ? undefined : text(marked)).toBe(HELPER_MARKER);
+  });
+
+  test("should give nothing when the repo's text lacks the key", () => {
+    // Act
+    const marked = addGitRemoval(undefined, bytes(EDITOR_VIM), HELPER_PATH);
+
+    // Assert
+    expect(marked).toBeUndefined();
+  });
+});
+
+describe("restoreGitKey", () => {
+  test("should put every line of the key back in its section", () => {
+    // Arrange
+    const current = bytes(
+      '[credential "https://github.com"]\n\tusername = u\n',
+    );
+
+    // Act
+    const restored = restoreGitKey(current, bytes(HELPER_BASE), HELPER_PATH);
+
+    // Assert
+    expect(restored === undefined ? undefined : text(restored)).toBe(
+      '[credential "https://github.com"]\n\tusername = u\n\thelper = \n\thelper = !gh auth git-credential\n',
+    );
+  });
+
+  test("should bring the section back when the layer lost it", () => {
+    // Act
+    const restored = restoreGitKey(
+      bytes(EDITOR_VIM),
+      bytes(HELPER_BASE),
+      HELPER_PATH,
+    );
+
+    // Assert
+    expect(restored === undefined ? undefined : text(restored)).toBe(
+      `${EDITOR_VIM}[credential "https://github.com"]\n\thelper = \n\thelper = !gh auth git-credential\n`,
+    );
+  });
+
+  test("should give nothing when the layer isn't git config", () => {
+    // Act
+    const restored = restoreGitKey(
+      bytes("not git config\n"),
+      bytes(HELPER_BASE),
+      HELPER_PATH,
+    );
+
+    // Assert
+    expect(restored).toBeUndefined();
   });
 });

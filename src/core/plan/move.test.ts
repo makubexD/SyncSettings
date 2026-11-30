@@ -510,6 +510,24 @@ const BASHRC_ENTRY: ConfigV2Entry = {
   description: "Shell start-up file",
 };
 
+const OS_GITCONFIG = "dotfiles/linux/git/gitconfig";
+
+const PROFILE_GITCONFIG = `profiles/${PROFILE_NAME}/git/gitconfig`;
+
+const GITCONFIG_ENTRY: ConfigV2Entry = {
+  file: "git/gitconfig",
+  module: "parity",
+  merge: "gitconfig",
+  localPath: "~/.config/parity/gitconfig",
+  description: "Parity git config",
+};
+
+const HELPER_OS =
+  '[credential "https://github.com"]\n\thelper = manager\n[core]\n\teditor = vim\n';
+
+const HELPER_GONE =
+  '[credential "https://github.com"]\n[core]\n\teditor = vim\n';
+
 const PROFILE: Profile = {
   name: PROFILE_NAME,
   modules: ["parity", "shell"],
@@ -1461,6 +1479,29 @@ describe("sharedRemovals", () => {
     ).toEqual([{ at: 0, layer: "base", path: "bravo" }]);
   });
 
+  test("should name a gitconfig key removal from the OS layer when the profile is a work one", () => {
+    // Arrange
+    const snapshot = withRecord(
+      snapshotOf({
+        config: configOf([GITCONFIG_ENTRY]),
+        repo: { [OS_GITCONFIG]: HELPER_OS },
+        profile: PROFILE,
+      }),
+      PROFILE_NAME,
+    );
+    const plan = planOf([writeRepo(OS_GITCONFIG, HELPER_GONE)]);
+
+    // Act
+    const removals = sharedRemovals(plan, snapshot);
+
+    // Assert
+    expect(
+      removals.map(({ at, layer, path }) => ({ at, layer, path })),
+    ).toEqual([
+      { at: 0, layer: "os", path: 'credential "https://github.com".helper' },
+    ]);
+  });
+
   test("should name nothing when the change only edits a key", () => {
     // Arrange
     const snapshot = removalSnapshot(PROFILE_NAME);
@@ -1562,6 +1603,55 @@ describe("keepSharedRemovals", () => {
       '{\n  "p": 1,\n  "mksync:remove": [\n    {\n      "key": [\n        "list"\n      ],\n      "item": "y"\n    }\n  ]\n}\n',
     );
     expect(kept.lines).toContain(formatLine("MODIFIED", PROFILE_JSON));
+  });
+
+  test("should leave a gitconfig layer as it was and mark the key in the profile", () => {
+    // Arrange
+    const snapshot = keepSnapshot(
+      { [OS_GITCONFIG]: HELPER_OS },
+      GITCONFIG_ENTRY,
+    );
+    const plan = planOf([writeRepo(OS_GITCONFIG, HELPER_GONE)]);
+
+    // Act
+    const kept = keepAll(plan, snapshot);
+
+    // Assert
+    expect(written(kept, OS_GITCONFIG)).toBeUndefined();
+    expect(written(kept, PROFILE_GITCONFIG)).toBe(
+      '[credential "https://github.com"]\n\t#mksync:remove helper\n',
+    );
+    expect(kept.lines).toContain(formatLine("ADDED", PROFILE_GITCONFIG));
+  });
+
+  test("should keep a gitconfig layer's other changes and add to the profile's section", () => {
+    // Arrange
+    const snapshot = keepSnapshot(
+      {
+        [OS_GITCONFIG]: HELPER_OS,
+        [PROFILE_GITCONFIG]:
+          '[credential "https://github.com"]\n\tusername = w\n',
+      },
+      GITCONFIG_ENTRY,
+    );
+    const plan = planOf([
+      writeRepo(
+        OS_GITCONFIG,
+        '[credential "https://github.com"]\n[core]\n\teditor = code\n',
+      ),
+    ]);
+
+    // Act
+    const kept = keepAll(plan, snapshot);
+
+    // Assert
+    expect(written(kept, OS_GITCONFIG)).toBe(
+      '[credential "https://github.com"]\n\thelper = manager\n[core]\n\teditor = code\n',
+    );
+    expect(written(kept, PROFILE_GITCONFIG)).toBe(
+      '[credential "https://github.com"]\n\tusername = w\n\t#mksync:remove helper\n',
+    );
+    expect(kept.lines).toContain(formatLine("MODIFIED", PROFILE_GITCONFIG));
   });
 
   test("should refuse a whole file, which has no marker", () => {

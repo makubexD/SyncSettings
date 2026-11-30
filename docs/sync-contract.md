@@ -2940,7 +2940,10 @@ profile has none) and prints
   Removed for profile <p> only; <group> keep <path>.
 ```
 
-after the answer, then a blank line, and sends the rest. `--yes` answers no to each: after the block, one
+after the answer, then a blank line, and sends the rest. For a `gitconfig` entry the marker is a `#mksync:remove <name>`
+line at the end of the key's section in the profile layer, after the section header written as the shared layer writes
+it when the profile layer lacks the section; the shared layer keeps every line of the key. The question's `<path>` is
+the key path (`credential "https://github.com".helper`). `--yes` answers no to each: after the block, one
 `Removed for profile` line per removal, in number order, then a blank line. A whole file has no marker, so no (or
 `--yes`) on a whole file's removal still stops the push with exit 1 before anything is written:
 

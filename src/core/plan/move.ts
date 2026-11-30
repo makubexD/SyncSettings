@@ -3,6 +3,11 @@ import { jsonEqual, writeJson } from "../json/value.ts";
 import type { JsonValue } from "../json/value.ts";
 import type { LayerName } from "../layers/select.ts";
 import {
+  addGitRemoval,
+  restoreGitKey,
+  sameGitConfig,
+} from "../merge/gitconfig.ts";
+import {
   addRemoval,
   mergeJsonValues,
   mergeValues,
@@ -1005,6 +1010,15 @@ const NARROWED_MERGES: ReadonlySet<string> = new Set([
   "import",
 ]);
 
+/** The merges whose shared removals a work profile's push asks about: the
+ * narrowed ones and `gitconfig`, which keeps a removal with its own marker.
+ * shortcut: a gitconfig change isn't narrowed yet (design-layers.md, "Left by
+ * profile-isolation phase 3"). */
+const ASKED_REMOVAL_MERGES: ReadonlySet<string> = new Set([
+  ...NARROWED_MERGES,
+  "gitconfig",
+]);
+
 /** Contract "Move a change": the line after the first block when a work
  * profile's narrowing moved `moved` changes, and the blank line after it. */
 export function keptInProfileLines(
@@ -1100,7 +1114,7 @@ export function sharedRemovalId(removal: SharedRemoval): string {
 /**
  * Contract "Move a change", a work machine doesn't remove a shared setting by
  * accident: with a record whose profile isn't `personal`, every shown removal
- * (`-`) in the base or OS layer of a json, whole or import entry, in line
+ * (`-`) in the base or OS layer of a json, whole, import or gitconfig entry, in line
  * order. A removal can't move, so the push asks before sending it. Any other
  * record, or none, has none.
  */
@@ -1122,7 +1136,7 @@ export function sharedRemovals(
       line.kind !== "-" ||
       (line.layer !== "base" && line.layer !== "os") ||
       source === undefined ||
-      !NARROWED_MERGES.has(source.entry.entry.merge)
+      !ASKED_REMOVAL_MERGES.has(source.entry.entry.merge)
     ) {
       return;
     }
@@ -1214,11 +1228,58 @@ function keepRemoval(
   return { ok: true, value: withMovedSlots(plan, snapshot, result) };
 }
 
+/** One gitconfig removal kept for the profile: the shared layer gets the
+ * key's lines back as the repo holds them, and the profile layer gains a
+ * `#mksync:remove` line in the key's section. */
+function keepGitRemoval(
+  plan: RunPlan,
+  snapshot: Snapshot,
+  source: MoveSource,
+): Result<RunPlan, string> {
+  const original = snapshot.repoFiles.get(source.repoPath);
+  const path = source.path;
+  if (original === undefined || path === undefined) {
+    return { ok: false, error: `no layer holds ${source.repoPath}` };
+  }
+  const result: JsonLayer[] = [];
+  for (const slot of plannedSlots(plan, snapshot, source)) {
+    if (slot.name === "profile") {
+      const marked = addGitRemoval(slot.bytes, original, path);
+      if (marked === undefined) {
+        return {
+          ok: false,
+          error: `${slot.repoPath} can't hold a #mksync:remove line`,
+        };
+      }
+      result.push({ ...slot, bytes: marked });
+      continue;
+    }
+    if (slot.name !== source.layer) {
+      result.push(slot);
+      continue;
+    }
+    const restored =
+      slot.bytes === undefined
+        ? original
+        : restoreGitKey(slot.bytes, original, path);
+    if (restored === undefined) {
+      return { ok: false, error: `not valid git config: ${slot.repoPath}` };
+    }
+    // A layer back to the repo's keys keeps the repo's bytes.
+    result.push({
+      ...slot,
+      bytes: sameGitConfig(restored, original) ? original : restored,
+    });
+  }
+  return { ok: true, value: withMovedSlots(plan, snapshot, result) };
+}
+
 /**
  * Contract "Move a change": the plan with each shared removal `ids` names (by
  * `sharedRemovalId`) kept for the work profile, so the other machines keep the
  * setting: its shared layer is left as the repo holds it and the profile
- * layer's file gains a `mksync:remove` item, created with `ADDED` when the
+ * layer's file gains a `mksync:remove` item (a `#mksync:remove` line for a
+ * gitconfig entry), created with `ADDED` when the
  * profile has none. A whole file has no marker: one named is an error.
  */
 export function keepSharedRemovals(
@@ -1245,7 +1306,10 @@ export function keepSharedRemovals(
         error: `${next.path} is a whole file; it has no mksync:remove`,
       };
     }
-    const kept = keepRemoval(current, snapshot, next.source);
+    const kept =
+      next.source.entry.entry.merge === "gitconfig"
+        ? keepGitRemoval(current, snapshot, next.source)
+        : keepRemoval(current, snapshot, next.source);
     if (!kept.ok) {
       return kept;
     }

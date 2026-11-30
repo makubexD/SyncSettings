@@ -358,23 +358,33 @@ function localKeys(lines: readonly GitLine[]): ReadonlyMap<string, LocalKey> {
   return keys;
 }
 
-/** Write a key's local lines into a layer, in the layer's line ending. */
-function writeKey(state: SplitState, key: LocalKey): void {
-  const eol = layerEol(state.lines);
-  const lines = [...state.lines];
-  // A last line with no ending gets one before anything follows it.
-  const last = lines[lines.length - 1];
+/** A copy of the lines whose last line ends with `eol`, so more can follow. */
+function openEnded(lines: readonly GitLine[], eol: string): GitLine[] {
+  const copy = [...lines];
+  const last = copy[copy.length - 1];
   if (last !== undefined && last.eol === "") {
-    lines[lines.length - 1] = { ...last, eol };
+    copy[copy.length - 1] = { ...last, eol };
   }
+  return copy;
+}
+
+/** `lines` with a key's lines set, in the lines' own line ending. */
+function withKey(lines: readonly GitLine[], key: LocalKey): GitLine[] {
+  const eol = layerEol(lines);
+  const result = openEnded(lines, eol);
   setKey(
-    lines,
+    result,
     key.section,
     key.name,
     withEol(key.lines, eol),
     withEol(key.header, eol),
   );
-  state.lines = lines;
+  return result;
+}
+
+/** Write a key's local lines into a layer, in the layer's line ending. */
+function writeKey(state: SplitState, key: LocalKey): void {
+  state.lines = withKey(state.lines, key);
   state.changed = true;
 }
 
@@ -387,14 +397,21 @@ function latestRemovalLayer(
 ): SplitState | undefined {
   return [...states]
     .reverse()
-    .find((state) =>
-      state.lines.some(
-        (line) =>
-          line.kind === "remove" &&
-          line.name === name &&
-          sameSection(line.section, section),
-      ),
-    );
+    .find((state) => hasRemoval(state.lines, section, name));
+}
+
+/** Whether the lines hold a `#mksync:remove` for the key. */
+function hasRemoval(
+  lines: readonly GitLine[],
+  section: GitSection,
+  name: string,
+): boolean {
+  return lines.some(
+    (line) =>
+      line.kind === "remove" &&
+      line.name === name &&
+      sameSection(line.section, section),
+  );
 }
 
 function dropRemoval(
@@ -516,6 +533,71 @@ function splitKeys(
     writeKey(target, key);
   }
   return newSettings;
+}
+
+const REMOVE_MARKER_PREFIX = "\t#mksync:remove ";
+
+/** The key the change path `path` names, as `original` holds it. */
+function originalKey(original: Uint8Array, path: string): LocalKey | undefined {
+  const parsed = parseGitConfig(decode(original));
+  return parsed.ok ? localKeys(parsed.lines).get(path) : undefined;
+}
+
+/**
+ * Contract "Move a change", a removal kept for the profile: `current`, a
+ * layer's planned text, with the key `path` names put back as `original`, the
+ * repo's text, holds it. Undefined when git can't read either text or
+ * `original` lacks the key.
+ */
+export function restoreGitKey(
+  current: Uint8Array,
+  original: Uint8Array,
+  path: string,
+): Uint8Array | undefined {
+  const key = originalKey(original, path);
+  const parsed = parseGitConfig(decode(current));
+  if (key === undefined || !parsed.ok) {
+    return undefined;
+  }
+  return encode(printGitConfig(withKey(parsed.lines, key)));
+}
+
+/**
+ * Decided 7 of profile-isolation phase 3: `layer`, a profile layer's text
+ * (undefined: no file yet), with `#mksync:remove <name>` for the key `path`
+ * names, at the end of its section; a layer without the section gets the
+ * header as `original` writes it. A layer that already removes the key comes
+ * back unchanged. Undefined when git can't read either text or `original`
+ * lacks the key.
+ */
+export function addGitRemoval(
+  layer: Uint8Array | undefined,
+  original: Uint8Array,
+  path: string,
+): Uint8Array | undefined {
+  const key = originalKey(original, path);
+  const parsed = parseGitConfig(layer === undefined ? "" : decode(layer));
+  if (key === undefined || !parsed.ok) {
+    return undefined;
+  }
+  if (hasRemoval(parsed.lines, key.section, key.name)) {
+    return encode(printGitConfig(parsed.lines));
+  }
+  const eol = layerEol(parsed.lines);
+  const lines = openEnded(parsed.lines, eol);
+  const marker: GitLine = {
+    kind: "remove",
+    section: key.section,
+    name: key.name,
+    text: `${REMOVE_MARKER_PREFIX}${key.name}`,
+    eol,
+  };
+  if (hasSection(lines, key.section)) {
+    lines.splice(sectionEnd(lines, key.section), 0, marker);
+  } else {
+    lines.push(...withEol(key.header, eol), marker);
+  }
+  return encode(printGitConfig(lines));
 }
 
 /**

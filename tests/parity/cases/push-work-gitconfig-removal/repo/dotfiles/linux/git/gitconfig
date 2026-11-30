@@ -1,0 +1,4 @@
+[credential "https://github.com"]
+	helper = manager
+[core]
+	editor = vim
