@@ -26,6 +26,8 @@ export interface Question {
   readonly suggestion?: string;
   /** Steps of one group end together (the plain adapter's blank line). */
   readonly group: string;
+  /** The row's kind; the engine sets it from the row when it asks. */
+  readonly kind?: StepKind;
 }
 
 /** A step's result: the next state, or a stop the caller turns into an
@@ -226,7 +228,7 @@ async function walk<S, X>(
       if (cancelled()) {
         return { kind: "cancel" };
       }
-      const reply = await prompter.ask(question, place);
+      const reply = await prompter.ask({ ...question, kind: row.kind }, place);
       if (reply.kind === "back") {
         back = true;
       } else if (reply.kind === "end") {
