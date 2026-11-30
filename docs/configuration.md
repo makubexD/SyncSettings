@@ -99,7 +99,7 @@ not a layer's name such as `linux` or `base`):
 
 On a machine whose profile isn't in the list the module is off, even when the profile or the record's `modules.add`
 lists it; `mksync machine show` prints `claude-worker off, profile personal only`. Setup leaves it out of a new
-profile the list doesn't name. With no machine record every module is on. Anything else but such a list stops every
+profile the list doesn't name. With no machine record `profiles` doesn't apply. Anything else but such a list stops every
 command with `ERROR: sync-config.json: module <m> needs profiles as a non-empty list of profile names.`, exit 1.
 
 ## `localPath`

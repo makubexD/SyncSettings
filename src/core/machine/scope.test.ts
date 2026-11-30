@@ -369,6 +369,39 @@ describe("machineScope with a module's profiles", () => {
   });
 });
 
+describe("machineScope profile name", () => {
+  test("should take the record's profile when no profile is loaded", () => {
+    // Act
+    const scope = machineScope(
+      configWithWorker(["personal"]),
+      undefined,
+      RECORD,
+      "linux",
+    );
+
+    // Assert
+    expect(scope.off).toContainEqual({
+      module: "worker",
+      reason: "worker off, profile personal only",
+    });
+  });
+
+  test("should name a repeated profile once in the off reason", () => {
+    // Act
+    const scope = machineScope(
+      configWithWorker(["personal", "personal"]),
+      profileWith(["worker"]),
+      RECORD,
+      "linux",
+    );
+
+    // Assert
+    expect(scope.off).toEqual([
+      { module: "worker", reason: "worker off, profile personal only" },
+    ]);
+  });
+});
+
 describe("moduleAllowsProfile", () => {
   test.each([
     ["no profiles", CONFIG, "other", "work-1", true],

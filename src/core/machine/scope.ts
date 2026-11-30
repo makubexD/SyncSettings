@@ -64,9 +64,10 @@ function offReason(
   if (
     profileName !== undefined &&
     moduleProfiles !== undefined &&
-    !moduleAllowsProfile(config, module, profileName)
+    !moduleProfiles.includes(profileName)
   ) {
-    return `${module} off, profile ${moduleProfiles.join(" or ")} only`;
+    const names = [...new Set(moduleProfiles)];
+    return `${module} off, profile ${names.join(" or ")} only`;
   }
   if (record !== undefined && CLAUDE_MODE_OFF[record.claude].includes(module)) {
     return `${module} off by the Claude mode`;

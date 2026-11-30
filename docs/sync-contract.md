@@ -2160,7 +2160,7 @@ module and a record's `modules.add` alike. A profile file that lists such a modu
 repo must never stop the machines whose profile lists the module. The module is just off, and
 [`mksync machine show`](#mksync-machine-show) says why. The rules are checked in this order: `remove`, the module's
 `os`, `profiles`, the Claude mode; the first that turns a module off gives its reason. With no record there is no
-profile, so `profiles` doesn't apply: every module is on.
+profile, so `profiles` doesn't apply.
 
 Shared cases: `machine-show-module-profiles`, `machine-show-module-profiles-personal`, `import-module-profiles-off`,
 `import-module-profiles-no-record` and `config-v2-module-profiles-bad`.
