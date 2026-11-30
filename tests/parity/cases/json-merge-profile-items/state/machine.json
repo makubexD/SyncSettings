@@ -1,0 +1,16 @@
+{
+  "name": "home-desk",
+  "profile": "personal",
+  "os": "linux",
+  "hostname": "home-desk",
+  "domain": null,
+  "claude": "claude-deepseek",
+  "pullOnly": false,
+  "modules": {
+    "add": [],
+    "remove": []
+  },
+  "values": {},
+  "replaced": [],
+  "retired": false
+}
