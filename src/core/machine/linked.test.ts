@@ -379,6 +379,18 @@ describe("linkedFolderKey", () => {
   test("should give a path that reads as no folder as it is", () => {
     expect(linkedFolderKey("plain words", HOME)).toBe("plain words");
   });
+
+  test("should read a home written out whose user has a one-letter name", () => {
+    expect(linkedFolderKey("/home/u/scripts/", "/home/u")).toBe("~/scripts");
+  });
+
+  test.each([
+    ["text after it", "~/scripts=old"],
+    ["text before it", "junk ~/scripts"],
+    ["a second path after it", "~/scripts\n~/other"],
+  ])("should not read a folder out of a path with %s", (_label, path) => {
+    expect(linkedFolderKey(path, HOME)).not.toBe("~/scripts");
+  });
 });
 
 describe("homeForm", () => {

@@ -2207,6 +2207,12 @@ move.` and the push stops with exit 1. Phase 8's docs step wrote this into the c
 
 ### Confirm on Windows
 
+- **`--linked-folder` spellings on Windows (friendly phase 2 review, 2026-11-29).** A flag's path matches a found
+  folder by its `~/` form, case-sensitively, and a drive folder is read only with an upper-case letter (`C:\Tools`),
+  so `--linked-folder c:\users\<user>\scripts=no` is refused. A `.bashrc` that names `/c/Users/<user>/scripts` gives a
+  found folder in that MSYS form, which `~/scripts` doesn't match. Confirm in the VM which spellings work-machine files
+  use, then decide on a case-insensitive match and an MSYS home form.
+
 - **Pull's Enter under Git Bash (private prep review, 2026-11-28).** Pull's `[Y/n]` takes Enter as yes only when stdin
   and stdout are a terminal. Under mintty without winpty Bun may see neither as one, so Enter there would be no
   (`Nothing applied.`). Confirm in Git Bash; PowerShell and Windows Terminal are consoles.

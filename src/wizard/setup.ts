@@ -88,8 +88,8 @@ export interface SetupFlags {
   /** `--value`, in the order given, each placeholder once (the parser checks
    * the value; the flow checks that a rule uses the placeholder). */
   readonly value?: readonly ValueFlag[];
-  /** `--linked-folder`, in the order given, each raw path once (the flow
-   * matches a path to a found folder). */
+  /** `--linked-folder`, every flag in the order given (the flow matches a
+   * path to a found folder, the last flag for a folder winning). */
   readonly linkedFolder?: readonly LinkedFolderFlag[];
   /** `--value-layer`, in the order given, each placeholder once (the flow
    * checks the placeholder against the rules and the value table). */
@@ -1135,7 +1135,9 @@ export async function runSetup(
     linked,
     // In question order: `places` holds a flag's answer before an asked one.
     layers: toAsk.places.flatMap((placeholder) => {
-      const layer = places[placeholder];
+      const layer = Object.hasOwn(places, placeholder)
+        ? places[placeholder]
+        : undefined;
       return layer === undefined ? [] : [{ placeholder, layer }];
     }),
     values: valueAnswers,

@@ -1068,7 +1068,7 @@ describe("parseArgs", () => {
     });
   });
 
-  test("should keep --linked-folder flags in order, the later of one path winning", () => {
+  test("should keep every --linked-folder flag in order, for the flow to take the last", () => {
     // Act
     const parsed = parseArgs([
       "setup",
@@ -1084,8 +1084,9 @@ describe("parseArgs", () => {
     expect(parsed).toEqual({
       kind: "setup",
       linkedFolder: [
-        { path: LINKED, choice: "profile" },
+        { path: LINKED, choice: "machine" },
         { path: "~/other", choice: "no" },
+        { path: LINKED, choice: "profile" },
       ],
     });
   });

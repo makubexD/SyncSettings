@@ -69,6 +69,30 @@ function expandHomeReference(
   return `${base}${separator ?? "/"}${rest}`;
 }
 
+/** One way a linked file names a folder, and the path it reads. */
+interface FolderReader {
+  readonly pattern: RegExp;
+  readonly toPath: (match: RegExpExecArray) => string;
+}
+
+function folderReaders(home: string): readonly FolderReader[] {
+  const homeReference = (match: RegExpExecArray): string =>
+    expandHomeReference(home, match[1], match[2]);
+  return [
+    {
+      pattern: UNIX_DRIVE_PATTERN,
+      toPath: (match) => cleanUnixDrive(match[0]),
+    },
+    {
+      pattern: WINDOWS_DRIVE_PATTERN,
+      toPath: (match) => withoutTrailingSeparators(match[0]),
+    },
+    { pattern: TILDE_PATTERN, toPath: homeReference },
+    { pattern: HOME_VARIABLE_PATTERN, toPath: homeReference },
+    { pattern: USERPROFILE_PATTERN, toPath: homeReference },
+  ];
+}
+
 function collect(
   pattern: RegExp,
   text: string,
@@ -86,21 +110,9 @@ function collect(
  * removed. `~`, `$HOME` and `%USERPROFILE%` are expanded against `home`.
  */
 export function linkedFolders(text: string, home: string): readonly string[] {
-  const candidates: Candidate[] = [
-    ...collect(UNIX_DRIVE_PATTERN, text, (match) => cleanUnixDrive(match[0])),
-    ...collect(WINDOWS_DRIVE_PATTERN, text, (match) =>
-      withoutTrailingSeparators(match[0]),
-    ),
-    ...collect(TILDE_PATTERN, text, (match) =>
-      expandHomeReference(home, match[1], match[2]),
-    ),
-    ...collect(HOME_VARIABLE_PATTERN, text, (match) =>
-      expandHomeReference(home, match[1], match[2]),
-    ),
-    ...collect(USERPROFILE_PATTERN, text, (match) =>
-      expandHomeReference(home, match[1], match[2]),
-    ),
-  ];
+  const candidates: Candidate[] = folderReaders(home).flatMap((reader) =>
+    collect(reader.pattern, text, reader.toPath),
+  );
   candidates.sort((a, b) => a.index - b.index);
 
   const seen = new Set<string>();
@@ -202,14 +214,21 @@ export function homeForm(path: string, home: string): string {
 
 /**
  * Contract "mksync setup", `--linked-folder`: the `~/` form a flag's path
- * matches a found folder by. The path is read as a linked file's text is
- * (`~/`, `$HOME/`, `%USERPROFILE%\`, a drive folder, a trailing separator
- * dropped); a path that reads as none, such as a home path written out,
+ * matches a found folder by. The whole path, its trailing separators dropped,
+ * must read as one reference a linked file holds (`~/`, `$HOME/`,
+ * `%USERPROFILE%\`, a drive folder), so text around a path doesn't answer
+ * that folder; a path that reads as none, such as a home path written out,
  * is taken as it is. Either way it ends in `homeForm`.
  */
 export function linkedFolderKey(path: string, home: string): string {
-  const read = linkedFolders(path, home)[0] ?? withoutTrailingSeparators(path);
-  return homeForm(read, home);
+  const trimmed = withoutTrailingSeparators(path);
+  for (const reader of folderReaders(home)) {
+    const whole = new RegExp(`^(?:${reader.pattern.source})$`).exec(trimmed);
+    if (whole !== null) {
+      return homeForm(reader.toPath(whole), home);
+    }
+  }
+  return homeForm(trimmed, home);
 }
 
 /** A linked folder's size in the question's words: bytes, then KB, then MB,

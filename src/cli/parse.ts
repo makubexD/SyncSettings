@@ -903,15 +903,9 @@ function parseSetup(argv: readonly string[]): SetupCommand | ParseError {
         if ("kind" in parsed) {
           return parsed;
         }
-        // The same path given twice: the later answer wins, in its place.
-        const earlier = linkedFolders.findIndex(
-          (given) => given.path === parsed.path,
-        );
-        if (earlier === -1) {
-          linkedFolders.push(parsed);
-        } else {
-          linkedFolders[earlier] = parsed;
-        }
+        // Every flag in argv order: one folder may be spelled several ways,
+        // and the flow, which reads each spelling, takes the last.
+        linkedFolders.push(parsed);
         break;
       }
       case "--value-layer": {

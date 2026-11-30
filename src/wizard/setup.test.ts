@@ -1492,6 +1492,23 @@ describe("runSetup linked folders", () => {
       expect(outcome.record.entries).toBeUndefined();
     });
 
+    test("should take the last flag when one spelling repeats after another", async () => {
+      // Act
+      const { outcome } = await run(
+        flagged([
+          { path: "~/scripts", choice: "machine" },
+          { path: "$HOME/scripts", choice: "profile" },
+          { path: "~/scripts", choice: "no" },
+        ]),
+        [NO_LABEL, ""],
+      );
+
+      // Assert
+      if (!outcome.ok) throw new Error("expected ok");
+      expect(outcome.profile.entries).toBeUndefined();
+      expect(outcome.record.entries).toBeUndefined();
+    });
+
     test("should stop with exit 2 before any question when no folder here matches", async () => {
       // Act
       const { outcome, output } = await run(
