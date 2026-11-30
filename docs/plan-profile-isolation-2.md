@@ -68,6 +68,9 @@ The DeepSeek balance is out (2026-11-26), so the code steps run inline with Clau
    phase 3). Claude Code is believed to skip a missing import; not yet confirmed.
 5. Should setup stop offering "Claude plus DeepSeek" on a profile `claude-worker` excludes, or note it in the summary?
    As planned, the mode is saved and the worker stays off.
+6. Setup's `copy <n> file(s)` line counts the import check run before the record exists, so every module counts: a
+   module the new profile leaves out (step 5, `setup-deepseek-work-profile` shows 4 for 3 copied), or one the Claude
+   mode turns off, is counted but not copied. This was already true before phase 2. Count with the new record's scope?
 
 ## Step 1: Contract and shared cases for a module's `profiles` `[inline: contract wording and expectations]`
 
