@@ -74,7 +74,10 @@
       "description": "Claude Code config"
     },
     "claude-worker": {
-      "description": "The plan workflow (/next) and the mk-exec DeepSeek worker"
+      "description": "The plan workflow (/next) and the mk-exec DeepSeek worker",
+      "profiles": [
+        "personal"
+      ]
     }
   },
   "entries": [
@@ -418,9 +421,13 @@
     },
     {
       "file": "claude/RTK.md",
-      "module": "claude",
+      "module": "rtk",
       "merge": "whole",
       "localPath": "~/.claude/RTK.md",
+      "os": [
+        "linux",
+        "macos"
+      ],
       "description": "RTK command-output notes (imported by CLAUDE.md)"
     },
     {
@@ -548,6 +555,9 @@
       "module": "claude-worker",
       "merge": "whole",
       "localPath": "~/.claude/docs/token-routing-map.html",
+      "os": [
+        "linux"
+      ],
       "description": "Workflow guide page source"
     },
     {
