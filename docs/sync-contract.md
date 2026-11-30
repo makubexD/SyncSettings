@@ -1434,7 +1434,9 @@ too):
   and `mksync`. It also removes the old default launcher, `%LOCALAPPDATA%\SyncSettings\bin\mksync.cmd`, when it is
   ours.
 - Adds the bin folder to the user `Path` if missing (new windows pick it up), then runs `mksync setup` unless
-  `SYNCSETTINGS_NO_SETUP=1`; a failed setup stops it with `ERROR: setup failed; run mksync setup to see why.`
+  `SYNCSETTINGS_NO_SETUP=1`, on the console itself (`Start-Process -NoNewWindow -Wait`, no pipe, UTF-8 output), so
+  setup sees a terminal and asks with its terminal layout; a failed setup stops it with
+  `ERROR: setup failed; run mksync setup to see why.`
 - The script is one function called on its last line, so a cut-off download runs nothing. It takes no parameters, since
   `iex` can't pass any; settings come from the environment.
 

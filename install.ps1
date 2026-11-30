@@ -563,10 +563,17 @@ function Install-SyncSettings {
             if ($yes) {
                 $setupArgs += '--yes'
             }
-            # Out-Host streams setup's output (and its prompts) as it runs, and
-            # keeps it out of this function's return value.
-            & $program @setupArgs | Out-Host
-            $setupCode = $LASTEXITCODE
+            # Setup runs on this console, with no pipe: it sees a terminal and
+            # asks with its terminal layout, and nothing it prints joins this
+            # function's return value. UTF-8 out, so its symbols show.
+            $savedEncoding = [Console]::OutputEncoding
+            [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding $false
+            try {
+                $setupRun = Start-Process -FilePath $program -ArgumentList $setupArgs -NoNewWindow -Wait -PassThru
+                $setupCode = $setupRun.ExitCode
+            } finally {
+                [Console]::OutputEncoding = $savedEncoding
+            }
             if ($setupCode -ne 0) {
                 throw 'setup failed; run mksync setup to see why.'
             }
