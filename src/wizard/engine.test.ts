@@ -213,6 +213,19 @@ describe("runSteps", () => {
     expect(log).toEqual(["ask a", "ask b", "end main"]);
   });
 
+  test("should leave the group open when a stop keeps it", async () => {
+    const { prompter, log } = scripted([say("2")]);
+    const result = await runSteps(
+      nums({
+        b: { given: () => ({ stop: "kept", keepGroup: true }) },
+      }),
+      {},
+      prompter,
+    );
+    expect(result).toEqual({ kind: "stop", stop: "kept" });
+    expect(log).toEqual(["ask a"]);
+  });
+
   test("should end a group only when a row in it was asked", async () => {
     const { prompter, log } = scripted([say("2"), say("4")]);
     await runSteps(

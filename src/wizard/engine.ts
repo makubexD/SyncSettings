@@ -28,8 +28,11 @@ export interface Question {
   readonly group: string;
 }
 
-/** A step's result: the next state, or a stop the caller turns into an outcome. */
-export type Next<S, X> = { readonly next: S } | { readonly stop: X };
+/** A step's result: the next state, or a stop the caller turns into an
+ * outcome. A stop ends the open group, unless `keepGroup` says its line stays
+ * open (a contract stop that prints no blank line after the prompt). */
+export type Next<S, X> =
+  { readonly next: S } | { readonly stop: X; readonly keepGroup?: true };
 
 /** A typed answer's result: as `Next`, or a retry line and the same question. */
 export type Read<S, X> = Next<S, X> | { readonly retry: string };
@@ -111,7 +114,7 @@ interface Walk<S> {
 
 function isStop<S, X>(
   result: Next<S, X> | Read<S, X>,
-): result is { readonly stop: X } {
+): result is { readonly stop: X; readonly keepGroup?: true } {
   return "stop" in result;
 }
 
@@ -136,6 +139,15 @@ async function walk<S, X>(
   let groupAsked = false;
   // A function, so a check after an `await` reads the signal again.
   const cancelled = (): boolean => signal?.aborted === true;
+  const stopWith = (result: {
+    readonly stop: X;
+    readonly keepGroup?: true;
+  }): StepsResult<S, X> => {
+    if (result.keepGroup !== true) {
+      closeGroup();
+    }
+    return { kind: "stop", stop: result.stop };
+  };
   const closeGroup = (): void => {
     if (group !== undefined && groupAsked) {
       prompter.endGroup(group);
@@ -163,8 +175,7 @@ async function walk<S, X>(
         prompter.note(line);
       }
       if (isStop(given)) {
-        closeGroup();
-        return { kind: "stop", stop: given.stop };
+        return stopWith(given);
       }
       done.add(row.id);
       state = given.next;
@@ -183,8 +194,7 @@ async function walk<S, X>(
       const read = row.read(kept, state);
       if (!("retry" in read)) {
         if (isStop(read)) {
-          closeGroup();
-          return { kind: "stop", stop: read.stop };
+          return stopWith(read);
         }
         groupAsked = true;
         history.push({ ...entry, text: kept });
@@ -248,8 +258,7 @@ async function walk<S, X>(
       continue;
     }
     if (isStop(next)) {
-      closeGroup();
-      return { kind: "stop", stop: next.stop };
+      return stopWith(next);
     }
     history.push({ ...entry, text });
     done.add(row.id);

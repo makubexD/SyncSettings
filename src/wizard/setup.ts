@@ -1,22 +1,15 @@
 import type { Scan } from "../adapters/scan.ts";
 import {
-  CLAUDE_CHOICES,
   checkMachineName,
   checkPlace,
   checkProfileName,
   checkValue,
-  EXISTING_CHOICES,
   LINKED_FOLDER_CHOICES,
   type LinkedFolderChoice,
-  MODE_CHOICES,
 } from "../cli/setup-checks.ts";
 import type { LinkedFolder } from "../adapters/store.ts";
 import { escapeControl, trimAnswer } from "../core/answer.ts";
-import {
-  isValidLabel,
-  LABEL_RULE,
-  type Profile,
-} from "../core/config/profile.ts";
+import type { Profile } from "../core/config/profile.ts";
 import type {
   ConfigV2,
   ConfigV2Entry,
@@ -47,6 +40,22 @@ import type {
   ReviewFacts,
   SetupAnswers,
 } from "./setup-review.ts";
+import { runSteps } from "./engine.ts";
+import { plainPrompter } from "./prompter-plain.ts";
+import {
+  afterProfile,
+  claudeOf,
+  firstSteps,
+  isYes,
+  labelOnExisting,
+  modeOf,
+  PERSONAL,
+  pick,
+  profileNamed,
+  replacingOf,
+  stop,
+} from "./setup-steps.ts";
+import type { FirstAnswers, SetupContext } from "./setup-steps.ts";
 
 /** The fourth answer: what setup does with files already on the machine. */
 export type ExistingAction = "backup" | "keep" | "stop";
@@ -258,21 +267,13 @@ export type SetupOutcome =
       readonly stopLine: string;
     };
 
-/** Keep exports first, which a pull-only machine never does. */
-const KEEP_PULL_ONLY =
-  "ERROR: --existing keep pushes first, so it can't be used with --mode pull-only.";
-
 /** The source for a `--value` that replaces a value already saved. */
 const FROM_FLAG_REPLACING = "--value, replaces the saved value";
-
-const PERSONAL = "personal";
 
 const NONE = "none";
 
 /** The profile list pads a name with machines to this width. */
 const NAME_COLUMN = 12;
-
-const DIGITS = /^[0-9]+$/;
 
 const CLAUDE_LABELS: Readonly<Record<ClaudeMode, string>> = {
   none: "none",
@@ -284,17 +285,6 @@ const MODE_LABELS: Readonly<Record<SetupMode, string>> = {
   push: "push with a preview",
   "pull-only": "pull only",
 };
-
-const Q1 = "1/4 What is this machine for?";
-const Q2 = "2/4 Claude here? 1) none  2) Claude only  3) Claude plus DeepSeek";
-const Q3 =
-  "3/4 Push with a preview, or pull only? 1) push with a preview  2) pull only";
-const Q4 =
-  "4/4 Files that are already here? 1) back up and replace  2) keep mine, push them first  3) stop";
-
-/** Contract "Bootstrap": the question setup asks before the summary. */
-const BOOTSTRAP_QUESTION =
-  "  Also restore apps and packages from packages/linux (uses sudo)? [y/N] ";
 
 /** Contract "Confirm": asked after the summary; nothing is written on a no. */
 const CONFIRM_QUESTION = "Write the record and apply? [Y/n] ";
@@ -337,52 +327,9 @@ const OS_MODULES: Readonly<Record<Os, readonly string[]>> = {
   macos: [],
 };
 
-function stop(message: string, code: 1 | 2): SetupOutcome {
-  return { ok: false, message, code };
-}
-
-/** Bash's `[Yy]*`: the bootstrap question's yes. */
-function isYes(answer: string): boolean {
-  return answer.startsWith("y") || answer.startsWith("Y");
-}
-
 /** Bash's `[Nn]*`: the confirm's no. */
 function isNo(answer: string): boolean {
   return answer.startsWith("n") || answer.startsWith("N");
-}
-
-/** Contract "What differs": the line above question 4, or undefined when
- * nothing differs (a count of 0 prints no line). */
-function differLine(differ: SetupDiffer): string | undefined {
-  if (!differ.hasSyncPoint) {
-    return differ.updates === 0
-      ? undefined
-      : `  ${differ.updates} file(s) differ. No sync is recorded on this machine, so the newer side is unknown.`;
-  }
-  if (differ.diff === undefined) {
-    return undefined;
-  }
-  if (!differ.diff.ok) {
-    return differ.updates === 0
-      ? undefined
-      : `  ${differ.updates} file(s) differ; could not tell which side is newer.`;
-  }
-  const count =
-    differ.diff.inCount + differ.diff.outCount + differ.diff.bothCount;
-  return count === 0
-    ? undefined
-    : `  ${count} file(s) differ: ${differ.diff.inCount} in, ${differ.diff.outCount} out, ${differ.diff.bothCount} both.`;
-}
-
-/** Question 4's suggestion: 2 (keep mine) when a push would overwrite an `OUT`
- * or `BOTH` file, else 1. */
-function existingSuggestion(differ: SetupDiffer, mode: SetupMode): number {
-  return differ.hasSyncPoint &&
-    differ.diff?.ok === true &&
-    (differ.diff.outCount > 0 || differ.diff.bothCount > 0) &&
-    mode === "push"
-    ? 2
-    : 1;
 }
 
 /** The guard for answer 4, when one applies: `backup` with a sync point and
@@ -651,43 +598,6 @@ async function ask<T>(
   return read(answer);
 }
 
-function pick<T>(choices: readonly T[]): (answer: string) => T | undefined {
-  return (answer) =>
-    DIGITS.test(answer) ? choices[Number(answer) - 1] : undefined;
-}
-
-/** A question answered by its flag, by `--yes` with the suggestion, or by the user. */
-async function answer<T>(
-  io: SetupIo,
-  flags: SetupFlags,
-  flag: T | undefined,
-  choices: readonly T[],
-  question: string,
-  suggestion: number,
-): Promise<T> {
-  if (flag !== undefined) {
-    return flag;
-  }
-  const suggested = choices[suggestion - 1] as T;
-  if (flags.yes === true) {
-    return suggested;
-  }
-  const value = await ask(
-    io,
-    question,
-    suggestion,
-    pick(choices),
-    `Pick 1 to ${choices.length}.`,
-  );
-  return value ?? suggested;
-}
-
-function profileNamed(input: SetupInput, name: string): Profile | undefined {
-  return input.profiles.find(
-    (profile) => profile.name === name && !profile.retired,
-  );
-}
-
 /** The `dir` entry a linked folder's answer adds to a layer, under a folder
  * name that layer doesn't use yet: a second folder of the same name becomes
  * `<name>-2`, then `<name>-3`. */
@@ -874,166 +784,52 @@ export async function runSetup(
   }
   io.write(renderProfiles(input, names, match));
 
-  let asked = false;
-  let profileName = decidedProfile;
-  if (profileName === undefined) {
-    let suggestion: number | string | undefined;
-    if (match !== undefined) {
-      suggestion = names.indexOf(match.profile) + 1;
-    } else if (guess !== undefined) {
-      const listed = names.indexOf(guess.name);
-      suggestion = listed === -1 ? guess.name : listed + 1;
-    }
-    const yesTakes = match !== undefined || (guess?.takenByYes ?? false);
-    if (flags.yes === true && !yesTakes) {
-      return stop("ERROR: missing --profile", 2);
-    }
-    if (flags.yes === true) {
-      profileName =
-        typeof suggestion === "number" ? names[suggestion - 1] : suggestion;
-    } else {
-      asked = true;
-      profileName = await ask(
-        io,
-        Q1,
-        suggestion,
-        (text) => {
-          const chosen = pick(names)(text);
-          if (chosen !== undefined) {
-            return chosen;
-          }
-          // A number is always a choice, never a new profile's name.
-          return checkProfileName(text) === undefined && !DIGITS.test(text)
-            ? text
-            : undefined;
-        },
-        `Pick 1 to ${names.length}, or type a new name using a-z, 0-9 and -.`,
-      );
-    }
-    if (profileName === undefined) {
-      return stop("ERROR: missing --profile", 2);
+  const context: SetupContext = {
+    input,
+    names,
+    ...(match === undefined ? {} : { match }),
+    ...(guess === undefined ? {} : { guess }),
+    ...(replacing === undefined ? {} : { replacing }),
+    name,
+  };
+  const initial: FirstAnswers = {
+    ...(decidedProfile === undefined ? {} : { profile: decidedProfile }),
+    ...(flags.label === undefined ? {} : { label: flags.label }),
+    bootstrap: false,
+  };
+  // Contract "mksync setup": a decided profile is checked before any
+  // question; an asked one is checked by its row.
+  if (decidedProfile !== undefined) {
+    const checked = afterProfile(context, initial, decidedProfile);
+    if ("stop" in checked) {
+      return checked.stop;
     }
   }
+  const steps = await runSteps(firstSteps(context), initial, plainPrompter(io));
+  if (steps.kind === "stop") {
+    return steps.stop;
+  }
+  if (steps.kind === "cancel") {
+    // shortcut: no signal reaches the engine until Ctrl-C is wired (plan
+    // step 9), so a cancel can't happen yet; it reads as a declined confirm.
+    return { ok: false, declined: true, stopLine: STOPPED_LINE };
+  }
+  const answered = steps.state;
+  const profileName = answered.profile;
+  const claude = claudeOf(context, answered);
+  const mode = modeOf(context, answered);
+  const action = answered.action;
   if (
-    replacing === undefined &&
-    input.profiles.some(
-      (candidate) => candidate.name === profileName && candidate.retired,
-    )
+    profileName === undefined ||
+    claude === undefined ||
+    mode === undefined ||
+    action === undefined
   ) {
-    if (asked) {
-      io.write("\n");
-    }
-    return stop(
-      `ERROR: profile ${profileName} is retired; pick another name.`,
-      1,
-    );
+    throw new Error("setup's steps ended without answers 1 to 4");
   }
-  if (
-    replacing === undefined &&
-    match !== undefined &&
-    profileName === match.profile
-  ) {
-    replacing = match;
-  }
-  const machineName = replacing?.name ?? name;
-  if (machineName === profileName) {
-    if (asked) {
-      io.write("\n");
-    }
-    return stop(
-      `ERROR: machine ${machineName} can't share its profile's name; use --name <machine>.`,
-      2,
-    );
-  }
-
-  if (flags.label !== undefined && decidedProfile === undefined) {
-    const refused = labelOnExisting(input, profileName);
-    if (refused !== undefined) {
-      if (asked) {
-        io.write("\n");
-      }
-      return refused;
-    }
-  }
-  let label = flags.label;
-  // Two flags that can't go together stop before the label question asks
-  // anything; an answered conflict stops after question 4.
-  if (flags.mode === "pull-only" && flags.existing === "keep") {
-    return stop(KEEP_PULL_ONLY, 1);
-  }
-  if (
-    flags.yes !== true &&
-    flags.label === undefined &&
-    replacing === undefined &&
-    profileName !== PERSONAL &&
-    profileNamed(input, profileName) === undefined
-  ) {
-    asked = true;
-    label = await askLabel(io, profileName);
-  }
-  let claude = replacing?.claude;
-  let mode: SetupMode | undefined =
-    replacing === undefined
-      ? undefined
-      : replacing.pullOnly
-        ? "pull-only"
-        : "push";
-  if (claude === undefined) {
-    asked ||= flags.claude === undefined && flags.yes !== true;
-    claude = await answer(
-      io,
-      flags,
-      flags.claude,
-      CLAUDE_CHOICES,
-      Q2,
-      scan.tools.found.includes("claude") ? 2 : 1,
-    );
-  }
-  if (mode === undefined) {
-    asked ||= flags.mode === undefined && flags.yes !== true;
-    mode = await answer(io, flags, flags.mode, MODE_CHOICES, Q3, 1);
-  }
-  asked ||= flags.existing === undefined && flags.yes !== true;
-  // Contract "What differs": one line above question 4, also when a flag
-  // answers it; a count of 0 prints nothing.
-  const shown = differLine(input.differ);
-  if (shown !== undefined) {
-    io.write(`${shown}\n`);
-  }
-  const action = await answer(
-    io,
-    flags,
-    flags.existing,
-    EXISTING_CHOICES,
-    Q4,
-    existingSuggestion(input.differ, mode),
-  );
-  if (asked) {
-    io.write("\n");
-  }
-  if (mode === "pull-only" && action === "keep") {
-    return stop(KEEP_PULL_ONLY, 1);
-  }
-
-  // Contract "Bootstrap": asked after question 4 and before the summary, never
-  // for the `stop` answer; `--bootstrap` chooses it without asking, and
-  // `--no-bootstrap` or `--yes` alone skips it without asking.
-  const askBootstrap =
-    input.bootstrapOffered === true &&
-    action !== "stop" &&
-    flags.bootstrap !== true &&
-    flags.noBootstrap !== true &&
-    flags.yes !== true;
-  let bootstrap =
-    input.bootstrapOffered === true &&
-    flags.bootstrap === true &&
-    action !== "stop";
-  if (askBootstrap) {
-    io.write(BOOTSTRAP_QUESTION);
-    const answer = trimAnswer((await io.readLine()) ?? "");
-    io.write("\n");
-    bootstrap = isYes(answer);
-  }
+  replacing = replacingOf(context, profileName);
+  const label = answered.label;
+  const bootstrap = answered.bootstrap;
 
   const existing = profileNamed(input, profileName);
   const profile: Profile = existing ?? {
@@ -1400,40 +1196,6 @@ function rulePlaceholders(config: ConfigV2): readonly string[] {
   return config.entries.flatMap((entry) =>
     (entry.sanitize ?? []).map((rule) => rule.placeholder),
   );
-}
-
-/** Contract "Label": `--label` with a profile that already exists is refused. */
-function labelOnExisting(
-  input: SetupInput,
-  profile: string,
-): SetupOutcome | undefined {
-  if (profile !== PERSONAL && profileNamed(input, profile) === undefined) {
-    return undefined;
-  }
-  return stop(
-    `ERROR: --label names a new profile; ${escapeControl(profile)} already exists`,
-    2,
-  );
-}
-
-/** Contract "Label": asked after question 1 for a new profile; an empty
- * answer or end of input leaves none, a bad answer is asked again. */
-async function askLabel(
-  io: SetupIo,
-  profile: string,
-): Promise<string | undefined> {
-  for (;;) {
-    io.write(` Label for ${profile}, to find it in lists (optional): `);
-    const line = await io.readLine();
-    const text = line === undefined ? "" : trimAnswer(line);
-    if (text === "") {
-      return undefined;
-    }
-    if (isValidLabel(text)) {
-      return text;
-    }
-    io.write(`Use ${LABEL_RULE}.\n`);
-  }
 }
 
 /**
