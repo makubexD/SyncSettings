@@ -434,7 +434,7 @@ function bootstrapScript(repoRoot: string, os: Os): string | undefined {
 /**
  * Contract "mksync setup": runs the script the flow chose, after the record
  * and profile are written. The script owns the terminal (it may prompt for
- * sudo), so our answer reader is closed first. `MKSYNC_SETUP_EXISTING` hands it
+ * sudo), so our answer reader is closed first; Ctrl-C still reaches setup. `MKSYNC_SETUP_EXISTING` hands it
  * the fourth answer, which its import step carries out in its usual place;
  * `MKSYNC_SETUP_EXPORTED=1` says setup already ran keep's export, so a script
  * that sees `keep` without it (an older program) still exports itself,
@@ -452,7 +452,7 @@ async function runBootstrap(
   if (script === undefined) {
     return undefined;
   }
-  terminal.close();
+  terminal.closeInput();
   const bootstrapped = await run([script], {
     inherit: true,
     env: {
@@ -809,76 +809,170 @@ export async function executeSetup(
         values: { ...moved.machine, ...outcome.record.values },
       },
     );
-    try {
-      writeProfile(state, profile);
-    } catch (error) {
-      if (error instanceof SymlinkRefusal) {
-        return failure(error.message);
-      }
-      const message = error instanceof Error ? error.message : String(error);
-      return failure(
-        `ERROR: cannot write the profile ${profile.name}: ${message}`,
-      );
-    }
-    try {
-      writeRecord(state, record);
-    } catch (error) {
-      if (error instanceof SymlinkRefusal) {
-        return failure(error.message);
-      }
-      const message = error instanceof Error ? error.message : String(error);
-      return failure(`ERROR: cannot write the machine record: ${message}`);
-    }
-
-    const done = doneLine(outcome.action, outcome.record.pullOnly);
-    // Contract "Then": only a confirm's yes reaches here, so the record and
-    // profile are written. A chosen bootstrap acts on question 4 itself and
-    // ends setup with its exit code; otherwise setup acts on it.
-    if (outcome.bootstrap) {
-      // Hotfix decision 2: the script's keep case only imports, so setup runs
-      // keep's export here; its values were asked before the summary and are
-      // saved. The script inherits stdout, so the export's output and
-      // the Pushed line go out first; a failed export returns its result and
-      // the script never runs, the record and profile staying written.
-      if (outcome.action === "keep") {
-        const exported = await exportKeep(execute, { terminal }, differ);
-        if (exported !== undefined) {
-          if (exported.code !== 0) {
-            return exported;
+    const script = outcome.bootstrap
+      ? bootstrapScript(repoRoot, os)
+      : undefined;
+    const bootstraps = script !== undefined;
+    const pushes =
+      outcome.action === "keep" &&
+      (differ.diff?.ok === false || keepExports(differ));
+    const options: ExecuteOptions = { terminal };
+    // Contract "Then": only a confirm's yes reaches here. A chosen bootstrap
+    // acts on question 4 itself and ends setup with its exit code; otherwise
+    // setup acts on it.
+    const steps: RunStep[] = [
+      {
+        name: "profile",
+        run: async () =>
+          writeStep(() => {
+            writeProfile(state, profile);
+          }, `cannot write the profile ${profile.name}`),
+      },
+      {
+        name: "record",
+        run: async () =>
+          writeStep(() => {
+            writeRecord(state, record);
+          }, "cannot write the machine record"),
+      },
+      ...(pushes
+        ? [
+            {
+              name: "push",
+              run: async () => {
+                const exported =
+                  (await exportKeep(execute, options, differ)) ?? NO_OUTPUT;
+                if (exported.code !== 0) {
+                  return exported;
+                }
+                const pushed: Result = {
+                  code: 0,
+                  stdout: `${exported.stdout}${PUSHED_LINE}`,
+                  stderr: exported.stderr,
+                };
+                if (!bootstraps) {
+                  return pushed;
+                }
+                // Hotfix decision 2: the script inherits stdout, so the
+                // export's output and the Pushed line go out first.
+                process.stdout.write(pushed.stdout);
+                process.stderr.write(pushed.stderr);
+                return NO_OUTPUT;
+              },
+            } satisfies RunStep,
+          ]
+        : []),
+      ...(outcome.action !== "stop" && !bootstraps
+        ? [
+            {
+              name: "import",
+              run: () => execute(IMPORT, options),
+            } satisfies RunStep,
+          ]
+        : []),
+      ...(bootstraps
+        ? [
+            {
+              name: "bootstrap",
+              run: async () =>
+                (await runBootstrap(
+                  repoRoot,
+                  os,
+                  terminal,
+                  outcome.action,
+                  outcome.action === "keep",
+                )) ?? NO_OUTPUT,
+            } satisfies RunStep,
+          ]
+        : []),
+    ];
+    const ran = await runRunSteps(steps, terminal.io.signal);
+    const ended =
+      outcome.action === "stop" && !bootstraps && ran.code === 0
+        ? {
+            ...ran,
+            stdout: `${ran.stdout}Stopped: the record is written, no file was changed.\n`,
           }
-          process.stdout.write(exported.stdout);
-          process.stderr.write(exported.stderr);
-          process.stdout.write(PUSHED_LINE);
-        }
-      }
-      const bootstrapped = await runBootstrap(
-        repoRoot,
-        os,
-        terminal,
-        outcome.action,
-        outcome.action === "keep",
-      );
-      if (bootstrapped !== undefined) {
-        return withDoneLine(bootstrapped, done);
-      }
-    }
-    if (outcome.action === "stop") {
-      return withDoneLine(
-        {
-          code: 0,
-          stdout: "Stopped: the record is written, no file was changed.\n",
-          stderr: "",
-        },
-        done,
-      );
-    }
+        : ran;
     return withDoneLine(
-      await importAfterSetup(outcome.action, execute, { terminal }, differ),
-      done,
+      ended,
+      doneLine(outcome.action, outcome.record.pullOnly),
     );
   } finally {
     terminal.close();
   }
+}
+
+/** A run step with no output. */
+const NO_OUTPUT: Result = { code: 0, stdout: "", stderr: "" };
+
+/** Contract "Cancel and interrupt": the run steps after the confirm, in
+ * order. */
+export type RunStepName =
+  "profile" | "record" | "push" | "import" | "bootstrap";
+
+/** One run step: its result, with empty output for output the terminal
+ * already got. */
+export interface RunStep {
+  readonly name: RunStepName;
+  run(): Promise<Result>;
+}
+
+/** Writes the profile or the record; a refused symlink keeps its own line. */
+function writeStep(write: () => void, what: string): Result {
+  try {
+    write();
+    return NO_OUTPUT;
+  } catch (error) {
+    if (error instanceof SymlinkRefusal) {
+      return failure(error.message);
+    }
+    const message = error instanceof Error ? error.message : String(error);
+    return failure(`ERROR: ${what}: ${message}`);
+  }
+}
+
+/** A list of step names for the run lines, `none` when empty. */
+function stepNames(steps: readonly RunStep[]): string {
+  return steps.length === 0 ? NONE : steps.map((step) => step.name).join(", ");
+}
+
+const NONE = "none";
+
+/**
+ * Contract "Cancel and interrupt": runs `steps` in order and joins their
+ * output. A step always ends; with `signal` aborted after it, nothing more
+ * starts and the run stops with `Interrupted during <step>; not started:
+ * <steps>.`, exit 130. A failing step keeps its result, with `Done: <steps>.
+ * Not started: <steps>.` added to stderr.
+ */
+export async function runRunSteps(
+  steps: readonly RunStep[],
+  signal: AbortSignal | undefined,
+): Promise<Result> {
+  let stdout = "";
+  let stderr = "";
+  for (const [index, step] of steps.entries()) {
+    const result = await step.run();
+    stdout += result.stdout;
+    stderr += result.stderr;
+    const notStarted = stepNames(steps.slice(index + 1));
+    if (signal?.aborted === true) {
+      return {
+        code: CANCELLED_CODE,
+        stdout: `${stdout}Interrupted during ${step.name}; not started: ${notStarted}.\n`,
+        stderr,
+      };
+    }
+    if (result.code !== 0) {
+      return {
+        code: result.code,
+        stdout,
+        stderr: `${stderr}Done: ${stepNames(steps.slice(0, index))}. Not started: ${notStarted}.\n`,
+      };
+    }
+  }
+  return { code: 0, stdout, stderr };
 }
 
 /**
@@ -972,41 +1066,4 @@ export async function exportKeep(
     return execute(exportCommand([]), options);
   }
   return exported;
-}
-
-/**
- * Decision 9's last move: `backup` imports at once; `keep` exports this
- * machine's own changes into the repo folder first, then imports. With a diff
- * that ran, `keep` exports only its `OUT` and `BOTH` paths, and with no such
- * path it runs only the import, printing no `Pushed into` line (hotfix decision 1).
- * Their value questions were asked before the summary and saved with the
- * record, so neither asks one; they keep setup's reader (`options.terminal`)
- * for anything else they read.
- */
-async function importAfterSetup(
-  action: Exclude<ExistingAction, "stop">,
-  execute: (command: RunCommand, options?: ExecuteOptions) => Promise<Result>,
-  options: ExecuteOptions,
-  differ: SetupDiffer,
-): Promise<Result> {
-  const importCommand = IMPORT;
-  if (action === "backup") {
-    return execute(importCommand, options);
-  }
-  const exported = await exportKeep(execute, options, differ);
-  if (exported === undefined) {
-    // Nothing changed on this machine since the sync point, so there is
-    // nothing to send: the import alone brings the repo's `IN` files.
-    return execute(importCommand, options);
-  }
-  if (exported.code !== 0) {
-    // The local files weren't saved, so importing now would overwrite them.
-    return exported;
-  }
-  const imported = await execute(importCommand, options);
-  return {
-    code: imported.code,
-    stdout: exported.stdout + PUSHED_LINE + imported.stdout,
-    stderr: `${exported.stderr}${imported.stderr}`,
-  };
 }

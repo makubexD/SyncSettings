@@ -13,6 +13,9 @@ export function writeLines(lines: readonly string[]): string {
 /** The setup flow's terminal: text to stdout, answers from stdin. */
 export interface SetupTerminal {
   readonly io: SetupIo;
+  /** Stops reading stdin, so a program run next gets the terminal; Ctrl-C
+   * still aborts `io.signal` until `close`. */
+  closeInput(): void;
   close(): void;
 }
 
@@ -93,6 +96,9 @@ export function setupTerminal(
           waiting.push(resolve);
         });
       },
+    },
+    closeInput: () => {
+      reader?.close();
     },
     close: () => {
       process.off("SIGINT", interrupted);
