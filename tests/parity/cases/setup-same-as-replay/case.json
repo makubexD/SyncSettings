@@ -1,0 +1,49 @@
+{
+  "description": "setup run with the flags of setup-linked-no's Same as: line plus --yes and no stdin writes the same record and profile, byte for byte (mksync setup, Same as).",
+  "os": [
+    "linux"
+  ],
+  "configV2": {
+    "schemaVersion": 2,
+    "modules": {
+      "shell": {
+        "description": "Shell start-up files"
+      }
+    },
+    "entries": [
+      {
+        "file": "shell/bashrc",
+        "module": "shell",
+        "merge": "whole",
+        "localPath": "~/.config/parity/bashrc",
+        "description": "Shell start-up file",
+        "linked": true
+      }
+    ]
+  },
+  "env": {
+    "SYNC_HOSTNAME": "wk1-laptop",
+    "SYNC_DOMAIN": "",
+    "SYNC_TOOLS": "git,gh,claude"
+  },
+  "stubs": [
+    "gh"
+  ],
+  "commands": [
+    {
+      "command": "setup",
+      "options": {
+        "profile": "work-1",
+        "name": "wk1-laptop",
+        "claude": "claude",
+        "mode": "push",
+        "existing": "backup",
+        "alias": "work-1-linux",
+        "linkedFolder": [
+          "~/.config/parity/scripts=no"
+        ],
+        "yes": true
+      }
+    }
+  ]
+}

@@ -2390,12 +2390,16 @@ Profiles on this machine:
   → `copy this machine's changed files into the repo folder; mksync push sends them for review`. Keep only exports into
   the clone: nothing is sent during setup. The install line is there only when the bootstrap will run (answered `y`, or
   `--bootstrap`). Each linked folder answered 1 or 2 adds one line, in question order:
-  `sync <path> on every <profile> machine` (1) or `sync <path> only here` (2), `<path>` in `~/` form. Until phase 2,
-  `Same as:` still leaves out the linked-folder and "kept on" answers.
+  `sync <path> on every <profile> machine` (1) or `sync <path> only here` (2), `<path>` in `~/` form.
 
 - **`Same as:`** always names `--profile`, then `--replace <name>` or `--name <name>`, `--label <text>` for a new label,
   `--claude`, `--mode`, `--existing`, `--alias <alias>` when there is one, ` --bootstrap` or ` --no-bootstrap` when the
-  bootstrap was offered, and ` --value KEY=VALUE` for every typed or `--value` answer (a guess reproduces itself). A
+  bootstrap was offered, then ` --linked-folder <~/path>=<choice>` for each asked linked folder whose answer isn't its
+  suggestion (in question order), then ` --value-layer <KEY>=machine` for each `kept on` answered `2` (in question
+  order, `KEY` bare as `--value` prints it), and ` --value KEY=VALUE` for every typed or `--value` answer (a guess
+  reproduces itself). A flag answer that equals the suggestion isn't repeated, as a guess isn't, so the line run with
+  `--yes` writes the same record and profile. `~/x=profile` prints as `'~/x=profile'` by the quoting rule below; quoted,
+  a shell leaves the `~` alone, and the program reads `~/` itself. A
   token with a character outside `A-Za-z0-9._@/:+=-` is quoted whole in single quotes, `'` written `'\''` on Linux and
   macOS and doubled on Windows, with the typographic quotes U+2018 to U+201B PowerShell also reads as `'` (the Windows
   line targets PowerShell). On Windows a value holding `"` is left out, with
