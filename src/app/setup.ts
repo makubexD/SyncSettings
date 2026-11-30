@@ -69,6 +69,8 @@ import {
 } from "../core/values/hydrate.ts";
 import type { Values } from "../core/values/sanitize.ts";
 import { runSetup } from "../wizard/setup.ts";
+import type { SetupInput } from "../wizard/setup.ts";
+import { colourOn, isTerminal, unicodeOn } from "../wizard/style.ts";
 import type {
   ExistingAction,
   SetupDiffer,
@@ -171,6 +173,25 @@ async function readDiffer(
     replaced,
     hasSyncPoint,
     diff: { ok: true, ...diffCounts(diff), blocked: blockedLines(diff) },
+  };
+}
+
+/** Decided 11: the terminal adapter when stdin and stdout are both
+ * terminals and `TERM` isn't `dumb`, with colour and symbols by the
+ * environment; else the plain prompts. */
+function terminalChoice(
+  env: Readonly<Record<string, string | undefined>>,
+): Pick<SetupInput, "prompter" | "terminalStyle"> {
+  const stdoutTty = process.stdout.isTTY === true;
+  if (!isTerminal({ stdinTty: process.stdin.isTTY === true, stdoutTty, env })) {
+    return { prompter: "plain" };
+  }
+  return {
+    prompter: "terminal",
+    terminalStyle: {
+      colour: colourOn(env, stdoutTty),
+      unicode: unicodeOn(env, process.platform),
+    },
   };
 }
 
@@ -773,6 +794,7 @@ export async function executeSetup(
       foundLinked: readFoundLinkedPaths(home, os, config),
       linkedKey: (path) => linkedFolderKey(path, home),
       values: (choice) => setupValues(valueSources, choice),
+      ...terminalChoice(process.env),
     },
     terminal.io,
   );

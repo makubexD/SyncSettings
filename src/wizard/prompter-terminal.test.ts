@@ -165,7 +165,7 @@ describe("changeList", () => {
     const term = scripted(["2"]);
     expect(await changeList(term.io, PLAIN, ASKED)).toBe(1);
     expect(term.output()).toStartWith(
-      "  1) profile: (the suggestion)\n  2) Claude: 3\n",
+      "\n  1) profile: (Enter)\n  2) Claude: 3\n",
     );
   });
 

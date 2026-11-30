@@ -37,11 +37,20 @@ import {
 } from "./setup-review.ts";
 import type {
   LinkedAnswer,
+  ConfirmKind,
   ReviewFacts,
   SetupAnswers,
 } from "./setup-review.ts";
-import { runSteps } from "./engine.ts";
+import { changeAnswer, runSteps } from "./engine.ts";
+import type { AskedStep, StepsResult } from "./engine.ts";
 import { plainPrompter } from "./prompter-plain.ts";
+import {
+  changeList,
+  heading,
+  reviewMenu,
+  terminalPrompter,
+} from "./prompter-terminal.ts";
+import type { TerminalStyle } from "./prompter-terminal.ts";
 import {
   afterProfile,
   claudeOf,
@@ -235,6 +244,11 @@ export interface SetupInput {
   /** The value questions this run's writes would ask, for the answers so far
    * (contract "Values before the summary"); none when absent. */
   readonly values?: (choice: SetupValueChoice) => Promise<SetupValues>;
+  /** Decided 11: `terminal` when stdin and stdout are both terminals, for
+   * the terminal adapter and the review menu; plain when absent. */
+  readonly prompter?: "plain" | "terminal";
+  /** The terminal adapter's colour and symbols; all off when absent. */
+  readonly terminalStyle?: TerminalStyle;
 }
 
 /** The terminal: text out, one answer line in, `undefined` at end of input. */
@@ -278,6 +292,15 @@ export type SetupOutcome =
 const NONE = "none";
 
 const CANCELLED = { ok: false, cancelled: true } as const;
+
+/** The terminal adapter's section headings (docs/plan-friendly-3.md step 13). */
+const CHECKING_SECTION = "Checking this machine";
+const REVIEW_SECTION = "Review";
+/** Decided 4: Back or Change an answer with every answer from a flag. */
+const NOTHING_TO_CHANGE =
+  "Every answer came from a flag; nothing to change here.";
+/** The terminal adapter with no colour and ASCII symbols. */
+const NO_STYLE: TerminalStyle = { colour: false, unicode: false };
 
 /** The profile list pads a name with machines to this width. */
 const NAME_COLUMN = 12;
@@ -702,6 +725,13 @@ export async function runSetup(
     replacing === undefined && flags.name === undefined
       ? hostnameMatch(input)
       : undefined;
+  const style: TerminalStyle | undefined =
+    input.prompter === "terminal"
+      ? (input.terminalStyle ?? NO_STYLE)
+      : undefined;
+  if (style !== undefined) {
+    io.write(heading(style, CHECKING_SECTION));
+  }
   io.write(renderScan(scan));
   // Contract "The profile guess": printed only when nothing else decides it.
   const guess =
@@ -778,116 +808,144 @@ export async function runSetup(
       return checked.stop;
     }
   }
-  const steps = await runSteps(
-    setupSteps(context),
-    initial,
-    plainPrompter(io),
-    io.signal,
-  );
-  if (steps.kind === "stop") {
-    return steps.stop;
-  }
-  if (steps.kind === "cancel") {
-    return CANCELLED;
-  }
-  const answered = steps.state;
-  const first = resolveFirst(context, answered);
-  if (first === undefined) {
-    throw new Error("setup's steps ended without answers 1 to 4");
-  }
-  const {
-    profileName,
-    label,
-    claude,
-    mode,
-    action,
-    existing,
-    profile,
-    record,
-    alias,
-  } = first;
-  replacing = first.replacing;
-  const bootstrap = answered.bootstrap;
-  const folders = context.folders?.(answered) ?? [];
-  const linkedOn = withLinked(first, folders, answered);
-  const answeredProfile = linkedOn.profile;
-  const answeredRecord = linkedOn.record;
-  const linked = linkedOn.answers;
-  const toAsk = (await context.valueQuestions?.(answered)) ?? NO_VALUES;
-  const saved = new Set([
-    ...Object.keys(answeredProfile.values),
-    ...Object.keys(answeredRecord.values),
-    ...(toAsk.saved ?? []),
-  ]);
-  const valueAnswers = [
-    ...answered.values,
-    ...unaskedValues(flags, toAsk, saved),
-  ];
-  const places = answered.places;
+  const table = setupSteps(context);
+  const prompter =
+    style === undefined ? plainPrompter(io) : terminalPrompter(io, style);
+  // Contract "Review and run": the summary is printed for the answers so far,
+  // then the confirm (plain) or the review menu (terminal); Back and Change an
+  // answer walk the table again and print the review again.
+  const review = async (
+    answered: FlowAnswers,
+  ): Promise<{
+    readonly ok: Extract<SetupOutcome, { ok: true }>;
+    readonly guard: SetupGuard | undefined;
+    readonly kind: ConfirmKind;
+    readonly guardedDefault: boolean;
+    readonly mode: SetupMode;
+  }> => {
+    const first = resolveFirst(context, answered);
+    if (first === undefined) {
+      throw new Error("setup's steps ended without answers 1 to 4");
+    }
+    const {
+      profileName,
+      label,
+      claude,
+      mode,
+      action,
+      existing,
+      profile,
+      record,
+      alias,
+    } = first;
+    const replacing = first.replacing;
+    const bootstrap = answered.bootstrap;
+    const folders = context.folders?.(answered) ?? [];
+    const linkedOn = withLinked(first, folders, answered);
+    const answeredProfile = linkedOn.profile;
+    const answeredRecord = linkedOn.record;
+    const linked = linkedOn.answers;
+    const toAsk = (await context.valueQuestions?.(answered)) ?? NO_VALUES;
+    const saved = new Set([
+      ...Object.keys(answeredProfile.values),
+      ...Object.keys(answeredRecord.values),
+      ...(toAsk.saved ?? []),
+    ]);
+    const valueAnswers = [
+      ...answered.values,
+      ...unaskedValues(flags, toAsk, saved),
+    ];
+    const places = answered.places;
 
-  const bootstrapOffered = input.bootstrapOffered === true && action !== "stop";
-  const answers: SetupAnswers = {
-    profile: profileName,
-    // `Same as:` repeats a label only for the profile this run creates.
-    ...(existing === undefined && label !== undefined ? { label } : {}),
-    machine: {
-      flag: replacing === undefined ? "name" : "replace",
-      name: record.name,
-    },
-    claude,
-    mode,
-    existing: action,
-    ...(alias === undefined ? {} : { alias }),
-    bootstrap: !bootstrapOffered ? "not offered" : bootstrap ? "yes" : "no",
-    linked,
-    // In question order: `places` holds a flag's answer before an asked one.
-    layers: toAsk.places.flatMap((placeholder) => {
-      const layer = Object.hasOwn(places, placeholder)
-        ? places[placeholder]
-        : undefined;
-      return layer === undefined ? [] : [{ placeholder, layer }];
-    }),
-    values: valueAnswers,
+    const bootstrapOffered =
+      input.bootstrapOffered === true && action !== "stop";
+    const answers: SetupAnswers = {
+      profile: profileName,
+      // `Same as:` repeats a label only for the profile this run creates.
+      ...(existing === undefined && label !== undefined ? { label } : {}),
+      machine: {
+        flag: replacing === undefined ? "name" : "replace",
+        name: record.name,
+      },
+      claude,
+      mode,
+      existing: action,
+      ...(alias === undefined ? {} : { alias }),
+      bootstrap: !bootstrapOffered ? "not offered" : bootstrap ? "yes" : "no",
+      linked,
+      // In question order: `places` holds a flag's answer before an asked one.
+      layers: toAsk.places.flatMap((placeholder) => {
+        const layer = Object.hasOwn(places, placeholder)
+          ? places[placeholder]
+          : undefined;
+        return layer === undefined ? [] : [{ placeholder, layer }];
+      }),
+      values: valueAnswers,
+    };
+    const aliasLine = alias === undefined ? "" : `Public name: ${alias}\n`;
+    const shownLabel = profile.label;
+    const labelShown = shownLabel === undefined ? "" : ` (${shownLabel})`;
+    io.write(
+      `Machine ${record.name}: profile ${profileName}${labelShown}, ${CLAUDE_LABELS[claude]}, ${MODE_LABELS[mode]}.\n` +
+        willLines(answers, input.differ) +
+        aliasLine +
+        valuesBlock(valueAnswers) +
+        sameAsLine(answers, scan.os),
+    );
+    // Contract "Guard block": after `Same as:`, the diff lines and the count when
+    // answer 4 is `backup` with a sync point and an `OUT` or `BOTH` file (or a
+    // failed diff). It turns the confirm's default into no.
+    const guard = guardOf(input.differ, action);
+    if (guard !== undefined) {
+      io.write(guardBlockText(guard));
+    }
+    // Contract "Replace list": with no sync point, `backup` lists the files the
+    // import replaces, also under `--yes`, and the default turns into no.
+    const facts: ReviewFacts = {
+      hasSyncPoint: input.differ.hasSyncPoint,
+      replaced: input.differ.replaced,
+      guarded: guard !== undefined,
+    };
+    if (showsReplaced(answers, facts)) {
+      io.write(replacedBlock(facts.replaced));
+    }
+    return {
+      ok: {
+        ok: true,
+        record: answeredRecord,
+        profile: answeredProfile,
+        newProfile: existing === undefined,
+        action,
+        replaced: replacing !== undefined,
+        bootstrap,
+        values: valueAnswers,
+        places,
+      },
+      guard,
+      kind: confirmKind(answers, facts),
+      guardedDefault: guard !== undefined || showsReplaced(answers, facts),
+      mode,
+    };
   };
-  const aliasLine = alias === undefined ? "" : `Public name: ${alias}\n`;
-  const shownLabel = profile.label;
-  const labelShown = shownLabel === undefined ? "" : ` (${shownLabel})`;
-  io.write(
-    `Machine ${record.name}: profile ${profileName}${labelShown}, ${CLAUDE_LABELS[claude]}, ${MODE_LABELS[mode]}.\n` +
-      willLines(answers, input.differ) +
-      aliasLine +
-      valuesBlock(valueAnswers) +
-      sameAsLine(answers, scan.os),
-  );
-  // Contract "Guard block": after `Same as:`, the diff lines and the count when
-  // answer 4 is `backup` with a sync point and an `OUT` or `BOTH` file (or a
-  // failed diff). It turns the confirm's default into no.
-  const guard = guardOf(input.differ, action);
-  if (guard !== undefined) {
-    io.write(guardBlockText(guard));
-  }
-  // Contract "Replace list": with no sync point, `backup` lists the files the
-  // import replaces, also under `--yes`, and the default turns into no.
-  const facts: ReviewFacts = {
-    hasSyncPoint: input.differ.hasSyncPoint,
-    replaced: input.differ.replaced,
-    guarded: guard !== undefined,
-  };
-  if (showsReplaced(answers, facts)) {
-    io.write(replacedBlock(facts.replaced));
-  }
+
+  // A function, so a check after an `await` reads the signal again.
+  const cancelled = (): boolean => io.signal?.aborted === true;
   // Contract "Confirm": `--yes` answers yes without printing it, also after the
   // replace list, except after a guard block, where it stops before anything
   // is written. An empty answer is yes for `[Y/n]` and no for `[y/N]`. End of
   // input is no at either: with no terminal (Claude Code's `!`, a closed pipe)
   // nobody answered, so nothing is written, and the line says how to go ahead
   // unless a guard block made `--yes` refuse.
-  if (flags.yes === true) {
-    if (guard !== undefined) {
-      return stop(guardRefusalText(guard, mode), 1);
+  const plainConfirm = async (
+    shown: Awaited<ReturnType<typeof review>>,
+  ): Promise<SetupOutcome> => {
+    const { guard, kind, mode } = shown;
+    const { action } = shown.ok;
+    if (flags.yes === true) {
+      return guard === undefined
+        ? shown.ok
+        : stop(guardRefusalText(guard, mode), 1);
     }
-  } else {
-    const kind = confirmKind(answers, facts);
     const question =
       kind === "y/N"
         ? CONFIRM_GUARDED_QUESTION
@@ -896,7 +954,7 @@ export async function runSetup(
           : CONFIRM_QUESTION;
     io.write(question);
     const line = await io.readLine();
-    if (io.signal?.aborted === true) {
+    if (cancelled()) {
       return CANCELLED;
     }
     if (line === undefined) {
@@ -907,21 +965,77 @@ export async function runSetup(
       };
     }
     const answer = trimAnswer(line);
-    if (kind === "Y/n" ? isNo(answer) : !isYes(answer)) {
+    return (kind === "Y/n" ? isNo(answer) : !isYes(answer))
+      ? { ok: false, declined: true, stopLine: STOPPED_LINE }
+      : shown.ok;
+  };
+
+  let steps: StepsResult<FlowAnswers, SetupOutcome> = await runSteps(
+    table,
+    initial,
+    prompter,
+    io.signal,
+  );
+  for (;;) {
+    if (steps.kind === "stop") {
+      return steps.stop;
+    }
+    if (steps.kind === "cancel") {
+      return CANCELLED;
+    }
+    if (style !== undefined && flags.yes !== true) {
+      io.write(heading(style, REVIEW_SECTION));
+    }
+    const shown = await review(steps.state);
+    const { guard } = shown;
+    if (style === undefined || flags.yes === true) {
+      return plainConfirm(shown);
+    }
+    const choice = await reviewMenu(io, style, shown.guardedDefault);
+    if (cancelled()) {
+      return CANCELLED;
+    }
+    if (choice === "run") {
+      return shown.ok;
+    }
+    if (choice === "dont-run") {
       return { ok: false, declined: true, stopLine: STOPPED_LINE };
     }
+    if (choice === "end") {
+      return {
+        ok: false,
+        declined: true,
+        stopLine: guard === undefined ? STOPPED_EOF_LINE : STOPPED_LINE,
+      };
+    }
+    // Decided 4: with every answer from a flag there is nothing to go back to.
+    const last = steps.asked[steps.asked.length - 1];
+    if (last === undefined) {
+      io.write(`${NOTHING_TO_CHANGE}\n`);
+      continue;
+    }
+    const picked =
+      choice === "back" ? last.id : await pickChange(io, style, steps.asked);
+    if (picked === "end") {
+      return cancelled()
+        ? CANCELLED
+        : { ok: false, declined: true, stopLine: STOPPED_LINE };
+    }
+    if (picked !== undefined) {
+      steps = await changeAnswer(table, steps, picked, prompter, io.signal);
+    }
   }
-  return {
-    ok: true,
-    record: answeredRecord,
-    profile: answeredProfile,
-    newProfile: existing === undefined,
-    action,
-    replaced: replacing !== undefined,
-    bootstrap,
-    values: valueAnswers,
-    places,
-  };
+}
+
+/** Change an answer's pick: the asked step's id, `undefined` to show the
+ * review again, or `end` at end of input. */
+async function pickChange(
+  io: SetupIo,
+  style: TerminalStyle,
+  asked: readonly AskedStep<FlowAnswers>[],
+): Promise<string | undefined | "end"> {
+  const at = await changeList(io, style, asked);
+  return at === undefined || at === "end" ? at : asked[at]?.id;
 }
 
 /** Answers 1 to 4 resolved, with the profile and record they build before

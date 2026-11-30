@@ -1974,6 +1974,91 @@ const TWO_VALUES: SetupValues = {
   questions: [NAME_QUESTION, EMAIL_QUESTION],
 };
 
+describe("runSetup terminal review", () => {
+  const TERMINAL: Partial<SetupInput> = { prompter: "terminal" };
+  const PERSONAL_FLAGS: SetupFlags = { ...ANSWER_FLAGS, profile: "personal" };
+  const REVIEW_HEADING = "\n-- Review --\n";
+  const RUN = "1";
+  const BACK = "2";
+  const CHANGE = "3";
+  const DONT_RUN = "4";
+  const count = (text: string, part: string): number =>
+    text.split(part).length - 1;
+
+  test("should ask the last asked step again when Back is picked", async () => {
+    // Arrange
+    const setup = input(TERMINAL, ANSWER_FLAGS);
+
+    // Act
+    const { outcome, output } = await run(setup, [
+      NO_LABEL,
+      BACK,
+      "Work laptop",
+      RUN,
+    ]);
+
+    // Assert
+    if (!outcome.ok) throw new Error("expected ok");
+    expect(outcome.profile.label).toBe("Work laptop");
+    expect(count(output, "Step 1 of 1: label\n")).toBe(2);
+  });
+
+  test("should drop the bootstrap and show the review again when existing changes to stop", async () => {
+    // Arrange
+    const setup = input(
+      { ...TERMINAL, bootstrapOffered: true },
+      { profile: "work-1", claude: "claude", mode: "push" },
+    );
+
+    // Act
+    const { outcome, output } = await run(setup, [
+      NO_LABEL,
+      "",
+      "y",
+      CHANGE,
+      "2",
+      "3",
+      RUN,
+    ]);
+
+    // Assert
+    if (!outcome.ok) throw new Error("expected ok");
+    expect(outcome.action).toBe("stop");
+    expect(outcome.bootstrap).toBe(false);
+    expect(count(output, REVIEW_HEADING)).toBe(2);
+  });
+
+  test("should print the note and the review again when every answer came from a flag", async () => {
+    // Arrange
+    const setup = input(TERMINAL, PERSONAL_FLAGS);
+
+    // Act
+    const { outcome, output } = await run(setup, [BACK, RUN]);
+
+    // Assert
+    expect(outcome.ok).toBe(true);
+    expect(output).toContain(
+      "Every answer came from a flag; nothing to change here.\n",
+    );
+    expect(count(output, REVIEW_HEADING)).toBe(2);
+  });
+
+  test("should decline when Don't run is picked", async () => {
+    // Arrange
+    const setup = input(TERMINAL, PERSONAL_FLAGS);
+
+    // Act
+    const { outcome } = await run(setup, [DONT_RUN]);
+
+    // Assert
+    expect(outcome).toEqual({
+      ok: false,
+      declined: true,
+      stopLine: STOPPED_LINE,
+    });
+  });
+});
+
 describe("runSetup cancel", () => {
   const CANCELLED = { ok: false, cancelled: true } as const;
 

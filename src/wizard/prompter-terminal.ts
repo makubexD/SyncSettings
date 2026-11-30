@@ -214,8 +214,9 @@ export async function reviewMenu(
   }
 }
 
-/** How an empty answer shows in the change list. */
-const EMPTY_ANSWER = "(the suggestion)";
+/** How an empty answer (the suggestion, or nothing for an optional one)
+ * shows in the change list. */
+const EMPTY_ANSWER = "(Enter)";
 const CHANGE_QUESTION = "Which answer? Enter or < goes back to the review.";
 
 /**
@@ -229,12 +230,14 @@ export async function changeList(
   asked: readonly Pick<AskedStep<unknown>, "title" | "text">[],
 ): Promise<number | undefined | "end"> {
   io.write(
-    asked
-      .map(
-        (step, index) =>
-          `  ${index + 1}) ${step.title}: ${step.text === "" ? EMPTY_ANSWER : step.text}\n`,
-      )
-      .join("") + `${paint(style.colour, "dim", CHANGE_QUESTION)}\n`,
+    "\n" +
+      asked
+        .map(
+          (step, index) =>
+            `  ${index + 1}) ${step.title}: ${step.text === "" ? EMPTY_ANSWER : step.text}\n`,
+        )
+        .join("") +
+      `${paint(style.colour, "dim", CHANGE_QUESTION)}\n`,
   );
   for (;;) {
     io.write(`Answer: `);
