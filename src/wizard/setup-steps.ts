@@ -23,7 +23,7 @@ import {
 } from "../core/machine/linked.ts";
 import type { ClaudeMode, MachineRecord } from "../core/machine/record.ts";
 import type { ValuePlace } from "../core/machine/values.ts";
-import { ASK_HEADER, holdsPlaceholder } from "../core/values/hydrate.ts";
+import { holdsPlaceholder } from "../core/values/hydrate.ts";
 import type { Next, Read, Step, StepKind, Table } from "./engine.ts";
 import type {
   ExistingAction,
@@ -46,13 +46,13 @@ export const DIGITS = /^[0-9]+$/;
 export const KEEP_PULL_ONLY =
   "ERROR: --existing keep pushes first, so it can't be used with --mode pull-only.";
 
-export const Q1 = "1/4 What is this machine for?";
+export const Q1 = "1/4 Which settings group should this machine use?";
 export const Q2 =
   "2/4 Claude here? 1) none  2) Claude only  3) Claude plus DeepSeek";
 export const Q3 =
-  "3/4 Push with a preview, or pull only? 1) push with a preview  2) pull only";
+  "3/4 Can this machine send changes back? 1) yes, I review each one first  2) no, only receive";
 export const Q4 =
-  "4/4 Files that are already here? 1) back up and replace  2) keep mine, push them first  3) stop";
+  "4/4 Files that are already here? 1) back up and replace  2) keep mine, push them first  3) don't touch my files now";
 
 /** Contract "Bootstrap": the question setup asks before the summary. */
 export const BOOTSTRAP_QUESTION =
@@ -67,6 +67,12 @@ const LINKED = "linked";
 
 /** The `kept on` and value questions end together. */
 const VALUES = "values";
+
+/** Contract "Values before the summary": setup's header before the first
+ * asked `fill` value; the engine adds its newline. Push and pull keep the
+ * import's header. */
+export const VALUE_HEADER =
+  "\n  A few settings need a value for this machine:\n";
 
 /** The source for a `--value` that replaces a value already saved. */
 export const FROM_FLAG_REPLACING = "--value, replaces the saved value";
@@ -488,10 +494,10 @@ function modeRow(ctx: SetupContext): SetupStep {
     id: "mode",
     title: "mode",
     flag: "--mode",
-    hint: "Pull only never sends anything from this machine.",
+    hint: "No never sends anything from this machine; yes shows each change before it goes.",
     question: Q3,
     choices: MODE_CHOICES,
-    labels: ["push with a preview", "pull only"],
+    labels: ["yes, I review each one first", "no, only receive"],
     given: ctx.input.flags.mode,
     suggestion: 1,
     answer: (state, mode) => ({ next: { ...state, mode } }),
@@ -507,7 +513,11 @@ function existingRow(ctx: SetupContext, state: FlowAnswers): SetupStep {
     hint: "Back up and replace keeps a .bak of every file it changes.",
     question: Q4,
     choices: EXISTING_CHOICES,
-    labels: ["back up and replace", "keep mine, push them first", "stop"],
+    labels: [
+      "back up and replace",
+      "keep mine, push them first",
+      "don't touch my files now",
+    ],
     given: ctx.input.flags.existing,
     suggestion: existingSuggestion(ctx.input.differ, mode),
     answer: (answered, action) =>
@@ -557,8 +567,7 @@ const LINKED_CHOICES: readonly LinkedChoice[] = [1, 2, 3];
 
 function linkedRow(ctx: SetupContext, folder: LinkedFolder): SetupStep {
   const suggestion = linkedSuggestionNumber(folder.suggestion);
-  const hint =
-    "Profile: every machine on this profile gets the folder; machine: only this one.";
+  const hint = "Every machine in this group gets the folder, or only this one.";
   const set = (state: FlowAnswers, choice: LinkedChoice): Outcome => ({
     next: { ...state, linked: { ...state.linked, [folder.path]: choice } },
   });
@@ -568,18 +577,21 @@ function linkedRow(ctx: SetupContext, folder: LinkedFolder): SetupStep {
     flag: "--linked-folder",
     hint,
     validator: LINKED_FOLDER_CHOICES,
-    question: () => ({
-      asks: `${linkedQuestion(folder.file, folder.path, folder.count, folder.bytes)} [${suggestion}] `,
-      title: `folder ${folder.path}`,
-      hint,
-      choices: [
-        { label: "this profile" },
-        { label: "this machine" },
-        { label: "no" },
-      ],
-      suggestion: String(suggestion),
-      group: LINKED,
-    }),
+    question: (state) => {
+      const profile = chosenProfile(state);
+      return {
+        asks: `${linkedQuestion(folder.file, folder.path, folder.count, folder.bytes, profile)} [${suggestion}] `,
+        title: `folder ${folder.path}`,
+        hint,
+        choices: [
+          { label: `on every ${profile} machine` },
+          { label: "only here" },
+          { label: "no" },
+        ],
+        suggestion: String(suggestion),
+        group: LINKED,
+      };
+    },
     given: (state) => {
       const flagged = ctx.linkedFlags?.get(folder.path);
       if (flagged !== undefined) {
@@ -603,15 +615,38 @@ function linkedRow(ctx: SetupContext, folder: LinkedFolder): SetupStep {
 
 /** Contract "Values on a machine": the question that places a
  * `.user-values.json` placeholder the value table doesn't name. */
-function placeQuestion(placeholder: string): string {
-  return `${placeholder}: kept on 1) this profile 2) this machine [1] `;
+function placeQuestion(prompt: string, profile: string): string {
+  return `Where should ${prompt} be remembered? 1) every ${profile} machine 2) only here [1] `;
+}
+
+/** Contract "Values on a machine": the `prompt` of the first `sanitize` rule
+ * that uses the placeholder, else the placeholder itself. */
+function promptOf(ctx: SetupContext, placeholder: string): string {
+  for (const entry of ctx.input.config.entries) {
+    const rule = entry.sanitize?.find(
+      (candidate) => candidate.placeholder === placeholder,
+    );
+    if (rule !== undefined) {
+      return rule.prompt;
+    }
+  }
+  return placeholder;
+}
+
+/** The profile chosen at question 1: always answered before the linked
+ * folder and value rows are in the table. */
+function chosenProfile(state: FlowAnswers): string {
+  if (state.profile === undefined) {
+    throw new Error("setup asked a later row before question 1");
+  }
+  return state.profile;
 }
 
 /** Contract "Values on a machine": a "kept on" answer other than 1 or 2. */
 const PLACE_RETRY = "Pick 1 or 2.";
 
 const PLACE_HINT =
-  "Profile: every machine on this profile shares it; machine: only this one.";
+  "Every machine in this group shares it, or only this one keeps it.";
 
 function placeRow(ctx: SetupContext, placeholder: string): SetupStep {
   const set = (state: FlowAnswers, place: ValuePlace): Outcome => ({
@@ -623,14 +658,20 @@ function placeRow(ctx: SetupContext, placeholder: string): SetupStep {
     flag: "--value-layer",
     hint: PLACE_HINT,
     validator: checkPlace,
-    question: () => ({
-      asks: placeQuestion(placeholder),
-      title: `where ${placeholder} lives`,
-      hint: PLACE_HINT,
-      choices: [{ label: "this profile" }, { label: "this machine" }],
-      suggestion: "1",
-      group: VALUES,
-    }),
+    question: (state) => {
+      const profile = chosenProfile(state);
+      return {
+        asks: placeQuestion(promptOf(ctx, placeholder), profile),
+        title: `where ${placeholder} lives`,
+        hint: PLACE_HINT,
+        choices: [
+          { label: `every ${profile} machine` },
+          { label: "only here" },
+        ],
+        suggestion: "1",
+        group: VALUES,
+      };
+    },
     // `--value-layer` answers it, also under `--yes`; `--yes` alone leaves it
     // to the value table's default.
     given: (state) => {
@@ -723,7 +764,7 @@ function valueRow(ctx: SetupContext, question: SetupValueQuestion): SetupStep {
     // engine prints the line and its newline.
     before: (state, asking) =>
       asking && question.kind === "fill" && !state.headed
-        ? ASK_HEADER.slice(0, -1)
+        ? VALUE_HEADER
         : undefined,
     given: (state) => {
       const flagged = valueFromFlag(ctx, question);

@@ -363,6 +363,14 @@ function setupInput(
   };
 }
 
+/** The placeholder a kept-on question names by its rule's prompt. */
+function placeholderOf(prompt: string): string {
+  const rule = RULES.entries
+    .flatMap((entry) => entry.sanitize ?? [])
+    .find((candidate) => candidate.prompt === prompt);
+  return rule?.placeholder ?? prompt;
+}
+
 /** The step id of the question the plain prompter just printed; `confirm`
  * for the confirm. */
 function stepAsked(line: string): string {
@@ -373,19 +381,19 @@ function stepAsked(line: string): string {
     [Q3, "mode"],
     [Q4, "existing"],
     [BOOTSTRAP_QUESTION, "bootstrap"],
-    ["Write the record", "confirm"],
+    ["Save these choices", "confirm"],
   ];
   const known = fixed.find(([start]) => line.startsWith(start));
   if (known !== undefined) {
     return known[1];
   }
-  const folder = /^\S+ uses (\S+) .*Sync it as a folder\?/.exec(line);
+  const folder = /^\S+ uses (\S+) .*Sync this folder too\?/.exec(line);
   if (folder !== null) {
     return `linked:${folder[1]}`;
   }
-  const kept = /^(<[A-Z_]+>): kept on /.exec(line);
+  const kept = /^Where should (.+?) be remembered\? /.exec(line);
   if (kept !== null) {
-    return `value-layer:${kept[1]}`;
+    return `value-layer:${placeholderOf(kept[1] ?? "")}`;
   }
   if (line === NAME_ASKED.text) {
     return `value:${NAME_ASKED.placeholder}`;

@@ -287,15 +287,16 @@ const MODE_LABELS: Readonly<Record<SetupMode, string>> = {
 };
 
 /** Contract "Confirm": asked after the summary; nothing is written on a no. */
-const CONFIRM_QUESTION = "Write the record and apply? [Y/n] ";
+const CONFIRM_QUESTION = "Save these choices and copy the settings? [Y/n] ";
 
 /** Contract "Confirm": after `stop` nothing is applied, so the question drops
  * "and apply"; `stop` never makes a guard block. */
-const CONFIRM_STOP_QUESTION = "Write the record? [Y/n] ";
+const CONFIRM_STOP_QUESTION = "Save these choices? [Y/n] ";
 
 /** Contract "Confirm": after a guard block or the replace list the default
  * is no. */
-const CONFIRM_GUARDED_QUESTION = "Write the record and apply? [y/N] ";
+const CONFIRM_GUARDED_QUESTION =
+  "Save these choices and copy the settings? [y/N] ";
 
 /** Contract "Confirm": a typed no, or end of input after a guard block. */
 const STOPPED_LINE = "Stopped: nothing was written.";

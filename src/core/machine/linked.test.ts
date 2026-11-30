@@ -486,25 +486,31 @@ describe("formatSize", () => {
 });
 
 describe("linkedQuestion", () => {
-  test("should ask the contract's question without the suggestion", () => {
+  test("should ask the contract's question with the profile and without the suggestion", () => {
     // Act
-    const result = linkedQuestion(".bashrc", "~/scripts", 12, 40 * 1024);
+    const result = linkedQuestion(
+      ".bashrc",
+      "~/scripts",
+      12,
+      40 * 1024,
+      "work-1",
+    );
 
     // Assert
     expect(result).toBe(
-      ".bashrc uses ~/scripts (12 files, 40 KB). Sync it as a folder? " +
-        "1) this profile  2) this machine  3) no",
+      ".bashrc uses ~/scripts (12 files, 40 KB). Sync this folder too? " +
+        "1) on every work-1 machine  2) only here  3) no",
     );
   });
 
   test("should say 1 file for a single file", () => {
     // Act
-    const result = linkedQuestion(".bashrc", "~/scripts", 1, 5);
+    const result = linkedQuestion(".bashrc", "~/scripts", 1, 5, "work-1");
 
     // Assert
     expect(result).toBe(
-      ".bashrc uses ~/scripts (1 file, 5 B). Sync it as a folder? " +
-        "1) this profile  2) this machine  3) no",
+      ".bashrc uses ~/scripts (1 file, 5 B). Sync this folder too? " +
+        "1) on every work-1 machine  2) only here  3) no",
     );
   });
 });

@@ -248,18 +248,19 @@ export function linkedSuggestionNumber(suggestion: LinkedSuggestion): 1 | 3 {
   return suggestion === "profile" ? 1 : 3;
 }
 
-/** The contract's question for one linked folder; the asker adds the
- * suggested answer after it. */
+/** The contract's question for one linked folder, `profile` being the one
+ * chosen at question 1; the asker adds the suggested answer after it. */
 export function linkedQuestion(
   file: string,
   path: string,
   count: number,
   bytes: number,
+  profile: string,
 ): string {
   const files = count === 1 ? "1 file" : `${count} files`;
   return (
     `${file} uses ${path} (${files}, ${formatSize(bytes)}). ` +
-    `Sync it as a folder? 1) this profile  2) this machine  3) no`
+    `Sync this folder too? 1) on every ${profile} machine  2) only here  3) no`
   );
 }
 
