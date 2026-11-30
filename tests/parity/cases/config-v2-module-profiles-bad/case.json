@@ -1,0 +1,27 @@
+{
+  "description": "A module whose profiles is not a non-empty list of profile names stops every command, exit 1 (Config, shape checks).",
+  "configV2": {
+    "schemaVersion": 2,
+    "modules": {
+      "parity": {
+        "description": "Parity case files",
+        "profiles": "personal"
+      }
+    },
+    "entries": [
+      {
+        "file": "parity/a.txt",
+        "module": "parity",
+        "merge": "whole",
+        "localPath": "~/.config/parity/a.txt",
+        "description": "Parity file"
+      }
+    ]
+  },
+  "commands": [
+    {
+      "command": "status",
+      "stderr": true
+    }
+  ]
+}

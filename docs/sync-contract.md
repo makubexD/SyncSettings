@@ -168,7 +168,9 @@ as strings`, `names unknown module <m>`, `has an unknown merge <m>`, `can not us
 `can not use escapeBackslashes with merge json`, `has elevate other than false`, `has linked other than true`,
 `needs {layer} in importName`, `has an os that is not a list of linux, macos or windows`, `lists os <os> outside module
 <m>`, `has a trailing / in file`, `needs keys as a non-empty list of strings` and `is inside dir entry <dir>`; a module
-gets `module <m> has an os that is not a list of linux, macos or windows`. The fields are in
+gets `module <m> has an os that is not a list of linux, macos or windows`, then `module <m> needs profiles as a non-empty
+list of profile names` when its `profiles` isn't a non-empty list of profile names (lowercase letters, digits and `-`,
+not a layer's name). The fields are in
 [configuration.md](configuration.md). CI lint (`tools/check-config.ts`) runs the same parser on the repo's config.
 
 ## `localPath`
@@ -2153,6 +2155,16 @@ A module is on when the profile's `modules` or the record's `modules.add` lists 
 doesn't, the Claude mode keeps it (`none` turns off `claude` and `claude-worker`; `claude` turns off `claude-worker`),
 and its `os` includes this system. The order is the profile's, then `add`'s.
 
+A module with `profiles` is on only when the list names the machine's profile. This covers a profile that lists the
+module and a record's `modules.add` alike. A profile file that lists such a module still parses: a config change in the
+repo must never stop the machines whose profile lists the module. The module is just off, and
+[`mksync machine show`](#mksync-machine-show) says why. The rules are checked in this order: `remove`, the module's
+`os`, `profiles`, the Claude mode; the first that turns a module off gives its reason. With no record there is no
+profile, so `profiles` doesn't apply: every module is on.
+
+Shared cases: `machine-show-module-profiles`, `machine-show-module-profiles-personal`, `import-module-profiles-off`,
+`import-module-profiles-no-record` and `config-v2-module-profiles-bad`.
+
 #### Values on a machine
 
 With a record, on `import`, `export` and `setup` alike, a placeholder's value comes from the record's `values`, then
@@ -2582,7 +2594,8 @@ modules   work-base, git, shell, vscode, claude (windows-terminal off on this ma
 ```
 
 `modules` lists the modules that are on, then in brackets each one the profile lists that is off and why, joined by
-`; `: `<m> off on this machine` (the record's `remove`), `<m> off, <os> only`, `<m> off by the Claude mode`. With none
+`; `: `<m> off on this machine` (the record's `remove`), `<m> off, <os> only`, `<m> off, profile <p> only` (the
+module's `profiles`; with several names, `profile <a> or <b> only`), `<m> off by the Claude mode`. With none
 on it says `none`. A retired record adds a seventh line, `retired   yes`. With no record:
 `ERROR: no machine record here; run mksync setup.` on stderr, exit 1.
 

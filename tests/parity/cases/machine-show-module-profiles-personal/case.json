@@ -1,0 +1,29 @@
+{
+  "description": "A module whose profiles names the record's profile is on, exit 0 (Machines (program only), modules on a machine).",
+  "os": ["linux"],
+  "configV2": {
+    "schemaVersion": 2,
+    "modules": {
+      "git": {
+        "description": "Git settings"
+      },
+      "shell": {
+        "description": "Shell start-up files"
+      },
+      "worker": {
+        "description": "Parity case module for one profile",
+        "profiles": ["personal"]
+      }
+    },
+    "entries": []
+  },
+  "env": {
+    "SYNC_HOSTNAME": "home-desk",
+    "SYNC_DOMAIN": ""
+  },
+  "commands": [
+    {
+      "command": "machine-show"
+    }
+  ]
+}

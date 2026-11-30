@@ -1,0 +1,10 @@
+{
+  "modules": [
+    "git",
+    "shell",
+    "worker"
+  ],
+  "values": {},
+  "destinations": {},
+  "retired": false
+}

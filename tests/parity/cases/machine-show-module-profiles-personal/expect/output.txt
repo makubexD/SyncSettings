@@ -1,0 +1,6 @@
+machine   home-desk
+profile   personal
+os        linux
+claude    Claude plus DeepSeek
+mode      push with a preview
+modules   git, shell, worker
