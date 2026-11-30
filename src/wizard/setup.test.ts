@@ -13,6 +13,7 @@ import type {
   SetupValueQuestion,
   SetupValues,
   ValueFlag,
+  ValueLayerFlag,
 } from "./setup.ts";
 import { askChecked, guessProfile, runSetup } from "./setup.ts";
 
@@ -2244,6 +2245,105 @@ describe("runSetup value questions", () => {
     expect(output).toContain(
       `<HOME> [/home/old] \nMachine wk1-laptop: profile work-1, Claude only, push with a preview.\n${WILL_RECORD_WORK}${WILL_MATCH}Public name: work-1-linux\nValues:\n  <HOME> = /home/old (old machine)\n`,
     );
+  });
+  describe("--value-layer", () => {
+    const KEPT_ON = "<OTHER>: kept on 1) this profile 2) this machine [1] ";
+    const ON_MACHINE = { placeholder: "<OTHER>", layer: "machine" } as const;
+    const WITH_RULES: ConfigV2 = {
+      ...CONFIG,
+      entries: [
+        {
+          file: "git/gitconfig",
+          module: "git",
+          merge: "whole",
+          localPath: "~/.gitconfig",
+          sanitize: [
+            { placeholder: "<OTHER>", prompt: "Other value" },
+            { placeholder: "<HOME>", prompt: "Home folder" },
+          ],
+        },
+      ],
+    };
+    const ASKS_OTHER: SetupValues = { places: ["<OTHER>"], questions: [] };
+
+    function layered(
+      valueLayer: readonly ValueLayerFlag[],
+      values: SetupValues = ASKS_OTHER,
+      extra: SetupFlags = {},
+    ): SetupInput {
+      return input(
+        { config: WITH_RULES, values: valuesReader(values).read },
+        { ...ANSWER_FLAGS, valueLayer, ...extra },
+      );
+    }
+
+    test("should answer the kept-on question without asking it", async () => {
+      // Arrange
+      const setup = layered([ON_MACHINE]);
+
+      // Act
+      const { outcome, output } = await run(setup, [NO_LABEL, ""]);
+
+      // Assert
+      expect(output).not.toContain(KEPT_ON);
+      expect(outcome.ok && outcome.places).toEqual({ "<OTHER>": "machine" });
+    });
+
+    test("should take the flag's layer under --yes", async () => {
+      // Arrange
+      const setup = layered([ON_MACHINE], ASKS_OTHER, { yes: true });
+
+      // Act
+      const { outcome } = await run(setup, []);
+
+      // Assert
+      expect(outcome.ok && outcome.places).toEqual({ "<OTHER>": "machine" });
+    });
+
+    test("should stop on a placeholder no rule uses before any question", async () => {
+      // Arrange
+      const setup = layered([{ placeholder: "<NOPE>", layer: "machine" }]);
+
+      // Act
+      const { outcome, output } = await run(setup);
+
+      // Assert
+      expect(outcome).toEqual({
+        ok: false,
+        message: "ERROR: --value-layer <NOPE>: no rule uses this placeholder",
+        code: 2,
+      });
+      expect(output).toBe("");
+    });
+
+    test("should stop on a placeholder the value table places, naming its layer", async () => {
+      // Arrange
+      const setup = layered([{ placeholder: "<HOME>", layer: "profile" }]);
+
+      // Act
+      const { outcome, output } = await run(setup);
+
+      // Assert
+      expect(outcome).toEqual({
+        ok: false,
+        message:
+          "ERROR: --value-layer <HOME>: the value table keeps it on machine",
+        code: 2,
+      });
+      expect(output).toBe("");
+    });
+
+    test("should change nothing for a placeholder the profile already holds", async () => {
+      // Arrange
+      const setup = layered([ON_MACHINE], { places: [], questions: [] });
+
+      // Act
+      const { outcome, output } = await run(setup, [NO_LABEL, ""]);
+
+      // Assert
+      expect(output).not.toContain(KEPT_ON);
+      expect(outcome.ok && outcome.places).toEqual({});
+    });
   });
   describe("--value", () => {
     const FLAG_NAME = { placeholder: "<YOUR_NAME>", value: "Ana Lopez" };

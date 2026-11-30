@@ -30,7 +30,7 @@ import {
 } from "../core/machine/linked.ts";
 import type { ClaudeMode, MachineRecord } from "../core/machine/record.ts";
 import { replaceRecord } from "../core/machine/replace.ts";
-import type { ValuePlace } from "../core/machine/values.ts";
+import { placeValue, type ValuePlace } from "../core/machine/values.ts";
 import { checkAlias, suggestAlias } from "../core/plan/commit.ts";
 import { ASK_HEADER, holdsPlaceholder } from "../core/values/hydrate.ts";
 import {
@@ -806,6 +806,25 @@ export async function runSetup(
     }
   }
 
+  // Contract "mksync setup", `--value-layer`: checked as `--value`'s key is,
+  // then refused for a placeholder the value table already places.
+  for (const given of flags.valueLayer ?? []) {
+    const shown = escapeControl(given.placeholder);
+    if (!known.has(given.placeholder)) {
+      return stop(
+        `ERROR: --value-layer ${shown}: no rule uses this placeholder`,
+        2,
+      );
+    }
+    const place = placeValue(given.placeholder);
+    if (place !== "ask") {
+      return stop(
+        `ERROR: --value-layer ${shown}: the value table keeps it on ${place}`,
+        2,
+      );
+    }
+  }
+
   // Contract "mksync setup", `--linked-folder`: a path naming no linked
   // folder found here is refused before the scan, as `--value`'s key is.
   const found = new Set(input.foundLinked ?? []);
@@ -1219,7 +1238,8 @@ type AskedValues =
 
 /**
  * Contract "mksync setup", Values before the summary, Answers, `--value`,
- * `--yes`: a question whose placeholder `--value` names isn't asked. The
+ * `--value-layer`, `--yes`: a question whose placeholder `--value` or
+ * `--value-layer` names isn't asked. The
  * `kept on` questions come first, then each value question, the import's
  * header before the first `fill` one asked. An empty answer takes the guess in
  * brackets and a typed answer wins. End of input, an empty answer with no
@@ -1236,6 +1256,17 @@ async function askValues(
   values: SetupValues,
 ): Promise<AskedValues> {
   const places: Record<string, ValuePlace> = {};
+  // `--value-layer` answers a `kept on` question, also under `--yes`; a flag
+  // for a placeholder no question places answers nothing.
+  const layers = new Map(
+    (flags.valueLayer ?? []).map((flag) => [flag.placeholder, flag.layer]),
+  );
+  for (const placeholder of values.places) {
+    const layer = layers.get(placeholder);
+    if (layer !== undefined) {
+      places[placeholder] = layer;
+    }
+  }
   const answers: SetupValueAnswer[] = [];
   const given = new Map(
     (flags.value ?? []).map((flag) => [flag.placeholder, flag.value]),
@@ -1295,6 +1326,9 @@ async function askValues(
   }
   let anyAsked = false;
   for (const placeholder of values.places) {
+    if (layers.has(placeholder)) {
+      continue;
+    }
     anyAsked = true;
     const answer = await askChecked(io, placeQuestion(placeholder), (text) =>
       checkPlace(text) === undefined ? undefined : PLACE_RETRY,
