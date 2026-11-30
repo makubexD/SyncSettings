@@ -452,8 +452,16 @@ it asks once, before the summary: `<KEY>: kept on 1) this profile 2) this machin
 
 Unattended, `--yes` takes every guess but two: it never takes a `personal` guess, and a `work<n>` guess only once the
 repo is private, so pass `--profile`. A value with no guess stops it with
-`ERROR: missing value for <KEY>; pass --value KEY=<value>`. `--alias`, `--label`, `--value` and `--no-bootstrap` set
-the rest without asking, and the `Same as:` line already lists them.
+`ERROR: missing value for <KEY>; pass --value KEY=<value>`. Every question has a flag: `--alias`, `--label`,
+`--value`, `--bootstrap` or `--no-bootstrap`, `--linked-folder PATH=profile|machine|no` for a linked folder and
+`--value-layer KEY=profile|machine` for a `kept on` question set the rest without asking:
+
+```bash
+mksync setup --yes --profile work1 --linked-folder '~/work-tool-1-scripts=machine' --value-layer OTHER=machine
+```
+
+The `Same as:` line lists every answer that differs from its suggestion, so run with `--yes` on another machine it
+sets that one up the same way. Quote a `~/` path, as `Same as:` does; the program reads the `~/` itself.
 
 ```bash
 mksync machine show      # the record, six lines

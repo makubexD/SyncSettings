@@ -302,7 +302,8 @@ what's left out on purpose.
 `mksync setup` reads the file for folder paths (`/c/Tools` or `C:\Tools`). Each folder that exists and no entry syncs
 yet is offered once as a `dir` entry of its own, such as `shell/MakuCustomAlias` with local folder
 `C:/MakuCustomAlias`. System folders and anything under the user profile are ignored
-([contract](sync-contract.md#linked-folders)).
+([contract](sync-contract.md#linked-folders)). `mksync setup --linked-folder PATH=profile|machine|no` answers a
+folder's question without asking, and `Same as:` repeats an answer that isn't the suggestion.
 
 ## `excludePatterns`
 

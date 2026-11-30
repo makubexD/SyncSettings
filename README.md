@@ -93,8 +93,17 @@ confirm. When the first run would replace files already on the machine, it lists
 confirm is `[y/N]`, so Enter keeps your files. A run that ends well names the next step:
 `Done. Next: mksync status any time; mksync push after you change a setting.`
 
-An unattended run needs `--profile` and a `--value KEY=VALUE` for each value with no guess. If the input ends at the
-confirm (a closed pipe, or Claude Code's `!`), setup writes nothing and says to run it again with `--yes`.
+Every question has a flag, so a scripted setup needs no input. An unattended run needs `--profile` and a
+`--value KEY=VALUE` for each value with no guess; `--linked-folder PATH=profile|machine|no` answers a linked folder's
+question and `--value-layer KEY=profile|machine` a value's `kept on` question:
+
+```bash
+mksync setup --yes --profile work1 --linked-folder '~/work-tool-1-scripts=machine' --value-layer OTHER=machine
+```
+
+To set up another machine the same way, run its `Same as:` line there with `--yes`: it repeats every answer that
+differs from its suggestion. If the input ends at the confirm (a closed pipe, or Claude Code's `!`), setup writes
+nothing and says to run it again with `--yes`.
 
 What good looks like on Linux (`mksync`, then `mksync doctor`):
 
