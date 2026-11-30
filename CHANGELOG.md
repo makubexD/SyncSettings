@@ -2,7 +2,7 @@
 
 Newest first. Each release is a `v<x.y.z>` tag on `master`; update a machine with `mksync update`.
 
-## Unreleased
+## v1.10.0 (2026-11-30)
 
 ### Added
 
