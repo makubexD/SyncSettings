@@ -211,6 +211,33 @@ describe("sameAsLine", () => {
     );
   });
 
+  test.each([
+    ["a space and a trailing backslash", "C:\\My Work\\", true],
+    ["a trailing backslash and no space", "C:\\Work\\", false],
+    ["a space and no trailing backslash", "C:\\My Work", false],
+  ])(
+    "should leave out a Windows value with %s only when PowerShell would mangle it",
+    (_label, value, leftOut) => {
+      // Arrange
+      const given = answers({
+        values: [
+          { kind: "fill", placeholder: "<WORK_DIR>", value, source: "typed" },
+        ],
+      });
+
+      // Act
+      const line = sameAsLine(given, "windows");
+
+      // Assert
+      expect(
+        line.includes(
+          "Same as: leaves out --value WORK_DIR (its value ends in \\ and holds a space).\n",
+        ),
+      ).toBe(leftOut);
+      expect(line.includes("--value 'WORK_DIR=")).toBe(!leftOut);
+    },
+  );
+
   const BASE =
     "Same as: mksync setup --profile work-1 --name wk1-laptop --claude claude --mode push --existing backup --alias work-1-linux";
   const NAME_VALUE = {

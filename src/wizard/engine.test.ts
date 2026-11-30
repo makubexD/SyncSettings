@@ -69,6 +69,20 @@ function nums(
   };
 }
 
+/** `nums()`, but `b` stops on 3 once `a` is 7, as keep does after pull-only. */
+const B_STOPS_AFTER_7: Table<Nums, string> = async (state) =>
+  (await nums()(state)).map((step) =>
+    step.id === "b"
+      ? {
+          ...step,
+          read: (text, current) =>
+            current.a === 7 && text === "3"
+              ? { stop: "b 3 can't follow a 7" }
+              : step.read(text, current),
+        }
+      : step,
+  );
+
 interface Call {
   readonly id: string;
   readonly place: Place;
@@ -176,6 +190,34 @@ describe("runSteps", () => {
     expect(result).toMatchObject({
       kind: "done",
       state: { a: 3, b: 4, c: 6 },
+    });
+  });
+
+  test("should not offer a previous answer when its check now stops", async () => {
+    // b answered 3, back to b... back to a, a becomes 7: b's 3 now stops.
+    const { prompter, calls } = scripted([
+      say("2"),
+      say("3"),
+      BACK,
+      BACK,
+      say("7"),
+      say("6"),
+      say("4"),
+    ]);
+    const result = await runSteps(B_STOPS_AFTER_7, {}, prompter);
+    expect(calls.map((call) => call.id)).toEqual([
+      "a",
+      "b",
+      "c",
+      "b",
+      "a",
+      "b",
+      "c",
+    ]);
+    expect(calls[5]?.place.previous).toBeUndefined();
+    expect(result).toMatchObject({
+      kind: "done",
+      state: { a: 7, b: 6, c: 4 },
     });
   });
 
@@ -297,6 +339,27 @@ describe("changeAnswer", () => {
       expect(changed.state.b).toBeUndefined();
       expect(changed.asked.map((step) => step.id)).toEqual(["a", "c"]);
     }
+  });
+
+  test("should ask a row again when its remembered answer now stops", async () => {
+    const first = scripted([say("2"), say("3"), say("4")]);
+    const done = await runSteps(B_STOPS_AFTER_7, {}, first.prompter);
+    if (done.kind !== "done") {
+      throw new Error("expected done");
+    }
+    // a becomes 7, where b's remembered 3 stops: b is asked, not stopped.
+    const again = scripted([say("7"), say("6")]);
+    const changed = await changeAnswer(
+      B_STOPS_AFTER_7,
+      done,
+      "a",
+      again.prompter,
+    );
+    expect(again.calls.map((call) => call.id)).toEqual(["a", "b"]);
+    expect(changed).toMatchObject({
+      kind: "done",
+      state: { a: 7, b: 6, c: 4 },
+    });
   });
 
   test("should return the answers unchanged when the id wasn't asked", async () => {

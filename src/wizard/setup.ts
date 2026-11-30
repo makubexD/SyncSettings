@@ -941,6 +941,11 @@ export async function runSetup(
   ): Promise<SetupOutcome> => {
     const { guard, kind, mode } = shown;
     const { action } = shown.ok;
+    // Ctrl-C while the table or a value's sources ran: `--yes` asks nothing,
+    // so this is the first place that sees it, before anything is written.
+    if (cancelled()) {
+      return CANCELLED;
+    }
     if (flags.yes === true) {
       return guard === undefined
         ? shown.ok

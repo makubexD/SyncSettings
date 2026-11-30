@@ -6,7 +6,7 @@
  * Colour never carries meaning alone: every painted word also reads plain.
  */
 import { checkValue } from "../cli/setup-checks.ts";
-import { trimAnswer } from "../core/answer.ts";
+import { escapeControl, trimAnswer } from "../core/answer.ts";
 import type { AskedStep, Choice, Prompter, Question, Reply } from "./engine.ts";
 import type { SetupIo } from "./setup.ts";
 import { paint } from "./style.ts";
@@ -82,7 +82,9 @@ function answerPrompt(
   previous: string | undefined,
 ): string {
   const shown = previous ?? defaultOf(question);
-  return shown === undefined ? "Answer: " : `Answer [${shown}]: `;
+  return shown === undefined
+    ? "Answer: "
+    : `Answer [${escapeControl(shown)}]: `;
 }
 
 /**
@@ -117,19 +119,23 @@ export function terminalPrompter(
         io.write(heading(style, ANSWERS_SECTION));
         started = true;
       }
+      // An empty last answer took the suggestion, so it shows that again.
+      const previous = place.previous === "" ? undefined : place.previous;
       const hint = place.canGoBack
         ? `${question.hint} ${BACK_HINT}`
         : question.hint;
       io.write(
-        `\n${paint(style.colour, "bold", `Step ${place.index} of ${place.total}: ${question.title}`)}\n` +
+        `\n${paint(style.colour, "bold", `Step ${place.index} of ${place.total}: ${escapeControl(question.title)}`)}\n` +
           `${questionText(question)}\n` +
           (question.choices === undefined
             ? ""
-            : choiceLines(style, question.choices, question.suggestion)) +
+            : choiceLines(
+                style,
+                question.choices,
+                previous ?? question.suggestion,
+              )) +
           `${paint(style.colour, "dim", hint)}\n`,
       );
-      // An empty last answer took the suggestion, so it shows that again.
-      const previous = place.previous === "" ? undefined : place.previous;
       for (;;) {
         io.write(answerPrompt(question, previous));
         const line = await io.readLine();
@@ -234,7 +240,7 @@ export async function changeList(
       asked
         .map(
           (step, index) =>
-            `  ${index + 1}) ${step.title}: ${step.text === "" ? EMPTY_ANSWER : step.text}\n`,
+            `  ${index + 1}) ${escapeControl(step.title)}: ${step.text === "" ? EMPTY_ANSWER : escapeControl(step.text)}\n`,
         )
         .join("") +
       `${paint(style.colour, "dim", CHANGE_QUESTION)}\n`,

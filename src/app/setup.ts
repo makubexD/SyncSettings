@@ -777,27 +777,34 @@ export async function executeSetup(
     suggest: (rules) => suggestionSources(rules, { repoRoot }),
   };
   const terminal = setupTerminal({ cancelOnInterrupt: true });
-  const outcome = await runSetup(
-    {
-      scan,
-      config,
-      profiles,
-      records: [...records.values()],
-      ...(own !== undefined ? { own } : {}),
-      isPrivate,
-      today: localDate(new Date()),
-      flags: command,
-      differ,
-      bootstrapOffered: bootstrapScript(repoRoot, os) !== undefined,
-      linkedFolders: (profile, record) =>
-        readLinkedFolders(home, os, config, profile, record),
-      foundLinked: readFoundLinkedPaths(home, os, config),
-      linkedKey: (path) => linkedFolderKey(path, home),
-      values: (choice) => setupValues(valueSources, choice),
-      ...terminalChoice(process.env),
-    },
-    terminal.io,
-  );
+  // The SIGINT listener and the reader go if the run throws, too.
+  let outcome: Awaited<ReturnType<typeof runSetup>>;
+  try {
+    outcome = await runSetup(
+      {
+        scan,
+        config,
+        profiles,
+        records: [...records.values()],
+        ...(own !== undefined ? { own } : {}),
+        isPrivate,
+        today: localDate(new Date()),
+        flags: command,
+        differ,
+        bootstrapOffered: bootstrapScript(repoRoot, os) !== undefined,
+        linkedFolders: (profile, record) =>
+          readLinkedFolders(home, os, config, profile, record),
+        foundLinked: readFoundLinkedPaths(home, os, config),
+        linkedKey: (path) => linkedFolderKey(path, home),
+        values: (choice) => setupValues(valueSources, choice),
+        ...terminalChoice(process.env),
+      },
+      terminal.io,
+    );
+  } catch (error) {
+    terminal.close();
+    throw error;
+  }
   if (!outcome.ok) {
     terminal.close();
     if ("declined" in outcome) {
@@ -979,6 +986,10 @@ export async function runRunSteps(
     stdout += result.stdout;
     stderr += result.stderr;
     const notStarted = stepNames(steps.slice(index + 1));
+    // `profile` and `record` write synchronously, so a Ctrl-C during them is
+    // still queued: one turn of the event loop lets it abort the signal
+    // before it is read, so the next step doesn't start.
+    await new Promise<void>((resolve) => setImmediate(resolve));
     if (signal?.aborted === true) {
       return {
         code: CANCELLED_CODE,

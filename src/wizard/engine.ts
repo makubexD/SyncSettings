@@ -191,13 +191,12 @@ async function walk<S, X>(
       before: state,
       doneBefore: new Set(done),
     };
+    // A remembered answer is reused only when its check still takes it; one
+    // that now retries or stops (keep after a change to pull-only) is asked.
     const kept = remembered.get(row.id);
     if (kept !== undefined) {
       const read = row.read(kept, state);
-      if (!("retry" in read)) {
-        if (isStop(read)) {
-          return stopWith(read);
-        }
+      if (!("retry" in read) && !isStop(read)) {
         groupAsked = true;
         history.push({ ...entry, text: kept });
         done.add(row.id);
@@ -214,7 +213,15 @@ async function walk<S, X>(
     const later = pending
       .slice(1)
       .filter((other) => other.given(state) === undefined).length;
-    const shown = previous.get(row.id);
+    // The last answer is offered as the default only while its check still
+    // takes it, for the same reason.
+    const lastText = previous.get(row.id);
+    const lastRead =
+      lastText === undefined ? undefined : row.read(lastText, state);
+    const shown =
+      lastRead === undefined || "retry" in lastRead || isStop(lastRead)
+        ? undefined
+        : lastText;
     const place: Place = {
       index: history.length + 1,
       total: history.length + 1 + later,
@@ -253,6 +260,9 @@ async function walk<S, X>(
         done = new Set(last.doneBefore);
         previous.set(last.id, last.text);
         group = last.group;
+        // Its row was asked, so its group is open again: moving on ends it
+        // once, not a second time from the group the back left.
+        groupAsked = true;
       }
       continue;
     }

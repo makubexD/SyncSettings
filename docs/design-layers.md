@@ -2219,6 +2219,12 @@ restrict <path>\.personal.json.<pid>.tmp:` and `Done: none. Not started: record,
     step wait briefly for a pending interrupt before it reports, or treat a child that ended by Ctrl-C
     (`STATUS_CONTROL_C_EXIT`) as an interrupt; and give the ACL error a reason when the child printed none (the line
     ends in `:`).
+  - From the finish review, left as they are: the `Your answers` heading prints after a row's note (question 4's
+    `N file(s) differ` line, the values header) when that row is the first asked; the profile list shows twice at a
+    terminal (in `Checking this machine` and under step 1); a guess holding `]` loses its brackets on the answer line,
+    since the terminal re-reads them from `asks`; `guardedDefault` repeats `confirmKind`'s rule; end of input in the
+    change list prints `STOPPED_LINE` where the review menu prints `STOPPED_EOF_LINE`; the profile hint is written
+    twice in `setup-steps.ts`. Open: each is small; take them with the push and pull adapter work.
   - The value question's hint, `Enter takes the value in brackets; this machine keeps what you type.`, shows even when
     there is no guess and so no brackets (`<YOUR_NAME>` on a fresh machine). Open: a second hint for a value with no
     guess (`Type the value; this machine keeps it.`), with the contract's hint table.
@@ -2233,6 +2239,11 @@ restrict <path>\.personal.json.<pid>.tmp:` and `Done: none. Not started: record,
   ends exit 1. On Linux (a pty, the compiled program, stubs for `sudo` and the rest) Ctrl-C at a question and at the
   review gives exit 130, with the terminal and the plain adapter (`TERM=dumb`), and during a slow bootstrap
   `Interrupted during bootstrap; not started: none.`, exit 130.
+- **`install.ps1` and Ctrl-C during setup (friendly phase 3 finish review).** `Start-Process -Wait` stops waiting at
+  Ctrl-C while setup still finishes its step, so the prompt came back over setup's last lines; it also waits on the
+  whole process tree. `install.ps1` now starts setup with `-PassThru`, reads `Handle` (so `ExitCode` is set on 5.1)
+  and calls `WaitForExit()` in a `try` and again in its `finally`. Confirm in the VM that Ctrl-C during setup's run
+  returns to the prompt only after `Interrupted during …`, and that the installer then reports `setup failed`.
 - **Terminal layout on Windows (friendly phase 3, checked 2026-11-30).** conhost: ASCII rules (`-- Your answers --`),
   `>` for the suggested choice, bold titles and the dim hint. Windows Terminal: the UTF-8 rules (`──`), bold and dim.
   The review menu (`1) Run  2) Back  3) Change an answer  4) Don't run`) runs to `Done.`, exit 0, in Windows Terminal.

@@ -126,6 +126,25 @@ describe("terminalPrompter", () => {
     expect(term.output()).toEndWith("Answer [3]: ");
   });
 
+  test("should point at the last answer, not the suggestion, after back", async () => {
+    const term = scripted([""]);
+    await terminalPrompter(term.io, PLAIN).ask(CLAUDE, {
+      ...SECOND,
+      previous: "3",
+    });
+    expect(term.output()).toContain("> 3) ");
+    expect(term.output()).not.toContain("> 2) ");
+  });
+
+  test("should escape control characters in the last answer", async () => {
+    const term = scripted([""]);
+    await terminalPrompter(term.io, PLAIN).ask(CLAUDE, {
+      ...SECOND,
+      previous: "n\u001b[2J",
+    });
+    expect(term.output()).not.toContain("\u001b");
+  });
+
   test("should give end at end of input", async () => {
     const term = scripted([]);
     const reply = await terminalPrompter(term.io, PLAIN).ask(CLAUDE, FIRST);
@@ -167,6 +186,14 @@ describe("changeList", () => {
     expect(term.output()).toStartWith(
       "\n  1) profile: (Enter)\n  2) Claude: 3\n",
     );
+  });
+
+  test("should escape control characters in a listed answer", async () => {
+    const term = scripted([""]);
+    await changeList(term.io, PLAIN, [
+      { title: "apps", text: "n\u001b]0;owned\u0007" },
+    ]);
+    expect(term.output()).not.toMatch(/[\u0007\u001b]/);
   });
 
   test("should go back to the review on an empty answer", async () => {

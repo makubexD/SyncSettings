@@ -202,9 +202,26 @@ function isGiven(answer: SetupValueAnswer): boolean {
   return answer.source === "typed" || answer.source.startsWith(FROM_FLAG);
 }
 
-/** Windows quoting can't carry a `"`, so such a value is left out. */
+/**
+ * Windows PowerShell 5.1 can't hand some values to a program intact, so they
+ * are left out: one with a `"`, and one with whitespace that ends in `\`,
+ * which it quotes as `"…\"` and the program reads as an escaped quote.
+ */
+function leftOutReason(answer: SetupValueAnswer, os: Os): string | undefined {
+  if (os !== "windows") {
+    return undefined;
+  }
+  const { value } = answer;
+  if (value.includes('"')) {
+    return 'its value holds a "';
+  }
+  return /\s/.test(value) && value.endsWith("\\")
+    ? "its value ends in \\ and holds a space"
+    : undefined;
+}
+
 function isLeftOut(answer: SetupValueAnswer, os: Os): boolean {
-  return os === "windows" && answer.value.includes('"');
+  return leftOutReason(answer, os) !== undefined;
 }
 
 /** Contract "`Same as:`": ` --value KEY=VALUE` for every typed or `--value`
@@ -246,11 +263,14 @@ function layerFlags(layers: readonly LayerAnswer[], os: Os): string {
 /** Contract "`Same as:`": one line after it for each value left out on Windows. */
 function valueLeftOut(answers: readonly SetupValueAnswer[], os: Os): string {
   return answers
-    .filter((answer) => isGiven(answer) && isLeftOut(answer, os))
-    .map(
-      (answer) =>
-        `Same as: leaves out --value ${bareKey(answer.placeholder)} (its value holds a ").\n`,
-    )
+    .flatMap((answer) => {
+      const reason = isGiven(answer) ? leftOutReason(answer, os) : undefined;
+      return reason === undefined
+        ? []
+        : [
+            `Same as: leaves out --value ${bareKey(answer.placeholder)} (${reason}).\n`,
+          ];
+    })
     .join("");
 }
 

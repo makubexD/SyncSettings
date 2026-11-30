@@ -566,13 +566,30 @@ function Install-SyncSettings {
             # Setup runs on this console, with no pipe: it sees a terminal and
             # asks with its terminal layout, and nothing it prints joins this
             # function's return value. UTF-8 out, so its symbols show.
+            # WaitForExit, not -Wait: Ctrl-C stops -Wait at once while setup
+            # still finishes its current step, and it waits on the whole
+            # process tree. Reading Handle first keeps ExitCode on 5.1.
             $savedEncoding = [Console]::OutputEncoding
-            [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding $false
             try {
-                $setupRun = Start-Process -FilePath $program -ArgumentList $setupArgs -NoNewWindow -Wait -PassThru
+                try {
+                    [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding $false
+                } catch {
+                    Write-Verbose "console encoding left as it was: $_"
+                }
+                $setupRun = Start-Process -FilePath $program -ArgumentList $setupArgs -NoNewWindow -PassThru
+                $null = $setupRun.Handle
+                try {
+                    $setupRun.WaitForExit()
+                } finally {
+                    $setupRun.WaitForExit()
+                }
                 $setupCode = $setupRun.ExitCode
             } finally {
-                [Console]::OutputEncoding = $savedEncoding
+                try {
+                    [Console]::OutputEncoding = $savedEncoding
+                } catch {
+                    Write-Verbose "console encoding not restored: $_"
+                }
             }
             if ($setupCode -ne 0) {
                 throw 'setup failed; run mksync setup to see why.'

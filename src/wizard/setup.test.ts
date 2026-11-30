@@ -2089,6 +2089,24 @@ describe("runSetup cancel", () => {
     expect(output).toEndWith(EMAIL_QUESTION.text);
   });
 
+  test("should cancel under --yes when Ctrl-C came before the confirm", async () => {
+    // Arrange: every answer is a flag, so nothing is asked and only the
+    // confirm can see the Ctrl-C.
+    const setup = input({}, { ...ANSWER_FLAGS, yes: true });
+    const controller = new AbortController();
+    controller.abort();
+
+    // Act
+    const outcome = await runSetup(setup, {
+      write: () => undefined,
+      readLine: () => Promise.resolve(undefined),
+      signal: controller.signal,
+    });
+
+    // Assert
+    expect(outcome).toEqual(CANCELLED);
+  });
+
   test("should cancel when Ctrl-C comes at the confirm", async () => {
     // Arrange
     const setup = input(
