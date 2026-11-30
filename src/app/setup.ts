@@ -174,6 +174,11 @@ async function readDiffer(
   };
 }
 
+/** Contract "Cancel and interrupt": Ctrl-C at a question or the confirm. */
+const CANCELLED_LINE = "Cancelled: nothing was written.";
+/** Contract "Exit codes": cancelled. */
+const CANCELLED_CODE = 130;
+
 /** Today as `YYYY-MM-DD` in the machine's own time zone. */
 function localDate(now: Date): string {
   const year = now.getFullYear();
@@ -750,7 +755,7 @@ export async function executeSetup(
     // its `Values:` block shows every guess before anything is written.
     suggest: (rules) => suggestionSources(rules, { repoRoot }),
   };
-  const terminal = setupTerminal();
+  const terminal = setupTerminal({ cancelOnInterrupt: true });
   const outcome = await runSetup(
     {
       scan,
@@ -775,6 +780,13 @@ export async function executeSetup(
     terminal.close();
     if ("declined" in outcome) {
       return { code: 0, stdout: `${outcome.stopLine}\n`, stderr: "" };
+    }
+    if ("cancelled" in outcome) {
+      return {
+        code: CANCELLED_CODE,
+        stdout: `${CANCELLED_LINE}\n`,
+        stderr: "",
+      };
     }
     return failure(outcome.message, outcome.code);
   }

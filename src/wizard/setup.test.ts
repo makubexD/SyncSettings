@@ -116,6 +116,31 @@ async function run(
   return { outcome, output };
 }
 
+/** A scripted terminal where Ctrl-C comes after `answers`: the next read
+ * aborts the signal and gives `undefined`, as `setupTerminal` does. */
+async function runCancelled(
+  setup: SetupInput,
+  answers: readonly string[] = [],
+): Promise<{ outcome: SetupOutcome; output: string }> {
+  let output = "";
+  const queue = [...answers];
+  const controller = new AbortController();
+  const outcome = await runSetup(setup, {
+    write: (text) => {
+      output += text;
+    },
+    readLine: async () => {
+      const line = queue.shift();
+      if (line === undefined) {
+        controller.abort();
+      }
+      return line;
+    },
+    signal: controller.signal,
+  });
+  return { outcome, output };
+}
+
 const SCAN_BLOCK = [
   "Scanning this machine...",
   "  OS         linux",
@@ -1675,7 +1700,8 @@ describe("runSetup public name", () => {
       input({}, { ...ALL_FLAGS, alias: "Desk A" }),
     );
     expect(outcome.ok).toBe(false);
-    if (outcome.ok || "declined" in outcome) throw new Error("expected error");
+    if (outcome.ok || !("message" in outcome))
+      throw new Error("expected error");
     expect(outcome.code).toBe(2);
     expect(outcome.message).toContain("invalid machine alias 'Desk A'");
     expect(output).toBe("");
@@ -1947,6 +1973,56 @@ const TWO_VALUES: SetupValues = {
   places: [],
   questions: [NAME_QUESTION, EMAIL_QUESTION],
 };
+
+describe("runSetup cancel", () => {
+  const CANCELLED = { ok: false, cancelled: true } as const;
+
+  test("should cancel when Ctrl-C comes at question 1", async () => {
+    // Arrange
+    const setup = input();
+
+    // Act
+    const { outcome, output } = await runCancelled(setup);
+
+    // Assert
+    expect(outcome).toEqual(CANCELLED);
+    expect(output).not.toContain("Machine ");
+  });
+
+  test("should cancel when Ctrl-C comes at a value question", async () => {
+    // Arrange
+    const setup = input(
+      { values: valuesReader(TWO_VALUES).read },
+      ANSWER_FLAGS,
+    );
+
+    // Act
+    const { outcome, output } = await runCancelled(setup, [NO_LABEL, ""]);
+
+    // Assert
+    expect(outcome).toEqual(CANCELLED);
+    expect(output).toEndWith(EMAIL_QUESTION.text);
+  });
+
+  test("should cancel when Ctrl-C comes at the confirm", async () => {
+    // Arrange
+    const setup = input(
+      { values: valuesReader(TWO_VALUES).read },
+      ANSWER_FLAGS,
+    );
+
+    // Act
+    const { outcome, output } = await runCancelled(setup, [
+      NO_LABEL,
+      "",
+      TYPED_EMAIL,
+    ]);
+
+    // Assert
+    expect(outcome).toEqual(CANCELLED);
+    expect(output).toContain("Machine wk1-laptop:");
+  });
+});
 
 describe("runSetup value questions", () => {
   test("should ask the values after question 4 and before the summary", async () => {

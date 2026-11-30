@@ -16,12 +16,23 @@ export interface SetupTerminal {
   close(): void;
 }
 
+/** How a terminal treats Ctrl-C. */
+export interface SetupTerminalOptions {
+  /** Contract "Cancel and interrupt": the first SIGINT aborts `io.signal`
+   * and ends a waiting `readLine` with `undefined`, instead of killing the
+   * process; a second one kills it as usual. Only `setup` asks for this, so
+   * Ctrl-C at another command's question still stops the program. */
+  readonly cancelOnInterrupt?: boolean;
+}
+
 /**
  * `setup`'s io: text goes to stdout at once, so a question shows before its
  * answer is read; `readLine` pulls stdin lines on demand, `undefined` at end
  * of input.
  */
-export function setupTerminal(): SetupTerminal {
+export function setupTerminal(
+  options: SetupTerminalOptions = {},
+): SetupTerminal {
   let reader: Interface | undefined;
   const queued: string[] = [];
   const waiting: ((line: string | undefined) => void)[] = [];
@@ -45,8 +56,23 @@ export function setupTerminal(): SetupTerminal {
       resolve(undefined);
     }
   };
+  const controller =
+    options.cancelOnInterrupt === true ? new AbortController() : undefined;
+  const interrupted = (): void => {
+    // The prompt has no newline yet; at a terminal the cancel line starts on
+    // its own line. Piped output keeps the contract's bytes.
+    if (process.stdout.isTTY) {
+      process.stdout.write("\n");
+    }
+    controller?.abort();
+    end();
+  };
+  if (controller !== undefined) {
+    process.once("SIGINT", interrupted);
+  }
   return {
     io: {
+      ...(controller === undefined ? {} : { signal: controller.signal }),
       write: (text) => {
         process.stdout.write(text);
       },
@@ -69,6 +95,7 @@ export function setupTerminal(): SetupTerminal {
       },
     },
     close: () => {
+      process.off("SIGINT", interrupted);
       reader?.close();
     },
   };

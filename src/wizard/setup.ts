@@ -241,6 +241,9 @@ export interface SetupInput {
 export interface SetupIo {
   write(text: string): void;
   readLine(): Promise<string | undefined>;
+  /** Aborted by Ctrl-C (contract "Cancel and interrupt"); a waiting
+   * `readLine` then gives `undefined`. None when Ctrl-C can't be caught. */
+  readonly signal?: AbortSignal;
 }
 
 export type SetupOutcome =
@@ -268,9 +271,13 @@ export type SetupOutcome =
       readonly declined: true;
       /** The line printed on stdout: contract "Confirm". */
       readonly stopLine: string;
-    };
+    }
+  /** Ctrl-C at a question or the confirm: nothing is written, exit 130. */
+  | { readonly ok: false; readonly cancelled: true };
 
 const NONE = "none";
+
+const CANCELLED = { ok: false, cancelled: true } as const;
 
 /** The profile list pads a name with machines to this width. */
 const NAME_COLUMN = 12;
@@ -771,14 +778,17 @@ export async function runSetup(
       return checked.stop;
     }
   }
-  const steps = await runSteps(setupSteps(context), initial, plainPrompter(io));
+  const steps = await runSteps(
+    setupSteps(context),
+    initial,
+    plainPrompter(io),
+    io.signal,
+  );
   if (steps.kind === "stop") {
     return steps.stop;
   }
   if (steps.kind === "cancel") {
-    // shortcut: no signal reaches the engine until Ctrl-C is wired (plan
-    // step 9), so a cancel can't happen yet; it reads as a declined confirm.
-    return { ok: false, declined: true, stopLine: STOPPED_LINE };
+    return CANCELLED;
   }
   const answered = steps.state;
   const first = resolveFirst(context, answered);
@@ -886,6 +896,9 @@ export async function runSetup(
           : CONFIRM_QUESTION;
     io.write(question);
     const line = await io.readLine();
+    if (io.signal?.aborted === true) {
+      return CANCELLED;
+    }
     if (line === undefined) {
       return {
         ok: false,
