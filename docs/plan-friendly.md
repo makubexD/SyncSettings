@@ -90,7 +90,7 @@ this placeholder`, `ERROR: --value-layer <KEY>: the value table keeps it on <lay
 
 ## Phase 3: a real wizard at the terminal
 
-Plan: `docs/plan-friendly-3.md`. Release `v1.9.0`. Built in the `wizard` skill's order, each slice test-first.
+Plan: `docs/plan-friendly-3.md` (19 steps, drafted 2026-11-29, for the user's review). Release `v1.9.0`. Built in the `wizard` skill's order, each slice test-first.
 
 1. **Engine (WIZ-19):** setup's questions as a step table run by a small engine, behind a Prompter port with a plain
    adapter that prints today's bytes (every `setup-*` case green, unchanged). The table's columns are
