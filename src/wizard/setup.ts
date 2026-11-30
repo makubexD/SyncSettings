@@ -6,6 +6,7 @@ import {
   checkProfileName,
   checkValue,
   EXISTING_CHOICES,
+  LINKED_FOLDER_CHOICES,
   type LinkedFolderChoice,
   MODE_CHOICES,
 } from "../cli/setup-checks.ts";
@@ -203,6 +204,12 @@ export interface SetupInput {
     profile: Profile,
     record: MachineRecord,
   ) => readonly LinkedFolder[];
+  /** Contract "mksync setup", `--linked-folder`: the `~`-form folders a flag
+   * may name (found here, answered or not); none when absent. */
+  readonly foundLinked?: readonly string[];
+  /** The `~` form a flag's path matches a folder by (`linkedFolderKey`
+   * against this home); the path as given when absent. */
+  readonly linkedKey?: (path: string) => string;
   /** The value questions this run's writes would ask, for the answers so far
    * (contract "Values before the summary"); none when absent. */
   readonly values?: (choice: SetupValueChoice) => Promise<SetupValues>;
@@ -692,13 +699,18 @@ function linkedEntry(
   };
 }
 
-/** The linked-folder question's answer: the suggestion under `--yes`, else the
- * user's, ending at end of input on the suggestion. */
+/** The linked-folder question's answer: `--linked-folder`'s when one names
+ * the folder, the suggestion under `--yes`, else the user's, ending at end of
+ * input on the suggestion. */
 async function linkedAnswer(
   io: SetupIo,
   flags: SetupFlags,
   folder: LinkedFolder,
+  flagged: LinkedFolderChoice | undefined,
 ): Promise<number> {
+  if (flagged !== undefined) {
+    return LINKED_FOLDER_CHOICES.indexOf(flagged) + 1;
+  }
   const suggestion = linkedSuggestionNumber(folder.suggestion);
   if (flags.yes === true) {
     return suggestion;
@@ -783,6 +795,26 @@ export async function runSetup(
       );
     }
   }
+
+  // Contract "mksync setup", `--linked-folder`: a path naming no linked
+  // folder found here is refused before the scan, as `--value`'s key is.
+  const found = new Set(input.foundLinked ?? []);
+  const linkedKey = input.linkedKey ?? ((path: string): string => path);
+  for (const given of flags.linkedFolder ?? []) {
+    if (!found.has(linkedKey(given.path))) {
+      return stop(
+        `ERROR: --linked-folder ${escapeControl(given.path)}: no linked folder here`,
+        2,
+      );
+    }
+  }
+  // The last flag for a folder wins, whatever its spelling.
+  const linkedFlags = new Map(
+    (flags.linkedFolder ?? []).map((given) => [
+      linkedKey(given.path),
+      given.choice,
+    ]),
+  );
 
   const names = listedProfiles(input.profiles);
   const decidedProfile = replacing?.profile ?? flags.profile;
@@ -995,7 +1027,12 @@ export async function runSetup(
   const folders = input.linkedFolders?.(profile, record) ?? [];
   const linked: LinkedAnswer[] = [];
   for (const folder of folders) {
-    const choice = await linkedAnswer(io, flags, folder);
+    const choice = await linkedAnswer(
+      io,
+      flags,
+      folder,
+      linkedFlags.get(folder.path),
+    );
     // The loop below reads anything but 1 or 2 as no, and so does the review.
     linked.push({
       path: folder.path,
@@ -1009,7 +1046,9 @@ export async function runSetup(
       destinations[`${LINKED_DESTINATION_PREFIX}${folder.path}`] = "no";
     }
   }
-  if (folders.length > 0 && flags.yes !== true) {
+  // A question asked ends its line; a flag or `--yes` asks none.
+  const linkedAsked = folders.some((folder) => !linkedFlags.has(folder.path));
+  if (linkedAsked && flags.yes !== true) {
     io.write("\n");
   }
   const answeredProfile: Profile = {

@@ -1427,6 +1427,103 @@ describe("runSetup linked folders", () => {
     ]);
   });
 
+  describe("--linked-folder", () => {
+    const FOUND = ["~/scripts"];
+    // The app's key reads `$HOME/` as the home; enough of it for the flow.
+    const homeKey = (path: string): string =>
+      path.replace(/^\$HOME\//, "~/").replace(/\/+$/, "");
+
+    function flagged(
+      linkedFolder: SetupFlags["linkedFolder"],
+      overrides: Partial<SetupInput> = {},
+    ): SetupInput {
+      return input(
+        {
+          linkedFolders: () => [LINKED_SCRIPTS],
+          foundLinked: FOUND,
+          linkedKey: homeKey,
+          ...overrides,
+        },
+        { ...FLAGS_ALL, linkedFolder },
+      );
+    }
+
+    test("should answer a folder without asking when a flag names it", async () => {
+      // Act
+      const { outcome, output } = await run(
+        flagged([{ path: "~/scripts", choice: "machine" }]),
+        [NO_LABEL, ""],
+      );
+
+      // Assert
+      if (!outcome.ok) throw new Error("expected ok");
+      expect(outcome.record.entries).toEqual([scriptsEntry("~/scripts")]);
+      expect(output).not.toContain("Sync it as a folder?");
+    });
+
+    test("should match the folder spelled as $HOME/ with a trailing slash", async () => {
+      // Act
+      const { outcome } = await run(
+        flagged([{ path: "$HOME/scripts/", choice: "no" }]),
+        [NO_LABEL, ""],
+      );
+
+      // Assert
+      if (!outcome.ok) throw new Error("expected ok");
+      expect(outcome.profile.destinations).toEqual({
+        "linked: ~/scripts": "no",
+      });
+    });
+
+    test("should take the last of two spellings of one folder", async () => {
+      // Act
+      const { outcome } = await run(
+        flagged([
+          { path: "~/scripts", choice: "machine" },
+          { path: "$HOME/scripts", choice: "profile" },
+        ]),
+        [NO_LABEL, ""],
+      );
+
+      // Assert
+      if (!outcome.ok) throw new Error("expected ok");
+      expect(outcome.profile.entries).toEqual([scriptsEntry("~/scripts")]);
+      expect(outcome.record.entries).toBeUndefined();
+    });
+
+    test("should stop with exit 2 before any question when no folder here matches", async () => {
+      // Act
+      const { outcome, output } = await run(
+        flagged([{ path: "~/nope", choice: "profile" }]),
+      );
+
+      // Assert
+      expect(outcome).toEqual({
+        ok: false,
+        message: "ERROR: --linked-folder ~/nope: no linked folder here",
+        code: 2,
+      });
+      expect(output).not.toContain("1/4");
+    });
+
+    test("should change nothing for a found folder this run doesn't ask about", async () => {
+      // Act
+      const { outcome, output } = await run(
+        flagged([{ path: "~/scripts", choice: "machine" }], {
+          linkedFolders: () => [],
+        }),
+        [NO_LABEL, ""],
+      );
+
+      // Assert
+      if (!outcome.ok) throw new Error("expected ok");
+      expect(outcome.profile.entries).toBeUndefined();
+      expect(outcome.record.entries).toBeUndefined();
+      expect(outcome.profile.destinations).toEqual({});
+      expect(output).not.toContain("Sync it as a folder?");
+    });
+  });
+
   test("should ask nothing when there are no linked folders", async () => {
     // Act
     const { output } = await run(input({}, FLAGS_ALL));
