@@ -1546,9 +1546,6 @@ install").
   answered, while `claude-worker` stays off. Open: stop offering it on a profile `claude-worker` leaves out, or note it
   in the summary. Setup's `copy <n> file(s)` count also includes the modules the new profile or the Claude mode turns
   off, since the import check runs before the record exists.
-- **Checks and finer merges (profile isolation phase 3).** A reference check in `mksync check` and CI, a key-level
-  merge for git config files, and a profile-layer removal marker, so a work profile can remove a shared setting for
-  itself instead of stopping the push.
 
 - **Setup on a diverged clone (friendly phase 1 review, 2026-11-29).** Local commits on `master`, or a dirty file
   outside the sync paths that origin's commits touch, make setup's fast-forward refuse with the generic
@@ -2121,8 +2118,6 @@ move.` and the push stops with exit 1. Phase 8's docs step wrote this into the c
 - **Left out of the first-sync profile plan (v1.1.10).**
   - Promote or demote a key: settled by `mksync setting move` (smart first run phase 3, contract
     [`mksync setting`](sync-contract.md#mksync-setting)). Its leftovers are under "Left by smart first run phase 3".
-  - Removing a key in a later layer: settled by the `mksync:remove` marker (profile isolation phase 3). `p` doesn't
-    need it, since it adds the shared key on this machine.
   - work #2's `statusLine`: `p` keeps its PowerShell statusline in profile work2, where it overrides the shared
     `mksync statusline`, so a later shared statusline change won't reach work #2. `mksync setting move` settles it.
   - From the finish review: pull's value questions save nothing when one of them gets end of input or an empty answer,
@@ -2255,6 +2250,12 @@ restrict <path>\.personal.json.<pid>.tmp:` and `Done: none. Not started: record,
   parses JSON only. `mksync setting` lists a gitconfig entry as one `(whole file)` row and `setting move` refuses its
   keys. Open: give each a gitconfig branch, with shared cases, before `.gitconfig.local` switches to `gitconfig`
   (Decided 8's PR).
+- **Left by profile-isolation phase 3 (`docs/plan-profile-isolation-3.md`, 2026-11-30).** A whole file has no removal
+  marker, so a work machine's removal of a shared whole file (or an `import` side file) still stops its push; a
+  profile layer can't hide it. The reference check reads `json` and `import` entries only: a path named in a
+  `gitconfig`, `whole`, `dconf` or `dir` entry (a dconf key holding a file path, a script inside a `dir` folder) isn't
+  checked, and a path no entry names isn't either. Open: a whole-file marker (an empty profile file, or a list in the
+  profile), and a reference finder per merge type, each with shared cases.
 
 ### Confirm on Windows
 

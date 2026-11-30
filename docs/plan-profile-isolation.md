@@ -34,6 +34,8 @@ Work #1 is clean of DeepSeek: profile `work1` lists no `claude-worker`, none of 
    worker's settings went to the `personal` layer); the personal machine's migration and `v1.10.0` follow, in that
    plan's "After the finish".
 3. **Checks and finer merges**: I and J, and removals a profile can make (C's open half): a reference check in
-   `mksync check` and CI, a key-level merge for git config files, and a profile-layer removal marker.
+   `mksync check` and CI, a key-level merge for git config files, and a profile-layer removal marker
+   (`docs/plan-profile-isolation-3.md`). **Done** 2026-11-30 (unreleased); `v1.11.0`, the machines' updates and the
+   PR that switches the git config entries to `gitconfig` follow, in that plan's "After the finish".
 
 Each phase's step plan is written when it starts. Phase 1 is the smallest set that lets work #1 push safely.

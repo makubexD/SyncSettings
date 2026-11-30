@@ -757,7 +757,7 @@ backup, mode, `.user-values.json` or dconf key, and no prompt.
   names another entry's file. In a `json` entry, it is a substring of a string value that starts with `<HOME>/` or
   `~/` and runs to the next whitespace or quote, read as `~/…`. It counts only when it equals some entry's
   `localPath`, on any OS. In an `import` entry, it is a line `@<name>`, resolved against the folder of the entry's
-  `localPath`. `whole`, `dconf` and `dir` entries aren't read, and a path no entry names isn't checked: the check
+  `localPath`. `whole`, `gitconfig`, `dconf` and `dir` entries aren't read, and a path no entry names isn't checked: the check
   reads the config, never the disk. After the status lines, the check prints one line for each reference in the
   merged content this machine would get when no entry in this machine's scope has that `localPath`, in entry order:
 
