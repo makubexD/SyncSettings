@@ -24,15 +24,15 @@ shared case first (contract first), then the code.
    key. Two flags for the same folder (in any spelling): the last wins.
 4. **A flag for a folder that isn't here stops.** "Here" means a folder a `linked` entry's file names, that exists and
    is offerable on this machine, whether or not this profile already answered or syncs it. The check runs after the
-   checks and scan blocks, before question 1 (next to `--value`'s rule check), so nothing is asked or written:
+   checks block, before the scan (where `--value`'s rule check runs), so nothing is asked or written:
    `ERROR: --linked-folder <path>: no linked folder here` on stderr, exit 2, `<path>` as given, control characters
    escaped. A flag for a folder that is here but that this run doesn't ask about (synced already, or answered `no`
    earlier) answers nothing and changes nothing; `Same as:` leaves it out.
 5. **`--value-layer <KEY>=profile|machine`** answers one `<KEY>: kept on` question: `profile` is `1`, `machine` is
    `2`. Repeatable, last wins per key, `KEY` with or without its `<` `>` as `--value` takes it. Parser refusals,
    before the scan, exit 2, empty stdout: no `=` or an empty key → `ERROR: --value-layer needs KEY=profile|machine.`;
-   another choice → `ERROR: --value-layer must be one of profile, machine.` Refused before question 1, exit 2, with
-   the checks and scan blocks already printed: a key no config rule uses →
+   another choice → `ERROR: --value-layer must be one of profile, machine.` Refused after the checks block, before the
+   scan (where `--value`'s rule check runs), exit 2: a key no config rule uses →
    `ERROR: --value-layer <KEY>: no rule uses this placeholder` (the same rule list and shortcut as `--value`); a key
    the value table places → `ERROR: --value-layer <KEY>: the value table keeps it on profile` (or `machine`). A key
    this run doesn't ask about (the profile or record already holds it, or `.user-values.json` doesn't have it)
@@ -100,8 +100,9 @@ the repeated-flag rule near line 1521), `tests/parity/run.sh`, `tests/parity/run
     `ERROR: --linked-folder must be one of profile, machine, no.`, exit 2, empty stdout.
   - `setup-linked-flag-no-equals`: `~/<folder>` → stderr `ERROR: --linked-folder needs PATH=profile|machine|no.`,
     exit 2, empty stdout.
-  - `setup-linked-flag-not-here`: `~/nope=profile` → the checks and scan blocks on stdout, then stderr
-    `ERROR: --linked-folder ~/nope: no linked folder here`, exit 2, no question asked, no `state/machine.json`.
+  - `setup-linked-flag-not-here`: `~/nope=profile` → the checks block on stdout, then stderr
+    `ERROR: --linked-folder ~/nope: no linked folder here`, exit 2, no scan, no question; home and repo unchanged
+    (the runner can't check a state file's absence; step 5's unit case does).
 - `expect/` written from the contract: all seven fail today (the option is unknown).
 
 Test: `bun run build && tests/parity/run.sh --engine dist/mksync setup-linked` (the seven new cases fail, the two
@@ -221,6 +222,8 @@ Files: `docs/sync-contract.md` (`#### mksync setup`: the `Same as:` bullet and t
 - Contract: Decided 7 and 8. Design: the `kept on` Open item moves to its "Decided" with a pointer to this plan.
 - `setup-linked-no` (answers `3` to a folder whose suggestion is `1`): its `Same as:` line gains
   ` --linked-folder '~/<folder>=no'` right after the bootstrap token.
+- `setup-linked-flag-machine`, `-home-var` and `-last-wins` (step 2: answers other than the suggestion): their
+  `Same as:` gains the folder's token, `'~/.config/parity/scripts=machine'` or `=no`.
 - `setup-kept-on-retry` (answers `2`): `Same as:` gains ` --value-layer OTHER=machine` before any `--value`.
 - `setup-same-as-replay`: `setup-linked-no`'s fixture, run with the flags of that case's new `Same as:` line plus
   `--yes` and no stdin → its `expect/state` and profile files are byte-identical to `setup-linked-no`'s (the test

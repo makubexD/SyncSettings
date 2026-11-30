@@ -1,0 +1,1 @@
+ERROR: --linked-folder must be one of profile, machine, no.

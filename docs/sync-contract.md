@@ -474,6 +474,7 @@ four questions:
 - `3` stores `"linked: <localPath>": "no"` in the profile's `destinations`, and the folder isn't asked again.
 - `mksync status` asks nothing; it prints `Linked folder not synced: <path> (mksync setup asks)` for each folder not
   answered yet.
+- `mksync setup --linked-folder PATH=profile|machine|no` gives the answer without asking ([mksync setup](#mksync-setup)).
 - A found folder whose name is `.` or `..`, or the home folder itself, is never offered. A `dir` entry whose `file`
   has an empty, `.` or `..` part, or a `\`, is refused with `entry <file> is outside linked/`.
 
@@ -1518,7 +1519,8 @@ directly; they run and answer `--help`, but stay off the top-level help
 
 - Exit codes, status words, labels, notes and `ERROR:` lines are this contract's. Where they differ between systems,
   [Known differences](#known-differences) says so.
-- An unknown option prints `Unknown option: <arg>` on stderr and exits 2, as do clashing flags and a repeated flag
+- An unknown option prints `Unknown option: <arg>` on stderr and exits 2, as do clashing flags and a repeated flag (setup's
+  `--value`, `--linked-folder` and `--value-layer` may repeat)
   ([design, "Decided in phase 9"](design-layers.md#decided-in-phase-9), decision 7). `Unknown option:` gets no hint
   line. Run with no command, it is `mksync status`: the same output and exit. `--help` and `-h` print help, exit 0
   ([Help](#help)).
@@ -2187,7 +2189,8 @@ A missing domain or git email shows `none`; with every tool found the `(not foun
 ```text
 mksync setup [--name <machine>] [--profile <name>] [--replace <machine>] [--label <text>] [--alias <name>]
              [--claude none|claude|claude-deepseek] [--mode push|pull-only] [--existing backup|keep|stop]
-             [--bootstrap | --no-bootstrap] [--value KEY=VALUE]... [--yes]
+             [--bootstrap | --no-bootstrap] [--linked-folder PATH=WHERE]... [--value-layer KEY=WHERE]...
+             [--value KEY=VALUE]... [--yes]
 ```
 
 It runs the doctor first: a `MISSING` line stops it with exit 1, before any question. Inside setup the doctor block
@@ -2312,6 +2315,17 @@ Profiles on this machine:
   `ERROR: --value <KEY>: value holds a control character` (a value is one line, as a typed answer is; a replace guess
   from `defaultEnv` holding one is no guess), and a value holding placeholder text,
   `ERROR: missing value for <KEY>`. A typed value meets the same check and is asked again (see Answers).
+- **`--linked-folder PATH=WHERE`**, repeatable, answers one [linked folder](#linked-folders)'s question without
+  asking: `profile` is answer `1`, `machine` is `2`, `no` is `3`. The text is split at its last `=`, so a path may hold
+  one. `PATH` is read as a linked file's folder is read (`~/`, `$HOME/`, `%USERPROFILE%\`, a drive folder, `\` or `/`,
+  a trailing separator dropped) and matches the found folder with the same `~/` form; two flags for one folder, in any
+  spelling, take the last. Refused before the scan, exit 2, nothing on stdout: no `=` or an empty path,
+  `ERROR: --linked-folder needs PATH=profile|machine|no.`; another choice,
+  `ERROR: --linked-folder must be one of profile, machine, no.` Refused after the checks block, before the scan (as
+  `--value`'s rule check), exit 2, nothing written: a path that names no folder a `linked` entry's file names and that exists here
+  (answered before or not), `ERROR: --linked-folder <path>: no linked folder here`, `<path>` as given. A flag for a
+  folder found here that this run doesn't ask about (an entry syncs it, or the profile answered it) changes nothing.
+  `--yes` without one takes each folder's suggestion.
 - **Name.** `--name`, else the hostname up to its first dot (macOS reports `<name>.local`; the record keeps the
   whole hostname). A name that isn't valid stops with
   `ERROR: <value> isn't a valid machine name; use --name <machine>.`, exit 2; a profile name likewise with

@@ -184,6 +184,19 @@ function Validate-Case {
                     }
                 }
             }
+            foreach ($listKey in @('linkedFolder', 'valueLayer')) {
+                $listProp = $opts.PSObject.Properties[$listKey]
+                if ($null -ne $listProp) {
+                    if ($listProp.Value -isnot [System.Array]) {
+                        Die "options.$listKey must be an array of strings"
+                    }
+                    foreach ($p in $listProp.Value) {
+                        if ($p -isnot [string]) {
+                            Die "options.$listKey must be an array of strings"
+                        }
+                    }
+                }
+            }
             $pathsProp = $opts.PSObject.Properties['paths']
             if ($null -ne $pathsProp) {
                 $paths = $pathsProp.Value
@@ -236,10 +249,10 @@ function Validate-Case {
         if ($null -ne $opts) {
             $optNames = @($opts.PSObject.Properties.Name)
         }
-        foreach ($key in @('name', 'profile', 'replace', 'claude', 'mode', 'existing', 'alias', 'label', 'value')) {
+        foreach ($key in @('name', 'profile', 'replace', 'claude', 'mode', 'existing', 'alias', 'label', 'value', 'linkedFolder', 'valueLayer')) {
             if ($optNames -ccontains $key -and $cmd.command -cne 'setup' -and
                 -not ($key -ceq 'profile' -and $cmd.command -ceq 'setting-list')) {
-                Die 'options name, replace, claude, mode, existing, alias, label and value need setup; profile needs setup or setting-list; bootstrap and noBootstrap need setup; yes needs setup, export, preview, machine-retire, profile-retire, status, doctor, pull, push, front-diff or setting-move; key, to and dryRun need setting-move; partial needs commit; message needs commit or push; paths needs status, doctor, pull, push, front-diff or front-check; resetValues needs import or check'
+                Die 'options name, replace, claude, mode, existing, alias, label, value, linkedFolder and valueLayer need setup; profile needs setup or setting-list; bootstrap and noBootstrap need setup; yes needs setup, export, preview, machine-retire, profile-retire, status, doctor, pull, push, front-diff or setting-move; key, to and dryRun need setting-move; partial needs commit; message needs commit or push; paths needs status, doctor, pull, push, front-diff or front-check; resetValues needs import or check'
             }
         }
         $frontDoor = $cmd.command -ceq 'status' -or $cmd.command -ceq 'doctor' -or
@@ -1396,7 +1409,7 @@ function Run-Case {
                 foreach ($key in $opts.PSObject.Properties.Name) {
                     if ($key -cne 'force' -and $key -cne 'only' -and $key -cne 'name' -and
                         $key -cne 'profile' -and $key -cne 'replace' -and $key -cne 'claude' -and
-                        $key -cne 'mode' -and $key -cne 'existing' -and $key -cne 'alias' -and $key -cne 'label' -and $key -cne 'value' -and $key -cne 'yes' -and
+                        $key -cne 'mode' -and $key -cne 'existing' -and $key -cne 'alias' -and $key -cne 'label' -and $key -cne 'value' -and $key -cne 'linkedFolder' -and $key -cne 'valueLayer' -and $key -cne 'yes' -and
                         $key -cne 'bootstrap' -and $key -cne 'noBootstrap' -and
                         $key -cne 'target' -and $key -cne 'key' -and $key -cne 'to' -and $key -cne 'dryRun' -and
                         $key -cne 'partial' -and $key -cne 'message' -and
@@ -1423,6 +1436,15 @@ function Run-Case {
                     foreach ($v in @($valueProp.Value)) {
                         $extraArgs += '--value'
                         $extraArgs += [string]$v
+                    }
+                }
+                foreach ($pair in @(@('linkedFolder', '--linked-folder'), @('valueLayer', '--value-layer'))) {
+                    $listProp = $opts.PSObject.Properties[$pair[0]]
+                    if ($null -ne $listProp) {
+                        foreach ($v in @($listProp.Value)) {
+                            $extraArgs += $pair[1]
+                            $extraArgs += [string]$v
+                        }
                     }
                 }
                 foreach ($key in @('name', 'profile', 'replace', 'claude', 'mode', 'existing', 'alias', 'label')) {
