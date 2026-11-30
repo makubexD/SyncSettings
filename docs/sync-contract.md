@@ -2396,8 +2396,12 @@ Profiles on this machine:
   `ERROR: machine <name> can't share its profile's name; use --name <machine>.`, exit 2.
 - **A new profile** gets `shell`, `git`, then each module whose tool the scan found (`gh`, `code` for `vscode`, `claude`
   for `claude` and, with Claude plus DeepSeek, `claude-worker`, `tmux`, `starship`, `wezterm`, `htop`, `rtk`), then
-  `gnome` on Linux and `windows-terminal` on Windows, in the config's module order; `destinations` empty, `retired`
-  false, then `label`, written last, when one was given.
+  `gnome` on Linux and `windows-terminal` on Windows, in the config's module order, leaving out a module whose
+  `profiles` doesn't name the profile; `destinations` empty, `retired` false, then `label`, written last, when one was
+  given. The Claude mode is still saved as answered, so Claude plus DeepSeek on `work-1` saves `claude-deepseek` and
+  gives `claude` but not a `claude-worker` limited to `personal`. An existing profile is kept as it is
+  ([Modules on a machine](#modules-on-a-machine) turns such a module off). Shared cases: `setup-deepseek-work-profile`,
+  `setup-deepseek-personal`.
 - **Values.** `.user-values.json`, if there is one, is copied once by the table in
   [Values on a machine](#values-on-a-machine), asking about any other placeholder as there (before the summary); a key
   the profile or record already has keeps its value, and the value question is skipped for it. The file is left as it
