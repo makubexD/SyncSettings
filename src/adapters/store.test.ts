@@ -27,6 +27,7 @@ import {
   firstBackupFiles,
   missingProfilePath,
   readBackupSides,
+  readFoundLinkedPaths,
   readLinkedFolders,
   readRepoStore,
   readStore,
@@ -578,9 +579,7 @@ describe("store home and missingProfilePath", () => {
     const path = missingProfilePath(store, MISSING_NAME);
 
     // Assert
-    expect(path).toBe(
-      join(fixture.state, "profiles", `${MISSING_NAME}.json`),
-    );
+    expect(path).toBe(join(fixture.state, "profiles", `${MISSING_NAME}.json`));
   });
 
   test("should name the repo-relative profile file when the store is a pointer's", () => {
@@ -671,7 +670,10 @@ describe("writeRecord and writeProfile", () => {
   test("should write a profile's label as the last key and read it back", () => {
     // Arrange
     const fixture = storeFixture();
-    const labelled = { ...linkedProfile({}, [linkedDirEntry("~/scripts")]), label: "acme" };
+    const labelled = {
+      ...linkedProfile({}, [linkedDirEntry("~/scripts")]),
+      label: "acme",
+    };
 
     // Act
     writeProfile(fixture.state, labelled);
@@ -1027,6 +1029,63 @@ describe("readLinkedFolders", () => {
     // Assert
     expect(result.map((folder) => folder.count)).toEqual([1000]);
     expect(result[0]?.suggestion).toBe("no");
+  });
+});
+
+describe("readFoundLinkedPaths", () => {
+  test("should list a folder the profile already answered or syncs", () => {
+    // Arrange
+    const home = linkedHome();
+    writeFixture(join(home, ".bashrc"), LINKED_BASHRC);
+
+    // Act
+    const result = readFoundLinkedPaths(
+      home,
+      "linux",
+      linkedConfig([linkedBashrc(), linkedDirEntry("~/scripts")]),
+    );
+
+    // Assert
+    expect(result).toEqual(["~/scripts"]);
+  });
+
+  test("should leave out a folder that isn't there and the home itself", () => {
+    // Arrange
+    const home = linkedHome();
+    writeFixture(
+      join(home, ".bashrc"),
+      'export PATH="$HOME:$HOME/missing:$PATH"\n',
+    );
+
+    // Act
+    const result = readFoundLinkedPaths(
+      home,
+      "linux",
+      linkedConfig([linkedBashrc()]),
+    );
+
+    // Assert
+    expect(result).toEqual([]);
+  });
+
+  test("should list a folder two files name once", () => {
+    // Arrange
+    const home = linkedHome();
+    writeFixture(join(home, ".bashrc"), LINKED_BASHRC);
+    writeFixture(join(home, ".profile"), LINKED_BASHRC);
+
+    // Act
+    const result = readFoundLinkedPaths(
+      home,
+      "linux",
+      linkedConfig([
+        linkedBashrc(),
+        { ...linkedBashrc(), file: "shell/profile", localPath: "~/.profile" },
+      ]),
+    );
+
+    // Assert
+    expect(result).toEqual(["~/scripts"]);
   });
 });
 

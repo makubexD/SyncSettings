@@ -200,6 +200,18 @@ export function homeForm(path: string, home: string): string {
   return path;
 }
 
+/**
+ * Contract "mksync setup", `--linked-folder`: the `~/` form a flag's path
+ * matches a found folder by. The path is read as a linked file's text is
+ * (`~/`, `$HOME/`, `%USERPROFILE%\`, a drive folder, a trailing separator
+ * dropped); a path that reads as none, such as a home path written out,
+ * is taken as it is. Either way it ends in `homeForm`.
+ */
+export function linkedFolderKey(path: string, home: string): string {
+  const read = linkedFolders(path, home)[0] ?? withoutTrailingSeparators(path);
+  return homeForm(read, home);
+}
+
 /** A linked folder's size in the question's words: bytes, then KB, then MB,
  * rounded to the nearest whole unit. */
 export function formatSize(bytes: number): string {

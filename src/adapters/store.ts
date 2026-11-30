@@ -762,6 +762,61 @@ function folderTotals(folder: string): FolderTotals {
   return { count, bytes };
 }
 
+/** A folder a `linked` entry's file names, in `~` form, with that entry and
+ * the file's name. */
+interface FoundLinked {
+  readonly entry: ConfigV2Entry;
+  readonly file: string;
+  readonly path: string;
+}
+
+/**
+ * Every folder a `linked` entry's file for this OS references that is
+ * offerable, in config order and in each file's order (a folder may come back
+ * once per file that names it). A missing or unreadable file is skipped.
+ */
+function foundLinked(
+  home: string,
+  os: Os,
+  config: ConfigV2,
+): readonly FoundLinked[] {
+  const found: FoundLinked[] = [];
+  for (const entry of config.entries) {
+    if (entry.linked !== true || entry.localPath === undefined) {
+      continue;
+    }
+    if (!effectiveOs(config, entry).includes(os)) {
+      continue;
+    }
+    const text = readText(expandHome(entry.localPath, os, home));
+    if (text === undefined) {
+      continue;
+    }
+    for (const path of linkedFolders(text, home)
+      .map((folder) => homeForm(folder, home))
+      .filter(isOfferableFolder)) {
+      found.push({ entry, file: pathBase(entry.localPath), path });
+    }
+  }
+  return found;
+}
+
+/**
+ * Contract "mksync setup", `--linked-folder`: the folders a flag may name,
+ * every offerable folder a `linked` entry's file references that exists here,
+ * answered or synced before or not, each once, in `~` form.
+ */
+export function readFoundLinkedPaths(
+  home: string,
+  os: Os,
+  config: ConfigV2,
+): readonly string[] {
+  const paths = foundLinked(home, os, config)
+    .map((found) => found.path)
+    .filter((path) => isRealDirectory(expandHome(path, os, home)));
+  return [...new Set(paths)];
+}
+
 /**
  * Contract "Linked folders": every folder a `linked` entry's file references
  * that exists, no entry syncs and the profile hasn't answered, in config
@@ -787,46 +842,30 @@ export function readLinkedFolders(
     isRealDirectory(expandHome(path, os, home));
   const seen = new Set<string>();
   const folders: LinkedFolder[] = [];
-  for (const entry of config.entries) {
-    if (entry.linked !== true || entry.localPath === undefined) {
+  for (const { entry, file, path } of foundLinked(home, os, config)) {
+    if (
+      seen.has(path) ||
+      unaskedFolders([path], entries, profile?.destinations ?? {}, exists)
+        .length === 0
+    ) {
       continue;
     }
-    if (!effectiveOs(config, entry).includes(os)) {
-      continue;
-    }
-    const text = readText(expandHome(entry.localPath, os, home));
-    if (text === undefined) {
-      continue;
-    }
-    const found = linkedFolders(text, home)
-      .map((path) => homeForm(path, home))
-      .filter(isOfferableFolder);
-    for (const path of unaskedFolders(
-      found,
-      entries,
-      profile?.destinations ?? {},
-      exists,
-    )) {
-      if (seen.has(path)) {
-        continue;
-      }
-      seen.add(path);
-      const totals = folderTotals(expandHome(path, os, home));
-      folders.push({
-        file: pathBase(entry.localPath),
+    seen.add(path);
+    const totals = folderTotals(expandHome(path, os, home));
+    folders.push({
+      file,
+      path,
+      name: pathBase(path),
+      module: entry.module,
+      count: totals.count,
+      bytes: totals.bytes,
+      suggestion: suggestLinked(
+        totals.count,
+        totals.bytes,
+        path.startsWith("~"),
         path,
-        name: pathBase(path),
-        module: entry.module,
-        count: totals.count,
-        bytes: totals.bytes,
-        suggestion: suggestLinked(
-          totals.count,
-          totals.bytes,
-          path.startsWith("~"),
-          path,
-        ),
-      });
-    }
+      ),
+    });
   }
   return folders;
 }
