@@ -23,3 +23,5 @@ This will:
   - copy this machine's changed files into the repo folder; mksync push sends them for review
 Public name: personal-linux
 Same as: mksync setup --profile personal --replace wk1-laptop --claude none --mode push --existing keep --alias personal-linux
+ERROR: could not tell which side is newer; run mksync diff to see why, then run setup again.
+Done: profile, record. Not started: import.

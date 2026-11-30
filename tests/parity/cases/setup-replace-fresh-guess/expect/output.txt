@@ -26,6 +26,6 @@ Values:
   <YOUR_NAME> = Jane Doe (git-user-name)
   <YOUR_EMAIL> = old@example.com (old machine)
 Same as: mksync setup --profile work-1 --replace wk1-laptop --claude claude --mode push --existing stop --alias work-1-linux
-Write the record? [Y/n] Stopped: the record is written, no file was changed.
+Save these choices? [Y/n] Stopped: the record is written, no file was changed.
 
 Done. Your files were left as they are; mksync diff shows what differs.

@@ -89,6 +89,24 @@ with the reason (`  That value holds a control character; type it again.`). The 
 questions: add `--yes` to it. Without `--yes`, input that ends at the confirm writes nothing and prints
 `Stopped: nothing was written. Run it again with --yes to apply without asking.`
 
+At a terminal the same questions come one at a time, as `Step 2 of 5: Claude` with a numbered list, a dim hint line
+and `Answer [1]:` (the total grows when value questions join). Type `<` to go back a question. The confirm is a menu:
+
+```text
+› 1) Run
+  2) Back
+  3) Change an answer
+  4) Don't run
+Answer [1]:
+```
+
+Change an answer lists every answer you gave; pick one, answer it again, and setup asks only what that change makes
+new before showing the review again. `Don't run` prints `Stopped: nothing was written.` Ctrl-C at any question or at
+the review prints `Cancelled: nothing was written.` (exit 130). Ctrl-C after `Run` lets the current step end, starts
+nothing after it and says which steps didn't start. Scripts, pipes and `TERM=dumb` get the plain lines shown above;
+`NO_COLOR` turns colour off, and boxes use plain ASCII unless the terminal is UTF-8 (Windows Terminal, or a UTF-8
+locale).
+
 ## Before you pull or push
 
 Three dry runs show what would happen, and none of them writes anything:

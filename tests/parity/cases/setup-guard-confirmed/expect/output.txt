@@ -24,7 +24,7 @@ Public name: personal-linux
 Same as: mksync setup --profile personal --name box1 --claude claude --mode push --existing backup --alias personal-linux
   OUT        dotfiles/common/shell/a.conf
   1 file(s) changed on this machine since the last sync; back up and replace overwrites them (each keeps a .bak).
-Write the record and apply? [y/N]   UPDATED    dotfiles/common/shell/a.conf  (backup saved as a.conf.bak)
+Save these choices and copy the settings? [y/N]   UPDATED    dotfiles/common/shell/a.conf  (backup saved as a.conf.bak)
 
   --------------------------------------------------
 

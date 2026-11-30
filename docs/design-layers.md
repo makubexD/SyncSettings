@@ -2204,8 +2204,54 @@ move.` and the push stops with exit 1. Phase 8's docs step wrote this into the c
     (`324cfa4`) deleted, so it fails on every payload. Step 8 ran it against that commit's parent's copy of the script
     (`git show 324cfa4^:dotfiles/linux/claude/statusline.sh`), and all three payloads matched. Open: have the tool
     read the script from git that way, or retire it now that the program is the only statusline.
+- **Push and pull's questions on the adapter (friendly phase 3, Decided 10).** Setup's questions run on the step
+  engine and the terminal adapter; push's "Move a change?", removal and new-settings questions and pull's `[Y/n]`
+  stay on today's code, with no hint lines and no `<` back. Open: give each of those questions a flag first (the
+  wizard rules' "a new input gets its flag first"), then move them onto the engine with their hints, as the next
+  adapter work.
+- **Left by friendly phase 3's manual checks (`docs/plan-friendly-3.md` step 18, 2026-11-30).**
+  - Ctrl-C right after `1) Run` in conhost gave `ERROR: cannot write the profile personal: powershell.exe could not
+restrict <path>\.personal.json.<pid>.tmp:` and `Done: none. Not started: record, import.`, exit 1, not
+    `Interrupted during profile; not started: record, import.`, exit 130. The console sends Ctrl-C to the ACL's
+    `powershell.exe` too; it dies at once, and its exit reaches `runRunSteps` before Bun delivers SIGINT, so
+    `signal.aborted` is still false when the step's result is read. Nothing after the step started, so the "starts
+    nothing after it" rule holds; only the line and exit code differ, and the `.tmp` may be left. Open: let a failing
+    step wait briefly for a pending interrupt before it reports, or treat a child that ended by Ctrl-C
+    (`STATUS_CONTROL_C_EXIT`) as an interrupt; and give the ACL error a reason when the child printed none (the line
+    ends in `:`).
+  - From the finish review, left as they are: the `Your answers` heading prints after a row's note (question 4's
+    `N file(s) differ` line, the values header) when that row is the first asked; the profile list shows twice at a
+    terminal (in `Checking this machine` and under step 1); a guess holding `]` loses its brackets on the answer line,
+    since the terminal re-reads them from `asks`; `guardedDefault` repeats `confirmKind`'s rule; end of input in the
+    change list prints `STOPPED_LINE` where the review menu prints `STOPPED_EOF_LINE`; the profile hint is written
+    twice in `setup-steps.ts`. Open: each is small; take them with the push and pull adapter work.
+  - The value question's hint, `Enter takes the value in brackets; this machine keeps what you type.`, shows even when
+    there is no guess and so no brackets (`<YOUR_NAME>` on a fresh machine). Open: a second hint for a value with no
+    guess (`Type the value; this machine keeps it.`), with the contract's hint table.
 
 ### Confirm on Windows
+
+- **Ctrl-C in setup (friendly phase 3, 2026-11-29). Checked in the VM (2026-11-30, Windows 11, PowerShell 5.1,
+  `dist/mksync.exe` of `fc39c22`).** Each run opened a real console (`conhost.exe`, or `wt.exe -w new`) and sent Ctrl-C
+  with `GenerateConsoleCtrlEvent`: at the first question, conhost and Windows Terminal both print
+  `Cancelled: nothing was written.`, exit 130; at the review menu (conhost), the same. During the run, see "Left by
+  friendly phase 3's manual checks" under "Open": the step's own `powershell.exe` can stop first, and the run then
+  ends exit 1. On Linux (a pty, the compiled program, stubs for `sudo` and the rest) Ctrl-C at a question and at the
+  review gives exit 130, with the terminal and the plain adapter (`TERM=dumb`), and during a slow bootstrap
+  `Interrupted during bootstrap; not started: none.`, exit 130.
+- **`install.ps1` and Ctrl-C during setup (friendly phase 3 finish review).** `Start-Process -Wait` stops waiting at
+  Ctrl-C while setup still finishes its step, so the prompt came back over setup's last lines; it also waits on the
+  whole process tree. `install.ps1` now starts setup with `-PassThru`, reads `Handle` (so `ExitCode` is set on 5.1)
+  and calls `WaitForExit()` in a `try` and again in its `finally`. Confirm in the VM that Ctrl-C during setup's run
+  returns to the prompt only after `Interrupted during …`, and that the installer then reports `setup failed`.
+- **Terminal layout on Windows (friendly phase 3, checked 2026-11-30).** conhost: ASCII rules (`-- Your answers --`),
+  `>` for the suggested choice, bold titles and the dim hint. Windows Terminal: the UTF-8 rules (`──`), bold and dim.
+  The review menu (`1) Run  2) Back  3) Change an answer  4) Don't run`) runs to `Done.`, exit 0, in Windows Terminal.
+  `install.ps1` with a folder release runs setup on its own console: the terminal layout, then `Done.` and
+  `Installed. Run mksync any time.`, exit 0. Linux, the same day: the counter (`Step 1 of 5`, growing to `of 8` when
+  the value questions join), `<` back, Change an answer, Back and Don't run (`Stopped: nothing was written.`, exit 0,
+  nothing in the home) at a pty; `TERM=dumb` gives the plain prompts (`1/4 …`), `NO_COLOR=1` no escapes, `LANG=C`
+  the ASCII rules.
 
 - **`--linked-folder` spellings on Windows (friendly phase 2 review, 2026-11-29).** A flag's path matches a found
   folder by its `~/` form, case-sensitively, and a drive folder is read only with an upper-case letter (`C:\Tools`),

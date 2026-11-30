@@ -4,7 +4,9 @@ import { quoteToken } from "./quote.ts";
 describe("quoteToken", () => {
   test("leaves a plain token unquoted on every OS", () => {
     for (const os of ["linux", "macos", "windows"] as const) {
-      expect(quoteToken("acme-1_a.b@c/d:e+f=g", os)).toBe("acme-1_a.b@c/d:e+f=g");
+      expect(quoteToken("acme-1_a.b@c/d:e+f=g", os)).toBe(
+        "acme-1_a.b@c/d:e+f=g",
+      );
     }
   });
 

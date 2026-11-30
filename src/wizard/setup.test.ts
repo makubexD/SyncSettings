@@ -15,7 +15,7 @@ import type {
   ValueFlag,
   ValueLayerFlag,
 } from "./setup.ts";
-import { askChecked, guessProfile, runSetup } from "./setup.ts";
+import { guessProfile, runSetup } from "./setup.ts";
 
 const TODAY = "2026-11-13";
 
@@ -116,6 +116,31 @@ async function run(
   return { outcome, output };
 }
 
+/** A scripted terminal where Ctrl-C comes after `answers`: the next read
+ * aborts the signal and gives `undefined`, as `setupTerminal` does. */
+async function runCancelled(
+  setup: SetupInput,
+  answers: readonly string[] = [],
+): Promise<{ outcome: SetupOutcome; output: string }> {
+  let output = "";
+  const queue = [...answers];
+  const controller = new AbortController();
+  const outcome = await runSetup(setup, {
+    write: (text) => {
+      output += text;
+    },
+    readLine: async () => {
+      const line = queue.shift();
+      if (line === undefined) {
+        controller.abort();
+      }
+      return line;
+    },
+    signal: controller.signal,
+  });
+  return { outcome, output };
+}
+
 const SCAN_BLOCK = [
   "Scanning this machine...",
   "  OS         linux",
@@ -127,7 +152,7 @@ const SCAN_BLOCK = [
   "",
 ].join("\n");
 
-const Q1 = "1/4 What is this machine for? ";
+const Q1 = "1/4 Which settings group should this machine use? ";
 const GUESS_PERSONAL = "Guess: personal (Linux, no domain).";
 const Q1_PERSONAL = `${Q1}[1] `;
 /** Enter at the label question a new profile other than personal gets. */
@@ -137,14 +162,14 @@ const LABEL_QUESTION = (profileName: string): string =>
 const Q2 =
   "2/4 Claude here? 1) none  2) Claude only  3) Claude plus DeepSeek [2] ";
 const Q3 =
-  "3/4 Push with a preview, or pull only? 1) push with a preview  2) pull only [1] ";
+  "3/4 Can this machine send changes back? 1) yes, I review each one first  2) no, only receive [1] ";
 const Q4 =
-  "4/4 Files that are already here? 1) back up and replace  2) keep mine, push them first  3) stop [1] ";
+  "4/4 Files that are already here? 1) back up and replace  2) keep mine, push them first  3) don't touch my files now [1] ";
 const BOOTSTRAP_QUESTION =
   "  Also restore apps and packages from packages/linux (uses sudo)? [y/N] ";
-const CONFIRM_QUESTION = "Write the record and apply? [Y/n] ";
-const CONFIRM_STOP_QUESTION = "Write the record? [Y/n] ";
-const CONFIRM_NO_QUESTION = "Write the record and apply? [y/N] ";
+const CONFIRM_QUESTION = "Save these choices and copy the settings? [Y/n] ";
+const CONFIRM_STOP_QUESTION = "Save these choices? [Y/n] ";
+const CONFIRM_NO_QUESTION = "Save these choices and copy the settings? [y/N] ";
 const STOPPED_LINE = "Stopped: nothing was written.";
 const STOPPED_EOF_LINE =
   "Stopped: nothing was written. Run it again with --yes to apply without asking.";
@@ -220,7 +245,7 @@ describe("runSetup", () => {
         "  - leave every file as it is: this machine matches the repo",
         "Public name: work-1-linux",
         "Same as: mksync setup --profile work-1 --name wk1-laptop --claude claude --mode push --existing backup --alias work-1-linux",
-        "Write the record and apply? [Y/n] ",
+        "Save these choices and copy the settings? [Y/n] ",
       ].join("\n"),
     );
     expect(outcome.ok).toBe(true);
@@ -243,7 +268,9 @@ describe("runSetup", () => {
 
     // Assert
     expect(outcome.ok).toBe(true);
-    expect(output).toContain("Write the record and apply? [Y/n] ");
+    expect(output).toContain(
+      "Save these choices and copy the settings? [Y/n] ",
+    );
   });
 
   test("should write nothing when the confirm is answered no", async () => {
@@ -736,7 +763,7 @@ describe("runSetup", () => {
     expect(output).toContain(
       "Profiles in this repo:\n  1) personal\n  2) work-1      machine wk1-laptop\n" +
         "  This looks like wk1-laptop (same hostname): choosing 2 replaces it.\n\n" +
-        `1/4 What is this machine for? [2] ${Q4}\n`,
+        `1/4 Which settings group should this machine use? [2] ${Q4}\n`,
     );
     expect(output).toContain(
       "Same as: mksync setup --profile work-1 --replace wk1-laptop --claude claude --mode push --existing backup --alias work-1-linux\n",
@@ -993,7 +1020,7 @@ describe("runSetup", () => {
     // Assert
     if (!outcome.ok) throw new Error("expected ok");
     expect(outcome.action).toBe("keep");
-    expect(output).toContain("  3) stop [2] ");
+    expect(output).toContain("  3) don't touch my files now [2] ");
   });
 
   test("should suggest back up and replace when the diff has only IN lines", async () => {
@@ -1018,7 +1045,7 @@ describe("runSetup", () => {
     const { output } = await run(setup, [""]);
 
     // Assert
-    expect(output).toContain("  3) stop [1] ");
+    expect(output).toContain("  3) don't touch my files now [1] ");
   });
 
   test("should print the guard block and a [y/N] confirm for backup with an OUT file", async () => {
@@ -1042,7 +1069,9 @@ describe("runSetup", () => {
     expect(output).toContain(
       `${OUT_LINE}\n  1 file(s) changed on this machine since the last sync; back up and replace overwrites them (each keeps a .bak).\n`,
     );
-    expect(output).toContain("Write the record and apply? [y/N] ");
+    expect(output).toContain(
+      "Save these choices and copy the settings? [y/N] ",
+    );
   });
 
   test("should take end of input on the guarded confirm as no", async () => {
@@ -1178,8 +1207,8 @@ const LINKED_SCRIPTS: LinkedFolder = {
 };
 
 const LINKED_QUESTION =
-  ".bashrc uses ~/scripts (1 file, 40 B). Sync it as a folder? " +
-  "1) this profile  2) this machine  3) no";
+  ".bashrc uses ~/scripts (1 file, 40 B). Sync this folder too? " +
+  "1) on every work-1 machine  2) only here  3) no";
 
 function scriptsEntry(
   localPath: string,
@@ -1391,7 +1420,7 @@ describe("runSetup linked folders", () => {
     expect(outcome.profile.destinations).toEqual({
       "linked: /opt/tools": "no",
     });
-    expect(output).not.toContain("Sync it as a folder?");
+    expect(output).not.toContain("Sync this folder too?");
   });
 
   test("should ask again after a bad answer", async () => {
@@ -1459,7 +1488,7 @@ describe("runSetup linked folders", () => {
       // Assert
       if (!outcome.ok) throw new Error("expected ok");
       expect(outcome.record.entries).toEqual([scriptsEntry("~/scripts")]);
-      expect(output).not.toContain("Sync it as a folder?");
+      expect(output).not.toContain("Sync this folder too?");
     });
 
     test("should match the folder spelled as $HOME/ with a trailing slash", async () => {
@@ -1538,7 +1567,7 @@ describe("runSetup linked folders", () => {
       expect(outcome.profile.entries).toBeUndefined();
       expect(outcome.record.entries).toBeUndefined();
       expect(outcome.profile.destinations).toEqual({});
-      expect(output).not.toContain("Sync it as a folder?");
+      expect(output).not.toContain("Sync this folder too?");
     });
   });
 
@@ -1547,7 +1576,7 @@ describe("runSetup linked folders", () => {
     const { output } = await run(input({}, FLAGS_ALL));
 
     // Assert
-    expect(output).not.toContain("Sync it as a folder?");
+    expect(output).not.toContain("Sync this folder too?");
   });
 });
 
@@ -1671,7 +1700,8 @@ describe("runSetup public name", () => {
       input({}, { ...ALL_FLAGS, alias: "Desk A" }),
     );
     expect(outcome.ok).toBe(false);
-    if (outcome.ok || "declined" in outcome) throw new Error("expected error");
+    if (outcome.ok || !("message" in outcome))
+      throw new Error("expected error");
     expect(outcome.code).toBe(2);
     expect(outcome.message).toContain("invalid machine alias 'Desk A'");
     expect(output).toBe("");
@@ -1904,8 +1934,7 @@ describe("runSetup label", () => {
 });
 
 /** The import's header, printed once before the first `fill` question. */
-const VALUE_HEADER =
-  "\n  Enter values to fill the placeholders in the config files:\n\n";
+const VALUE_HEADER = "\n  A few settings need a value for this machine:\n\n";
 
 const NAME_QUESTION: SetupValueQuestion = {
   kind: "fill",
@@ -1944,6 +1973,159 @@ const TWO_VALUES: SetupValues = {
   places: [],
   questions: [NAME_QUESTION, EMAIL_QUESTION],
 };
+
+describe("runSetup terminal review", () => {
+  const TERMINAL: Partial<SetupInput> = { prompter: "terminal" };
+  const PERSONAL_FLAGS: SetupFlags = { ...ANSWER_FLAGS, profile: "personal" };
+  const REVIEW_HEADING = "\n-- Review --\n";
+  const RUN = "1";
+  const BACK = "2";
+  const CHANGE = "3";
+  const DONT_RUN = "4";
+  const count = (text: string, part: string): number =>
+    text.split(part).length - 1;
+
+  test("should ask the last asked step again when Back is picked", async () => {
+    // Arrange
+    const setup = input(TERMINAL, ANSWER_FLAGS);
+
+    // Act
+    const { outcome, output } = await run(setup, [
+      NO_LABEL,
+      BACK,
+      "Work laptop",
+      RUN,
+    ]);
+
+    // Assert
+    if (!outcome.ok) throw new Error("expected ok");
+    expect(outcome.profile.label).toBe("Work laptop");
+    expect(count(output, "Step 1 of 1: label\n")).toBe(2);
+  });
+
+  test("should drop the bootstrap and show the review again when existing changes to stop", async () => {
+    // Arrange
+    const setup = input(
+      { ...TERMINAL, bootstrapOffered: true },
+      { profile: "work-1", claude: "claude", mode: "push" },
+    );
+
+    // Act
+    const { outcome, output } = await run(setup, [
+      NO_LABEL,
+      "",
+      "y",
+      CHANGE,
+      "2",
+      "3",
+      RUN,
+    ]);
+
+    // Assert
+    if (!outcome.ok) throw new Error("expected ok");
+    expect(outcome.action).toBe("stop");
+    expect(outcome.bootstrap).toBe(false);
+    expect(count(output, REVIEW_HEADING)).toBe(2);
+  });
+
+  test("should print the note and the review again when every answer came from a flag", async () => {
+    // Arrange
+    const setup = input(TERMINAL, PERSONAL_FLAGS);
+
+    // Act
+    const { outcome, output } = await run(setup, [BACK, RUN]);
+
+    // Assert
+    expect(outcome.ok).toBe(true);
+    expect(output).toContain(
+      "Every answer came from a flag; nothing to change here.\n",
+    );
+    expect(count(output, REVIEW_HEADING)).toBe(2);
+  });
+
+  test("should decline when Don't run is picked", async () => {
+    // Arrange
+    const setup = input(TERMINAL, PERSONAL_FLAGS);
+
+    // Act
+    const { outcome } = await run(setup, [DONT_RUN]);
+
+    // Assert
+    expect(outcome).toEqual({
+      ok: false,
+      declined: true,
+      stopLine: STOPPED_LINE,
+    });
+  });
+});
+
+describe("runSetup cancel", () => {
+  const CANCELLED = { ok: false, cancelled: true } as const;
+
+  test("should cancel when Ctrl-C comes at question 1", async () => {
+    // Arrange
+    const setup = input();
+
+    // Act
+    const { outcome, output } = await runCancelled(setup);
+
+    // Assert
+    expect(outcome).toEqual(CANCELLED);
+    expect(output).not.toContain("Machine ");
+  });
+
+  test("should cancel when Ctrl-C comes at a value question", async () => {
+    // Arrange
+    const setup = input(
+      { values: valuesReader(TWO_VALUES).read },
+      ANSWER_FLAGS,
+    );
+
+    // Act
+    const { outcome, output } = await runCancelled(setup, [NO_LABEL, ""]);
+
+    // Assert
+    expect(outcome).toEqual(CANCELLED);
+    expect(output).toEndWith(EMAIL_QUESTION.text);
+  });
+
+  test("should cancel under --yes when Ctrl-C came before the confirm", async () => {
+    // Arrange: every answer is a flag, so nothing is asked and only the
+    // confirm can see the Ctrl-C.
+    const setup = input({}, { ...ANSWER_FLAGS, yes: true });
+    const controller = new AbortController();
+    controller.abort();
+
+    // Act
+    const outcome = await runSetup(setup, {
+      write: () => undefined,
+      readLine: () => Promise.resolve(undefined),
+      signal: controller.signal,
+    });
+
+    // Assert
+    expect(outcome).toEqual(CANCELLED);
+  });
+
+  test("should cancel when Ctrl-C comes at the confirm", async () => {
+    // Arrange
+    const setup = input(
+      { values: valuesReader(TWO_VALUES).read },
+      ANSWER_FLAGS,
+    );
+
+    // Act
+    const { outcome, output } = await runCancelled(setup, [
+      NO_LABEL,
+      "",
+      TYPED_EMAIL,
+    ]);
+
+    // Assert
+    expect(outcome).toEqual(CANCELLED);
+    expect(output).toContain("Machine wk1-laptop:");
+  });
+});
 
 describe("runSetup value questions", () => {
   test("should ask the values after question 4 and before the summary", async () => {
@@ -2209,7 +2391,7 @@ describe("runSetup value questions", () => {
 
     // Assert
     expect(output).toContain(
-      "<OTHER>: kept on 1) this profile 2) this machine [1] \nMachine wk1-laptop:",
+      "Where should <OTHER> be remembered? 1) every work-1 machine 2) only here [1] \nMachine wk1-laptop:",
     );
     expect(outcome.ok && outcome.places).toEqual({ "<OTHER>": "machine" });
   });
@@ -2223,7 +2405,8 @@ describe("runSetup value questions", () => {
     const { outcome, output } = await run(setup, [NO_LABEL, "x", "2", ""]);
 
     // Assert
-    const question = "<OTHER>: kept on 1) this profile 2) this machine [1] ";
+    const question =
+      "Where should <OTHER> be remembered? 1) every work-1 machine 2) only here [1] ";
     expect(output).toContain(`${question}Pick 1 or 2.\n${question}\n`);
     expect(outcome.ok && outcome.places).toEqual({ "<OTHER>": "machine" });
   });
@@ -2264,7 +2447,8 @@ describe("runSetup value questions", () => {
     );
   });
   describe("--value-layer", () => {
-    const KEPT_ON = "<OTHER>: kept on 1) this profile 2) this machine [1] ";
+    const KEPT_ON =
+      "Where should Other value be remembered? 1) every work-1 machine 2) only here [1] ";
     const ON_MACHINE = { placeholder: "<OTHER>", layer: "machine" } as const;
     const WITH_RULES: ConfigV2 = {
       ...CONFIG,
@@ -2585,44 +2769,6 @@ describe("runSetup value questions", () => {
 
       // Assert
       expect(output).not.toContain("YOUR_NAME=");
-    });
-  });
-});
-
-describe("askChecked", () => {
-  async function asked(
-    answers: readonly string[],
-  ): Promise<{ answer: string | undefined; output: string }> {
-    let output = "";
-    const queue = [...answers];
-    const answer = await askChecked(
-      {
-        write: (text) => {
-          output += text;
-        },
-        readLine: async () => queue.shift(),
-      },
-      "Q? ",
-      (text) => (text === "bad" ? "Try again." : undefined),
-    );
-    return { answer, output };
-  }
-
-  test("returns the trimmed answer the check takes", async () => {
-    expect(await asked(["  ok \r"])).toEqual({ answer: "ok", output: "Q? " });
-  });
-
-  test("prints the retry line and asks again after a refused answer", async () => {
-    expect(await asked(["bad", "ok"])).toEqual({
-      answer: "ok",
-      output: "Q? Try again.\nQ? ",
-    });
-  });
-
-  test("returns undefined at end of input, even after a refused answer", async () => {
-    expect(await asked(["bad"])).toEqual({
-      answer: undefined,
-      output: "Q? Try again.\nQ? ",
     });
   });
 });

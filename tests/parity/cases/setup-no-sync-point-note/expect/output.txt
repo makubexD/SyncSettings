@@ -16,7 +16,7 @@ Profiles on this machine:
   1) personal
 
   1 file(s) differ. No sync is recorded on this machine, so the newer side is unknown.
-4/4 Files that are already here? 1) back up and replace  2) keep mine, push them first  3) stop [1] 
+4/4 Files that are already here? 1) back up and replace  2) keep mine, push them first  3) don't touch my files now [1] 
 Machine box1: profile personal, none, push with a preview.
 This will:
   - save this machine's record (profile personal)
@@ -26,7 +26,7 @@ Same as: mksync setup --profile personal --name box1 --claude none --mode push -
 
 These files on this machine will be replaced (each keeps a .bak):
   ~/.config/parity/a.conf
-Write the record and apply? [y/N]   UPDATED    dotfiles/common/shell/a.conf  (backup saved as a.conf.bak)
+Save these choices and copy the settings? [y/N]   UPDATED    dotfiles/common/shell/a.conf  (backup saved as a.conf.bak)
 
   --------------------------------------------------
 

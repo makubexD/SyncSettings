@@ -2,6 +2,27 @@
 
 Newest first. Each release is a `v<x.y.z>` tag on `master`; update a machine with `mksync update`.
 
+## Unreleased
+
+### Added
+
+- At a terminal, `mksync setup` asks one question at a time: `Step <n> of <total>: <name>`, a numbered list with the
+  suggestion marked, a hint line and `Answer [<suggestion>]:`. `<` goes back a question.
+- The review is a menu: `1) Run  2) Back  3) Change an answer  4) Don't run`. Change an answer asks the one you pick
+  again, then only what that change makes new. `Don't run` is `Stopped: nothing was written.`, exit 0. After a replace
+  list or a guard block the default is `4`.
+- Ctrl-C at a question or the review prints `Cancelled: nothing was written.`, exit 130. Ctrl-C after `Run` lets the
+  current step end, starts nothing after it and prints `Interrupted during <step>; not started: <steps>.`, exit 130. A
+  failing step adds `Done: <steps>. Not started: <steps>.` after its error.
+
+### Changed
+
+- Setup's questions run on one step engine, shared by the terminal and the plain lines; scripts, pipes and
+  `TERM=dumb` keep the plain lines, in plainer words. `mksync setup --help` says how answers, back and scripts work.
+- Colour follows `NO_COLOR` and `FORCE_COLOR`, per stream. Rules and symbols are UTF-8 in Windows Terminal or a UTF-8
+  locale, else ASCII.
+- `install.ps1` runs setup on its own console, so it gets the terminal layout, with UTF-8 output.
+
 ## v1.8.0 (2026-11-29)
 
 ### Added

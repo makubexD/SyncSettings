@@ -15,10 +15,16 @@ import {
   exportKeep,
   fastForwardFirst,
   placeAnswers,
+  runRunSteps,
   setupValues,
   withDoneLine,
 } from "./setup.ts";
-import type { SetupSync, SetupValueSources } from "./setup.ts";
+import type {
+  RunStep,
+  RunStepName,
+  SetupSync,
+  SetupValueSources,
+} from "./setup.ts";
 import type { FetchResult } from "./pull.ts";
 
 describe("bootstrapRefusal", () => {
@@ -787,5 +793,90 @@ describe("withDoneLine", () => {
   test("a failed import gets no Done line", () => {
     const failed = { code: 1, stdout: "  ---\n\n", stderr: "ERROR: x\n" };
     expect(withDoneLine(failed, LINE)).toEqual(failed);
+  });
+});
+
+describe("runRunSteps", () => {
+  const OK: Result = { code: 0, stdout: "", stderr: "" };
+  const IMPORT_FAILED: Result = {
+    code: 1,
+    stdout: "",
+    stderr: "ERROR: cannot import\n",
+  };
+
+  /** Steps that succeed, except `result` for one name; `during` runs inside
+   * the named step, as Ctrl-C arriving while it runs. */
+  function steps(
+    names: readonly RunStepName[],
+    overrides: Partial<
+      Record<RunStepName, { result?: Result; during?: () => void }>
+    > = {},
+  ): { steps: RunStep[]; started: RunStepName[] } {
+    const started: RunStepName[] = [];
+    return {
+      started,
+      steps: names.map((name) => ({
+        name,
+        run: async () => {
+          started.push(name);
+          overrides[name]?.during?.();
+          return overrides[name]?.result ?? OK;
+        },
+      })),
+    };
+  }
+
+  test("should stop after record when Ctrl-C comes during record", async () => {
+    // Arrange
+    const controller = new AbortController();
+    const run = steps(["profile", "record", "import"], {
+      record: { during: () => controller.abort() },
+    });
+
+    // Act
+    const result = await runRunSteps(run.steps, controller.signal);
+
+    // Assert
+    expect(result).toEqual({
+      code: 130,
+      stdout: "Interrupted during record; not started: import.\n",
+      stderr: "",
+    });
+    expect(run.started).toEqual(["profile", "record"]);
+  });
+
+  test("should say not started: none when Ctrl-C comes during the last step", async () => {
+    // Arrange
+    const controller = new AbortController();
+    const run = steps(["profile", "record", "import"], {
+      import: { during: () => controller.abort() },
+    });
+
+    // Act
+    const result = await runRunSteps(run.steps, controller.signal);
+
+    // Assert
+    expect(result.code).toBe(130);
+    expect(result.stdout).toBe(
+      "Interrupted during import; not started: none.\n",
+    );
+  });
+
+  test("should keep a failing import's ERROR and add the Done line", async () => {
+    // Arrange
+    const run = steps(["profile", "record", "import"], {
+      import: { result: IMPORT_FAILED },
+    });
+
+    // Act
+    const result = await runRunSteps(run.steps, undefined);
+
+    // Assert
+    expect(result).toEqual({
+      code: 1,
+      stdout: "",
+      stderr:
+        "ERROR: cannot import\nDone: profile, record. Not started: none.\n",
+    });
   });
 });

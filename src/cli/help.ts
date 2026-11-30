@@ -164,7 +164,11 @@ Options:
   --value KEY=VALUE    a value for <KEY>; repeat for each
   --yes                answer every other question with its suggestion
 
-Exits 0 when done or stopped, 1 on an error, 2 on a usage error.
+Asks only what no flag gives. At a terminal, < goes back and the review lets
+you change an answer. Scripts: pass every answer as a flag, with --yes.
+
+Exits 0 when done or stopped, 1 on an error, 2 on a usage error, 130 when
+cancelled.
 `,
   update: `usage: mksync update
 

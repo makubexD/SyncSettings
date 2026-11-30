@@ -41,6 +41,11 @@ and the GitHub CLI on Windows), clones the repo to `~/SyncSettings`
 [release](https://github.com/makubexD/SyncSettings/releases), checks that it's the file the release published, puts it
 on your `PATH`, and runs `mksync setup`. On Windows, open a new window afterwards so it finds `mksync`.
 
+Setup asks a few questions, one at a time, each with a suggestion (Enter takes it) and a hint. Type `<` to go back.
+Before anything is written it shows what it will do, with `Run`, `Back`, `Change an answer` and `Don't run`; Ctrl-C
+before `Run` writes nothing. Run from a script or a pipe, it prints plain lines instead and takes its answers from
+flags (`mksync setup --help`). The [first run](docs/daily-workflow.md#the-first-run) shows both.
+
 To update the program later, run `mksync update`. Your settings come with `mksync pull`. Running the install line again
 also works: it updates the clone and the program.
 

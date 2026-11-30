@@ -22,7 +22,7 @@ This will:
   - leave every file as it is
 Public name: work-1-linux
 Same as: mksync setup --profile work-1 --replace wk1-laptop --claude claude --mode push --existing stop --alias work-1-linux
-Write the record? [Y/n] Stopped: the record is written, no file was changed.
+Save these choices? [Y/n] Stopped: the record is written, no file was changed.
 
 Done. Your files were left as they are; mksync diff shows what differs.
 machine   wk1-laptop
