@@ -8,6 +8,8 @@
 import { escapeControl } from "../core/answer.ts";
 import type { Os } from "../core/config/types.ts";
 import type { ClaudeMode } from "../core/machine/record.ts";
+import type { ValuePlace } from "../core/machine/values.ts";
+import { LINKED_FOLDER_CHOICES } from "../cli/setup-checks.ts";
 import { quoteToken } from "./quote.ts";
 import type {
   ExistingAction,
@@ -24,6 +26,14 @@ export interface LinkedAnswer {
   /** The folder in `~/` form. */
   readonly path: string;
   readonly choice: 1 | 2 | 3;
+  /** The question's suggestion; `Same as:` repeats only another answer. */
+  readonly suggested: 1 | 3;
+}
+
+/** A `kept on` answer: the placeholder with its `<` `>`, and its place. */
+export interface LayerAnswer {
+  readonly placeholder: string;
+  readonly layer: ValuePlace;
 }
 
 /** The answers the review reads, by the future wizard engine's step ids. */
@@ -43,6 +53,8 @@ export interface SetupAnswers {
   /** `yes`: the bootstrap runs after the import. */
   readonly bootstrap: "yes" | "no" | "not offered";
   readonly linked: readonly LinkedAnswer[];
+  /** The `kept on` answers, in question order. */
+  readonly layers: readonly LayerAnswer[];
   readonly values: readonly SetupValueAnswer[];
 }
 
@@ -207,6 +219,30 @@ function valueFlags(answers: readonly SetupValueAnswer[], os: Os): string {
     .join("");
 }
 
+/** Contract "`Same as:`": ` --linked-folder <~/path>=<choice>` for each
+ * linked answer that isn't its suggestion, in question order. */
+function linkedFlags(linked: readonly LinkedAnswer[], os: Os): string {
+  return linked
+    .filter((answer) => answer.choice !== answer.suggested)
+    .map(
+      (answer) =>
+        ` --linked-folder ${quoteToken(`${answer.path}=${LINKED_FOLDER_CHOICES[answer.choice - 1]}`, os)}`,
+    )
+    .join("");
+}
+
+/** Contract "`Same as:`": ` --value-layer <KEY>=machine` for each `kept on`
+ * answered 2, in question order; `profile` is the suggestion. */
+function layerFlags(layers: readonly LayerAnswer[], os: Os): string {
+  return layers
+    .filter((answer) => answer.layer === "machine")
+    .map(
+      (answer) =>
+        ` --value-layer ${quoteToken(`${bareKey(answer.placeholder)}=machine`, os)}`,
+    )
+    .join("");
+}
+
 /** Contract "`Same as:`": one line after it for each value left out on Windows. */
 function valueLeftOut(answers: readonly SetupValueAnswer[], os: Os): string {
   return answers
@@ -235,7 +271,7 @@ export function sameAsLine(answers: SetupAnswers, os: Os): string {
         ? " --bootstrap"
         : " --no-bootstrap";
   return (
-    `Same as: mksync setup --profile ${answers.profile}${label} --${answers.machine.flag} ${answers.machine.name} --claude ${answers.claude} --mode ${answers.mode} --existing ${answers.existing}${alias}${bootstrap}${valueFlags(answers.values, os)}\n` +
+    `Same as: mksync setup --profile ${answers.profile}${label} --${answers.machine.flag} ${answers.machine.name} --claude ${answers.claude} --mode ${answers.mode} --existing ${answers.existing}${alias}${bootstrap}${linkedFlags(answers.linked, os)}${layerFlags(answers.layers, os)}${valueFlags(answers.values, os)}\n` +
     valueLeftOut(answers.values, os)
   );
 }

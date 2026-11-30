@@ -1066,6 +1066,7 @@ export async function runSetup(
     linked.push({
       path: folder.path,
       choice: choice === 1 ? 1 : choice === 2 ? 2 : 3,
+      suggested: linkedSuggestionNumber(folder.suggestion),
     });
     if (choice === 1) {
       profileEntries.push(linkedEntry(profileEntries, folder));
@@ -1132,6 +1133,11 @@ export async function runSetup(
     ...(alias === undefined ? {} : { alias }),
     bootstrap: !bootstrapOffered ? "not offered" : bootstrap ? "yes" : "no",
     linked,
+    // In question order: `places` holds a flag's answer before an asked one.
+    layers: toAsk.places.flatMap((placeholder) => {
+      const layer = places[placeholder];
+      return layer === undefined ? [] : [{ placeholder, layer }];
+    }),
     values: valueAnswers,
   };
   const aliasLine = alias === undefined ? "" : `Public name: ${alias}\n`;
