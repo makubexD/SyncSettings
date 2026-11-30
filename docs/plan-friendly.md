@@ -60,6 +60,12 @@ yes for WIZ-1, 2, 3, 4, 6 and 7 and CLI-P1, P2, P3 and P10).
 
 ## Phase 2: every answer has a flag
 
+**Done 2026-11-29** (`docs/plan-friendly-2.md`, branch `ux/friendly-2`); the `v1.8.0` release follows the merge.
+
+The final review fixed last-wins for a folder spelled two ways (the parser now keeps every `--linked-folder`), a
+flag path must read whole as one folder, and a home with a one-letter user reads as the home. Windows spellings of a
+linked folder (drive-letter case, the MSYS form) are under "Confirm on Windows" in the design.
+
 Plan: `docs/plan-friendly-2.md` (13 steps, drafted 2026-11-29, for the user's review). Release `v1.8.0`. Adds to the contract; changes no
 existing output except `Same as:`.
 
