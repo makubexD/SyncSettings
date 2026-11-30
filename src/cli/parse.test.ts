@@ -1118,6 +1118,53 @@ describe("parseArgs", () => {
     );
   });
 
+  test.each([
+    ["a bare key", "OTHER=machine"],
+    ["a key with its brackets", "<OTHER>=machine"],
+  ])("should parse --value-layer with %s as the same flag", (_label, text) => {
+    expect(parseArgs(["setup", "--value-layer", text])).toEqual({
+      kind: "setup",
+      valueLayer: [{ placeholder: "<OTHER>", layer: "machine" }],
+    });
+  });
+
+  test("should keep --value-layer flags in order, the later of one key winning", () => {
+    // Act
+    const parsed = parseArgs([
+      "setup",
+      "--value-layer",
+      "OTHER=machine",
+      "--value-layer",
+      "SECOND=profile",
+      "--value-layer",
+      "<OTHER>=profile",
+    ]);
+
+    // Assert
+    expect(parsed).toEqual({
+      kind: "setup",
+      valueLayer: [
+        { placeholder: "<OTHER>", layer: "profile" },
+        { placeholder: "<SECOND>", layer: "profile" },
+      ],
+    });
+  });
+
+  test.each([
+    ["an empty key", "=machine"],
+    ["no equals sign", "OTHER"],
+  ])("should refuse a --value-layer with %s", (_label, text) => {
+    expect(parseArgs(["setup", "--value-layer", text])).toEqual(
+      usageError("ERROR: --value-layer needs KEY=profile|machine."),
+    );
+  });
+
+  test("should refuse a --value-layer choice outside its list", () => {
+    expect(parseArgs(["setup", "--value-layer", "OTHER=here"])).toEqual(
+      usageError("ERROR: --value-layer must be one of profile, machine."),
+    );
+  });
+
   test("should parse --alias as a value flag", () => {
     expect(parseArgs(["setup", "--alias", "desk-a"])).toEqual({
       kind: "setup",

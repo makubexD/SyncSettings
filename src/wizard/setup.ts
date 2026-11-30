@@ -66,6 +66,13 @@ export interface LinkedFolderFlag {
   readonly choice: LinkedFolderChoice;
 }
 
+/** One `--value-layer KEY=WHERE`: the placeholder with its `<` `>`, and where
+ * its value is kept. */
+export interface ValueLayerFlag {
+  readonly placeholder: string;
+  readonly layer: ValuePlace;
+}
+
 /** The setup flags, as `mksync setup` parses them. */
 export interface SetupFlags {
   readonly name?: string;
@@ -84,6 +91,9 @@ export interface SetupFlags {
   /** `--linked-folder`, in the order given, each raw path once (the flow
    * matches a path to a found folder). */
   readonly linkedFolder?: readonly LinkedFolderFlag[];
+  /** `--value-layer`, in the order given, each placeholder once (the flow
+   * checks the placeholder against the rules and the value table). */
+  readonly valueLayer?: readonly ValueLayerFlag[];
   readonly yes?: boolean;
   readonly bootstrap?: boolean;
   readonly noBootstrap?: boolean;
