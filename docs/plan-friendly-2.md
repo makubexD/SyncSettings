@@ -20,8 +20,8 @@ shared case first (contract first), then the code.
 3. **A path matches a folder however it is spelled.** The flag's path is read the way a linked file is read (the
    `linkedFolders` parser of `src/core/machine/linked.ts`: `~/`, `$HOME/`, `%USERPROFILE%\`, a drive folder, `\` or
    `/`, a trailing separator dropped), then put in `~/` form (`homeForm`). It matches the found folder with the same
-   `~/` form. One new export, `linkedFolderKey(path, home)`, does this; a path the parser reads no folder from has no
-   key. Two flags for the same folder (in any spelling): the last wins.
+   `~/` form. One new export, `linkedFolderKey(path, home)`, does this; a path the parser reads no folder from (a home
+   path written out, `/home/<user>/x`) is taken as it is, trailing separators dropped, and then put in `~/` form. Two flags for the same folder (in any spelling): the last wins.
 4. **A flag for a folder that isn't here stops.** "Here" means a folder a `linked` entry's file names, that exists and
    is offerable on this machine, whether or not this profile already answered or syncs it. The check runs after the
    checks block, before the scan (where `--value`'s rule check runs), so nothing is asked or written:
@@ -128,13 +128,13 @@ Test: `bun test src/cli/parse.test.ts && bun run lint` (all pass).
 Files: `src/core/machine/linked.ts`, `src/core/machine/linked.test.ts`, `src/adapters/store.ts`,
 `src/adapters/store.test.ts`.
 
-- `linkedFolderKey(path: string, home: string): string | undefined` (Decided 3): the first folder
-  `linkedFolders(path, home)` reads from the text, in `homeForm`; `undefined` when it reads none.
+- `linkedFolderKey(path: string, home: string): string` (Decided 3): the first folder
+  `linkedFolders(path, home)` reads from the text, else the path without trailing separators, in `homeForm`.
 - `readFoundLinkedPaths(home, os, config): readonly string[]`: the `~`-form paths `readLinkedFolders` starts from
   (each `linked` entry for this OS, its file read, `isOfferableFolder`, existing), before the `unaskedFolders` filter,
   each once, config order. `readLinkedFolders` reuses the same loop; its output doesn't change.
 - Unit cases: `~/x`, `~/x/`, `$HOME/x`, `<home>/x` and (Windows form) `%USERPROFILE%\x` all give `~/x`; `/c/Tools/`
-  gives `/c/Tools`; `plain words` gives `undefined`. Found paths include a folder the profile already answered and
+  gives `/c/Tools`; `plain words` gives itself. Found paths include a folder the profile already answered and
   one a `dir` entry syncs; they leave out a missing folder and the home itself.
 
 Test: `bun test src/core/machine src/adapters && bun run lint` (all pass).
@@ -146,7 +146,7 @@ Files: `src/wizard/setup.ts`, `src/wizard/setup.test.ts`, `src/app/setup.ts`.
 - `SetupInput` gets `readonly foundLinked: readonly string[]`, filled by `src/app/setup.ts` from
   `readFoundLinkedPaths`.
 - After the `--value` rule check (setup.ts near line 775), each `--linked-folder` flag whose `linkedFolderKey` is
-  `undefined` or not in `foundLinked` stops with `ERROR: --linked-folder <path>: no linked folder here`, exit 2,
+  not in `foundLinked` stops with `ERROR: --linked-folder <path>: no linked folder here`, exit 2,
   `<path>` through `escapeControl`.
 - `linkedAnswer`: a flag whose key is this folder's path answers it (last flag wins), before `--yes` and before
   asking: `profile` → 1, `machine` → 2, `no` → 3, by position in `LINKED_FOLDER_CHOICES`. A flag for a folder not
