@@ -1,0 +1,40 @@
+{
+  "description": "setting move of a gitconfig key to the base is refused when the profile's value is only in the comment on its header line, which travels with the key: the two profile-value lines name the placeholder and never the value, exit 1, nothing written (mksync setting move, Checks; Profile values (program only)).",
+  "os": [
+    "linux"
+  ],
+  "git": "committed",
+  "configV2": {
+    "schemaVersion": 2,
+    "modules": {
+      "git": {
+        "description": "Git settings"
+      }
+    },
+    "entries": [
+      {
+        "file": "git/gitconfig",
+        "module": "git",
+        "merge": "gitconfig",
+        "localPath": "~/.config/parity/gitconfig",
+        "description": "Parity git config"
+      }
+    ]
+  },
+  "env": {
+    "SYNC_HOSTNAME": "wk1-laptop",
+    "SYNC_DOMAIN": ""
+  },
+  "commands": [
+    {
+      "command": "setting-move",
+      "options": {
+        "target": "git/gitconfig",
+        "key": "alias.co",
+        "to": "base",
+        "yes": true
+      },
+      "stderr": true
+    }
+  ]
+}

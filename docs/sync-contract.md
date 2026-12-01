@@ -1329,7 +1329,8 @@ A whole-file move leaves `<key>` out of the first line, and its second line is `
   held in `profiles/<p>.json`:
   `refused: <module> <file> <key> holds <KEY>, a value of profile <p>; machines outside it have no value for it.`
   A placeholder the table names (`<YOUR_NAME>`, `<HOME>`) has a value on every machine and passes.
-- This machine's home folder as written in the text, raw or JSON-decoded: as it is, with `\` doubled, and on Windows
+- This machine's home folder as written in the text, raw, JSON-decoded or, for a `gitconfig` entry, as git decodes
+  it (a path split by a quote pair, a continued line or a dropped backslash): as it is, with `\` doubled, and on Windows
   also with `/` for `\` and in Git Bash's form (`C:\Users\jdoe` as `/c/Users/jdoe`), ignoring case on Windows and
   macOS. A match counts only when the character after it is absent or not a letter, digit, `.`, `_` or `-`, so home
   `/home/ma` doesn't match `/home/mark/x`: `refused: <module> <file> <key> holds this machine's home folder.` The leak
@@ -3052,7 +3053,12 @@ never the value. `export --preview` prints the same lines after the block and ex
 forms sanitize replaces: as it is, with its backslashes doubled, and for a `json` entry as a JSON string body (`\\`,
 `\"`); a `json` entry's text is also searched with every escape read back in one pass (`\n`, `\t`, `\"`, `\\`, `\/`,
 `\uXXXX`), so a value right after a `\n` is still a whole token. An `import` entry with no
-`importName` is still searched, its hit named by its repo path. The machine's values aren't searched. This is not a
+`importName` is still searched, its hit named by its repo path. A `gitconfig` entry is searched as its raw text and as its
+decoded text, one line per key, `<key path> = <value>`, with the value as git reads it: adjacent quoted parts joined
+(`"gw.exa""mple.invalid"`), a line continued with a backslash at its end joined to the next, a backslash in a
+subsection name dropped (`[url "gw.exa\mple.invalid/"]`), and a comment after a header or a key left out of the
+decoded text but kept in the raw one. A layer git can't read is searched as raw text only. Sanitize doesn't rewrite
+a split value, so the refusal is the fix. The machine's values aren't searched. This is not a
 guarantee: a value written another way, or another profile's value, is the [leak scan's](#export-preview) job.
 
 ### Statusline

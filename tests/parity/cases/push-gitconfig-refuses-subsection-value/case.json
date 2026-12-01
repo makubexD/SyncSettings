@@ -1,0 +1,35 @@
+{
+  "description": "export refuses a base change whose gitconfig subsection holds a value of the machine's profile once git drops a backslash from it: the two refused: lines name the placeholder, never the value, exit 1, nothing written (Profile values (program only), gitconfig entries).",
+  "os": [
+    "linux"
+  ],
+  "configV2": {
+    "schemaVersion": 2,
+    "modules": {
+      "parity": {
+        "description": "Parity case files"
+      }
+    },
+    "entries": [
+      {
+        "file": "git/gitconfig",
+        "module": "parity",
+        "merge": "gitconfig",
+        "localPath": "~/.config/parity/gitconfig",
+        "description": "Parity git config"
+      }
+    ]
+  },
+  "env": {
+    "SYNC_HOSTNAME": "wk1-laptop",
+    "SYNC_DOMAIN": "",
+    "MKSYNC_VISIBILITY": "public"
+  },
+  "git": "committed",
+  "commands": [
+    {
+      "command": "export",
+      "output": "all"
+    }
+  ]
+}

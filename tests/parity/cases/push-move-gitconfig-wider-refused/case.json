@@ -1,0 +1,42 @@
+{
+  "description": "On a work profile, push without --yes refuses to move a changed gitconfig key from the profile layer to all machines when its subsection, with a backslash git drops, holds a value of the profile: the two refused: lines name the placeholder, never the value, exit 1, nothing written (Move a change (program only), Profile values (program only)).",
+  "os": [
+    "linux"
+  ],
+  "configV2": {
+    "schemaVersion": 2,
+    "modules": {
+      "parity": {
+        "description": "Parity case files"
+      }
+    },
+    "entries": [
+      {
+        "file": "git/gitconfig",
+        "module": "parity",
+        "merge": "gitconfig",
+        "localPath": "~/.config/parity/gitconfig",
+        "description": "Parity git config"
+      }
+    ]
+  },
+  "env": {
+    "GIT_CONFIG_GLOBAL": "../home/gitconfig",
+    "SYNC_HOSTNAME": "wk1-laptop",
+    "SYNC_DOMAIN": "",
+    "MKSYNC_VISIBILITY": "private"
+  },
+  "git": "remote",
+  "syncPoint": true,
+  "stubs": [
+    "gh"
+  ],
+  "commands": [
+    {
+      "command": "push",
+      "stdin": "1\n1\n\n",
+      "output": "all",
+      "stderr": true
+    }
+  ]
+}

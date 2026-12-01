@@ -1,0 +1,2 @@
+[alias] # gw.example.invalid
+	co = switch
