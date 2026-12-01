@@ -147,3 +147,15 @@ eval "$(zoxide init bash)"
 
 # Starship: developer prompt
 eval "$(starship init bash)"
+
+# claude-tabs: memory cap
+# Each Claude Code session gets its own memory-capped scope: slowed at 6G, stopped
+# at 8G, so one that grows can't take down the desktop. Remove this block to undo.
+claude() {
+    systemd-run --user --scope --quiet -p MemoryHigh=6G -p MemoryMax=8G -- "$HOME/.local/bin/claude" "$@"
+    local rc=$?
+    if [ "$rc" -eq 137 ] && [[ $- == *i* ]]; then
+        notify-send -u critical -a claude-tabs "A Claude session was killed" "In $PWD. To continue: claude --resume"
+    fi
+    return "$rc"
+}

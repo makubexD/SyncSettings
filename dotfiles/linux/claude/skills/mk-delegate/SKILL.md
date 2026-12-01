@@ -32,7 +32,8 @@ Arguments from the user: $ARGUMENTS
 4. **Size it.** A worker step is one concern touching at most about 3 files. If the step is bigger (several
    separate changes, a long file-by-file list), split it into sub-steps and send them one at a time, each
    reviewed before the next. The effort level is unaffected: keep the one chosen.
-5. **Write the spec** in a few lines: the exact change, the files allowed to change, the test command
+5. **Check the worker, then write the spec.** Once per session, before the first spec, run `mk-exec --check`. Exit 75:
+   write no spec; follow **Worker unavailable** in `~/.claude/skills/next/SKILL.md`. The spec says in a few lines: the exact change, the files allowed to change, the test command
    that proves it's done, and any setup it needs (e.g. `source ~/.nvm/nvm.sh` before npm). Name callers
    outside the allowed files that the change could break, so the worker stops instead of leaving them
    broken. The worker reads the repo's `CLAUDE.md`, rules and project hooks itself, so don't restate them;
@@ -46,8 +47,8 @@ Arguments from the user: $ARGUMENTS
    summary, in a Bash call of its own: `sed -n '/--- worker summary/,$p' <output file>` (it ends with
    `--- log <dir>`). Don't chain it with the diff or a file: long combined output gets indexed and cut, and you
    read it all again. Never `ctx_execute` to print it. The full transcript is in `<dir>/stream.jsonl` if needed.
-7. **Exit codes.** 0 = review it. 75 = DeepSeek key, balance or rate problem: stop, report the error
-   line, don't retry. 2 = setup problem (dirty tree, missing key): fix and rerun. 124 = timed out after
+7. **Exit codes.** 0 = review it. 75 = DeepSeek key, balance or rate problem: don't retry; follow
+   **Worker unavailable** in `~/.claude/skills/next/SKILL.md` (read that section if it isn't in this session). 2 = setup problem (dirty tree, missing key): fix and rerun. 124 = timed out after
    15 min: the step is too big, so split it and send the parts; don't resend at `high`. `(max turns)`: the step was too big and the diff may be partial; review
    what's there, then split the rest and send it. Other non-zero: read the errors, treat as a rejection.
 8. **Review it yourself.** The summary is a claim. Read `git diff` through Bash (RTK trims it; one call, nothing

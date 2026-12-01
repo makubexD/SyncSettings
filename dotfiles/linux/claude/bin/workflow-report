@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Review a plan → delegate → review run: what the orchestrator did per step and what each worker run did.
 
-Usage: workflow-report [repo-dir, default .] [--since YYYY-MM-DD]
+Usage: workflow-report [repo-dir, default .] [--since YYYY-MM-DD] [--json]
+--json prints only the Claude model counts, as {"repo", "since", "claude"}.
 Read-only. Sources: orchestrator transcripts (~/.claude/projects/<repo>/), mk-exec logs
 (~/.claude/state/mk-worker-logs/*/meta.json), legacy OpenCode runs (opencode.db + opencode.log), git log.
 """
@@ -10,6 +11,9 @@ import datetime as dt, glob, json, os, re, sqlite3, subprocess, sys
 HOME = os.path.expanduser("~")
 STEP_RE = re.compile(r"(execute|do|run) steps? [\d ,and+]+|/mk-delegate|step \d+ of", re.I)
 WHATS_NEXT_RE = re.compile(r"what'?s next", re.I)
+REVIEW_RE = re.compile(r"(code-reviewer|security-auditor|architecture-reviewer)$")
+TOKEN_KEYS = (("input", "input_tokens"), ("output", "output_tokens"),
+              ("cache_read", "cache_read_input_tokens"), ("cache_write", "cache_creation_input_tokens"))
 
 
 def ts(s):
@@ -151,6 +155,109 @@ def session_stats(path, since):
     return st
 
 
+def add_tokens(bucket, model, usage):
+    row = bucket.setdefault(model, {k: 0 for k, _ in TOKEN_KEYS})
+    for k, field in TOKEN_KEYS:
+        row[k] += usage.get(field) or 0
+
+
+def model_usage(path, since):
+    """One transcript's Claude usage: tokens per model, advisor calls and tokens, Agent spawns.
+
+    An API message is written as one line per content block, each with the same message.id and
+    usage, so usage counts once per id (the last line wins). Advisor tokens are not in the
+    top-level usage: they sit in usage.iterations[] entries of type advisor_message, which carry
+    the advisor's own model."""
+    usages, order, advisor_ids, spawns = {}, 0, set(), []
+    for line in open(path, errors="replace"):
+        try:
+            ev = json.loads(line)
+        except ValueError:
+            continue
+        msg, when = ev.get("message") or {}, ev.get("timestamp")
+        if ev.get("type") != "assistant" or not isinstance(msg, dict) or not when or ts(when) < since:
+            continue
+        model = msg.get("model")
+        if msg.get("usage") and model and model != "<synthetic>":
+            order += 1
+            usages[msg.get("id") or f"line-{order}"] = (model, msg["usage"])
+        for b in msg.get("content") or []:
+            if not isinstance(b, dict):
+                continue
+            inp = b.get("input") or {}
+            if b.get("type") == "server_tool_use" and b.get("name") == "advisor":
+                advisor_ids.add(b.get("id"))
+            elif b.get("type") == "tool_use" and b.get("name") in ("Agent", "Task"):
+                spawns.append({"id": b.get("id"), "type": inp.get("subagent_type") or "general-purpose",
+                               "model": inp.get("model") or "-", "effort": inp.get("effort") or "-"})
+    models, advisor = {}, {}
+    for model, usage in usages.values():
+        add_tokens(models, model, usage)
+        for it in usage.get("iterations") or []:
+            if isinstance(it, dict) and it.get("type") == "advisor_message":
+                add_tokens(advisor, it.get("model") or "?", it)
+    return {"models": models, "advisor": advisor, "advisor_calls": len(advisor_ids), "spawns": spawns}
+
+
+def merge_tokens(into, models):
+    for model, row in models.items():
+        dst = into.setdefault(model, {k: 0 for k, _ in TOKEN_KEYS})
+        for k, _ in TOKEN_KEYS:
+            dst[k] += row[k]
+
+
+def claude_models(files, since):
+    """Claude usage over the sessions: main session and subagents apart, advisor, spawns."""
+    out = {"main": {}, "subagents": {}, "advisor": {"calls": 0, "models": {}}}
+    spawns, ran = [], {}
+    for f in files:
+        parts = [(f, False)] + [(x, True) for x in sorted(glob.glob(f[:-len(".jsonl")] + "/subagents/agent-*.jsonl"))]
+        for path, is_sub in parts:
+            u = model_usage(path, since)
+            merge_tokens(out["subagents" if is_sub else "main"], u["models"])
+            merge_tokens(out["advisor"]["models"], u["advisor"])
+            out["advisor"]["calls"] += u["advisor_calls"]
+            spawns += u["spawns"]
+            if is_sub:
+                try:
+                    meta = json.load(open(path[:-len(".jsonl")] + ".meta.json"))
+                except (ValueError, OSError):
+                    meta = {}
+                if meta.get("toolUseId"):
+                    ran[meta["toolUseId"]] = sorted(u["models"])
+    groups, not_opus = {}, 0
+    for sp in spawns:
+        models = ran.get(sp["id"])
+        key = (sp["type"], sp["model"], sp["effort"], ", ".join(models) if models else "?")
+        groups[key] = groups.get(key, 0) + 1
+        if REVIEW_RE.search(sp["type"]) and any("opus" not in m for m in models or []):
+            not_opus += 1
+    out["spawns"] = [{"type": k[0], "model": k[1], "effort": k[2], "ran_on": k[3], "count": n}
+                     for k, n in sorted(groups.items())]
+    out["review_not_on_opus"] = not_opus
+    rows = [(m, r) for b in (out["main"], out["subagents"], out["advisor"]["models"]) for m, r in b.items()]
+    total = sum(r["output"] for _, r in rows)
+    opus = sum(r["output"] for m, r in rows if "opus" in m)
+    out["opus_output_share_pct"] = round(opus / total * 100) if total else None
+    return out
+
+
+def print_claude(c):
+    print("\n## Claude models\n")
+    print("| scope | model | input | output | cache read | cache write |")
+    print("|---|---|---|---|---|---|")
+    for scope, bucket in (("main", c["main"]), ("subagents", c["subagents"]), ("advisor", c["advisor"]["models"])):
+        for model, r in sorted(bucket.items()):
+            print(f"| {scope} | {model} | {r['input']} | {r['output']} | {r['cache_read']} | {r['cache_write']} |")
+    adv = c["advisor"]["models"].values()
+    print(f"\n- advisor calls: {c['advisor']['calls']}, tokens in/out: "
+          f"{sum(r['input'] for r in adv)}/{sum(r['output'] for r in adv)}")
+    print(f"- agent spawns: {sum(g['count'] for g in c['spawns'])}")
+    for g in c["spawns"]:
+        print(f"  - {g['type']} (model {g['model']}, effort {g['effort']}) ran on {g['ran_on']}: {g['count']}")
+    print(f"- review not on opus: {c['review_not_on_opus']}")
+
+
 def mk_exec_runs(repo, since):
     runs = []
     for f in glob.glob(os.path.join(HOME, ".claude/state/mk-worker-logs/*/meta.json")):
@@ -231,6 +338,8 @@ def main():
         i = args.index("--since")
         since_s = args[i + 1] if i + 1 < len(args) else ""
         del args[i:i + 2]
+    as_json = "--json" in args
+    args = [a for a in args if a != "--json"]
     if len(args) > 1 or args[:1] in (["-h"], ["--help"]) or not re.fullmatch(r"\d{4}-\d{2}-\d{2}", since_s):
         sys.exit(__doc__.strip())
     repo_arg = args[0] if args else "."
@@ -247,6 +356,10 @@ def main():
 
     runs = sorted(mk_exec_runs(repo, since) + opencode_runs(repo, since), key=lambda r: ts(r["started"]))
     files = transcripts(repo, since)
+    claude = claude_models(files, since)
+    if as_json:
+        print(json.dumps({"repo": repo, "since": since_s, "claude": claude}, indent=2))
+        return
     stats = [session_stats(f, since) for f in files]
     steps = []
     for f in files:
@@ -279,6 +392,8 @@ def main():
         print(f"| {ts(r['started']):%m-%d %H:%M} | {r['kind']} | {r['model']} | {r.get('effort')} | {r['exit']} | "
               f"{u.get('input_tokens')}/{u.get('output_tokens')} | {money(r.get('cost_usd_est'))} | {dur} | "
               f"{short('; '.join(r.get('errors') or []), 60) or '-'} | {r['log']} |")
+
+    print_claude(claude)
 
     ok = [r for r in runs if r["exit"] == 0]
     seg = [s for s in steps if s["edits"] or s["runs"] or STEP_RE.search(s["prompt"])]
@@ -343,6 +458,8 @@ def main():
     print(f"- ctx_execute result KB: {sum(s['ctx_bytes'] for s in stats) / 1024:.1f}")
     print(f"- steps per session: {len(re.findall(r'^Plan-Step:', trailers, re.M)) / sessions:.1f}"
           if sessions else "- steps per session: -")
+    share = claude["opus_output_share_pct"]
+    print("- opus share of output tokens: " + ("-" if share is None else f"{share}%"))
     print("\n## Commits\n")
     print(subprocess.run(["git", "-C", repo, "log", f"--since={since_s} 00:00", "--format=- %h %ad %s", "--date=format:%m-%d %H:%M"],
                          capture_output=True, text=True).stdout.strip() or "(none)")
