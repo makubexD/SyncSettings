@@ -1196,9 +1196,9 @@ mksync setting move <file> [<key>] --to base|os|profile|machine [--dry-run | --y
 ```
 
 `<file>` is the entry's `file` as `sync-config.json` writes it (`vscode/settings.json`), or for a `dir` entry
-`<file>/<name inside>`. `<key>` is a `json` key path exactly as the change block prints it (`editor.fontSize`,
-`permissions.allow[]`): required for a `json` entry, refused for every other kind. Usage errors, on stderr, exit 2,
-before anything is read or written:
+`<file>/<name inside>`. `<key>` is a `json` or `gitconfig` key path exactly as the change block prints it
+(`editor.fontSize`, `permissions.allow[]`, `alias.co`): required for a `json` or `gitconfig` entry, refused for every
+other kind. Usage errors, on stderr, exit 2, before anything is read or written:
 
 ```text
 ERROR: setting needs list or move
@@ -1210,6 +1210,7 @@ ERROR: --to takes base, os, profile or machine
 ERROR: --dry-run and --yes can't be used together
 ERROR: no entry <file> in sync-config.json
 ERROR: <file> is a json entry; name a key
+ERROR: <file> is a gitconfig entry; name a key
 ERROR: <file> is not a json entry; it moves as a whole file, with no key
 ```
 
@@ -1280,6 +1281,7 @@ same after it as before it:
 - A narrower move writes the target and leaves the source as it is.
 - A wider move writes the target and removes the key from the source, unless a layer between them sets it; then the
   source keeps it. A move that removes the last key of an object removes the emptied object too.
+- A `gitconfig` key moves with every line the source holds for it, as [Move a change](#move-a-change) writes one.
 - An array path moves every item the source holds that the target doesn't. A wider move also takes out of the
   source the items the target already holds, which leaves the merged result the same. A narrower move with no item
   to carry prints the "already" line below.
@@ -1298,6 +1300,7 @@ Lines and codes:
 | The target is already the source               | `<file> <key> is already in <group>; nothing to move.`         | 0    |
 | No layer sets the key or holds the file        | `ERROR: no layer sets <key> in <file>`                         | 1    |
 | `--to profile` or `--to machine` and no record | `ERROR: --to <layer> needs a machine record; run mksync setup` | 2    |
+| A `gitconfig` layer git can't read             | `ERROR: not valid git config: <repo path>`                     | 1    |
 
 A whole-file move leaves `<key>` out of the first line, and its second line is `ERROR: no layer holds <file>`.
 

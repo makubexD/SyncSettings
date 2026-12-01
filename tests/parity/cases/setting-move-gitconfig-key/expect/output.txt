@@ -1,0 +1,4 @@
+Move git gitconfig alias.co: checkout
+  from all machines to profile work1
+ADDED profiles/work1/git/gitconfig
+Moved.

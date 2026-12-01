@@ -1,0 +1,1 @@
+ERROR: git/gitconfig is a gitconfig entry; name a key
