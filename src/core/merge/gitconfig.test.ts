@@ -891,3 +891,31 @@ describe("decodedGitText", () => {
     expect(decodedGitText("[alias\n")).toBe("[alias\n");
   });
 });
+
+describe("moveGitKey errors", () => {
+  test("should escape a control character in the path when no layer sets the key", () => {
+    const result = moveGitKey(
+      moveSlots("[user]\n\tname = A\n"),
+      'x "a\u001bb".k',
+      "base",
+      "profile",
+    );
+
+    expect(result).toEqual({
+      ok: false,
+      error: 'no value at x "a\\u{1b}b".k',
+    });
+  });
+
+  test("should name the key as the label when one is given", () => {
+    const result = moveGitKey(
+      moveSlots(ALIAS_CO, "[alias]\n\t#mksync:remove co\n"),
+      "alias.co",
+      "base",
+      "profile",
+      "LISTED",
+    );
+
+    expect(result.ok ? "" : result.error).toContain("LISTED");
+  });
+});

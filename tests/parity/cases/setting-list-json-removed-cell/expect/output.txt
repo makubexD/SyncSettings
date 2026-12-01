@@ -1,6 +1,6 @@
 Settings above the base on wk1-laptop (profile work-1):
 
 vscode  settings.json
-  editor.fontSize  profile work-1: removed
+  editor.fontSize  all machines: 14  profile work-1: removed
 
 Other profiles: unknown while the repo is public.

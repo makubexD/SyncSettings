@@ -16,7 +16,11 @@ import {
   readKeys,
 } from "../merge/gitconfig.ts";
 import type { GitKeys } from "../merge/gitconfig.ts";
-import { encodeUtf8, sanitize } from "../values/sanitize.ts";
+import {
+  formsFor,
+  placeholdersByLength,
+  placeholderToken,
+} from "../values/sanitize.ts";
 import type { Values } from "../values/sanitize.ts";
 import {
   arrayKeyPath,
@@ -187,7 +191,28 @@ export function hideValues(text: string, values: Values): string {
     placeholder,
     prompt: "",
   }));
-  return textOf(sanitize(encodeUtf8(text), rules, values, { json: true }));
+  const placeholders = placeholdersByLength(rules, values);
+  let result = text;
+  for (const [index, placeholder] of placeholders.entries()) {
+    const value = values[placeholder];
+    if (value === undefined) {
+      continue;
+    }
+    const token = textOf(placeholderToken(index));
+    for (const form of formsFor(value, true)) {
+      result = result.replace(caseBlind(form), () => token);
+    }
+  }
+  return placeholders.reduce(
+    (hidden, placeholder, index) =>
+      hidden.replaceAll(textOf(placeholderToken(index)), placeholder),
+    result,
+  );
+}
+
+/** Every occurrence of `form`, in any case, as the refusal search folds it. */
+function caseBlind(form: string): RegExp {
+  return new RegExp(form.replace(/[.*+?^${}()|[\]\\]/gu, "\\$&"), "giu");
 }
 
 /**
@@ -217,7 +242,66 @@ function parseLayer(bytes: Uint8Array): JsonValue | undefined {
   return parsed.ok ? parsed.value : undefined;
 }
 
-/** A json entry's rows: one per key path a layer above the base sets. */
+const REMOVE_MARKER = "mksync:remove";
+
+/** A row's cells, base first: one per layer that has text for it. */
+function cellsOf(
+  groups: readonly string[],
+  slots: readonly (string | undefined)[],
+): readonly SettingCell[] {
+  return groups.flatMap((group, index) => {
+    const text = slots[index];
+    return text === undefined ? [] : [{ group, text }];
+  });
+}
+
+/** A parsed json layer: its settings, and the key paths its marker removes. */
+interface JsonLayer {
+  readonly layer: Layer;
+  readonly value: JsonValue;
+  readonly removed: ReadonlyMap<string, readonly string[]>;
+}
+
+/**
+ * Splits a layer's top-level `"mksync:remove"` marker from its settings: the
+ * marker is no setting, and each `{"key": [...]}` item names a removed key.
+ */
+function splitMarker(layer: Layer, value: JsonValue): JsonLayer {
+  if (value.kind !== "object") {
+    return { layer, value, removed: new Map() };
+  }
+  const marker = value.entries.get(REMOVE_MARKER);
+  const settings: JsonValue = {
+    kind: "object",
+    entries: new Map(
+      [...value.entries].filter(([key]) => key !== REMOVE_MARKER),
+    ),
+  };
+  const removed = new Map<string, readonly string[]>();
+  for (const item of marker?.kind === "array" ? marker.items : []) {
+    const key = item.kind === "object" ? item.entries.get("key") : undefined;
+    if (
+      item.kind !== "object" ||
+      item.entries.has("item") ||
+      key?.kind !== "array"
+    ) {
+      continue;
+    }
+    const segments = key.items.flatMap((segment) =>
+      segment.kind === "string" ? [segment.value] : [],
+    );
+    if (segments.length > 0 && segments.length === key.items.length) {
+      removed.set(segments.reduce(childKeyPath, ""), segments);
+    }
+  }
+  return { layer, value: settings, removed };
+}
+
+/**
+ * A json entry's rows: one per printed key path a layer above the base sets or
+ * removes. The path prints with the values hidden and control characters
+ * escaped, as a gitconfig key does.
+ */
 function jsonRows(
   entry: SelectedEntry,
   files: readonly LayerFile[],
@@ -228,27 +312,39 @@ function jsonRows(
   // import check and the export name it.
   const parsed = files.flatMap((file) => {
     const value = parseLayer(file.bytes);
-    return value === undefined ? [] : [{ layer: file.layer, value }];
+    return value === undefined ? [] : [splitMarker(file.layer, value)];
   });
   const paths = new Map<string, ListedPath>();
-  for (const { layer, value } of parsed) {
+  for (const { layer, value, removed } of parsed) {
     if (layer.name !== "base") {
       collectPaths(value, "", [], paths);
+      for (const [path, keyPath] of removed) {
+        if (!paths.has(path)) {
+          paths.set(path, { keyPath, array: false });
+        }
+      }
     }
   }
   const module = entry.entry.module;
   const file = fileLabel(entry.entry.file);
-  return [...paths.keys()].sort(compareText).flatMap((key) => {
-    const listed = paths.get(key);
-    if (listed === undefined) {
-      return [];
+  const rows = new Map<string, (string | undefined)[]>();
+  for (const [key, listed] of paths) {
+    const printed = gitListedKey(key, values);
+    const slots = rows.get(printed) ?? [];
+    for (const [index, { value, removed }] of parsed.entries()) {
+      slots[index] ??=
+        jsonCellText(value, listed, values) ??
+        (removed.has(key) ? REMOVED : undefined);
     }
-    const cells = parsed.flatMap(({ layer, value }) => {
-      const text = jsonCellText(value, listed, values);
-      return text === undefined ? [] : [{ group: groupOf(layer, os), text }];
-    });
-    return [{ module, file, key, cells }];
-  });
+    rows.set(printed, slots);
+  }
+  const groups = parsed.map(({ layer }) => groupOf(layer, os));
+  return [...rows.keys()].sort(compareText).map((key) => ({
+    module,
+    file,
+    key,
+    cells: cellsOf(groups, rows.get(key) ?? []),
+  }));
 }
 
 /** What one gitconfig layer does to each key it names. */
@@ -342,15 +438,24 @@ function gitRows(
   );
   const module = entry.entry.module;
   const file = fileLabel(entry.entry.file);
-  return [...keys].sort(compareText).map((key) => {
-    const cells = parsed.flatMap((held) => {
-      const text = gitCellText(held, key, values);
-      return text === undefined
-        ? []
-        : [{ group: groupOf(held.layer, os), text }];
-    });
-    return { module, file, key: gitListedKey(key, values), cells };
-  });
+  // Two raw keys that print the same once hidden are one row; the first
+  // key a layer holds gives its cell.
+  const rows = new Map<string, (string | undefined)[]>();
+  for (const key of [...keys].sort(compareText)) {
+    const printed = gitListedKey(key, values);
+    const slots = rows.get(printed) ?? [];
+    for (const [index, held] of parsed.entries()) {
+      slots[index] ??= gitCellText(held, key, values);
+    }
+    rows.set(printed, slots);
+  }
+  const groups = parsed.map(({ layer }) => groupOf(layer, os));
+  return [...rows.keys()].sort(compareText).map((key) => ({
+    module,
+    file,
+    key,
+    cells: cellsOf(groups, rows.get(key) ?? []),
+  }));
 }
 
 /** A whole file's cells: its line count, or the wider layer its bytes equal. */

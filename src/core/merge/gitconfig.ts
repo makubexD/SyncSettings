@@ -1,3 +1,4 @@
+import { escapeControl } from "../answer.ts";
 import type { Result } from "../config/types.ts";
 import type { JsonValue } from "../json/value.ts";
 import type { LayerName } from "../layers/select.ts";
@@ -815,13 +816,15 @@ function mergedSlotKeys(lines: readonly (GitLine[] | undefined)[]): GitKeys {
  * left with no key, unless a slot between the two sets it. Slots are in layer
  * order; one with no file can take the key and gets the file. A missing layer
  * or key, a slot git can't read, or a merged result the move would change is
- * an error; the same layer leaves the slots as they are.
+ * an error; the same layer leaves the slots as they are. The errors name the key
+ * as `label`, by default `path` with its control characters escaped.
  */
 export function moveGitKey(
   slots: readonly JsonLayer[],
   path: string,
   from: LayerName,
   to: LayerName,
+  label: string = escapeControl(path),
 ): Result<readonly JsonLayer[], string> {
   const fromIndex = slots.findIndex((slot) => slot.name === from);
   const toIndex = slots.findIndex((slot) => slot.name === to);
@@ -849,7 +852,7 @@ export function moveGitKey(
   const source = before[fromIndex] ?? [];
   const key = localKeys(source).get(path);
   if (key === undefined) {
-    return { ok: false, error: `no value at ${path}` };
+    return { ok: false, error: `no value at ${label}` };
   }
 
   const after = [...before];
@@ -887,7 +890,7 @@ export function moveGitKey(
   if (!sameKeys(mergedSlotKeys(before), mergedSlotKeys(after))) {
     return {
       ok: false,
-      error: `moving ${path} to ${to} would change the merged result`,
+      error: `moving ${label} to ${to} would change the merged result`,
     };
   }
   return {

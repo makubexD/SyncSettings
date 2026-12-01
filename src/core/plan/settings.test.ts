@@ -606,3 +606,92 @@ describe("settingRows for a gitconfig entry", () => {
     ]);
   });
 });
+
+describe("settingRows hiding, order and markers", () => {
+  const HOST_VALUES: Values = { "<WORK_HOST>": "gw.example.invalid" };
+
+  function gitRowsOf(
+    layers: Readonly<Record<string, string>>,
+  ): readonly SettingRow[] {
+    return rowsOf(
+      [GITCONFIG],
+      { [GITCONFIG_BASE]: GITCONFIG_BASE_TEXT, ...layers },
+      HOST_VALUES,
+    );
+  }
+
+  test("should hide a value in any case variant when a subsection holds it", () => {
+    // Arrange / Act
+    const rows = gitRowsOf({
+      [GITCONFIG_PROFILE]:
+        '[url "https://GW.example.invalid/"]\n\tinsteadOf = https://Gw.Example.invalid/a\n',
+    });
+
+    // Assert
+    expect(rows.map((row) => row.key)).toEqual([
+      'url "https://<WORK_HOST>/".insteadof',
+    ]);
+    expect(rows[0]?.cells).toEqual([
+      { group: "profile work1", text: "https://<WORK_HOST>/a" },
+    ]);
+  });
+
+  test("should list two raw keys that print the same once, with a cell per layer", () => {
+    // Arrange / Act
+    const rows = gitRowsOf({
+      [GITCONFIG_PROFILE]: '[url "https://GW.example.invalid/"]\n\tk = 1\n',
+      "dotfiles/linux/git/gitconfig":
+        '[url "https://gw.example.invalid/"]\n\tk = 2\n',
+    });
+
+    // Assert
+    expect(rows).toHaveLength(1);
+    expect(rows[0]?.cells.map((cell) => cell.text)).toEqual(["2", "1"]);
+  });
+
+  test("should sort a hidden subsection by its printed text", () => {
+    // Arrange / Act
+    const rows = gitRowsOf({
+      [GITCONFIG_PROFILE]:
+        '[url "https://a.example.invalid/"]\n\tk = 1\n[url "https://gw.example.invalid/"]\n\tk = 2\n',
+    });
+
+    // Assert
+    expect(rows.map((row) => row.key)).toEqual([
+      'url "https://<WORK_HOST>/".k',
+      'url "https://a.example.invalid/".k',
+    ]);
+  });
+
+  test("should print a json key path hidden and escaped", () => {
+    // Arrange / Act
+    const rows = rowsOf(
+      [VSCODE],
+      {
+        "dotfiles/common/vscode/settings.json": "{}\n",
+        "profiles/work1/vscode/settings.json":
+          '{"gw.example.invalid": {"a\\u001bb": 1}}\n',
+      },
+      HOST_VALUES,
+    );
+
+    // Assert
+    expect(rows.map((row) => row.key)).toEqual(["<WORK_HOST>.a\\u{1b}b"]);
+  });
+
+  test("should show removed for a json marker and list no row for the marker key", () => {
+    // Arrange / Act
+    const rows = rowsOf([VSCODE], {
+      "dotfiles/common/vscode/settings.json": '{"a": 1}\n',
+      "profiles/work1/vscode/settings.json":
+        '{"mksync:remove": [{"key": ["a"]}]}\n',
+    });
+
+    // Assert
+    expect(rows.map((row) => row.key)).toEqual(["a"]);
+    expect(rows[0]?.cells).toEqual([
+      { group: "all machines", text: "1" },
+      { group: "profile work1", text: "removed" },
+    ]);
+  });
+});

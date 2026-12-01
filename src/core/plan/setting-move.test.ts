@@ -364,7 +364,10 @@ describe("planSettingMove", () => {
     );
 
     // Assert
-    expect(result).toEqual({ ok: true, value: { already: "profile" } });
+    expect(result).toEqual({
+      ok: true,
+      value: { already: "profile" },
+    });
   });
 
   test("should move a key holding a dot as one key", () => {
@@ -667,7 +670,10 @@ describe("planSettingMove for a gitconfig entry", () => {
     const result = refusalOf({ profile: ALIAS_CO }, "alias.co", "profile");
 
     // Assert
-    expect(result).toEqual({ ok: true, value: { already: "profile" } });
+    expect(result).toEqual({
+      ok: true,
+      value: { already: "profile", key: "alias.co" },
+    });
   });
 
   test("should refuse a key no layer sets, a marker included", () => {

@@ -1,3 +1,4 @@
+import { escapeControl } from "../answer.ts";
 import type { MergeType, Result } from "../config/types.ts";
 import { jsonEqual, writeJson } from "../json/value.ts";
 import type { JsonValue } from "../json/value.ts";
@@ -286,15 +287,15 @@ export function moveJsonChange(
 
   if (kind === "item" ? !path.endsWith(ITEM_SUFFIX) : path === "") {
     const what = kind === "item" ? "array item" : "key";
-    return { ok: false, error: `not a ${what} path: ${path}` };
+    return { ok: false, error: `not a ${what} path: ${escapeControl(path)}` };
   }
   const sourceRoot = values[fromIndex];
   if (sourceRoot === undefined) {
-    return { ok: false, error: `no value at ${path}` };
+    return { ok: false, error: `no value at ${escapeControl(path)}` };
   }
   const sourceValue = valueAt(sourceRoot, keyPath);
   if (sourceValue === undefined) {
-    return { ok: false, error: `no value at ${path}` };
+    return { ok: false, error: `no value at ${escapeControl(path)}` };
   }
 
   const targetRoot = values[toIndex];
@@ -323,7 +324,7 @@ export function moveJsonChange(
       sourceValue.kind !== "array" ||
       !sourceValue.items.some((existing) => jsonEqual(existing, item))
     ) {
-      return { ok: false, error: `no value at ${path}` };
+      return { ok: false, error: `no value at ${escapeControl(path)}` };
     }
     const targetArray = valueAt(targetRoot, keyPath);
     const existing =
@@ -364,7 +365,7 @@ export function moveJsonChange(
   if (!jsonEqual(before.value, after.value)) {
     return {
       ok: false,
-      error: `moving ${path} to ${to} would change the merged result`,
+      error: `moving ${escapeControl(path)} to ${to} would change the merged result`,
     };
   }
 
