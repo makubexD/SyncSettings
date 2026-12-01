@@ -1,0 +1,43 @@
+{
+  "description": "The import check warns about an @ import line in an import entry that names the file of a module the record removes (Import check, references).",
+  "os": [
+    "linux"
+  ],
+  "configV2": {
+    "schemaVersion": 2,
+    "modules": {
+      "tool": {
+        "description": "Tool notes"
+      },
+      "extra": {
+        "description": "Extra notes"
+      }
+    },
+    "entries": [
+      {
+        "file": "tool/MAIN.md",
+        "module": "tool",
+        "merge": "import",
+        "localPath": "~/.tool/MAIN.md",
+        "importName": "MAIN.{layer}.md",
+        "description": "Tool main notes"
+      },
+      {
+        "file": "tool/EXTRA.md",
+        "module": "extra",
+        "merge": "whole",
+        "localPath": "~/.tool/EXTRA.md",
+        "description": "Tool extra notes"
+      }
+    ]
+  },
+  "env": {
+    "SYNC_HOSTNAME": "wk1-laptop",
+    "SYNC_DOMAIN": ""
+  },
+  "commands": [
+    {
+      "command": "check"
+    }
+  ]
+}

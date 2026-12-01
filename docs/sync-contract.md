@@ -753,6 +753,23 @@ backup, mode, `.user-values.json` or dconf key, and no prompt.
   missing folder is a `CREATE`. `UNCHANGED`, `SKIPPED` and `EXTRA` are as in an import.
 - dconf runs the import's checks and `dconf dump`, which only reads. An empty dump is `CREATE`, keys the repo would
   change are `UPDATE`.
+- A setting that names a file this machine doesn't get is warned about. A reference is a path in a settings file that
+  names another entry's file. In a `json` entry, it is a substring of a string value that starts with `<HOME>/` or
+  `~/` and runs to the next whitespace or quote, read as `~/…`. It counts only when it equals some entry's
+  `localPath`, on any OS. In an `import` entry, it is a line `@<name>`, resolved against the folder of the entry's
+  `localPath`. `whole`, `gitconfig`, `dconf` and `dir` entries aren't read, and a path no entry names isn't checked: the check
+  reads the config, never the disk. After the status lines, the check prints one line for each reference in the
+  merged content this machine would get when no entry in this machine's scope has that `localPath`, in entry order:
+
+  ```text
+  WARN <repo path of the latest layer holding it>: <reference> isn't on this machine (<off reason>).
+  ```
+
+  `<off reason>` is the module's reason from [`mksync machine show`](#mksync-machine-show)
+  (`worker off, profile personal only`), or `<entry file> is <os> only` when the entry's `os` leaves this system
+  out. When several entries have that `localPath`, the first in the config gives the reason. Warnings don't change
+  the exit code or the summary line. Pull, push and status don't look for references.
+
 - No changes: `This machine matches the repo.` and exit 0. Changes: `<n> file(s) would change. mksync pull
 overwrites them (each keeps a .bak).` then `If you changed them on this machine, run mksync push first.` and
   exit 3. Any `ERROR` line ends with `<n> error(s); see the ERROR lines above.` and exit 1, so an entry that
@@ -815,7 +832,7 @@ three versions of `dotfiles/`, read from git objects, with no temp folder:
   from `base` means any file export doesn't touch still equals `base`.
   The diff never asks: a [new setting](#new-settings) is planned for its suggested layer, as with `--yes`.
 
-The private layers are the profile's and the machine's layer files of the `json` and `whole` entries
+The private layers are the profile's and the machine's layer files of the `json`, `gitconfig` and `whole` entries
 ([Layers](#layers)); a `whole` entry's private copy folds into its `dotfiles/` line. No git tree holds them, so
 the diff reads the stored ones and adds the same content to `base` and `theirs`, and so to `mine` before the export's
 writes. They never give `IN`: a private layer the export would leave alone gives nothing, and a setting the export
@@ -823,7 +840,7 @@ would write into one gives `OUT`. They have no history, so what one holds and th
 applied here (a profile just chosen): it gives nothing, and a pull applies it. That is the case when the export would
 only remove from the layer file, or when the local file is exactly what git's layers alone build.
 
-Only paths this OS's entries own are compared: a `json` entry owns the file of each of its
+Only paths this OS's entries own are compared: a `json` or `gitconfig` entry owns the file of each of its
 [layers](#layers) (base, OS, profile and machine), an `import` entry its base and OS layer files, any other file or
 dconf entry the layer file it reads in `base` and the one it reads in `theirs`, and a dir entry the `<label>/` prefix of
 both. A path in the sync point's tree that no current entry or [linked folder](#linked-folders) owns (a file a later
@@ -2021,6 +2038,12 @@ layer that holds it, so an entry with one layer keeps its old label.
   same when they are equal as JSON, key order ignored.
 - Keys come in the base's order, then keys only later layers have, in the order those layers list them.
 - Numbers are written as their layer writes them (`1.0` stays `1.0`).
+- A layer other than the base may remove what earlier layers set, with a top-level key `"mksync:remove"`: an array of
+  `{"key": [<segments>]}` (a key) and `{"key": [<segments>], "item": <value>}` (an array item, matched as above). At
+  each layer the merge first takes its removals out of the result so far, then merges the layer's own keys, so a later
+  layer can set the key again. A marker naming something the result doesn't hold changes nothing. `mksync:remove`
+  never reaches the local file. A marker in the base, or one that isn't such an array, gets `ERROR` with the note
+  `mksync:remove needs a list of {"key": [...]} items` and the local file is left alone.
 
 The file is written with two-space indent, one key or item per line, `": "` after a key, `{}` and `[]` when empty,
 non-ASCII characters as themselves, and a trailing newline: CRLF on Windows, LF elsewhere. It's compared with the local
@@ -2041,7 +2064,14 @@ to one layer, then that layer is sanitized and written in the layout above with 
 
 - a changed key goes to the latest layer that sets it;
 - a removed key is removed from every layer that sets it, so the next pull doesn't bring back an earlier layer's value;
-- a removed array item is removed from the layer that added it;
+  the layers up to the latest `mksync:remove` that takes the key (or an object holding it) out are left alone, since
+  they don't reach this machine and other machines may still read them;
+- a removed array item is removed from the layer that added it, with the same exception;
+- a top-level `mksync:remove` key in the local file is never sent, as if it were in `localOnlyKeys`;
+- a key or item a layer's `mksync:remove` takes out, and that the local file lacks, is no change; one the local file
+  sets again goes to the marker's layer, and its marker item goes. A key whose value is an object or array keeps its
+  marker item, so earlier layers' keys and items don't merge back in. An item goes into the marker's layer only when no
+  earlier layer holds it; otherwise dropping the marker item brings it back;
 - a new key or a new array item goes to the layer the profile's `destinations` names for it; when this machine has no
   record, an entry with one layer puts it there. With a record it is a [new setting](#new-settings), whatever the
   number of layers. The destination's file may not exist yet: export creates it (and its folders) with `ADDED` and its
@@ -2079,6 +2109,30 @@ compared, on every OS. Text is written with CRLF on Windows and LF elsewhere.
 
 Side files are local files like any other: import compares each one, asks before overwriting it and backs it up as
 `<file>.bak`. On export, a side file that isn't there locally leaves its layer as it is (`UNCHANGED`).
+
+**`gitconfig` entries** (`.gitconfig`, `.gitconfig.local`) merge git config files key by key. A key is (section,
+subsection, name). Section and name compare without case and the subsection with case, as git does. A key's value is
+the ordered list of its lines, so a later layer that sets `helper` replaces every `helper` line of that section (this
+keeps the empty `helper =` reset working). Merge starts from the earliest layer's text. It replaces a key in place (at
+its first line), adds a new key at the end of its section and a new section, with its comments, at the end of the file.
+Other comments of later layers are dropped. A repeated section header counts as one section. Lines are written as their
+layer writes them, with CRLF on Windows and LF elsewhere. A line is a section header (`[core]`, `[credential "<url>"]`),
+a comment (`#` or `;`), a blank line, or a key: `name = value`, a bare `name` (true), with a `\` at the end of a line
+going on to the next.
+
+Status, check, pull and split compare parsed keys, as `json` does: a local file that differs only in comments, blank
+lines or spacing is `UNCHANGED` and pull leaves it alone. A changed or new key goes where a `json` key goes, with path
+`<section>[ "<subsection>"].<name>` (`core.editor`, `credential "https://github.com".helper`), each control or format
+character shown as `\u{<hex>}`. `sanitize` and `escapeBackslashes` work as in `whole`. The merged file ends with a line
+ending when the base layer's does. A byte order mark stays at the start of its own file: a header or comment copied
+into another file goes without it. A file that isn't valid UTF-8 gets `ERROR` with the note
+`not valid git config <layer path>: not valid UTF-8` (no path for the local file), and the local file is left alone.
+
+A layer other than the base removes a key with a comment: `#mksync:remove <name>` inside a section removes that key of
+the earlier layers. git reads it as a comment, so a layer file stays valid git config. Push writes it as for `json`
+([Move a change](#move-a-change)): No to a work machine's removal adds the line at the end of that section of the
+profile layer, after any marker already there, with the section header when the layer lacks it. A key removed from the
+local file leaves the layers after the latest marker that removes it, as for `json`.
 
 As every `ERROR` ([Both](#both)), these affect only their own file, and the run still exits 0.
 
@@ -2807,7 +2861,9 @@ This machine only
   `importName` (`CLAUDE.work-1.md`); a file inside a `dir` entry is `<file>/<name inside>`.
 - **What changed.** For a `json` entry, one line per key path or array item: `<key path>: <old> -> <new>` (`M`),
   `<key path>: <value>` (`+`, `-`), an array item as `<path>[]: <item>`. Values are compact JSON (`"text"`, `14`,
-  `{"a":1}`); one longer than 60 characters shows its first 57 and `...`. For a whole file, base text or side file:
+  `{"a":1}`); one longer than 60 characters shows its first 57 and `...`. A `gitconfig` entry has the same lines, one
+  per key path (`core.editor: "vim" -> "code"`); a key's value is the value git reads (quotes, escapes and a
+  trailing comment taken out; `true` for a bare key): one value for a key with one line, an array for one with several. For a whole file, base text or side file:
   `<n> line(s) changed`, `<n>` the larger of the lines added and removed by a line diff; a file new to its layer is
   `+` with `new file, <n> line(s)`. A `dir` entry's file is a whole file.
 - **Order.** Groups as above; inside a group, the config's entry order, then key path in code-unit order, `-` before
@@ -2873,24 +2929,36 @@ block prints, through the same move as below. After the first block, one line:
 wider without a word. `mksync preview` shows the same narrowed block; `export --preview`, like `export`, doesn't narrow.
 
 A work machine doesn't remove a shared setting by accident. A removal (`-`) of a key or item a shared layer holds, from
-a profile other than `personal`, can't move (no layer can remove another's key), so the push asks after the block, and
-after the "Move a change?" questions below, once per removal in number order:
+a profile other than `personal`, can't move, so the push asks after the block, and after the "Move a change?"
+questions below, once per removal in number order:
 
 ```text
-  Change <n> removes <path> from <group>. Send the removal? [y/N]
+  Change <n> removes <path> on this machine. Remove it from <group> too? [y/N]
 ```
 
-`<path>` is the key path (`editor.fontSize`; an array's path ends in `[]`), or the file for a whole file, with each control or format character
-shown as `\u{<hex>}`; `<group>` is `all machines` or `<os> machines`, in lower case. A removal of a `dir` entry's file
-isn't asked ("Open" in `docs/design-layers.md`). No, or end of input, stops the push with exit 1 before anything is
-written:
+`<path>` is the key path (`editor.fontSize`; an array's path ends in `[]`), or the file for a whole file, with each
+control or format character shown as `\u{<hex>}`; `<group>` is `all machines` or `<os> machines`, in lower case. A
+removal of a `dir` entry's file isn't asked ("Open" in `docs/design-layers.md`). Yes sends the removal to the shared
+layers, as on `personal`. No, or end of input, keeps it for the other machines: the push writes a
+[`mksync:remove`](#layers) item for the key or item into the profile layer's file (creating it, with `ADDED`, when the
+profile has none) and prints
+
+```text
+  Removed for profile <p> only; <group> keep <path>.
+```
+
+after the answer, then a blank line, and sends the rest. For a `gitconfig` entry the marker is a `#mksync:remove <name>`
+line at the end of the key's section in the profile layer, after the section header written as the shared layer writes
+it when the profile layer lacks the section; the shared layer keeps every line of the key. The question's `<path>` is
+the key path (`credential "https://github.com".helper`). `--yes` answers no to each: after the block, one
+`Removed for profile` line per removal, in number order, then a blank line. A whole file has no marker, so no (or
+`--yes`) on a whole file's removal still stops the push with exit 1 before anything is written:
 
 ```text
   Nothing sent: restore <path> on this machine, or remove it on a personal machine.
 ```
 
-`--yes` stops the same way, naming each removal: the block, then one `Nothing sent` line per removal, exit 1. A removal
-on `personal` is sent as today. A profile-layer removal marker is phase 3 of `docs/plan-profile-isolation.md`.
+A removal on `personal` is sent as today.
 
 `mksync push`, with a record and without `--yes`, asks after the block and the new-setting questions:
 

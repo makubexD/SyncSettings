@@ -245,6 +245,32 @@ describe("parseV2", () => {
     expectError(configWith([bad]), escapeBackslashesError(bad.file as string), 1);
   });
 
+  test("a gitconfig entry with escapeBackslashes is accepted", () => {
+    // Arrange
+    const good = entry({
+      merge: "gitconfig",
+      sanitize: [{ placeholder: "<X>", prompt: "X", escapeBackslashes: true }],
+    });
+
+    // Act
+    const result = parseV2(configWith([good]));
+
+    // Assert
+    expect(result.ok && result.value.entries[0]?.merge).toBe("gitconfig");
+  });
+
+  test("a gitconfig entry with keys stops with exit 1", () => {
+    // Arrange
+    const bad = entry({ merge: "gitconfig", keys: ["a"] });
+
+    // Act / Assert
+    expectError(
+      configWith([bad]),
+      `ERROR: ${CONFIG_FILE}: entry ${bad.file as string} can not use keys with merge gitconfig.`,
+      1,
+    );
+  });
+
   test("an elevate other than false stops with exit 1", () => {
     // Arrange
     const bad = entry({ elevate: true });

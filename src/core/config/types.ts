@@ -34,7 +34,7 @@ export interface SanitizeRule {
   readonly suggest?: readonly SuggestSource[];
 }
 
-export type MergeType = "whole" | "json" | "import" | "dconf" | "dir";
+export type MergeType = "whole" | "json" | "import" | "dconf" | "dir" | "gitconfig";
 
 export interface ConfigV2Module {
   readonly description: string;

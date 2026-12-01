@@ -37,7 +37,10 @@ function mergeArrayValues(
   return { kind: "array", items };
 }
 
-function mergeValues(earlier: JsonValue, later: JsonValue): JsonValue {
+/** Merges one value over another by the design's rules 1 to 3, as
+ * `mergeJsonValues` does for each layer, with no `mksync:remove` handling: for
+ * values below a layer's top level. */
+export function mergeValues(earlier: JsonValue, later: JsonValue): JsonValue {
   if (earlier.kind === "object" && later.kind === "object") {
     return mergeObjectValues(earlier.entries, later.entries);
   }
@@ -45,6 +48,156 @@ function mergeValues(earlier: JsonValue, later: JsonValue): JsonValue {
     return mergeArrayValues(earlier.items, later.items);
   }
   return later;
+}
+
+/** The top-level key a layer other than the base removes earlier layers'
+ * keys and array items with (contract "Layers", json). */
+export const REMOVE_MARKER = "mksync:remove";
+
+/** The note a marker in the base, or one of the wrong shape, stops with. */
+export const BAD_REMOVE_MARKER =
+  'mksync:remove needs a list of {"key": [...]} items';
+
+/** The base layer's label; `base` is a reserved profile and machine name, so
+ * no other layer has it. */
+const BASE_LABEL = "base";
+
+const MARKER_KEY_FIELD = "key";
+const MARKER_ITEM_FIELD = "item";
+
+/** One `mksync:remove` item: the key at `key`, or, with `item`, that item of
+ * the array at `key`, matched by value. */
+export interface Removal {
+  readonly key: readonly string[];
+  readonly item?: JsonValue;
+}
+
+/** A layer's value with its marker taken out, and the marker's removals. */
+export interface LayerRemovals {
+  readonly value: JsonValue;
+  readonly removals: readonly Removal[];
+}
+
+function readRemoval(value: JsonValue): Removal | undefined {
+  if (value.kind !== "object") {
+    return undefined;
+  }
+  for (const field of value.entries.keys()) {
+    if (field !== MARKER_KEY_FIELD && field !== MARKER_ITEM_FIELD) {
+      return undefined;
+    }
+  }
+  const key = value.entries.get(MARKER_KEY_FIELD);
+  if (key === undefined || key.kind !== "array" || key.items.length === 0) {
+    return undefined;
+  }
+  const segments: string[] = [];
+  for (const segment of key.items) {
+    if (segment.kind !== "string") {
+      return undefined;
+    }
+    segments.push(segment.value);
+  }
+  const item = value.entries.get(MARKER_ITEM_FIELD);
+  return item === undefined ? { key: segments } : { key: segments, item };
+}
+
+/**
+ * Splits a layer's `mksync:remove` from its own keys. A layer that isn't an
+ * object, or has no marker, has no removals. A marker that isn't an array of
+ * `{"key": [<segments>]}` and `{"key": [<segments>], "item": <value>}`, with
+ * at least one string segment and no other field, is `BAD_REMOVE_MARKER`.
+ */
+export function readRemovals(value: JsonValue): Result<LayerRemovals, string> {
+  if (value.kind !== "object") {
+    return { ok: true, value: { value, removals: [] } };
+  }
+  const marker = value.entries.get(REMOVE_MARKER);
+  if (marker === undefined) {
+    return { ok: true, value: { value, removals: [] } };
+  }
+  if (marker.kind !== "array") {
+    return { ok: false, error: BAD_REMOVE_MARKER };
+  }
+  const removals: Removal[] = [];
+  for (const entry of marker.items) {
+    const removal = readRemoval(entry);
+    if (removal === undefined) {
+      return { ok: false, error: BAD_REMOVE_MARKER };
+    }
+    removals.push(removal);
+  }
+  const entries = new Map(value.entries);
+  entries.delete(REMOVE_MARKER);
+  return { ok: true, value: { value: { kind: "object", entries }, removals } };
+}
+
+/** `merged` with each removal taken out; one naming a key or item `merged`
+ * doesn't hold changes nothing. */
+function applyRemovals(
+  merged: JsonValue,
+  removals: readonly Removal[],
+): JsonValue {
+  let result = merged;
+  for (const removal of removals) {
+    if (removal.item === undefined) {
+      result = removeKeyPath(result, removal.key);
+      continue;
+    }
+    const item = removal.item;
+    const array = getAtPath(result, removal.key);
+    if (array === undefined || array.kind !== "array") {
+      continue;
+    }
+    const kept = array.items.filter((existing) => !jsonEqual(existing, item));
+    if (kept.length !== array.items.length) {
+      result = setKeyPath(result, removal.key, { kind: "array", items: kept });
+    }
+  }
+  return result;
+}
+
+/**
+ * `layer` with a `mksync:remove` item for the key at `segments`, or, with
+ * `item`, for that item of the array there; push writes it into a profile
+ * layer. The marker key is added last when the layer has none, and an equal
+ * item already there isn't repeated. A missing layer is the empty object.
+ * Undefined when the layer isn't an object or its marker isn't an array: no
+ * marker can go there.
+ */
+export function addRemoval(
+  layer: JsonValue | undefined,
+  segments: readonly string[],
+  item?: JsonValue,
+): JsonValue | undefined {
+  const value = layer ?? EMPTY_OBJECT;
+  if (value.kind !== "object") {
+    return undefined;
+  }
+  const marker = value.entries.get(REMOVE_MARKER);
+  if (marker !== undefined && marker.kind !== "array") {
+    return undefined;
+  }
+  const existing = marker?.items ?? [];
+  const fields = new Map<string, JsonValue>([
+    [
+      MARKER_KEY_FIELD,
+      {
+        kind: "array",
+        items: segments.map((segment) => ({ kind: "string", value: segment })),
+      },
+    ],
+  ]);
+  if (item !== undefined) {
+    fields.set(MARKER_ITEM_FIELD, item);
+  }
+  const removal: JsonValue = { kind: "object", entries: fields };
+  if (existing.some((entry) => jsonEqual(entry, removal))) {
+    return value;
+  }
+  const entries = new Map(value.entries);
+  entries.set(REMOVE_MARKER, { kind: "array", items: [...existing, removal] });
+  return { kind: "object", entries };
 }
 
 /**
@@ -55,21 +208,41 @@ function mergeValues(earlier: JsonValue, later: JsonValue): JsonValue {
  * order is the earliest layer's, then keys only later layers have in their
  * order; a key a later layer replaces keeps its position.
  *
+ * Each layer's `mksync:remove` is taken out of it; a later layer's removals
+ * come out of the result so far before its own keys merge, so a still later
+ * layer can set the key again. The first layer's marker has nothing to remove.
+ * A marker of the wrong shape is the error `BAD_REMOVE_MARKER`; `mergeJson`
+ * also refuses one in the base.
+ *
  * @throws RangeError when `layers` is empty; a caller always has a layer.
  */
-export function mergeJsonValues(layers: readonly JsonValue[]): JsonValue {
+export function mergeJsonValues(
+  layers: readonly JsonValue[],
+): Result<JsonValue, string> {
   const first = layers[0];
   if (first === undefined) {
     throw new RangeError(NO_LAYERS);
   }
-  let merged = first;
+  const firstRead = readRemovals(first);
+  if (!firstRead.ok) {
+    return firstRead;
+  }
+  let merged = firstRead.value.value;
   for (let index = 1; index < layers.length; index++) {
     const layer = layers[index];
-    if (layer !== undefined) {
-      merged = mergeValues(merged, layer);
+    if (layer === undefined) {
+      continue;
     }
+    const read = readRemovals(layer);
+    if (!read.ok) {
+      return read;
+    }
+    merged = mergeValues(
+      applyRemovals(merged, read.value.removals),
+      read.value.value,
+    );
   }
-  return merged;
+  return { ok: true, value: merged };
 }
 
 function decodeUtf8(bytes: Uint8Array): string | undefined {
@@ -89,6 +262,10 @@ export function parseJsonBytes(bytes: Uint8Array): JsonValue | undefined {
   }
   const parsed = parseJson(text);
   return parsed.ok ? parsed.value : undefined;
+}
+
+function hasRemoveMarker(value: JsonValue): boolean {
+  return value.kind === "object" && value.entries.has(REMOVE_MARKER);
 }
 
 function parseLayer(layer: LayerFile): Result<JsonValue, string> {
@@ -164,11 +341,19 @@ export function mergeJson(
     if (!parsed.ok) {
       return parsed;
     }
+    if (layer.label === BASE_LABEL && hasRemoveMarker(parsed.value)) {
+      return { ok: false, error: BAD_REMOVE_MARKER };
+    }
     values.push(parsed.value);
   }
   const merged = mergeJsonValues(values);
+  if (!merged.ok) {
+    return merged;
+  }
   const result =
-    local === undefined ? merged : applyLocalOnlyKeys(merged, local);
+    local === undefined
+      ? merged.value
+      : applyLocalOnlyKeys(merged.value, local);
   return { ok: true, value: new TextEncoder().encode(writeJson(result, eol)) };
 }
 
@@ -356,11 +541,159 @@ function resolveNewSettingTarget(
   return undefined;
 }
 
+function sameSegments(
+  left: readonly string[],
+  right: readonly string[],
+): boolean {
+  return (
+    left.length === right.length &&
+    left.every((segment, index) => segment === right[index])
+  );
+}
+
+/** Whether a removal is the one for `segments` (and `item`, for an array
+ * item): a key removal never matches an item, nor an item removal a key. */
+function removalMatches(
+  removal: Removal,
+  segments: readonly string[],
+  item: JsonValue | undefined,
+): boolean {
+  if (!sameSegments(removal.key, segments)) {
+    return false;
+  }
+  if (removal.item === undefined || item === undefined) {
+    return removal.item === undefined && item === undefined;
+  }
+  return jsonEqual(removal.item, item);
+}
+
+/** The index of the latest layer whose marker removes `segments` (or `item`
+ * of the array there): the removal that took effect in the merge. */
+function latestRemovalLayer(
+  segments: readonly string[],
+  item: JsonValue | undefined,
+  context: SplitContext,
+): number | undefined {
+  for (let index = context.states.length - 1; index >= 0; index--) {
+    const value = context.states[index]?.value;
+    if (value === undefined) {
+      continue;
+    }
+    const read = readRemovals(value);
+    if (
+      read.ok &&
+      read.value.removals.some((removal) =>
+        removalMatches(removal, segments, item),
+      )
+    ) {
+      return index;
+    }
+  }
+  return undefined;
+}
+
+/** `value` with the marker's items for `segments` (and `item`) taken out, and
+ * the marker key itself when none is left. */
+function withoutRemoval(
+  value: JsonValue,
+  segments: readonly string[],
+  item: JsonValue | undefined,
+): JsonValue {
+  const marker =
+    value.kind === "object" ? value.entries.get(REMOVE_MARKER) : undefined;
+  if (
+    value.kind !== "object" ||
+    marker === undefined ||
+    marker.kind !== "array"
+  ) {
+    return value;
+  }
+  const kept = marker.items.filter((entry) => {
+    const removal = readRemoval(entry);
+    return removal === undefined || !removalMatches(removal, segments, item);
+  });
+  const entries = new Map(value.entries);
+  if (kept.length === 0) {
+    entries.delete(REMOVE_MARKER);
+  } else {
+    entries.set(REMOVE_MARKER, { kind: "array", items: kept });
+  }
+  return { kind: "object", entries };
+}
+
+/**
+ * A key a layer's marker removes, and that the local file sets again, goes to
+ * the marker's layer. A scalar replaces what earlier layers set, so the marker
+ * item goes; an object or array would merge with their value, so the marker
+ * stays and keeps exactly the local value. False when no marker removes it.
+ */
+function restoreRemovedKey(
+  segments: readonly string[],
+  value: JsonValue,
+  context: SplitContext,
+): boolean {
+  const index = latestRemovalLayer(segments, undefined, context);
+  const state = index === undefined ? undefined : context.states[index];
+  if (state === undefined || state.value === undefined) {
+    return false;
+  }
+  const keepsMarker = value.kind === "object" || value.kind === "array";
+  const base = keepsMarker
+    ? state.value
+    : withoutRemoval(state.value, segments, undefined);
+  state.value = setKeyPath(base, segments, value);
+  state.changed = true;
+  return true;
+}
+
+/** Whether a layer before `index` holds `item` in its array at `segments`. */
+function earlierLayerHoldsItem(
+  index: number,
+  segments: readonly string[],
+  item: JsonValue,
+  context: SplitContext,
+): boolean {
+  return context.states.slice(0, index).some((state) => {
+    const array = getAtPath(state.value, segments);
+    return (
+      array !== undefined &&
+      array.kind === "array" &&
+      array.items.some((existing) => jsonEqual(existing, item))
+    );
+  });
+}
+
+/**
+ * An array item a layer's marker removes, and that the local file holds again:
+ * the marker item goes, and the item goes to the marker's layer only when no
+ * earlier layer brings it back. False when no marker removes it.
+ */
+function restoreRemovedItem(
+  segments: readonly string[],
+  item: JsonValue,
+  context: SplitContext,
+): boolean {
+  const index = latestRemovalLayer(segments, item, context);
+  const state = index === undefined ? undefined : context.states[index];
+  if (index === undefined || state === undefined || state.value === undefined) {
+    return false;
+  }
+  const without = withoutRemoval(state.value, segments, item);
+  state.value = earlierLayerHoldsItem(index, segments, item, context)
+    ? without
+    : appendArrayItem(without, segments, item);
+  state.changed = true;
+  return true;
+}
+
 function addNewKey(
   segments: readonly string[],
   value: JsonValue,
   context: SplitContext,
 ): void {
+  if (restoreRemovedKey(segments, value, context)) {
+    return;
+  }
   const path = joinPath(segments);
   const target = resolveNewSettingTarget(path, context);
   if (target === undefined) {
@@ -376,6 +709,9 @@ function addNewArrayItem(
   item: JsonValue,
   context: SplitContext,
 ): void {
+  if (restoreRemovedItem(segments, item, context)) {
+    return;
+  }
   const arrayPath = joinPath(segments);
   const itemPath = `${arrayPath}[]`;
   const target = resolveNewSettingTarget(itemPath, context);
@@ -387,13 +723,60 @@ function addNewArrayItem(
   target.changed = true;
 }
 
-/** A key removed from the local file goes out of every layer that sets it, so
- * an earlier layer's value can't resurface. */
+/** Whether a removal hides `segments` (and `item`) in the merge: a key
+ * removal hides the key and everything under it, an item removal that item. */
+function removalHides(
+  removal: Removal,
+  segments: readonly string[],
+  item: JsonValue | undefined,
+): boolean {
+  if (removal.item === undefined) {
+    return (
+      removal.key.length <= segments.length &&
+      removal.key.every((segment, index) => segment === segments[index])
+    );
+  }
+  return (
+    item !== undefined &&
+    sameSegments(removal.key, segments) &&
+    jsonEqual(removal.item, item)
+  );
+}
+
+/** The first layer a removal from the local file reaches: the one after the
+ * latest marker that hides the key or item, since the layers up to that
+ * marker don't reach this machine and other machines may still read them. */
+function firstReachingLayer(
+  segments: readonly string[],
+  item: JsonValue | undefined,
+  context: SplitContext,
+): number {
+  for (let index = context.states.length - 1; index >= 0; index--) {
+    const value = context.states[index]?.value;
+    if (value === undefined) {
+      continue;
+    }
+    const read = readRemovals(value);
+    if (
+      read.ok &&
+      read.value.removals.some((removal) =>
+        removalHides(removal, segments, item),
+      )
+    ) {
+      return index + 1;
+    }
+  }
+  return 0;
+}
+
+/** A key removed from the local file goes out of every layer that sets it and
+ * that reaches this machine, so an earlier layer's value can't resurface. */
 function removeKeyFromEveryLayer(
   segments: readonly string[],
   context: SplitContext,
 ): void {
-  for (const state of context.states) {
+  const first = firstReachingLayer(segments, undefined, context);
+  for (const state of context.states.slice(first)) {
     const value = state.value;
     if (value !== undefined && hasKeyPath(value, segments)) {
       state.value = removeKeyPath(value, segments);
@@ -403,13 +786,15 @@ function removeKeyFromEveryLayer(
 }
 
 /** An array item removed from the local file goes out of every layer whose
- * array holds it: the layer that added it and any later repeat. */
+ * array holds it and that reaches this machine: the layer that added it and
+ * any later repeat. */
 function removeItemFromEveryLayer(
   segments: readonly string[],
   item: JsonValue,
   context: SplitContext,
 ): void {
-  for (const state of context.states) {
+  const first = firstReachingLayer(segments, item, context);
+  for (const state of context.states.slice(first)) {
     const value = state.value;
     if (value === undefined) {
       continue;
@@ -514,7 +899,7 @@ function diffValues(
  * of the present layers (the empty object with none), and each difference goes
  * to one layer. A new key or array item with no layer to take it lands in
  * `newSettings`, and then nothing of the file changes at all. `localOnlyKeys`
- * are ignored on both sides, and values are written as they are: the caller
+ * and the local file's own top-level `mksync:remove` are ignored on both sides, and values are written as they are: the caller
  * sanitizes.
  *
  * Errors: a present layer that isn't JSON is `not valid JSON: <layer path>`,
@@ -555,8 +940,17 @@ export function splitJson(
     }
   }
 
-  const merged = values.length === 0 ? EMPTY_OBJECT : mergeJsonValues(values);
-  const localOnlyKeys = options.localOnlyKeys ?? [];
+  const mergedResult =
+    values.length === 0
+      ? { ok: true as const, value: EMPTY_OBJECT }
+      : mergeJsonValues(values);
+  if (!mergedResult.ok) {
+    return mergedResult;
+  }
+  const merged = mergedResult.value;
+  // A local file's own "mksync:remove" key is never sent: in a shared layer
+  // it would remove the key on other machines.
+  const localOnlyKeys = [...(options.localOnlyKeys ?? []), REMOVE_MARKER];
 
   const context: SplitContext = {
     states,

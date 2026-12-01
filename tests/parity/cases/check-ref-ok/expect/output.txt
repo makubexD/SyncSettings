@@ -1,0 +1,2 @@
+UNCHANGED dotfiles/common/tool/settings.json
+UNCHANGED dotfiles/common/worker/guard.sh

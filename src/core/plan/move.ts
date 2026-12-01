@@ -2,7 +2,17 @@ import type { Result } from "../config/types.ts";
 import { jsonEqual, writeJson } from "../json/value.ts";
 import type { JsonValue } from "../json/value.ts";
 import type { LayerName } from "../layers/select.ts";
-import { mergeJsonValues, parseJsonBytes } from "../merge/json.ts";
+import {
+  addGitRemoval,
+  restoreGitKey,
+  sameGitConfig,
+} from "../merge/gitconfig.ts";
+import {
+  addRemoval,
+  mergeJsonValues,
+  mergeValues,
+  parseJsonBytes,
+} from "../merge/json.ts";
 import type { JsonLayer } from "../merge/json.ts";
 import { formatLine } from "../status.ts";
 import { changeLines, changeMoveSources } from "./changes.ts";
@@ -19,6 +29,8 @@ import type {
 const ENCODER = new TextEncoder();
 /** A repo layer file holds LF; the split writes json changes with it. */
 const REPO_EOL = "\n";
+
+const EMPTY_OBJECT: JsonValue = { kind: "object", entries: new Map() };
 const WRITE_FAILURE = "cannot write repo file";
 const REMOVE_FAILURE = "cannot remove from repo";
 const ITEM_SUFFIX = "[]";
@@ -198,7 +210,7 @@ function betweenSetsItem(
  * change it. A slot with no file contributes nothing. */
 function mergeSlotValues(
   values: readonly (JsonValue | undefined)[],
-): JsonValue {
+): Result<JsonValue, string> {
   return mergeJsonValues(
     values.filter((value): value is JsonValue => value !== undefined),
   );
@@ -296,8 +308,8 @@ export function moveJsonChange(
       targetValue === undefined
         ? sourceValue
         : wider
-          ? mergeJsonValues([targetValue, sourceValue])
-          : mergeJsonValues([sourceValue, targetValue]);
+          ? mergeValues(targetValue, sourceValue)
+          : mergeValues(sourceValue, targetValue);
     replacements.set(toIndex, setAt(targetRoot, keyPath, written));
     if (wider && !betweenSetsKey(values, toIndex, fromIndex, keyPath)) {
       replacements.set(fromIndex, removeAtPruned(sourceRoot, keyPath));
@@ -338,7 +350,15 @@ export function moveJsonChange(
   const finalValues = values.map(
     (value, index) => replacements.get(index) ?? value,
   );
-  if (!jsonEqual(mergeSlotValues(values), mergeSlotValues(finalValues))) {
+  const before = mergeSlotValues(values);
+  if (!before.ok) {
+    return before;
+  }
+  const after = mergeSlotValues(finalValues);
+  if (!after.ok) {
+    return after;
+  }
+  if (!jsonEqual(before.value, after.value)) {
     return {
       ok: false,
       error: `moving ${path} to ${to} would change the merged result`,
@@ -990,6 +1010,15 @@ const NARROWED_MERGES: ReadonlySet<string> = new Set([
   "import",
 ]);
 
+/** The merges whose shared removals a work profile's push asks about: the
+ * narrowed ones and `gitconfig`, which keeps a removal with its own marker.
+ * shortcut: a gitconfig change isn't narrowed yet (design-layers.md, "Left by
+ * profile-isolation phase 3"). */
+const ASKED_REMOVAL_MERGES: ReadonlySet<string> = new Set([
+  ...NARROWED_MERGES,
+  "gitconfig",
+]);
+
 /** Contract "Move a change": the line after the first block when a work
  * profile's narrowing moved `moved` changes, and the blank line after it. */
 export function keptInProfileLines(
@@ -1073,12 +1102,19 @@ export interface SharedRemoval {
   /** The key path, an array's path ending in `[]`, or the file for a whole
    * file. */
   readonly path: string;
+  /** The change the line stands for. */
+  readonly source: MoveSource;
+}
+
+/** A removal's identity across plans: its layer file and its path. */
+export function sharedRemovalId(removal: SharedRemoval): string {
+  return `${removal.source.repoPath}\u0000${removal.path}`;
 }
 
 /**
  * Contract "Move a change", a work machine doesn't remove a shared setting by
  * accident: with a record whose profile isn't `personal`, every shown removal
- * (`-`) in the base or OS layer of a json, whole or import entry, in line
+ * (`-`) in the base or OS layer of a json, whole, import or gitconfig entry, in line
  * order. A removal can't move, so the push asks before sending it. Any other
  * record, or none, has none.
  */
@@ -1100,11 +1136,184 @@ export function sharedRemovals(
       line.kind !== "-" ||
       (line.layer !== "base" && line.layer !== "os") ||
       source === undefined ||
-      !NARROWED_MERGES.has(source.entry.entry.merge)
+      !ASKED_REMOVAL_MERGES.has(source.entry.entry.merge)
     ) {
       return;
     }
-    found.push({ at, layer: line.layer, path: source.path ?? line.file });
+    found.push({
+      at,
+      layer: line.layer,
+      path: source.path ?? line.file,
+      source,
+    });
   });
   return found;
+}
+
+/** `current` with the key or item a removal took out of the layer put back as
+ * the repo holds it; an item goes back at its old position. */
+function restoredValue(
+  current: JsonValue,
+  original: JsonValue | undefined,
+  source: MoveSource,
+): JsonValue {
+  const segments = source.keyPath;
+  const before = valueAt(original, segments);
+  if (before === undefined) {
+    return current;
+  }
+  const item = source.item;
+  if (source.kind === "key" || item === undefined) {
+    return setAt(current, segments, before);
+  }
+  const array = valueAt(current, segments);
+  const items =
+    array !== undefined && array.kind === "array" ? array.items : [];
+  if (
+    before.kind !== "array" ||
+    items.some((other) => jsonEqual(other, item))
+  ) {
+    return current;
+  }
+  const position = before.items.findIndex((other) => jsonEqual(other, item));
+  const at = Math.min(Math.max(position, 0), items.length);
+  return setAt(current, segments, {
+    kind: "array",
+    items: [...items.slice(0, at), item, ...items.slice(at)],
+  });
+}
+
+/** One json removal kept for the profile: the shared layer keeps the key or
+ * item, and the profile layer gains a `mksync:remove` item for it. */
+function keepRemoval(
+  plan: RunPlan,
+  snapshot: Snapshot,
+  source: MoveSource,
+): Result<RunPlan, string> {
+  const slots = plannedSlots(plan, snapshot, source);
+  const result: JsonLayer[] = [];
+  for (const slot of slots) {
+    if (slot.name !== source.layer && slot.name !== "profile") {
+      result.push(slot);
+      continue;
+    }
+    const current =
+      slot.bytes === undefined ? undefined : parseJsonBytes(slot.bytes);
+    if (slot.bytes !== undefined && current === undefined) {
+      return { ok: false, error: `not valid JSON: ${slot.repoPath}` };
+    }
+    if (slot.name === "profile") {
+      const marked = addRemoval(current, source.keyPath, source.item);
+      if (marked === undefined) {
+        return {
+          ok: false,
+          error: `${slot.repoPath} can't hold a mksync:remove item`,
+        };
+      }
+      result.push(withValue(slot, marked, REPO_EOL));
+      continue;
+    }
+    const repoBytes = snapshot.repoFiles.get(slot.repoPath);
+    const original =
+      repoBytes === undefined ? undefined : parseJsonBytes(repoBytes);
+    const restored = restoredValue(current ?? EMPTY_OBJECT, original, source);
+    // A layer back to the repo's value keeps the repo's bytes, so its write
+    // goes from the plan even when the repo file isn't in mksync's layout.
+    result.push(
+      original !== undefined && jsonEqual(restored, original)
+        ? { ...slot, bytes: repoBytes }
+        : withValue(slot, restored, REPO_EOL),
+    );
+  }
+  return { ok: true, value: withMovedSlots(plan, snapshot, result) };
+}
+
+/** One gitconfig removal kept for the profile: the shared layer gets the
+ * key's lines back as the repo holds them, and the profile layer gains a
+ * `#mksync:remove` line in the key's section. */
+function keepGitRemoval(
+  plan: RunPlan,
+  snapshot: Snapshot,
+  source: MoveSource,
+): Result<RunPlan, string> {
+  const original = snapshot.repoFiles.get(source.repoPath);
+  const path = source.path;
+  if (original === undefined || path === undefined) {
+    return { ok: false, error: `no layer holds ${source.repoPath}` };
+  }
+  const result: JsonLayer[] = [];
+  for (const slot of plannedSlots(plan, snapshot, source)) {
+    if (slot.name === "profile") {
+      const marked = addGitRemoval(slot.bytes, original, path);
+      if (marked === undefined) {
+        return {
+          ok: false,
+          error: `${slot.repoPath} can't hold a #mksync:remove line`,
+        };
+      }
+      result.push({ ...slot, bytes: marked });
+      continue;
+    }
+    if (slot.name !== source.layer) {
+      result.push(slot);
+      continue;
+    }
+    const restored =
+      slot.bytes === undefined
+        ? original
+        : restoreGitKey(slot.bytes, original, path);
+    if (restored === undefined) {
+      return { ok: false, error: `not valid git config: ${slot.repoPath}` };
+    }
+    // A layer back to the repo's keys keeps the repo's bytes.
+    result.push({
+      ...slot,
+      bytes: sameGitConfig(restored, original) ? original : restored,
+    });
+  }
+  return { ok: true, value: withMovedSlots(plan, snapshot, result) };
+}
+
+/**
+ * Contract "Move a change": the plan with each shared removal `ids` names (by
+ * `sharedRemovalId`) kept for the work profile, so the other machines keep the
+ * setting: its shared layer is left as the repo holds it and the profile
+ * layer's file gains a `mksync:remove` item (a `#mksync:remove` line for a
+ * gitconfig entry), created with `ADDED` when the
+ * profile has none. A whole file has no marker: one named is an error.
+ */
+export function keepSharedRemovals(
+  plan: RunPlan,
+  snapshot: Snapshot,
+  settings: readonly NewSettingLine[],
+  ids: ReadonlySet<string>,
+): Result<RunPlan, string> {
+  let current = plan;
+  const done = new Set<string>();
+  // Each pass keeps one removal, so the number of ids bounds the passes.
+  for (let pass = 0; pass <= ids.size; pass++) {
+    const next = sharedRemovals(current, snapshot, settings).find((removal) => {
+      const id = sharedRemovalId(removal);
+      return ids.has(id) && !done.has(id);
+    });
+    if (next === undefined) {
+      return { ok: true, value: current };
+    }
+    done.add(sharedRemovalId(next));
+    if (next.source.kind === "whole") {
+      return {
+        ok: false,
+        error: `${next.path} is a whole file; it has no mksync:remove`,
+      };
+    }
+    const kept =
+      next.source.entry.entry.merge === "gitconfig"
+        ? keepGitRemoval(current, snapshot, next.source)
+        : keepRemoval(current, snapshot, next.source);
+    if (!kept.ok) {
+      return kept;
+    }
+    current = kept.value;
+  }
+  return { ok: true, value: current };
 }

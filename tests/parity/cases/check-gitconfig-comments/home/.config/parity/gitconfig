@@ -1,0 +1,6 @@
+# my machine
+[user]
+    name=A
+
+[core]
+	editor = vim   ; the default

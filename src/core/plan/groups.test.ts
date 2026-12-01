@@ -149,6 +149,25 @@ describe("groupBlock", () => {
     ]);
   });
 
+  test("should escape control characters a key path holds", () => {
+    // Arrange
+    const line: ChangeLine = {
+      layer: "base",
+      kind: "+",
+      module: "git",
+      file: "gitconfig",
+      what: 'url "\u001b]0;x\u0007".insteadof: "y"',
+    };
+
+    // Act
+    const block = groupBlock([line], undefined, "linux", "push");
+
+    // Assert
+    expect(block).toContain(
+      '  1  +  git  gitconfig  url "\\u{1b}]0;x\\u{7}".insteadof: "y"',
+    );
+  });
+
   test("widens numbers to two columns and (none) with them", () => {
     const lines = Array.from({ length: 11 }, (_, index) => baseLine(index + 1));
 

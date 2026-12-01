@@ -339,9 +339,9 @@ layer. The base's two items stay where they are.
 ### Case 4: A removed array item
 
 Work #1 removes `"github/awesome-copilot#marketplace"`, which the base adds. Push removes it from the base, and the
-preview lists the removal under "all machines". Removing it on one machine only would need a way for a later layer to
-take an item out; there isn't one yet (see "Removing a key in a later layer" in "Open"), so the preview says the
-removal can only go to all machines, or be skipped.
+preview lists the removal under "all machines". Since profile isolation phase 3 a later layer can take an item out
+with a `mksync:remove` marker: push asks whether to remove it from all machines too, and no (the default) writes the
+marker into profile work1's layer, so the item stays for every other machine.
 
 ### Case 5: Claude Code rewrites `settings.json` itself
 
@@ -1546,9 +1546,6 @@ install").
   answered, while `claude-worker` stays off. Open: stop offering it on a profile `claude-worker` leaves out, or note it
   in the summary. Setup's `copy <n> file(s)` count also includes the modules the new profile or the Claude mode turns
   off, since the import check runs before the record exists.
-- **Checks and finer merges (profile isolation phase 3).** A reference check in `mksync check` and CI, a key-level
-  merge for git config files, and a profile-layer removal marker, so a work profile can remove a shared setting for
-  itself instead of stopping the push.
 
 - **Setup on a diverged clone (friendly phase 1 review, 2026-11-29).** Local commits on `master`, or a dirty file
   outside the sync paths that origin's commits touch, make setup's fast-forward refuse with the generic
@@ -1755,9 +1752,6 @@ install").
   disk launchers (`disco-datos.desktop`, `mis-discos.desktop`), which name this machine's disks.
 - **Tools that could reach Windows.** `tmux`, `starship`, `wezterm`, `htop`, `gh`, `rtk` and VS Code are Linux and macOS
   today. Whether each also belongs on Windows (`gh` and VS Code likely do) is a profile choice for the work machines.
-- **Removing a key in a later layer.** JSON merge can add and replace keys, not remove one the base sets. Options: a
-  `null` in the later layer removes the key, or removal isn't supported. Claude and VS Code treat some `null` values as
-  meaningful, so `null` may need an explicit marker instead.
 - **`~` instead of `<HOME>` in Claude settings.** Claude Code expands `~` in commands on every OS (see "Statusline and
   hooks on Windows"), so `settings.json` could drop `<HOME>` and its escaping. The `$HOME` check under "Confirm on
   Windows" came back yes on work #1: `~` and `$HOME` both resolve under Git Bash and PowerShell 5.1. So nothing on
@@ -2124,7 +2118,6 @@ move.` and the push stops with exit 1. Phase 8's docs step wrote this into the c
 - **Left out of the first-sync profile plan (v1.1.10).**
   - Promote or demote a key: settled by `mksync setting move` (smart first run phase 3, contract
     [`mksync setting`](sync-contract.md#mksync-setting)). Its leftovers are under "Left by smart first run phase 3".
-  - Removing a key in a later layer stays open. `p` doesn't need it, since it adds the shared key on this machine.
   - work #2's `statusLine`: `p` keeps its PowerShell statusline in profile work2, where it overrides the shared
     `mksync statusline`, so a later shared statusline change won't reach work #2. `mksync setting move` settles it.
   - From the finish review: pull's value questions save nothing when one of them gets end of input or an empty answer,
@@ -2247,6 +2240,28 @@ restrict <path>\.personal.json.<pid>.tmp:` and `Done: none. Not started: record,
   - The value question's hint, `Enter takes the value in brackets; this machine keeps what you type.`, shows even when
     there is no guess and so no brackets (`<YOUR_NAME>` on a fresh machine). Open: a second hint for a value with no
     guess (`Type the value; this machine keeps it.`), with the contract's hint table.
+- **Left by profile-isolation phase 3's `gitconfig` merge (`docs/plan-profile-isolation-3.md` step 11, 2026-11-30).**
+  Some `json`-only paths don't cover a `gitconfig` entry yet. Moving a gitconfig change to another group ("Move a
+  change") runs the json move and stops with `not valid JSON: <layer>`. Worse, `NARROWED_MERGES` (`move.ts`) leaves
+  `gitconfig` out, so a work machine's gitconfig change is not narrowed to its profile and reaches the shared layer (its
+  removal is asked and kept with a marker since step 12). A gitconfig move (narrowing) is needed before any entry
+  switches, and it is not a step of `docs/plan-profile-isolation-3.md` yet. The no-sync-point picker offers `p` only for
+  `json` and `whole` entries, and diff's "the export would only remove from a private layer" check (`removesOnly`)
+  parses JSON only. `mksync setting` lists a gitconfig entry as one `(whole file)` row and `setting move` refuses its
+  keys. Open: give each a gitconfig branch, with shared cases, before `.gitconfig.local` switches to `gitconfig`
+  (Decided 8's PR).
+- **Left by profile-isolation phase 3 (`docs/plan-profile-isolation-3.md`, 2026-11-30).** A whole file has no removal
+  marker, so a work machine's removal of a shared whole file (or an `import` side file) still stops its push; a
+  profile layer can't hide it. The reference check reads `json` and `import` entries only: a path named in a
+  `gitconfig`, `whole`, `dconf` or `dir` entry (a dconf key holding a file path, a script inside a `dir` folder) isn't
+  checked, and a path no entry names isn't either. Open: a whole-file marker (an empty profile file, or a list in the
+  profile), and a reference finder per merge type, each with shared cases. From the finish review, each Open: a value
+  git writes escaped (`Jane \"JD\" Doe`) doesn't match its `sanitize` rule, and a hydrated value isn't git-escaped,
+  for `whole` git config files too (add git's escaped form to the value forms); the CI reference rule matches only
+  `~/…` and `<HOME>/…` up to whitespace or a quote (no `\\`, `$HOME`, trailing punctuation or object keys), and
+  refuses a restricted module's layer that names a file of that same module; a kept gitconfig removal goes back at
+  the end of its section when the shared layer has other changes; a `#mksync:remove` outside any section, or in a
+  gitconfig base, is a plain comment with no warning, while a json base marker stops the merge but not the split.
 
 ### Confirm on Windows
 

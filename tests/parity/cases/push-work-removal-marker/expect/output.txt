@@ -1,0 +1,34 @@
+Changes on wk1-laptop (profile work-1):
+
+All machines
+  1  -  parity  settings.json  b: 1
+Linux machines
+     (none)
+Profile work-1
+     (none)
+This machine only
+     (none)
+
+Move a change? Type its number, or press Enter to go on:   Change 1 removes b on this machine. Remove it from all machines too? [y/N]   Removed for profile work-1 only; all machines keep b.
+
+  ADDED      profiles/work-1/parity/settings.json
+
+  --------------------------------------------------
+
+  1 file(s) copied to the repo.
+
+  --------------------------------------------------
+
+?? profiles/work-1/
+  Open a PR with these changes? [y/N] 
+  +==========================================+
+  |        SyncSettings -- COMMIT            |
+  +==========================================+
+
+  Changed files:
+    ?? profiles/work-1/
+
+  Commit message: sync: add work-1
+
+  PR opened: 
+  Review it, add the 'reviewed' label, merge, then: git pull

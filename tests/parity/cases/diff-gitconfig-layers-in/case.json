@@ -1,0 +1,33 @@
+{
+  "description": "Diff with a sync point labels a change origin made to a gitconfig entry's base layer as one IN on the entry's Linux label: a gitconfig entry reads every layer, as json does, exit 3 (Diff, Layers).",
+  "os": [
+    "linux"
+  ],
+  "git": "remote",
+  "syncPoint": true,
+  "configV2": {
+    "schemaVersion": 2,
+    "excludePatterns": [
+      "*.bak"
+    ],
+    "modules": {
+      "parity": {
+        "description": "Parity case files"
+      }
+    },
+    "entries": [
+      {
+        "file": "git/gitconfig",
+        "module": "parity",
+        "merge": "gitconfig",
+        "localPath": "~/.config/parity/gitconfig",
+        "description": "Parity git config"
+      }
+    ]
+  },
+  "commands": [
+    {
+      "command": "diff"
+    }
+  ]
+}

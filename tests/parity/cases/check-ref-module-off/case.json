@@ -1,0 +1,45 @@
+{
+  "description": "The import check warns about a json setting that names the file of a module this machine's profile leaves off, after the status lines; the warning doesn't change the exit (Import check, references).",
+  "os": [
+    "linux"
+  ],
+  "configV2": {
+    "schemaVersion": 2,
+    "modules": {
+      "tool": {
+        "description": "Tool settings"
+      },
+      "worker": {
+        "description": "Worker hooks",
+        "profiles": [
+          "personal"
+        ]
+      }
+    },
+    "entries": [
+      {
+        "file": "tool/settings.json",
+        "module": "tool",
+        "merge": "json",
+        "localPath": "~/.tool/settings.json",
+        "description": "Tool settings"
+      },
+      {
+        "file": "worker/guard.sh",
+        "module": "worker",
+        "merge": "whole",
+        "localPath": "~/.tool/guard.sh",
+        "description": "Worker guard hook"
+      }
+    ]
+  },
+  "env": {
+    "SYNC_HOSTNAME": "wk1-laptop",
+    "SYNC_DOMAIN": ""
+  },
+  "commands": [
+    {
+      "command": "check"
+    }
+  ]
+}

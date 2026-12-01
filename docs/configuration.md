@@ -41,7 +41,7 @@ where a new file belongs, see [layout.md](layout.md).
 | ------------------- | ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `file`              | yes                            | The path under the layer folders (`dotfiles/common/`, `dotfiles/<os>/`, a profile or machine layer), with forward slashes. No trailing slash, also for folders. Unique across entries |
 | `module`            | yes                            | The module it belongs to; a profile turns modules on and off                                                                                                                          |
-| `merge`             | yes                            | How its layers combine: `whole`, `json`, `import`, `dir` or `dconf` ([details](#merge-types))                                                                                         |
+| `merge`             | yes                            | How its layers combine: `whole`, `json`, `import`, `gitconfig`, `dir` or `dconf` ([details](#merge-types))                                                                            |
 | `localPath`         | yes, except on a `dconf` entry | Where it lives on the machine ([forms](#localpath))                                                                                                                                   |
 | `localPaths`        | no                             | Another `localPath` per system, for the same file in another folder ([details](#localpaths))                                                                                          |
 | `os`                | no                             | The systems that get it, such as `["linux", "macos"]`; else the module's `os`; else every system ([details](#os))                                                                     |
@@ -101,6 +101,19 @@ On a machine whose profile isn't in the list the module is off, even when the pr
 lists it; `mksync machine show` prints `claude-worker off, profile personal only`. Setup leaves it out of a new
 profile the list doesn't name. With no machine record `profiles` doesn't apply. Anything else but such a list stops every
 command with `ERROR: sync-config.json: module <m> needs profiles as a non-empty list of profile names.`, exit 1.
+
+## References
+
+A setting can name another entry's file: a hook command `<HOME>/.claude/hooks/ctx-print-guard.sh` in a `json` entry,
+or an `@RTK.md` line in an `import` entry. A reference counts only when it equals some entry's `localPath`, so a path
+no entry names is never checked. Two checks look for references to a file a machine doesn't get:
+
+- `mksync check` prints `WARN <repo path>: <reference> isn't on this machine (<off reason>).` for each one in what
+  this machine would get, and its exit stays the same ([contract](sync-contract.md#import-check)).
+- `bun run tools/check-config.ts` (and CI) refuses a reference in a base or OS layer to an entry whose module has
+  `profiles`, or whose `os` leaves out a system that layer reaches:
+  `ERROR <repo path>: <reference> is in module <m>, which not every machine the <layer> layer reaches has.` Put such a
+  setting in the profile layer that has the module, as the worker's hooks are in `personal`.
 
 ## `localPath`
 
@@ -216,13 +229,14 @@ value in the file, and import puts it back, so pick values specific enough not t
 
 Each entry has a `merge` that says how its layers combine ([contract](sync-contract.md#layers)):
 
-| `merge`  | Layers combine as                                                                                                          | Extra fields        |
-| -------- | -------------------------------------------------------------------------------------------------------------------------- | ------------------- |
-| `whole`  | the latest layer that holds the file wins, byte for byte                                                                   |                     |
-| `json`   | objects merge key by key, a later layer winning; arrays collect items not there yet; export sends each change to its layer | `localOnlyKeys`     |
-| `import` | the base text, then one `@import` line per later layer, each layer written beside the local file                           | `importName`        |
-| `dir`    | a whole folder, recursively ([details](#merge-dir))                                                                        |                     |
-| `dconf`  | one folder of GNOME settings in one `.ini` file ([details](#merge-dconf))                                                  | `dconfPath`, `keys` |
+| `merge`     | Layers combine as                                                                                                            | Extra fields        |
+| ----------- | ---------------------------------------------------------------------------------------------------------------------------- | ------------------- |
+| `whole`     | the latest layer that holds the file wins, byte for byte                                                                     |                     |
+| `json`      | objects merge key by key, a later layer winning; arrays collect items not there yet; export sends each change to its layer   | `localOnlyKeys`     |
+| `import`    | the base text, then one `@import` line per later layer, each layer written beside the local file                             | `importName`        |
+| `gitconfig` | git config keys merge by section and name, a later layer replacing all of a key's lines; `#mksync:remove <name>` removes one | `escapeBackslashes` |
+| `dir`       | a whole folder, recursively ([details](#merge-dir))                                                                          |                     |
+| `dconf`     | one folder of GNOME settings in one `.ini` file ([details](#merge-dconf))                                                    | `dconfPath`, `keys` |
 
 ### `merge: dir`
 

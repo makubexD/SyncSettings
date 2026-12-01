@@ -1,5 +1,6 @@
 import type { MergeType } from "../config/types.ts";
 import { DCONF } from "./dconf.ts";
+import { GITCONFIG_MERGE } from "./gitconfig.ts";
 import { mergeImport, splitImport } from "./import.ts";
 import type { ImportLayer } from "./import.ts";
 import { mergeJson, splitJson } from "./json.ts";
@@ -135,6 +136,8 @@ export function strategyFor(merge: MergeType): MergeStrategy | undefined {
       return IMPORT_MERGE;
     case "dconf":
       return DCONF;
+    case "gitconfig":
+      return GITCONFIG_MERGE;
     case "dir":
       return undefined;
     default: {

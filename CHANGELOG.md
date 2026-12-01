@@ -2,6 +2,28 @@
 
 Newest first. Each release is a `v<x.y.z>` tag on `master`; update a machine with `mksync update`.
 
+## Unreleased
+
+### Added
+
+- `mksync check` warns about a setting that names a file this machine doesn't get:
+  `WARN <layer>: <path> isn't on this machine (<reason>).`, for paths in `json` entries and `@` lines in `import`
+  entries. The exit code doesn't change. CI refuses a shared layer that names a file of a module limited to some
+  profiles.
+- A profile or machine layer can take out a key or array item an earlier layer sets: `"mksync:remove"` in a `json`
+  layer, `#mksync:remove <name>` inside a section of a git config layer.
+- A new merge type, `gitconfig`, merges git config files key by key (section, subsection and name, as git reads them).
+  Comments, blank lines and spacing are no change.
+
+### Changed
+
+- On a work profile, a push that removes a shared setting asks
+  `Change <n> removes <path> on this machine. Remove it from <group> too? [y/N]`. No, end of input or `--yes` keep it
+  for the other machines with a removal marker in the profile layer, instead of stopping the push. A whole file's
+  removal still stops.
+- `.gitconfig` and `.gitconfig.local` stay `whole` in this release: v1.10.0 can't read `merge: gitconfig`, so they
+  switch in a later PR, once every machine runs this release.
+
 ## v1.10.0 (2026-11-30)
 
 ### Added

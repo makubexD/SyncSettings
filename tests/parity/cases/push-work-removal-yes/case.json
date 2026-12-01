@@ -1,6 +1,8 @@
 {
-  "description": "On a work profile, push with --yes stops on a removal of a key the base holds: the block, then the Nothing sent line naming the key, exit 1, the base unchanged and no PR (Move a change (program only), a work machine doesn't remove a shared setting by accident).",
-  "os": ["linux"],
+  "description": "On a work profile, push with --yes answers no to each removal: the block, the Removed for profile line, a mksync:remove marker in the new profile layer file and the PR, exit 0, the base unchanged (Move a change (program only), a work machine doesn't remove a shared setting by accident).",
+  "os": [
+    "linux"
+  ],
   "configV2": {
     "schemaVersion": 2,
     "modules": {
@@ -26,7 +28,9 @@
   },
   "git": "remote",
   "syncPoint": true,
-  "stubs": ["gh"],
+  "stubs": [
+    "gh"
+  ],
   "commands": [
     {
       "command": "push",

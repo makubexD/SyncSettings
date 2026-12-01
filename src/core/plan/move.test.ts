@@ -12,9 +12,12 @@ import { changeLines, changeMoveSources } from "./changes.ts";
 import {
   applyMove,
   keepInProfile,
+  keepSharedRemovals,
   moveJsonChange,
   narrowToProfile,
   moveWholeFile,
+  plannedBytes,
+  sharedRemovalId,
   sharedRemovals,
 } from "./move.ts";
 import type {
@@ -57,7 +60,11 @@ function mergedValues(slots: readonly JsonLayer[]): JsonValue {
       layer.bytes === undefined ? undefined : parseJsonBytes(layer.bytes),
     )
     .filter((value): value is JsonValue => value !== undefined);
-  return mergeJsonValues(values);
+  const merged = mergeJsonValues(values);
+  if (!merged.ok) {
+    throw new Error(`expected a merge, got ${merged.error}`);
+  }
+  return merged.value;
 }
 
 function expectSameMerge(
@@ -502,6 +509,24 @@ const BASHRC_ENTRY: ConfigV2Entry = {
   localPath: "~/.config/parity/bashrc",
   description: "Shell start-up file",
 };
+
+const OS_GITCONFIG = "dotfiles/linux/git/gitconfig";
+
+const PROFILE_GITCONFIG = `profiles/${PROFILE_NAME}/git/gitconfig`;
+
+const GITCONFIG_ENTRY: ConfigV2Entry = {
+  file: "git/gitconfig",
+  module: "parity",
+  merge: "gitconfig",
+  localPath: "~/.config/parity/gitconfig",
+  description: "Parity git config",
+};
+
+const HELPER_OS =
+  '[credential "https://github.com"]\n\thelper = manager\n[core]\n\teditor = vim\n';
+
+const HELPER_GONE =
+  '[credential "https://github.com"]\n[core]\n\teditor = vim\n';
 
 const PROFILE: Profile = {
   name: PROFILE_NAME,
@@ -1449,7 +1474,32 @@ describe("sharedRemovals", () => {
     const removals = sharedRemovals(plan, snapshot);
 
     // Assert
-    expect(removals).toEqual([{ at: 0, layer: "base", path: "bravo" }]);
+    expect(
+      removals.map(({ at, layer, path }) => ({ at, layer, path })),
+    ).toEqual([{ at: 0, layer: "base", path: "bravo" }]);
+  });
+
+  test("should name a gitconfig key removal from the OS layer when the profile is a work one", () => {
+    // Arrange
+    const snapshot = withRecord(
+      snapshotOf({
+        config: configOf([GITCONFIG_ENTRY]),
+        repo: { [OS_GITCONFIG]: HELPER_OS },
+        profile: PROFILE,
+      }),
+      PROFILE_NAME,
+    );
+    const plan = planOf([writeRepo(OS_GITCONFIG, HELPER_GONE)]);
+
+    // Act
+    const removals = sharedRemovals(plan, snapshot);
+
+    // Assert
+    expect(
+      removals.map(({ at, layer, path }) => ({ at, layer, path })),
+    ).toEqual([
+      { at: 0, layer: "os", path: 'credential "https://github.com".helper' },
+    ]);
   });
 
   test("should name nothing when the change only edits a key", () => {
@@ -1474,5 +1524,164 @@ describe("sharedRemovals", () => {
 
     // Assert
     expect(removals).toEqual([]);
+  });
+});
+
+describe("keepSharedRemovals", () => {
+  function keepSnapshot(
+    repo: Readonly<Record<string, string>>,
+    entry: ConfigV2Entry = JSON_ENTRY,
+  ): Snapshot {
+    return withRecord(
+      snapshotOf({ config: configOf([entry]), repo, profile: PROFILE }),
+      PROFILE_NAME,
+    );
+  }
+
+  function keepAll(plan: RunPlan, snapshot: Snapshot): RunPlan {
+    const ids = new Set(
+      sharedRemovals(plan, snapshot).map((removal) => sharedRemovalId(removal)),
+    );
+    const kept = keepSharedRemovals(plan, snapshot, [], ids);
+    if (!kept.ok) {
+      throw new Error(`expected a plan, got ${kept.error}`);
+    }
+    return kept.value;
+  }
+
+  function written(plan: RunPlan, path: string): string | undefined {
+    const planned = plannedBytes(plan, path);
+    return planned === undefined
+      ? undefined
+      : new TextDecoder().decode(planned);
+  }
+
+  test("should leave the base as it was and mark the key in the profile", () => {
+    // Arrange
+    const snapshot = keepSnapshot({ [BASE_JSON]: '{"alpha":0,"bravo":1}' });
+    const plan = planOf([writeRepo(BASE_JSON, '{"alpha":0}')]);
+
+    // Act
+    const kept = keepAll(plan, snapshot);
+
+    // Assert
+    expect(written(kept, BASE_JSON)).toBeUndefined();
+    expect(written(kept, PROFILE_JSON)).toBe(
+      '{\n  "mksync:remove": [\n    {\n      "key": [\n        "bravo"\n      ]\n    }\n  ]\n}\n',
+    );
+    expect(kept.lines).toContain(formatLine("ADDED", PROFILE_JSON));
+  });
+
+  test("should keep the base's other changes", () => {
+    // Arrange
+    const snapshot = keepSnapshot({ [BASE_JSON]: '{"alpha":0,"bravo":1}' });
+    const plan = planOf([writeRepo(BASE_JSON, '{"alpha":5}')]);
+
+    // Act
+    const kept = keepAll(plan, snapshot);
+
+    // Assert
+    expect(written(kept, BASE_JSON)).toBe(
+      '{\n  "alpha": 5,\n  "bravo": 1\n}\n',
+    );
+  });
+
+  test("should put an array item back at its place and mark the item", () => {
+    // Arrange
+    const snapshot = keepSnapshot({
+      [BASE_JSON]: '{"list":["x","y","z"]}',
+      [PROFILE_JSON]: '{"p":1}',
+    });
+    const plan = planOf([writeRepo(BASE_JSON, '{"list":["x","z"]}')]);
+
+    // Act
+    const kept = keepAll(plan, snapshot);
+
+    // Assert
+    expect(written(kept, BASE_JSON)).toBeUndefined();
+    expect(written(kept, PROFILE_JSON)).toBe(
+      '{\n  "p": 1,\n  "mksync:remove": [\n    {\n      "key": [\n        "list"\n      ],\n      "item": "y"\n    }\n  ]\n}\n',
+    );
+    expect(kept.lines).toContain(formatLine("MODIFIED", PROFILE_JSON));
+  });
+
+  test("should leave a gitconfig layer as it was and mark the key in the profile", () => {
+    // Arrange
+    const snapshot = keepSnapshot(
+      { [OS_GITCONFIG]: HELPER_OS },
+      GITCONFIG_ENTRY,
+    );
+    const plan = planOf([writeRepo(OS_GITCONFIG, HELPER_GONE)]);
+
+    // Act
+    const kept = keepAll(plan, snapshot);
+
+    // Assert
+    expect(written(kept, OS_GITCONFIG)).toBeUndefined();
+    expect(written(kept, PROFILE_GITCONFIG)).toBe(
+      '[credential "https://github.com"]\n\t#mksync:remove helper\n',
+    );
+    expect(kept.lines).toContain(formatLine("ADDED", PROFILE_GITCONFIG));
+  });
+
+  test("should keep a gitconfig layer's other changes and add to the profile's section", () => {
+    // Arrange
+    const snapshot = keepSnapshot(
+      {
+        [OS_GITCONFIG]: HELPER_OS,
+        [PROFILE_GITCONFIG]:
+          '[credential "https://github.com"]\n\tusername = w\n',
+      },
+      GITCONFIG_ENTRY,
+    );
+    const plan = planOf([
+      writeRepo(
+        OS_GITCONFIG,
+        '[credential "https://github.com"]\n[core]\n\teditor = code\n',
+      ),
+    ]);
+
+    // Act
+    const kept = keepAll(plan, snapshot);
+
+    // Assert
+    expect(written(kept, OS_GITCONFIG)).toBe(
+      '[credential "https://github.com"]\n\thelper = manager\n[core]\n\teditor = code\n',
+    );
+    expect(written(kept, PROFILE_GITCONFIG)).toBe(
+      '[credential "https://github.com"]\n\tusername = w\n\t#mksync:remove helper\n',
+    );
+    expect(kept.lines).toContain(formatLine("MODIFIED", PROFILE_GITCONFIG));
+  });
+
+  test("should refuse a whole file, which has no marker", () => {
+    // Arrange
+    const snapshot = keepSnapshot(
+      { [BASE_BASHRC]: "alias ll='ls -l'\n" },
+      BASHRC_ENTRY,
+    );
+    const plan = planOf([{ kind: "removeRepo", path: BASE_BASHRC }]);
+    const ids = new Set(
+      sharedRemovals(plan, snapshot).map((removal) => sharedRemovalId(removal)),
+    );
+
+    // Act
+    const kept = keepSharedRemovals(plan, snapshot, [], ids);
+
+    // Assert
+    expect(ids.size).toBe(1);
+    expect(kept.ok).toBe(false);
+  });
+
+  test("should leave the plan alone when no id is named", () => {
+    // Arrange
+    const snapshot = keepSnapshot({ [BASE_JSON]: '{"alpha":0,"bravo":1}' });
+    const plan = planOf([writeRepo(BASE_JSON, '{"alpha":0}')]);
+
+    // Act
+    const kept = keepSharedRemovals(plan, snapshot, [], new Set());
+
+    // Assert
+    expect(kept).toEqual({ ok: true, value: plan });
   });
 });
