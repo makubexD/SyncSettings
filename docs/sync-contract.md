@@ -1253,7 +1253,7 @@ Other profiles: unknown while the repo is public.
   - a `#mksync:remove` marker: `removed`.
 
   The key path prints with the same values hidden as in a cell, and each control or format character as
-  `\u{<hex>}`. `mksync setting move` takes the key as the listing prints it, or as the file writes it.
+  `\u{<hex>}`. `mksync setting move` takes the key as the listing prints it, or as the file writes it; for a git config key, the section and the name match without case (as git reads them), the quoted subsection with it.
 
   A layer file that sets no key adds no line.
 
@@ -3006,8 +3006,8 @@ Move a change? Type its number, or press Enter to go on:
     the end of the file. A `#mksync:remove <name>` for the key in the target goes. The source stays as the repo holds
     it.
   - **Wider:** the target gets the lines the same way. The source loses them, unless a layer between the two sets
-    the key. A section the removal leaves with only blank lines loses its header too, like an emptied JSON object.
-    Its comment lines stay. A file's byte order mark goes to the next line kept when the first header leaves.
+    the key. A section the removal leaves with no key and no `#mksync:remove` line loses its header too, like an emptied JSON
+    object. Its comment and blank lines stay. A file's byte order mark goes to the next line kept when the first header leaves.
   - **Comments travel with the lines:** a comment after a moved key or header on the same line goes with it.
   - **Same merged result:** the merged keys of every layer must be the same before and after the move. Otherwise
     the move is refused with `moving <path> to <layer> would change the merged result`. That covers a layer between

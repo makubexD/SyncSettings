@@ -1,0 +1,37 @@
+{
+  "description": "setting move takes a gitconfig key as the file writes it, section and name in any case (git reads them without case): the same move as the lowercase key; setting move of a gitconfig key from the base to the profile writes the key under its header into a new profile file and leaves the base as it is; only a profile file changed, so the last line is Moved., exit 0 (mksync setting move, Source and target).",
+  "os": ["linux"],
+  "git": "committed",
+  "configV2": {
+    "schemaVersion": 2,
+    "modules": {
+      "git": {
+        "description": "Git settings"
+      }
+    },
+    "entries": [
+      {
+        "file": "git/gitconfig",
+        "module": "git",
+        "merge": "gitconfig",
+        "localPath": "~/.config/parity/gitconfig",
+        "description": "Parity git config"
+      }
+    ]
+  },
+  "env": {
+    "SYNC_HOSTNAME": "wk1-laptop",
+    "SYNC_DOMAIN": ""
+  },
+  "commands": [
+    {
+      "command": "setting-move",
+      "options": {
+        "target": "git/gitconfig",
+        "key": "Alias.CO",
+        "to": "profile",
+        "yes": true
+      }
+    }
+  ]
+}

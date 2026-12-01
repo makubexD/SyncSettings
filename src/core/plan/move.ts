@@ -1095,7 +1095,7 @@ export interface Narrowed {
 /**
  * Contract "Move a change", a work machine narrows by default: with a record
  * whose profile isn't `personal`, every change line in the base or OS layer
- * that isn't a removal, of a json, whole or import entry, is moved to the
+ * that isn't a removal, of a json, gitconfig, whole or import entry, is moved to the
  * profile layer through `applyMove`. The
  * answered new settings (`settings`) keep the group they were given. A move's
  * refusal stops the narrowing with its error, so nothing is sent wider

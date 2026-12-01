@@ -149,6 +149,21 @@ function invalidGitLayer(slots: readonly JsonLayer[]): string | undefined {
   )?.repoPath;
 }
 
+/** A typed git key as `readKeys` names it: git reads the section and the name
+ * without case, the quoted subsection with it. */
+function foldGitKey(typed: string): string {
+  const quote = typed.indexOf('"');
+  const end = typed.lastIndexOf('".');
+  if (quote < 0 || end < quote) {
+    return typed.toLowerCase();
+  }
+  return (
+    typed.slice(0, quote).toLowerCase() +
+    typed.slice(quote, end + 2) +
+    typed.slice(end + 2).toLowerCase()
+  );
+}
+
 /** The narrowest layer whose keys hold `key`; a marker alone sets nothing. */
 function findGitKey(
   slots: readonly JsonLayer[],
@@ -168,7 +183,11 @@ function findGitKey(
     }
     // The key as the listing prints it names the key too.
     for (const [key, held] of readKeys(parsed.lines)) {
-      if (key === typed || gitListedKey(key, values) === typed) {
+      if (
+        key === typed ||
+        key === foldGitKey(typed) ||
+        gitListedKey(key, values) === typed
+      ) {
         return { layer, key, values: held };
       }
     }
@@ -391,8 +410,7 @@ export function planSettingMove(
     return refused(
       gitFound === undefined
         ? moved.error
-        : moved.error.replace(
-            gitFound.key,
+        : moved.error.replace(gitFound.key, () =>
             gitListedKey(gitFound.key, snapshot.values),
           ),
       REFUSED_CODE,

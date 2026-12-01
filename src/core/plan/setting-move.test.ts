@@ -637,6 +637,18 @@ describe("planSettingMove for a gitconfig entry", () => {
     expect(written(moved.plan, KEYED, "base")).toBeUndefined();
   });
 
+  test("should find a key typed with the case the file writes when the parser reads it lowercase", () => {
+    // Arrange
+    const files = { [KEYED]: { base: `${USER_NAME}${ALIAS_CO}` } };
+
+    // Act
+    const moved = move(files, KEYED, "Alias.CO", "profile");
+
+    // Assert
+    expect(moved.text).toBe("Move git gitconfig alias.co: checkout");
+    expect(written(moved.plan, KEYED, "profile")).toBe(ALIAS_CO);
+  });
+
   test("should write a wider key into the target and remove it from the source", () => {
     // Arrange
     const files = { [KEYED]: { base: USER_NAME, profile: ALIAS_CO } };

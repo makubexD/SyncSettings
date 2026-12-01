@@ -19,8 +19,8 @@ it's recharged, each `[inline: deepseek balance out]` step can be retagged `[wor
      the end of the file. A `#mksync:remove <name>` for the key in the target goes. The source stays as the repo holds
      it.
    - **Wider:** the target gets the lines the same way. The source loses them, unless a layer between the two sets
-     the key. A section the removal leaves with only blank lines loses its header too, like an emptied JSON object.
-     Its comment lines stay.
+     the key. A section the removal leaves with no key and no `#mksync:remove` line loses its header too, like an emptied JSON
+     object. Its comment and blank lines stay.
    - **Same merged result:** the merged keys of every layer must be the same before and after the move. Otherwise
      the move is refused with `moving <path> to <layer> would change the merged result`. That covers a layer between
      that sets the key differently or removes it with a marker.

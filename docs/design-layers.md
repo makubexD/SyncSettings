@@ -2255,6 +2255,20 @@ restrict <path>\.personal.json.<pid>.tmp:` and `Done: none. Not started: record,
   `decodedJsonText` does for `json`; sanitize can't rewrite a split value, so the refusal is the fix. Needs shared cases.
   Also open: a `json` key path (`jsonRows`) prints with values unhidden and unescaped, as a gitconfig key did before
   this phase; and a `json` listing's `"mksync:remove"` marker has no `removed` cell (above).
+- **Left by the phase 4 finish review (2026-12-01).** Each is open before the `merge: gitconfig` switch PR, with shared
+  cases:
+  - No shared case pairs a `gitconfig` entry with a `refused: … holds a value of profile …` line: a wider `m` in push,
+    `setting move --to base` with the value only in a header's inline comment, and a home folder in an `includeIf`
+    subsection.
+  - `setting list` and `setting move`'s preview hide a value case-sensitively, so `https://GW.example.invalid/` prints
+    as written; the refusal folds case. A refusal line and the already-there line print the key as typed, which can
+    be the refused value; build both from the listed key. A push move error (`moving <path> to <layer> would change
+the merged result`, `no value at <path>`) prints the key path without `escapeControl`.
+  - A listing sorts gitconfig rows by the raw key but prints the hidden one, so rows can print out of order or twice;
+    sort and dedupe on the printed key. A layer git can't read lists as one `(whole file)` row: say so in "mksync
+    setting list", with a case.
+  - `sameGitConfig` (`move.ts`) compares keys only, so a text that differs from the repo only in a `#mksync:remove`
+    line would lose it when swapped back to the repo's bytes. No flow produces that today; compare markers too.
 - **Left by profile-isolation phase 3 (`docs/plan-profile-isolation-3.md`, 2026-11-30).** A whole file has no removal
   marker, so a work machine's removal of a shared whole file (or an `import` side file) still stops its push; a
   profile layer can't hide it. The reference check reads `json` and `import` entries only: a path named in a
