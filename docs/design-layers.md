@@ -2241,15 +2241,10 @@ restrict <path>\.personal.json.<pid>.tmp:` and `Done: none. Not started: record,
     there is no guess and so no brackets (`<YOUR_NAME>` on a fresh machine). Open: a second hint for a value with no
     guess (`Type the value; this machine keeps it.`), with the contract's hint table.
 - **Left by profile-isolation phase 3's `gitconfig` merge (`docs/plan-profile-isolation-3.md` step 11, 2026-11-30).**
-  Some `json`-only paths don't cover a `gitconfig` entry yet. Moving a gitconfig change to another group ("Move a
-  change") runs the json move and stops with `not valid JSON: <layer>`. Worse, `NARROWED_MERGES` (`move.ts`) leaves
-  `gitconfig` out, so a work machine's gitconfig change is not narrowed to its profile and reaches the shared layer (its
-  removal is asked and kept with a marker since step 12). A gitconfig move (narrowing) is needed before any entry
-  switches, and it is not a step of `docs/plan-profile-isolation-3.md` yet. The no-sync-point picker offers `p` only for
-  `json` and `whole` entries, and diff's "the export would only remove from a private layer" check (`removesOnly`)
-  parses JSON only. `mksync setting` lists a gitconfig entry as one `(whole file)` row and `setting move` refuses its
-  keys. Open: give each a gitconfig branch, with shared cases, before `.gitconfig.local` switches to `gitconfig`
-  (Decided 8's PR).
+  Settled by profile-isolation phase 4 (`docs/plan-profile-isolation-4.md`, 2026-12-01): a gitconfig key moves
+  ("Move a change"), a work machine's change narrows to its profile, the picker offers `p`, diff's private-layer check
+  parses git config, and `mksync setting` lists and moves a gitconfig entry key by key. What phase 4 left is the next
+  item.
 - **Left by profile-isolation phase 4 (`docs/plan-profile-isolation-4.md`, 2026-12-01): a precondition of the
   `merge: gitconfig` switch PR.** The value checks (the profile-value refusal on push, `setting move`'s four checks,
   and sanitize's search) read a gitconfig text raw, not as git reads it, so a value git joins gets past them. The

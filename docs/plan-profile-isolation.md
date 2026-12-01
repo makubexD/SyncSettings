@@ -38,7 +38,7 @@ Work #1 is clean of DeepSeek: profile `work1` lists no `claude-worker`, none of 
    (`docs/plan-profile-isolation-3.md`). **Done** 2026-11-30; `v1.11.0` is on every machine. The PR that switches
    the git config entries to `gitconfig` waits for phase 4.
 4. **gitconfig moves**: a gitconfig key moves between layers, narrows on a work push, takes the picker's `p`, reads in
-   diff's private-layer check and lists and moves in `mksync setting` (`docs/plan-profile-isolation-4.md`). Then
+   diff's private-layer check and lists and moves in `mksync setting` (`docs/plan-profile-isolation-4.md`). **Done** 2026-12-01. Then
    `v1.12.0`, the switch PR and the private switch, in that plan's "After the finish".
 
 Each phase's step plan is written when it starts. Phase 1 is the smallest set that lets work #1 push safely.
