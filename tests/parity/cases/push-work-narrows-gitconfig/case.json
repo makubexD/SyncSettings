@@ -1,0 +1,39 @@
+{
+  "description": "On a work profile, push with --yes moves a changed gitconfig key the base holds to the profile layer before the block prints, a new profile file holding only that key's section, prints the Kept in profile line after it, leaves the base as it was and opens the PR, exit 0 (Move a change (program only), a work machine narrows; gitconfig moves key by key).",
+  "os": ["linux"],
+  "configV2": {
+    "schemaVersion": 2,
+    "modules": {
+      "parity": {
+        "description": "Parity case files"
+      }
+    },
+    "entries": [
+      {
+        "file": "git/gitconfig",
+        "module": "parity",
+        "merge": "gitconfig",
+        "localPath": "~/.config/parity/gitconfig",
+        "description": "Parity git config"
+      }
+    ]
+  },
+  "env": {
+    "GIT_CONFIG_GLOBAL": "../home/gitconfig",
+    "SYNC_HOSTNAME": "wk1-laptop",
+    "SYNC_DOMAIN": "",
+    "MKSYNC_VISIBILITY": "private"
+  },
+  "git": "remote",
+  "syncPoint": true,
+  "stubs": ["gh"],
+  "commands": [
+    {
+      "command": "push",
+      "options": {
+        "yes": true
+      },
+      "output": "all"
+    }
+  ]
+}

@@ -2916,7 +2916,7 @@ New settings
 ### Move a change
 
 A work machine narrows by default. On any profile but `personal`, every change export would place in the base or OS
-layer (a changed JSON key or item, a whole file, an `import` side file) is moved to the profile layer before the push
+layer (a changed JSON key or item, a changed git config key, a whole file, an `import` side file) is moved to the profile layer before the push
 block prints, through the same move as below. After the first block, one line:
 
 ```text
@@ -2977,6 +2977,20 @@ Move a change? Type its number, or press Enter to go on:
   past a layer that has the file keeps the old copy, and a narrower move past one is refused with
   `a layer narrower than <layer> has the file`. A removed setting or file has nothing to place, so moving it prints
   `change <n> removes a setting; it can't move.` Either refusal stops the push with exit 1 before anything is written.
+- **A gitconfig change moves key by key.** A change line of a `gitconfig` entry names one key (`<section>[
+"<subsection>"].<name>`), and a move takes every line of that key in the source layer. The move follows the `json`
+  rules above:
+  - **Narrower:** the target layer's lines for the key are replaced in place, at its first line. If the target has
+    none, the lines go at the end of the key's section, or after a new header (written as the source writes it) at
+    the end of the file. A `#mksync:remove <name>` for the key in the target goes. The source stays as the repo holds
+    it.
+  - **Wider:** the target gets the lines the same way. The source loses them, unless a layer between the two sets
+    the key. A section the removal leaves with only blank lines loses its header too, like an emptied JSON object.
+    Its comment lines stay.
+  - **Same merged result:** the merged keys of every layer must be the same before and after the move. Otherwise
+    the move is refused with `moving <path> to <layer> would change the merged result`. That covers a layer between
+    that sets the key differently or removes it with a marker.
+  - **Invalid layer:** a layer git can't read is refused with `not valid git config: <repo path>`.
 - On this machine, the merged result of every file is the same after a move as before it; only who else receives the
   change differs. A `json` move that would change it (a layer between the two, or a narrower one, setting the same key
   differently) is refused with `moving <path> to <layer> would change the merged result`, and the push stops with

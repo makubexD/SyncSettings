@@ -1,0 +1,37 @@
+{
+  "description": "On the personal profile, push without --yes moves a changed gitconfig key the Linux layer holds to all machines: the base gains the key at the end of its section, the Linux layer loses it and its emptied [alias] header, the block prints again with the change's number kept, and the PR question answered n puts the repo folder back, exit 0 (Move a change (program only), gitconfig moves key by key, wider).",
+  "os": ["linux"],
+  "configV2": {
+    "schemaVersion": 2,
+    "modules": {
+      "parity": {
+        "description": "Parity case files"
+      }
+    },
+    "entries": [
+      {
+        "file": "git/gitconfig",
+        "module": "parity",
+        "merge": "gitconfig",
+        "localPath": "~/.config/parity/gitconfig",
+        "description": "Parity git config"
+      }
+    ]
+  },
+  "env": {
+    "GIT_CONFIG_GLOBAL": "../home/gitconfig",
+    "SYNC_HOSTNAME": "wk1-laptop",
+    "SYNC_DOMAIN": "",
+    "MKSYNC_VISIBILITY": "private"
+  },
+  "git": "remote",
+  "syncPoint": true,
+  "stubs": ["gh"],
+  "commands": [
+    {
+      "command": "push",
+      "stdin": "1\n1\n\nn\n",
+      "output": "all"
+    }
+  ]
+}
