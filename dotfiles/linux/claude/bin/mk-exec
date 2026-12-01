@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Run a mechanical task as a headless Claude Code worker on the paid DeepSeek API.
 # Usage: mk-exec [--effort low|medium|high] [--step <plan>#<n>] [--why escalation|reasoning] <repo-dir> <task text>
+#        mk-exec --check   (exit 0: the worker can be tried; 75: no key, bad key, no balance or rate limit)
 # Exit: worker's exit code; 2 = bad usage/setup; 75 = API quota/auth/balance error; 124 = timeout.
 # 137 from a hard kill is reported as 124, and a run killed after it already produced a successful result is reported as 0.
 # Logs: ${MK_LOG_ROOT:-~/.claude/state/mk-worker-logs}/<ts>-<repo>/{stream.jsonl,stderr.log,meta.json,diff.patch,summary.txt}
@@ -8,6 +9,56 @@
 set -uo pipefail
 
 usage() { echo "usage: mk-exec [--effort low|medium|high] [--step <plan>#<n>] [--why escalation|reasoning] <repo-dir> <task text>" >&2; exit 2; }
+
+# One alert per outage: the marker holds the kind of problem until a balance check succeeds again. `worker_down` prints
+# the NOTIFY line only when the marker is new or the kind changed (a bad key needs a different fix than a top-up).
+marker="${MK_LOG_ROOT:-$HOME/.claude/state/mk-worker-logs}.unavailable"
+worker_down() {
+  local kind=credit
+  [[ $1 =~ (missing|HTTP\ 40[13]) ]] && kind=key
+  [[ "$(cat "$marker" 2>/dev/null)" == "$kind" ]] && return
+  mkdir -p "$(dirname "$marker")" && printf '%s\n' "$kind" > "$marker"
+  echo "mk-exec: NOTIFY new DeepSeek outage ($kind)" >&2
+}
+worker_up() { rm -f "$marker"; }
+
+# MK_BALANCE_STUB skips the network call for tests: it prints the given amount and exits 0, or 75 when it is 0 or less.
+balance() {
+  if [[ -n "${MK_BALANCE_STUB:-}" ]]; then
+    printf '%s\n' "$MK_BALANCE_STUB"
+    awk -v v="$MK_BALANCE_STUB" 'BEGIN { if (v + 0 <= 0) exit 75; exit 0 }'
+    return
+  fi
+  python3 -I -c '
+import json, os, sys, urllib.request, urllib.error
+req = urllib.request.Request("https://api.deepseek.com/user/balance",
+                             headers={"Authorization": "Bearer " + os.environ["DEEPSEEK_API_KEY"]})
+try:
+    d = json.load(urllib.request.urlopen(req, timeout=15))
+except urllib.error.HTTPError as e:
+    print(f"HTTP {e.code}"); sys.exit(75)
+except Exception as e:
+    print(f"unreachable: {e}"); sys.exit(1)
+b = d["balance_infos"][0]
+print(b["total_balance"])
+sys.exit(0 if d.get("is_available") and float(b["total_balance"]) > 0 else 75)'
+}
+
+# --check answers "can the worker run?" before anyone writes a task for it. No repo, no worker, no log.
+if [[ ${1:-} == --check ]]; then
+  [[ $# -eq 1 ]] || usage
+  [[ -r "$HOME/.config/claude-workers/env" ]] && source "$HOME/.config/claude-workers/env"
+  if [[ -z "${DEEPSEEK_API_KEY:-}" ]]; then
+    echo "mk-exec: EXIT=75 DeepSeek key or balance problem: DEEPSEEK_API_KEY missing" >&2; worker_down missing; exit 75
+  fi
+  result="$(DEEPSEEK_API_KEY="$DEEPSEEK_API_KEY" balance)"
+  case $? in
+    0)  worker_up; echo "mk-exec: DeepSeek available, balance \$$result" ;;
+    75) echo "mk-exec: EXIT=75 DeepSeek key or balance problem: $result" >&2; worker_down "$result"; exit 75 ;;
+    *)  echo "mk-exec: DeepSeek balance check failed ($result); try the run" >&2 ;;
+  esac
+  exit 0
+fi
 
 effort=medium step='' why=''
 while [[ $# -gt 0 ]]; do
@@ -77,31 +128,10 @@ project_cfg="$(cd "$repo" && for f in CLAUDE.md .claude/CLAUDE.md .claude/rules 
 project_cfg="${project_cfg% }"
 
 # Preflight: a bad key or empty balance fails here in a second instead of after Claude Code's retries.
-# MK_BALANCE_STUB skips the network call for tests: it prints the given amount and exits 0, or 75 when it is 0 or less.
-balance() {
-  if [[ -n "${MK_BALANCE_STUB:-}" ]]; then
-    printf '%s\n' "$MK_BALANCE_STUB"
-    awk -v v="$MK_BALANCE_STUB" 'BEGIN { if (v + 0 <= 0) exit 75; exit 0 }'
-    return
-  fi
-  python3 -I -c '
-import json, os, sys, urllib.request, urllib.error
-req = urllib.request.Request("https://api.deepseek.com/user/balance",
-                             headers={"Authorization": "Bearer " + os.environ["DEEPSEEK_API_KEY"]})
-try:
-    d = json.load(urllib.request.urlopen(req, timeout=15))
-except urllib.error.HTTPError as e:
-    print(f"HTTP {e.code}"); sys.exit(75)
-except Exception as e:
-    print(f"unreachable: {e}"); sys.exit(1)
-b = d["balance_infos"][0]
-print(b["total_balance"])
-sys.exit(0 if d.get("is_available") and float(b["total_balance"]) > 0 else 75)'
-}
 balance_before="$(DEEPSEEK_API_KEY="$DEEPSEEK_API_KEY" balance)"
 case $? in
-  0) ;;
-  75) echo "mk-exec: EXIT=75 DeepSeek key or balance problem: $balance_before" >&2; exit 75 ;;
+  0) worker_up ;;
+  75) echo "mk-exec: EXIT=75 DeepSeek key or balance problem: $balance_before" >&2; worker_down "$balance_before"; exit 75 ;;
   *) echo "mk-exec: DeepSeek balance check failed ($balance_before); continuing" >&2; balance_before="" ;;
 esac
 
@@ -287,4 +317,6 @@ PY
 disown
 
 cat "$logdir/summary.txt"
-exit "$(python3 -c 'import json,sys;print(json.load(open(sys.argv[1]))["exit"])' "$logdir/meta.json")"
+final="$(python3 -c 'import json,sys;print(json.load(open(sys.argv[1]))["exit"])' "$logdir/meta.json")"
+[[ $final == 75 ]] && worker_down "$(cat "$logdir/summary.txt")"
+exit "$final"
