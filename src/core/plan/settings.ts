@@ -292,6 +292,14 @@ function gitCellText(
   if (found === undefined) {
     return held.removed.has(key) ? REMOVED : undefined;
   }
+  return gitCellValue(found, values);
+}
+
+/** A gitconfig key's values in one layer, as its cell prints them. */
+export function gitCellValue(
+  found: readonly (string | true)[],
+  values: Values,
+): string {
   const [first] = found;
   if (found.length > 1 || first === undefined) {
     return `${found.length} value(s)`;

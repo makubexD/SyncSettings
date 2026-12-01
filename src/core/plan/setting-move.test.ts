@@ -31,13 +31,20 @@ const GIT: ConfigV2Entry = {
   localPath: "~/.gitconfig.local",
 };
 
+const GIT_KEYED: ConfigV2Entry = {
+  file: "git/gitconfig",
+  module: "git",
+  merge: "gitconfig",
+  localPath: "~/.gitconfig",
+};
+
 const CONFIG: ConfigV2 = {
   schemaVersion: 2,
   modules: {
     vscode: { description: "VS Code" },
     git: { description: "Git settings" },
   },
-  entries: [VSCODE, GIT],
+  entries: [VSCODE, GIT, GIT_KEYED],
 };
 
 const EMPTY_PLAN: RunPlan = {
@@ -54,6 +61,10 @@ const DECODER = new TextDecoder();
 const VS = "vscode/settings.json";
 const GITCONFIG = "git/.gitconfig.local";
 const GIT_TEXT = "[core]\n\teditor = vim\n";
+const KEYED = "git/gitconfig";
+const ALIAS_CO = "[alias]\n\tco = checkout\n";
+const ALIAS_REMOVED = "[alias]\n\t#mksync:remove co\n";
+const USER_NAME = "[user]\n\tname = A\n";
 const FOUR_SPACE_BASE = '{\n    "a": 1\n}\n';
 
 /** The run's layer slots, with no file in any of them. */
@@ -595,6 +606,121 @@ describe("planSettingMove", () => {
       ok: false,
       error: {
         line: "moving deep.x to machine would change the merged result",
+        code: 1,
+      },
+    });
+  });
+});
+
+describe("planSettingMove for a gitconfig entry", () => {
+  /** The refusal of a move of `key` to `to`. */
+  function refusalOf(
+    layers: Layers,
+    key: string | undefined,
+    to: LayerName,
+  ): unknown {
+    const { snapshot, selected } = fixture({ [KEYED]: layers });
+    return planSettingMove(EMPTY_PLAN, snapshot, selected, KEYED, key, to);
+  }
+
+  test("should write a narrower key into the target and leave the source", () => {
+    // Arrange
+    const files = { [KEYED]: { base: `${USER_NAME}${ALIAS_CO}` } };
+
+    // Act
+    const moved = move(files, KEYED, "alias.co", "profile");
+
+    // Assert
+    expect(moved.text).toBe("Move git gitconfig alias.co: checkout");
+    expect(moved.source).toBe("base");
+    expect(written(moved.plan, KEYED, "profile")).toBe(ALIAS_CO);
+    expect(written(moved.plan, KEYED, "base")).toBeUndefined();
+  });
+
+  test("should write a wider key into the target and remove it from the source", () => {
+    // Arrange
+    const files = { [KEYED]: { base: USER_NAME, profile: ALIAS_CO } };
+
+    // Act
+    const moved = move(files, KEYED, "alias.co", "base");
+
+    // Assert
+    expect(written(moved.plan, KEYED, "base")).toBe(`${USER_NAME}${ALIAS_CO}`);
+    // The emptied layer keeps an empty file, as a json layer keeps `{}`.
+    expect(written(moved.plan, KEYED, "profile")).toBe("");
+  });
+
+  test("should answer already when the target is the source", () => {
+    // Arrange / Act
+    const result = refusalOf({ profile: ALIAS_CO }, "alias.co", "profile");
+
+    // Assert
+    expect(result).toEqual({ ok: true, value: { already: "profile" } });
+  });
+
+  test("should refuse a key no layer sets, a marker included", () => {
+    // Arrange / Act
+    const result = refusalOf(
+      { base: USER_NAME, profile: "[alias]\n\t#mksync:remove co\n" },
+      "alias.co",
+      "base",
+    );
+
+    // Assert
+    expect(result).toEqual({
+      ok: false,
+      error: {
+        line: "ERROR: no layer sets alias.co in git/gitconfig",
+        code: 1,
+      },
+    });
+  });
+
+  test("should refuse a layer git can't read", () => {
+    // Arrange / Act
+    const result = refusalOf(
+      { base: ALIAS_CO, profile: "[alias\n" },
+      "alias.co",
+      "os",
+    );
+
+    // Assert
+    expect(result).toEqual({
+      ok: false,
+      error: {
+        line: `ERROR: not valid git config: ${pathOf(KEYED, "profile")}`,
+        code: 1,
+      },
+    });
+  });
+
+  test("should ask for a key", () => {
+    // Arrange / Act
+    const result = refusalOf({ base: ALIAS_CO }, undefined, "profile");
+
+    // Assert
+    expect(result).toEqual({
+      ok: false,
+      error: {
+        line: "ERROR: git/gitconfig is a gitconfig entry; name a key",
+        code: 2,
+      },
+    });
+  });
+
+  test("should refuse a move that would change the merged result", () => {
+    // Arrange / Act
+    const result = refusalOf(
+      { base: USER_NAME, os: ALIAS_REMOVED, profile: ALIAS_CO },
+      "alias.co",
+      "base",
+    );
+
+    // Assert
+    expect(result).toEqual({
+      ok: false,
+      error: {
+        line: "moving alias.co to base would change the merged result",
         code: 1,
       },
     });

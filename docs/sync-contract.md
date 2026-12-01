@@ -1940,8 +1940,8 @@ machine's merged result. Shows the writes and asks first.
 
 Arguments:
   <file>        the entry's file, as sync-config.json names it
-  <key>         the key path in a json entry (editor.fontSize); none for
-                other kinds
+  <key>         the key path in a json or gitconfig entry
+                (editor.fontSize, alias.co); none for other kinds
 
 Options:
   --to <layer>  base (all machines), os (this OS), profile or machine

@@ -11,6 +11,7 @@ import type { Result } from "../config/types.ts";
 import { jsonEqual } from "../json/value.ts";
 import type { JsonValue } from "../json/value.ts";
 import type { Layer, LayerName, SelectedEntry } from "../layers/select.ts";
+import { moveGitKey, parseText, readKeys } from "../merge/gitconfig.ts";
 import { parseJsonBytes } from "../merge/json.ts";
 import type { JsonLayer } from "../merge/json.ts";
 import { formatLine } from "../status.ts";
@@ -21,7 +22,7 @@ import {
   plannedBytes,
   withMovedSlots,
 } from "./move.ts";
-import { jsonCellText, listedPaths } from "./settings.ts";
+import { gitCellValue, jsonCellText, listedPaths } from "./settings.ts";
 import type { ListedPath } from "./settings.ts";
 import type { RunPlan, Snapshot } from "./types.ts";
 
@@ -53,7 +54,14 @@ export interface AlreadyThere {
   readonly already: LayerName;
 }
 
-/** The narrowest layer that sets the key: its slot, value and path. */
+/** The narrowest gitconfig layer that sets the key, with its values there. */
+interface FoundGitKey {
+  readonly layer: Layer;
+  readonly key: string;
+  readonly values: readonly (string | true)[];
+}
+
+/** The narrowest json layer that sets the key: its slot, value and path. */
 interface FoundKey {
   readonly layer: Layer;
   readonly value: JsonValue;
@@ -126,6 +134,34 @@ function valueAt(
     current = current.entries.get(segment);
   }
   return current;
+}
+
+/** The first layer file git can't read, by repo path. */
+function invalidGitLayer(slots: readonly JsonLayer[]): string | undefined {
+  return slots.find(
+    (slot) => slot.bytes !== undefined && !parseText(slot.bytes).ok,
+  )?.repoPath;
+}
+
+/** The narrowest layer whose keys hold `key`; a marker alone sets nothing. */
+function findGitKey(
+  slots: readonly JsonLayer[],
+  entry: SelectedEntry,
+  key: string,
+): FoundGitKey | undefined {
+  for (let index = entry.slots.length - 1; index >= 0; index--) {
+    const layer = entry.slots[index];
+    const bytes = slots[index]?.bytes;
+    if (layer === undefined || bytes === undefined) {
+      continue;
+    }
+    const parsed = parseText(bytes);
+    const values = parsed.ok ? readKeys(parsed.lines).get(key) : undefined;
+    if (values !== undefined) {
+      return { layer, key, values };
+    }
+  }
+  return undefined;
 }
 
 /** The array items a move carries: on a narrower move, the ones the source
@@ -245,7 +281,8 @@ function withRemovedSources(
  * moved to `to` on top of `plan`. The source is the narrowest layer that sets
  * it; the same layer as `to` is `already`. The errors are the lines the
  * command prints with their exit codes: exit 2 for no entry and a key given
- * or missing for the entry's kind; exit 1 for a layer that isn't valid JSON,
+ * or missing for the entry's kind; exit 1 for a layer that isn't valid JSON
+ * or git config,
  * no layer setting the key or holding the file, the merged-result refusal,
  * the narrower-file refusal, and a `to` the entry has no slot for. A narrower
  * array move whose target holds every item is `already` too.
@@ -266,31 +303,47 @@ export function planSettingMove(
       USAGE_CODE,
     );
   }
-  const json = entry.entry.merge === "json";
-  if (json && key === undefined) {
+  const merge = entry.entry.merge;
+  const keyed = merge === "json" || merge === "gitconfig";
+  if (keyed && key === undefined) {
     return refused(
-      `ERROR: ${shownTarget} is a json entry; name a key`,
+      `ERROR: ${shownTarget} is a ${merge} entry; name a key`,
       USAGE_CODE,
     );
   }
-  if (!json && key !== undefined) {
+  if (!keyed && key !== undefined) {
     return refused(
       `ERROR: ${shownTarget} is not a json entry; it moves as a whole file, with no key`,
       USAGE_CODE,
     );
   }
   const slots = slotsOf(plan, snapshot, entry);
-  const invalid = json ? invalidLayer(slots) : undefined;
-  if (invalid !== undefined) {
-    return refused(`ERROR: not valid JSON: ${invalid}`, REFUSED_CODE);
+  if (merge === "json") {
+    const invalid = invalidLayer(slots);
+    if (invalid !== undefined) {
+      return refused(`ERROR: not valid JSON: ${invalid}`, REFUSED_CODE);
+    }
   }
-  const found = key === undefined ? undefined : findKey(slots, entry, key);
+  if (merge === "gitconfig") {
+    const invalid = invalidGitLayer(slots);
+    if (invalid !== undefined) {
+      return refused(`ERROR: not valid git config: ${invalid}`, REFUSED_CODE);
+    }
+  }
+  const gitFound =
+    merge === "gitconfig" && key !== undefined
+      ? findGitKey(slots, entry, key)
+      : undefined;
+  const found =
+    merge === "json" && key !== undefined
+      ? findKey(slots, entry, key)
+      : undefined;
   // shortcut: a `dir` entry's folder and an `import` side file aren't found
   // by `file` here; they need the listing's per-file names (design "Open").
   const holder =
     key === undefined
       ? entry.slots.findLast((_, index) => slots[index]?.bytes !== undefined)
-      : found?.layer;
+      : (found?.layer ?? gitFound?.layer);
   if (holder === undefined) {
     return refused(
       key === undefined
@@ -310,10 +363,18 @@ export function planSettingMove(
     // The target already holds every item: there is nothing to move.
     return { ok: true, value: { already: to } };
   }
-  const moved =
-    found === undefined
-      ? moveWholeFile(slots, holder.name, to)
-      : moveKey(slots, found, to, items);
+  let moved: Result<readonly JsonLayer[], string>;
+  let shown: string;
+  if (found !== undefined) {
+    moved = moveKey(slots, found, to, items);
+    shown = `${found.key}: ${jsonCellText(found.value, found.listed, snapshot.values) ?? ""}`;
+  } else if (gitFound !== undefined) {
+    moved = moveGitKey(slots, gitFound.key, holder.name, to);
+    shown = `${gitFound.key}: ${gitCellValue(gitFound.values, snapshot.values)}`;
+  } else {
+    moved = moveWholeFile(slots, holder.name, to);
+    shown = WHOLE_FILE;
+  }
   if (!moved.ok) {
     return refused(moved.error, REFUSED_CODE);
   }
@@ -330,10 +391,6 @@ export function planSettingMove(
     kept,
   );
   const label = `${entry.entry.module} ${fileLabel(entry.entry.file)}`;
-  const shown =
-    found === undefined
-      ? WHOLE_FILE
-      : `${found.key}: ${jsonCellText(found.value, found.listed, snapshot.values) ?? ""}`;
   return {
     ok: true,
     value: {
