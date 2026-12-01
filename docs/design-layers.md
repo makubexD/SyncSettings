@@ -2250,6 +2250,16 @@ restrict <path>\.personal.json.<pid>.tmp:` and `Done: none. Not started: record,
   parses JSON only. `mksync setting` lists a gitconfig entry as one `(whole file)` row and `setting move` refuses its
   keys. Open: give each a gitconfig branch, with shared cases, before `.gitconfig.local` switches to `gitconfig`
   (Decided 8's PR).
+- **Left by profile-isolation phase 4 (`docs/plan-profile-isolation-4.md`, 2026-12-01): a precondition of the
+  `merge: gitconfig` switch PR.** The value checks (the profile-value refusal on push, `setting move`'s four checks,
+  and sanitize's search) read a gitconfig text raw, not as git reads it, so a value git joins gets past them. The
+  parser reads each of these as `https://gw.example.invalid`, and the checks find nothing: `x = "https://gw.exa""mple.invalid"`;
+  `x = https://gw.exa\` then a line `mple.invalid` (a continued line); `[url "https://gw.exa\mple.invalid/"]` (a
+  subsection drops the `\`); `[includeIf "gitdir:/home/al\ice/work/"]` (the home-folder check misses it). Only the leak
+  scan is left. Open: add each key's decoded text, built from `readKeys(parseText(...))`, to the refusal search, as
+  `decodedJsonText` does for `json`; sanitize can't rewrite a split value, so the refusal is the fix. Needs shared cases.
+  Also open: a `json` key path (`jsonRows`) prints with values unhidden and unescaped, as a gitconfig key did before
+  this phase; and a `json` listing's `"mksync:remove"` marker has no `removed` cell (above).
 - **Left by profile-isolation phase 3 (`docs/plan-profile-isolation-3.md`, 2026-11-30).** A whole file has no removal
   marker, so a work machine's removal of a shared whole file (or an `import` side file) still stops its push; a
   profile layer can't hide it. The reference check reads `json` and `import` entries only: a path named in a

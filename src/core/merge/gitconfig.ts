@@ -13,6 +13,7 @@ import type {
   GitParseResult,
   GitKeyLine,
   GitLine,
+  GitRemoveLine,
   GitSection,
 } from "./gitconfig-text.ts";
 import type { JsonLayer } from "./json.ts";
@@ -625,13 +626,34 @@ export function revertGitKey(
     return undefined;
   }
   const key = repo === undefined ? undefined : localKeys(repo.lines).get(path);
-  if (key !== undefined) {
-    return encode(printGitConfig(withKey(parsed.lines, key)));
-  }
   const held = localKeys(parsed.lines).get(path);
-  return held === undefined
-    ? current
-    : encode(printGitConfig(withoutKey(parsed.lines, held.section, held.name)));
+  let lines: readonly GitLine[] = parsed.lines;
+  if (key !== undefined) {
+    lines = withKey(lines, key);
+  } else if (held !== undefined) {
+    lines = withoutKey(lines, held.section, held.name);
+  }
+  const marker =
+    repo === undefined
+      ? undefined
+      : repo.lines.find(
+          (line): line is GitRemoveLine =>
+            line.kind === "remove" && keyPath(line.section, line.name) === path,
+        );
+  if (
+    repo !== undefined &&
+    marker !== undefined &&
+    !hasRemoval(lines, marker.section, marker.name)
+  ) {
+    // The split drops a removal with the change it belonged to; the layer
+    // is left as the repo holds it, marker included.
+    lines = withRemoval(
+      lines,
+      marker,
+      sectionHeader(repo.lines, marker.section),
+    );
+  }
+  return lines === parsed.lines ? current : encode(printGitConfig([...lines]));
 }
 
 /**
@@ -655,21 +677,45 @@ export function addGitRemoval(
   if (hasRemoval(parsed.lines, key.section, key.name)) {
     return encode(printGitConfig(parsed.lines));
   }
-  const eol = layerEol(parsed.lines);
-  const lines = openEnded(parsed.lines, eol);
-  const marker: GitLine = {
+  const marker: GitRemoveLine = {
     kind: "remove",
     section: key.section,
     name: key.name,
     text: `${REMOVE_MARKER_PREFIX}${key.name}`,
-    eol,
+    eol: "",
   };
-  if (hasSection(lines, key.section)) {
-    lines.splice(sectionEnd(lines, key.section), 0, marker);
+  return encode(printGitConfig(withRemoval(parsed.lines, marker, key.header)));
+}
+
+/** `lines` with `marker` at the end of its section; a text without the section
+ * gets `header` first. The text keeps its own line ending. */
+function withRemoval(
+  lines: readonly GitLine[],
+  marker: GitRemoveLine,
+  header: readonly GitLine[],
+): GitLine[] {
+  const eol = layerEol(lines);
+  const result = openEnded(lines, eol);
+  const placed: GitLine = { ...marker, eol };
+  if (hasSection(result, marker.section)) {
+    result.splice(sectionEnd(result, marker.section), 0, placed);
   } else {
-    lines.push(...allEnded(key.header, eol), marker);
+    result.push(...allEnded(header, eol), placed);
   }
-  return encode(printGitConfig(lines));
+  return result;
+}
+
+/**
+ * Whether a git config text sets no key and no removal, so a layer file that
+ * only the plan created and a move emptied isn't worth writing. Comments and
+ * blank lines don't count. A text git can't read is not empty.
+ */
+export function setsNoGitKey(bytes: Uint8Array): boolean {
+  const parsed = parseText(bytes);
+  return (
+    parsed.ok &&
+    !parsed.lines.some((line) => line.kind === "key" || line.kind === "remove")
+  );
 }
 
 /** `lines` without the key's lines; a header of its section whose part of the
@@ -716,6 +762,17 @@ function withoutKey(
     (header === undefined ? result : span).push(line);
   }
   flush();
+  // A dropped first header takes the file's byte order mark with it: the next
+  // kept line starts the file now.
+  const [first] = lines;
+  const [kept] = result;
+  if (
+    first?.text.startsWith(BYTE_ORDER_MARK) &&
+    kept !== undefined &&
+    !kept.text.startsWith(BYTE_ORDER_MARK)
+  ) {
+    result[0] = { ...kept, text: `${BYTE_ORDER_MARK}${kept.text}` };
+  }
   return result;
 }
 

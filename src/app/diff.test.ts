@@ -137,4 +137,10 @@ describe("removesOnly", () => {
       ),
     ).toBe(false);
   });
+
+  test("should be true when a gitconfig layer is gone", () => {
+    expect(removesOnly(textBytes(STORED_ALIASES), undefined, "gitconfig")).toBe(
+      true,
+    );
+  });
 });

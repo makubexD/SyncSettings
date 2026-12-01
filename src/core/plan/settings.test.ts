@@ -583,4 +583,26 @@ describe("settingRows for a gitconfig entry", () => {
       },
     ]);
   });
+
+  test("should print a key path with values hidden and control characters escaped", () => {
+    // Arrange
+    const rows = rowsOf(
+      [GITCONFIG],
+      {
+        [GITCONFIG_BASE]: GITCONFIG_BASE_TEXT,
+        [GITCONFIG_PROFILE]:
+          '[url "https://gw.example.invalid/"]\n\tinsteadOf = gh:\n[x "a\u001bb"]\n\tk = v\n',
+      },
+      { "<WORK_HOST>": "gw.example.invalid" },
+    );
+
+    // Act
+    const keys = rows.map((row) => row.key);
+
+    // Assert
+    expect(keys).toEqual([
+      'url "https://<WORK_HOST>/".insteadof',
+      'x "a\\u{1b}b".k',
+    ]);
+  });
 });

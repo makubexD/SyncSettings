@@ -256,7 +256,7 @@ function sameFile(
 export function removesOnly(
   before: Uint8Array,
   after: Uint8Array | undefined,
-  merge: string,
+  merge: MergeType,
 ): boolean {
   if (after === undefined) {
     return merge === "json" || merge === "gitconfig";

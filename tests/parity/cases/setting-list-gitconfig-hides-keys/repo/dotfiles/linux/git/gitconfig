@@ -1,0 +1,5 @@
+[alias]
+	co = checkout
+[credential "https://github.com"]
+	helper = 
+	helper = manager

@@ -5,6 +5,7 @@
  * listing's lines out.
  */
 
+import { escapeControl } from "../answer.ts";
 import type { Os } from "../config/types.ts";
 import { parseJson } from "../json/value.ts";
 import type { JsonValue } from "../json/value.ts";
@@ -273,6 +274,15 @@ function parseGitLayer(file: LayerFile): GitLayerKeys | undefined {
   };
 }
 
+/**
+ * A gitconfig key path as the listing prints it: the values hidden as in a
+ * cell, and each control or format character written as `\u{<hex>}`, since a
+ * subsection can hold a host, a path or an escape sequence.
+ */
+export function gitListedKey(path: string, values: Values): string {
+  return escapeControl(hideValues(path, values));
+}
+
 /** One value as `jsonCellText` prints it, without the JSON quotes. */
 function gitValueText(value: string, values: Values): string {
   const escaped = compactJson({ kind: "string", value }).slice(1, -1);
@@ -339,7 +349,7 @@ function gitRows(
         ? []
         : [{ group: groupOf(held.layer, os), text }];
     });
-    return { module, file, key, cells };
+    return { module, file, key: gitListedKey(key, values), cells };
   });
 }
 

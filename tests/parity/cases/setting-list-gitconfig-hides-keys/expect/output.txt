@@ -1,0 +1,9 @@
+Settings above the base on wk1-laptop (profile work-1):
+
+git  gitconfig
+  alias.co                                Linux machines: checkout
+  credential "https://github.com".helper  Linux machines: 2 value(s)
+  url "https://<WORK_HOST>/".insteadof    profile work-1: gh:
+  x "a\u{1b}b".k                          profile work-1: v
+
+Other profiles: unknown while the repo is public.

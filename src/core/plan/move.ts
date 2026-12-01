@@ -1,4 +1,4 @@
-import type { Result } from "../config/types.ts";
+import type { MergeType, Result } from "../config/types.ts";
 import { jsonEqual, writeJson } from "../json/value.ts";
 import type { JsonValue } from "../json/value.ts";
 import type { LayerName } from "../layers/select.ts";
@@ -8,6 +8,7 @@ import {
   restoreGitKey,
   revertGitKey,
   sameGitConfig,
+  setsNoGitKey,
 } from "../merge/gitconfig.ts";
 import {
   addRemoval,
@@ -707,31 +708,44 @@ export function applyMove(
     return result;
   }
   const kept =
-    source.kind === "whole" || source.entry.entry.merge !== "json"
+    source.kind === "whole" ||
+    (source.entry.entry.merge !== "json" &&
+      source.entry.entry.merge !== "gitconfig")
       ? result.value
-      : withoutEmptiedNewFiles(result.value, snapshot);
+      : withoutEmptiedNewFiles(
+          result.value,
+          snapshot,
+          source.entry.entry.merge,
+        );
   return { ok: true, value: withMovedSlots(plan, snapshot, kept) };
+}
+
+function isEmptyObject(value: JsonValue | undefined): boolean {
+  return (
+    value !== undefined && value.kind === "object" && value.entries.size === 0
+  );
 }
 
 /**
  * Contract "Move a change": a move that removes the last key of an object
  * removes the emptied object too, so a json layer file only the plan created
- * that a move leaves as `{}` isn't written at all.
+ * that a move leaves as `{}` isn't written at all. A gitconfig layer file the
+ * plan created that a move leaves with no key and no removal isn't either.
  */
 function withoutEmptiedNewFiles(
   slots: readonly JsonLayer[],
   snapshot: Snapshot,
+  merge: MergeType,
 ): readonly JsonLayer[] {
   return slots.map((slot) => {
     if (slot.bytes === undefined || snapshot.repoFiles.has(slot.repoPath)) {
       return slot;
     }
-    const value = parseJsonBytes(slot.bytes);
-    return value !== undefined &&
-      value.kind === "object" &&
-      value.entries.size === 0
-      ? { ...slot, bytes: undefined }
-      : slot;
+    const emptied =
+      merge === "gitconfig"
+        ? setsNoGitKey(slot.bytes)
+        : isEmptyObject(parseJsonBytes(slot.bytes));
+    return emptied ? { ...slot, bytes: undefined } : slot;
   });
 }
 
@@ -934,7 +948,7 @@ function repoBytesWhereEqual(
   slots: readonly JsonLayer[],
   snapshot: Snapshot,
   keep: LayerName,
-  merge: string,
+  merge: MergeType,
 ): readonly JsonLayer[] {
   return slots.map((slot) => {
     const repoBytes = snapshot.repoFiles.get(slot.repoPath);

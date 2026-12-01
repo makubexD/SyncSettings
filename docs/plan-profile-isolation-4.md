@@ -291,7 +291,7 @@ Files: `docs/design-layers.md`, `docs/plan-profile-isolation.md`, `docs/configur
 - Changelog (Unreleased):
   - gitconfig keys move, narrow on work machines, list in `setting list` and move with `setting move`;
   - `p` covers git config files;
-  - `.gitconfig` and `.gitconfig.local` switch in a later PR, once every machine runs this release.
+  - `.gitconfig` and `.gitconfig.local` switch in a later PR, once every machine runs this release, and only after the design's Open item "Left by profile-isolation phase 4" (git escapes get past the value checks) is fixed.
 
 Test: `npx prettier --check docs CHANGELOG.md && bun run tools/check-config.ts`.
 

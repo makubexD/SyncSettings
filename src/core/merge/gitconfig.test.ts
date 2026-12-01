@@ -6,7 +6,9 @@ import {
   gitConfigJson,
   moveGitKey,
   restoreGitKey,
+  revertGitKey,
   sameGitConfig,
+  setsNoGitKey,
 } from "./gitconfig.ts";
 import type { JsonLayer } from "./json.ts";
 import { strategyFor } from "./strategy.ts";
@@ -44,7 +46,7 @@ function bytes(text: string): Uint8Array {
 }
 
 function text(value: Uint8Array): string {
-  return new TextDecoder().decode(value);
+  return new TextDecoder("utf-8", { ignoreBOM: true }).decode(value);
 }
 
 function layer(repoPath: string, content: string): LayerFile {
@@ -771,5 +773,106 @@ describe("moveGitKey", () => {
       ok: true,
       value: slots,
     });
+  });
+});
+
+describe("moveGitKey byte order mark", () => {
+  test("should keep the byte order mark when a wider move drops the first header", () => {
+    const after = moved(
+      moveSlots(
+        "[user]\n\tname = A\n",
+        "\uFEFF[alias]\n\tco = checkout\n[core]\n\teditor = vim\n",
+      ),
+      "alias.co",
+      "os",
+      "base",
+    );
+
+    expect(after[1]).toBe("\uFEFF[core]\n\teditor = vim\n");
+  });
+});
+
+describe("revertGitKey", () => {
+  const REPO_WITH_MARKER =
+    "[alias]\n\t#mksync:remove co\n[core]\n\teditor = vim\n\tpager = less\n";
+  const PLANNED = "[alias]\n\tco = checkout\n[core]\n\teditor = vim\n";
+
+  function reverted(
+    current: string,
+    original: string | undefined,
+    path: string,
+  ): string | undefined {
+    const result = revertGitKey(
+      bytes(current),
+      original === undefined ? undefined : bytes(original),
+      path,
+    );
+    return result === undefined ? undefined : text(result);
+  }
+
+  test("should put back the repo's removal marker the split dropped", () => {
+    const after = reverted(PLANNED, REPO_WITH_MARKER, "alias.co");
+
+    expect(after).toBe(
+      "[core]\n\teditor = vim\n[alias]\n\t#mksync:remove co\n",
+    );
+  });
+
+  test("should put the marker in the section the layer already has", () => {
+    const after = reverted(
+      "[alias]\n\tst = status\n[core]\n\teditor = vim\n",
+      REPO_WITH_MARKER,
+      "alias.co",
+    );
+
+    expect(after).toBe(
+      "[alias]\n\tst = status\n\t#mksync:remove co\n[core]\n\teditor = vim\n",
+    );
+  });
+
+  test("should leave a layer that already has the marker as it is", () => {
+    const after = reverted(REPO_WITH_MARKER, REPO_WITH_MARKER, "alias.co");
+
+    expect(after).toBe(REPO_WITH_MARKER);
+  });
+
+  test("should take out a key the repo doesn't hold", () => {
+    const after = reverted(PLANNED, "[core]\n\teditor = vim\n", "alias.co");
+
+    expect(after).toBe("[core]\n\teditor = vim\n");
+  });
+
+  test("should take the key out of a layer the repo has no file for", () => {
+    const after = reverted("[alias]\n\tco = checkout\n", undefined, "alias.co");
+
+    expect(after).toBe("");
+  });
+
+  test("should restore the repo's value of a key", () => {
+    const after = reverted(
+      "[alias]\n\tco = switch\n",
+      "[alias]\n\tco = checkout\n",
+      "alias.co",
+    );
+
+    expect(after).toBe("[alias]\n\tco = checkout\n");
+  });
+
+  test("should answer nothing when git can't read a text", () => {
+    expect(reverted("[alias\n", PLANNED, "alias.co")).toBeUndefined();
+    expect(reverted(PLANNED, "[alias\n", "alias.co")).toBeUndefined();
+  });
+});
+
+describe("setsNoGitKey", () => {
+  test.each([
+    ["an empty text", "", true],
+    ["comments and blank lines", "# note\n\n; more\n", true],
+    ["a header alone", "[alias]\n", true],
+    ["a key", "[alias]\n\tco = checkout\n", false],
+    ["a removal marker", "[alias]\n\t#mksync:remove co\n", false],
+    ["a text git can't read", "[alias\n", false],
+  ])("should be %s: %s", (_label, content, expected) => {
+    expect(setsNoGitKey(bytes(content))).toBe(expected);
   });
 });

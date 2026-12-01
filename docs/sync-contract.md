@@ -1252,6 +1252,9 @@ Other profiles: unknown while the repo is public.
   - a bare key: `true`;
   - a `#mksync:remove` marker: `removed`.
 
+  The key path prints with the same values hidden as in a cell, and each control or format character as
+  `\u{<hex>}`. `mksync setting move` takes the key as the listing prints it, or as the file writes it.
+
   A layer file that sets no key adds no line.
 
 - Any other kind is one `(whole file)` line with a cell per layer that holds the file: `<n> line(s)`, or
@@ -3004,7 +3007,8 @@ Move a change? Type its number, or press Enter to go on:
     it.
   - **Wider:** the target gets the lines the same way. The source loses them, unless a layer between the two sets
     the key. A section the removal leaves with only blank lines loses its header too, like an emptied JSON object.
-    Its comment lines stay.
+    Its comment lines stay. A file's byte order mark goes to the next line kept when the first header leaves.
+  - **Comments travel with the lines:** a comment after a moved key or header on the same line goes with it.
   - **Same merged result:** the merged keys of every layer must be the same before and after the move. Otherwise
     the move is refused with `moving <path> to <layer> would change the merged result`. That covers a layer between
     that sets the key differently or removes it with a marker.
@@ -3014,7 +3018,10 @@ Move a change? Type its number, or press Enter to go on:
   differently) is refused with `moving <path> to <layer> would change the merged result`, and the push stops with
   exit 1 before anything is written. A key is found by its own key path, so a name holding a `.` (`"[python]"` >
   `"editor.formatOnSave"`) moves whole. A move that removes the last key of an object removes the emptied object too,
-  and a layer file only the export created that a move leaves as `{}` isn't written.
+  and a layer file only the export created that a move leaves as `{}` isn't written. A `gitconfig` layer file only the
+  export created that a move leaves with no key and no `#mksync:remove` isn't written either; one that already exists in
+  the repo is written empty, as a `json` layer keeps `{}`. A narrower move leaves the source as the repo holds it,
+  its `#mksync:remove` lines included.
 - A layer file a move creates prints its `ADDED` or `MODIFIED` line right after its entry's other lines, before any
   `ORPHAN` line.
 - The block prints again after each move, with the change under its new group and its number kept. A change's number

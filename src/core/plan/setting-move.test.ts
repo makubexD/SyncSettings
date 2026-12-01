@@ -725,4 +725,55 @@ describe("planSettingMove for a gitconfig entry", () => {
       },
     });
   });
+
+  test("should take the key as the listing prints it, with values hidden", () => {
+    // Arrange
+    const files = {
+      [KEYED]: {
+        base: '[url "https://gw.example.invalid/"]\n\tinsteadof = gh:\n',
+      },
+    };
+    const values = { "<WORK_HOST>": "gw.example.invalid" };
+
+    // Act
+    const moved = move(
+      files,
+      KEYED,
+      'url "https://<WORK_HOST>/".insteadof',
+      "profile",
+      values,
+    );
+
+    // Assert
+    expect(moved.text).toBe(
+      'Move git gitconfig url "https://<WORK_HOST>/".insteadof: gh:',
+    );
+    expect(written(moved.plan, KEYED, "profile")).toBe(
+      '[url "https://gw.example.invalid/"]\n\tinsteadof = gh:\n',
+    );
+  });
+
+  test("should still say a whole-file entry takes no key", () => {
+    // Arrange
+    const { snapshot, selected } = fixture({ [GITCONFIG]: { os: GIT_TEXT } });
+
+    // Act
+    const result = planSettingMove(
+      EMPTY_PLAN,
+      snapshot,
+      selected,
+      GITCONFIG,
+      "core.editor",
+      "base",
+    );
+
+    // Assert
+    expect(result).toEqual({
+      ok: false,
+      error: {
+        line: "ERROR: git/.gitconfig.local is not a json entry; it moves as a whole file, with no key",
+        code: 2,
+      },
+    });
+  });
 });
