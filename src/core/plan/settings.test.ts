@@ -74,6 +74,20 @@ const BASH: ConfigV2Entry = {
   importName: ".bashrc.{layer}",
 };
 
+const GITCONFIG: ConfigV2Entry = {
+  file: "git/gitconfig",
+  module: "git",
+  merge: "gitconfig",
+  localPath: "~/.config/parity/gitconfig",
+  description: "Git config",
+};
+
+const GITCONFIG_BASE = "dotfiles/common/git/gitconfig";
+
+const GITCONFIG_PROFILE = "profiles/work1/git/gitconfig";
+
+const GITCONFIG_BASE_TEXT = "[user]\n\tname = A\n";
+
 const TWELVE_LINES = Array.from(
   { length: 12 },
   (_, n) => `# line ${n + 1}\n`,
@@ -465,5 +479,108 @@ describe("profileLayerFiles", () => {
 
     // Assert
     expect(listed).toEqual([]);
+  });
+});
+
+describe("settingRows for a gitconfig entry", () => {
+  /** The cells of `key` when the profile layer holds `profileText`. */
+  function cellsOf(
+    profileText: string,
+    key: string,
+    values: Values = NO_VALUES,
+  ): SettingRow["cells"] | undefined {
+    const rows = rowsOf(
+      [GITCONFIG],
+      {
+        [GITCONFIG_BASE]: GITCONFIG_BASE_TEXT,
+        [GITCONFIG_PROFILE]: profileText,
+      },
+      values,
+    );
+    return rows.find((row) => row.key === key)?.cells;
+  }
+
+  test("should give a one-value key each layer's value, base first", () => {
+    // Arrange / Act
+    const cells = cellsOf("[user]\n\tname = B\n", "user.name");
+
+    // Assert
+    expect(cells).toEqual([
+      { group: "all machines", text: "A" },
+      { group: "profile work1", text: "B" },
+    ]);
+  });
+
+  test("should count the values of a multi-value key", () => {
+    // Arrange / Act
+    const cells = cellsOf(
+      '[credential "https://github.com"]\n\thelper = \n\thelper = manager\n',
+      'credential "https://github.com".helper',
+    );
+
+    // Assert
+    expect(cells).toEqual([{ group: "profile work1", text: "2 value(s)" }]);
+  });
+
+  test("should show a bare key as true", () => {
+    // Arrange / Act
+    const cells = cellsOf("[core]\n\tbare\n", "core.bare");
+
+    // Assert
+    expect(cells).toEqual([{ group: "profile work1", text: "true" }]);
+  });
+
+  test("should show a remove marker as removed", () => {
+    // Arrange / Act
+    const cells = cellsOf("[user]\n\t#mksync:remove name\n", "user.name");
+
+    // Assert
+    expect(cells).toEqual([
+      { group: "all machines", text: "A" },
+      { group: "profile work1", text: "removed" },
+    ]);
+  });
+
+  test("should print a placeholder for a value of the profile's values", () => {
+    // Arrange / Act
+    const cells = cellsOf(
+      "[user]\n\temail = someone@example.test\n",
+      "user.email",
+      { "<EMAIL>": "someone@example.test" },
+    );
+
+    // Assert
+    expect(cells).toEqual([{ group: "profile work1", text: "<EMAIL>" }]);
+  });
+
+  test("should add no line when no layer above the base sets a key", () => {
+    // Arrange / Act
+    const rows = rowsOf([GITCONFIG], {
+      [GITCONFIG_BASE]: GITCONFIG_BASE_TEXT,
+      [GITCONFIG_PROFILE]: "# only a comment\n",
+    });
+
+    // Assert
+    expect(rows).toEqual([]);
+  });
+
+  test("should fall back to the whole file when git can't read a layer", () => {
+    // Arrange / Act
+    const rows = rowsOf([GITCONFIG], {
+      [GITCONFIG_BASE]: GITCONFIG_BASE_TEXT,
+      [GITCONFIG_PROFILE]: "[user\n",
+    });
+
+    // Assert
+    expect(rows).toEqual([
+      {
+        module: "git",
+        file: "gitconfig",
+        cells: [
+          { group: "all machines", text: "2 line(s)" },
+          { group: "profile work1", text: "1 line(s)" },
+        ],
+      },
+    ]);
   });
 });

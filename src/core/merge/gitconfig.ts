@@ -50,7 +50,7 @@ const NOT_UTF8 = "not valid UTF-8";
  * The lines of a git config text. Decoding keeps a byte order mark and refuses
  * invalid UTF-8, so the parser's round trip stays byte for byte.
  */
-function parseText(bytes: Uint8Array): GitParseResult {
+export function parseText(bytes: Uint8Array): GitParseResult {
   let text: string;
   try {
     text = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(

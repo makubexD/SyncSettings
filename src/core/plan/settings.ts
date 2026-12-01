@@ -9,6 +9,12 @@ import type { Os } from "../config/types.ts";
 import { parseJson } from "../json/value.ts";
 import type { JsonValue } from "../json/value.ts";
 import type { Layer, SelectedEntry } from "../layers/select.ts";
+import {
+  keyPath as gitKeyPath,
+  parseText,
+  readKeys,
+} from "../merge/gitconfig.ts";
+import type { GitKeys } from "../merge/gitconfig.ts";
 import { encodeUtf8, sanitize } from "../values/sanitize.ts";
 import type { Values } from "../values/sanitize.ts";
 import {
@@ -34,6 +40,10 @@ const WHOLE_FILE = "(whole file)";
 
 const NOTHING_LISTED = "(none)";
 
+const REMOVED = "removed";
+
+const BARE_KEY = "true";
+
 const PUBLIC_LAST_LINE = "Other profiles: unknown while the repo is public.";
 
 const INDENT = "  ";
@@ -47,7 +57,8 @@ export interface SettingCell {
 }
 
 /**
- * One listed setting: a json key path, or a whole file when `key` is absent.
+ * One listed setting: a json or gitconfig key path, or a whole file when `key`
+ * is absent.
  * `file` is the name the listing prints under the module: the entry's file
  * without its first folder, a `dir` entry's `<file>/<name inside>`, or an
  * `import` side file's resolved name.
@@ -239,6 +250,91 @@ function jsonRows(
   });
 }
 
+/** What one gitconfig layer does to each key it names. */
+interface GitLayerKeys {
+  readonly layer: Layer;
+  readonly keys: GitKeys;
+  /** The keys a `#mksync:remove` marker names. */
+  readonly removed: ReadonlySet<string>;
+}
+
+function parseGitLayer(file: LayerFile): GitLayerKeys | undefined {
+  const parsed = parseText(file.bytes);
+  if (!parsed.ok) {
+    return undefined;
+  }
+  const removed = parsed.lines.flatMap((line) =>
+    line.kind === "remove" ? [gitKeyPath(line.section, line.name)] : [],
+  );
+  return {
+    layer: file.layer,
+    keys: readKeys(parsed.lines),
+    removed: new Set(removed),
+  };
+}
+
+/** One value as `jsonCellText` prints it, without the JSON quotes. */
+function gitValueText(value: string, values: Values): string {
+  const escaped = compactJson({ kind: "string", value }).slice(1, -1);
+  return cutValue(hideValues(escaped, values));
+}
+
+/**
+ * What one layer does to `key`, or nothing when it doesn't name it. A layer's
+ * own values win over its marker, which only drops the wider layers' values.
+ */
+function gitCellText(
+  held: GitLayerKeys,
+  key: string,
+  values: Values,
+): string | undefined {
+  const found = held.keys.get(key);
+  if (found === undefined) {
+    return held.removed.has(key) ? REMOVED : undefined;
+  }
+  const [first] = found;
+  if (found.length > 1 || first === undefined) {
+    return `${found.length} value(s)`;
+  }
+  return first === true ? BARE_KEY : gitValueText(first, values);
+}
+
+/**
+ * A gitconfig entry's rows: one per key a layer above the base sets or
+ * removes. Nothing when git can't read a layer, as its keys are unknown.
+ */
+function gitRows(
+  entry: SelectedEntry,
+  files: readonly LayerFile[],
+  os: Os,
+  values: Values,
+): readonly SettingRow[] | undefined {
+  const parsed: GitLayerKeys[] = [];
+  for (const file of files) {
+    const held = parseGitLayer(file);
+    if (held === undefined) {
+      return undefined;
+    }
+    parsed.push(held);
+  }
+  const keys = new Set(
+    parsed
+      .filter((held) => held.layer.name !== "base")
+      .flatMap((held) => [...held.keys.keys(), ...held.removed]),
+  );
+  const module = entry.entry.module;
+  const file = fileLabel(entry.entry.file);
+  return [...keys].sort(compareText).map((key) => {
+    const cells = parsed.flatMap((held) => {
+      const text = gitCellText(held, key, values);
+      return text === undefined
+        ? []
+        : [{ group: groupOf(held.layer, os), text }];
+    });
+    return { module, file, key, cells };
+  });
+}
+
 /** A whole file's cells: its line count, or the wider layer its bytes equal. */
 function wholeCells(
   files: readonly LayerFile[],
@@ -331,10 +427,21 @@ export function profileLayerFiles(
   });
 }
 
+/** The bytes of each layer that holds a one-file entry. */
+function layerFilesOf(
+  entry: SelectedEntry,
+  files: RepoFiles,
+): readonly LayerFile[] {
+  return entry.layers.flatMap((layer) => {
+    const bytes = files.get(layer.repoPath);
+    return bytes === undefined ? [] : [{ layer, bytes }];
+  });
+}
+
 /**
  * The listing's rows, in the config's entry order, then by key path or name in
  * code-unit order. `files` holds every layer's bytes, keyed by the repo path
- * the snapshot uses. A json value prints with every non-empty value of
+ * the snapshot uses. A json or gitconfig value prints with every non-empty value of
  * `values` (the profile's and the record's) as its placeholder.
  */
 export function settingRows(
@@ -347,14 +454,16 @@ export function settingRows(
     if (!entry.layers.some((layer) => layer.name !== "base")) {
       return [];
     }
-    if (entry.entry.merge !== "json") {
-      return wholeRows(entry, files, os);
+    if (entry.entry.merge === "json") {
+      return jsonRows(entry, layerFilesOf(entry, files), os, values);
     }
-    const held = entry.layers.flatMap((layer) => {
-      const bytes = files.get(layer.repoPath);
-      return bytes === undefined ? [] : [{ layer, bytes }];
-    });
-    return jsonRows(entry, held, os, values);
+    if (entry.entry.merge === "gitconfig") {
+      const rows = gitRows(entry, layerFilesOf(entry, files), os, values);
+      if (rows !== undefined) {
+        return rows;
+      }
+    }
+    return wholeRows(entry, files, os);
   });
 }
 
