@@ -1,0 +1,8 @@
+Settings above the base on wk1-laptop (profile work-1):
+
+git  gitconfig
+  alias.co                                Linux machines: checkout
+  credential "https://github.com".helper  Linux machines: 2 value(s)  profile work-1: removed
+  user.email                              profile work-1: <EMAIL>
+
+Other profiles: unknown while the repo is public.

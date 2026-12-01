@@ -1228,12 +1228,12 @@ For this machine's record, every setting a layer above the base sets, from the b
 Settings above the base on wk1-laptop (profile work1):
 
 vscode  settings.json
-  editor.fontSize      all machines: 14  profile work1: 15
-  window.zoomLevel     Linux machines: 1
+  editor.fontSize                         all machines: 14  profile work1: 15
+  window.zoomLevel                        Linux machines: 1
 claude  settings.json
-  permissions.allow[]  all machines: 4 item(s)  profile work1: 2 item(s)
+  permissions.allow[]                     all machines: 4 item(s)  profile work1: 2 item(s)
 git     .gitconfig.local
-  (whole file)         Windows machines: 12 line(s)
+  credential "https://github.com".helper  Windows machines: 2 value(s)  profile work1: manager
 
 Other profiles: unknown while the repo is public.
 ```
@@ -1244,6 +1244,15 @@ Other profiles: unknown while the repo is public.
   non-empty value of the profile and of the machine record replaced with its placeholder, longest value first, as
   export's sanitize replaces them, then up to 40 characters as it is, longer ones cut to their first 37 and `...`. An array path counts the items each layer holds
   (`<n> item(s)`). A layer file that sets nothing (`{}`, as a wider move can leave it) adds no line.
+- A `gitconfig` line is a key path (`<section>[ "<subsection>"].<name>`, as a change line names it) that one of those
+  layers sets, with a cell per layer that sets it, base first, as for `json`. The value is:
+  - one value: the value, sanitized and cut as a `json` value, without JSON quotes (`helper: manager`);
+  - more than one: `<n> value(s)`;
+  - a bare key: `true`;
+  - a `#mksync:remove` marker: `removed`.
+
+  A layer file that sets no key adds no line.
+
 - Any other kind is one `(whole file)` line with a cell per layer that holds the file: `<n> line(s)`, or
   `same as <group>` when its bytes equal a wider layer's. An `import` side file prints under its resolved name.
 - Layout: an entry line is the module, two spaces, the entry's `file` without its first folder, as the change block
