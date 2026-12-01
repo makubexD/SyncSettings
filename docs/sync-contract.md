@@ -1038,7 +1038,7 @@ diff after the value questions and before the export; a failed fetch leaves it c
     Send this machine's version (s), take the repo's (r) or skip (k)? [s/r/k]
   ```
 
-  With a machine record and a `json` or `whole` entry, the question also offers `p`, keep this machine's differences
+  With a machine record and a `json`, `whole` or `gitconfig` entry, the question also offers `p`, keep this machine's differences
   in its profile, and ends with a suggestion:
 
   ```text
@@ -1066,6 +1066,10 @@ diff after the value questions and before the export; a failed fetch leaves it c
     [move](#move-a-change) to `profile <p>` would place it. A key or array item the base or OS layer has and the local
     file lacks is removed nowhere. After the export, the local file is written from its layers, as an import writes
     it (keeping a `.bak`), so it gains those settings; every value this machine already had stays as it was.
+  - `gitconfig`: as `json`, key by key: every changed or new key goes to the profile layer as a
+    [move](#move-a-change) to `profile <p>` would place it. A removal is undone by putting the key's lines back, as
+    the repo holds them, into the layer that lost them, so the base and OS layers keep every key; a layer whose keys
+    end up equal to the repo's keeps the repo's bytes. The local file is then written from its layers, as for `json`.
   - `whole`: the local file becomes the profile layer's copy; the base keeps its own.
   - Before the export's status lines for that entry it prints
     `  PROFILE    dotfiles/common/claude/settings.json  (9 change(s) kept in profile work2; 4 shared setting(s) added here)`.
