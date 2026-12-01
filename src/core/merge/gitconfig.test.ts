@@ -4,9 +4,11 @@ import {
   GITCONFIG_MERGE,
   addGitRemoval,
   gitConfigJson,
+  moveGitKey,
   restoreGitKey,
   sameGitConfig,
 } from "./gitconfig.ts";
+import type { JsonLayer } from "./json.ts";
 import { strategyFor } from "./strategy.ts";
 import type {
   LayerFile,
@@ -538,5 +540,236 @@ describe("GITCONFIG_MERGE review fixes", () => {
     expect(second === undefined ? undefined : text(second)).toBe(
       "[u]\n\t#mksync:remove a\n\t#mksync:remove b\n",
     );
+  });
+});
+
+const MACHINE_PATH = "machines/wk1-laptop/git/gitconfig";
+
+const ALIAS_CO = "[alias]\n\tco = checkout\n";
+
+/** Move slots in layer order: base, os, profile, machine; undefined is a
+ * slot with no file. */
+function moveSlots(
+  base?: string,
+  os?: string,
+  profile?: string,
+  machine?: string,
+): readonly JsonLayer[] {
+  const slot = (
+    name: LayerName,
+    repoPath: string,
+    content: string | undefined,
+  ): JsonLayer => ({
+    name,
+    repoPath,
+    bytes: content === undefined ? undefined : bytes(content),
+  });
+  return [
+    slot("base", BASE_PATH, base),
+    slot("os", OS_PATH, os),
+    slot("profile", PROFILE_PATH, profile),
+    slot("machine", MACHINE_PATH, machine),
+  ];
+}
+
+/** Each slot's text after a move that must succeed; undefined: no file. */
+function moved(
+  slots: readonly JsonLayer[],
+  path: string,
+  from: LayerName,
+  to: LayerName,
+): readonly (string | undefined)[] {
+  const result = moveGitKey(slots, path, from, to);
+  if (!result.ok) {
+    throw new Error(`expected a move: ${result.error}`);
+  }
+  return result.value.map((slot) =>
+    slot.bytes === undefined ? undefined : text(slot.bytes),
+  );
+}
+
+describe("moveGitKey", () => {
+  test("should write the section header and the key when a narrower slot has no file", () => {
+    const after = moved(
+      moveSlots("[user]\n\tname = A\n[alias]\n\tst = status -sb\n"),
+      "alias.st",
+      "base",
+      "profile",
+    );
+
+    expect(after).toEqual([
+      "[user]\n\tname = A\n[alias]\n\tst = status -sb\n",
+      undefined,
+      "[alias]\n\tst = status -sb\n",
+      undefined,
+    ]);
+  });
+
+  test("should put the key at its section's end when the narrower slot has the section", () => {
+    const after = moved(
+      moveSlots(
+        ALIAS_CO,
+        undefined,
+        "[alias]\n\tst = status\n# end\n[core]\n\teditor = vim\n",
+      ),
+      "alias.co",
+      "base",
+      "profile",
+    );
+
+    expect(after[2]).toBe(
+      "[alias]\n\tst = status\n\tco = checkout\n# end\n[core]\n\teditor = vim\n",
+    );
+  });
+
+  test("should drop the target's marker for the key when it moves narrower", () => {
+    const after = moved(
+      moveSlots(
+        ALIAS_CO,
+        undefined,
+        "[alias]\n\t#mksync:remove co\n",
+        "[alias]\n\tco = co\n",
+      ),
+      "alias.co",
+      "base",
+      "profile",
+    );
+
+    expect(after[2]).toBe(ALIAS_CO);
+  });
+
+  test("should replace the target's lines in place when it already sets the key", () => {
+    const after = moved(
+      moveSlots(
+        ALIAS_CO,
+        undefined,
+        "[alias]\n\tco = old\n\tst = status\n",
+        "[alias]\n\tco = co\n",
+      ),
+      "alias.co",
+      "base",
+      "profile",
+    );
+
+    expect(after[0]).toBe(ALIAS_CO);
+    expect(after[2]).toBe("[alias]\n\tco = checkout\n\tst = status\n");
+  });
+
+  test("should take the key out of the source when it moves wider", () => {
+    const after = moved(
+      moveSlots(
+        "[user]\n\tname = A\n[alias]\n\tst = status\n",
+        "[alias]\n\tco = switch\n\tlg = log\n",
+      ),
+      "alias.co",
+      "os",
+      "base",
+    );
+
+    expect(after.slice(0, 2)).toEqual([
+      "[user]\n\tname = A\n[alias]\n\tst = status\n\tco = switch\n",
+      "[alias]\n\tlg = log\n",
+    ]);
+  });
+
+  test("should drop an emptied section's header but keep its comments when it moves wider", () => {
+    const after = moved(
+      moveSlots(
+        "[user]\n\tname = A\n",
+        "[core]\n\teditor = vim\n[alias]\n\t# git co\n\tco = checkout\n",
+      ),
+      "alias.co",
+      "os",
+      "base",
+    );
+
+    expect(after.slice(0, 2)).toEqual([
+      "[user]\n\tname = A\n[alias]\n\tco = checkout\n",
+      "[core]\n\teditor = vim\n\t# git co\n",
+    ]);
+  });
+
+  test("should keep the key in the source when a slot between sets it", () => {
+    const after = moved(
+      moveSlots("[user]\n\tname = A\n", ALIAS_CO, "[alias]\n\tco = switch\n"),
+      "alias.co",
+      "profile",
+      "base",
+    );
+
+    expect(after.slice(0, 3)).toEqual([
+      "[user]\n\tname = A\n[alias]\n\tco = switch\n",
+      ALIAS_CO,
+      "[alias]\n\tco = switch\n",
+    ]);
+  });
+
+  test("should refuse when a slot between sets the key differently", () => {
+    const result = moveGitKey(
+      moveSlots(ALIAS_CO, "[alias]\n\tco = co\n", "[alias]\n\tco = switch\n"),
+      "alias.co",
+      "base",
+      "profile",
+    );
+
+    expect(result).toEqual({
+      ok: false,
+      error: "moving alias.co to profile would change the merged result",
+    });
+  });
+
+  test("should refuse when a slot between removes the key with a marker", () => {
+    const result = moveGitKey(
+      moveSlots(
+        ALIAS_CO,
+        "[alias]\n\t#mksync:remove co\n",
+        "[alias]\n\tco = switch\n",
+      ),
+      "alias.co",
+      "profile",
+      "base",
+    );
+
+    expect(result).toEqual({
+      ok: false,
+      error: "moving alias.co to base would change the merged result",
+    });
+  });
+
+  test("should move every line of a multi-value key", () => {
+    const after = moved(
+      moveSlots(undefined, HELPER_BASE),
+      'credential "https://github.com".helper',
+      "os",
+      "base",
+    );
+
+    expect(after.slice(0, 2)).toEqual([
+      '[credential "https://github.com"]\n\thelper = \n\thelper = !gh auth git-credential\n',
+      '[credential "https://github.com"]\n\tusername = u\n',
+    ]);
+  });
+
+  test("should refuse a slot git can't read", () => {
+    const result = moveGitKey(
+      moveSlots(ALIAS_CO, "[alias\n"),
+      "alias.co",
+      "base",
+      "profile",
+    );
+
+    expect(result).toEqual({
+      ok: false,
+      error: `not valid git config: ${OS_PATH}`,
+    });
+  });
+
+  test("should leave the slots as they are when the layer is the same", () => {
+    const slots = moveSlots(ALIAS_CO);
+
+    expect(moveGitKey(slots, "alias.co", "base", "base")).toEqual({
+      ok: true,
+      value: slots,
+    });
   });
 });

@@ -15,6 +15,7 @@ import type {
   GitLine,
   GitSection,
 } from "./gitconfig-text.ts";
+import type { JsonLayer } from "./json.ts";
 import type {
   LayerChange,
   LayerFile,
@@ -642,6 +643,158 @@ export function addGitRemoval(
     lines.push(...allEnded(key.header, eol), marker);
   }
   return encode(printGitConfig(lines));
+}
+
+/** `lines` without the key's lines; a header of its section whose part of the
+ * file the removal leaves with no key or marker goes too, as an emptied JSON
+ * object does, while its comment and blank lines stay. */
+function withoutKey(
+  lines: readonly GitLine[],
+  section: GitSection,
+  name: string,
+): GitLine[] {
+  const result: GitLine[] = [];
+  let header: GitLine | undefined;
+  let held = false;
+  let removed = false;
+  let span: GitLine[] = [];
+  const flush = (): void => {
+    if (header !== undefined && (held || !removed)) {
+      result.push(header);
+    }
+    result.push(...span);
+    header = undefined;
+    held = false;
+    removed = false;
+    span = [];
+  };
+  for (const line of lines) {
+    if (line.kind === "header" && sameSection(line.section, section)) {
+      flush();
+      header = line;
+      continue;
+    }
+    if (line.kind === "header") {
+      flush();
+      result.push(line);
+      continue;
+    }
+    if (line.kind === "key" || line.kind === "remove") {
+      if (isKeyOf(line, section, name)) {
+        removed = true;
+        continue;
+      }
+      held = true;
+    }
+    (header === undefined ? result : span).push(line);
+  }
+  flush();
+  return result;
+}
+
+/** Contract "Move a change", the merged-result rule: the keys of the slots
+ * that hold a file, merged in layer order. */
+function mergedSlotKeys(lines: readonly (GitLine[] | undefined)[]): GitKeys {
+  const present = lines.filter(
+    (layer): layer is GitLine[] => layer !== undefined,
+  );
+  return readKeys(mergeLines(present) ?? []);
+}
+
+/**
+ * Contract "Move a change", a gitconfig change moves key by key: every line of
+ * the key `path` names leaves the `from` slot for the `to` slot. The target's
+ * lines for the key are replaced at its first one, else the lines go at the
+ * end of the key's section, else after a new header, written as the source
+ * writes it, at the end of the file; a `#mksync:remove` for the key in the
+ * target goes. A wider move takes the key out of the source, with a header
+ * left with no key, unless a slot between the two sets it. Slots are in layer
+ * order; one with no file can take the key and gets the file. A missing layer
+ * or key, a slot git can't read, or a merged result the move would change is
+ * an error; the same layer leaves the slots as they are.
+ */
+export function moveGitKey(
+  slots: readonly JsonLayer[],
+  path: string,
+  from: LayerName,
+  to: LayerName,
+): Result<readonly JsonLayer[], string> {
+  const fromIndex = slots.findIndex((slot) => slot.name === from);
+  const toIndex = slots.findIndex((slot) => slot.name === to);
+  if (fromIndex < 0) {
+    return { ok: false, error: `no layer ${from}` };
+  }
+  if (toIndex < 0) {
+    return { ok: false, error: `no layer ${to}` };
+  }
+  const before: (GitLine[] | undefined)[] = [];
+  for (const slot of slots) {
+    if (slot.bytes === undefined) {
+      before.push(undefined);
+      continue;
+    }
+    const parsed = parseText(slot.bytes);
+    if (!parsed.ok) {
+      return { ok: false, error: `${NOT_GIT_CONFIG}: ${slot.repoPath}` };
+    }
+    before.push([...parsed.lines]);
+  }
+  if (fromIndex === toIndex) {
+    return { ok: true, value: slots };
+  }
+  const source = before[fromIndex] ?? [];
+  const key = localKeys(source).get(path);
+  if (key === undefined) {
+    return { ok: false, error: `no value at ${path}` };
+  }
+
+  const after = [...before];
+  const target = before[toIndex] ?? [];
+  const eol = layerEol(target.length > 0 ? target : source);
+  const written = openEnded(
+    target.filter(
+      (line) =>
+        !(
+          line.kind === "remove" &&
+          line.name === key.name &&
+          sameSection(line.section, key.section)
+        ),
+    ),
+    eol,
+  );
+  setKey(
+    written,
+    key.section,
+    key.name,
+    allEnded(key.lines, eol),
+    allEnded(key.header, eol),
+  );
+  after[toIndex] = written;
+  const wider = toIndex < fromIndex;
+  const betweenSets = before
+    .slice(toIndex + 1, fromIndex)
+    .some((lines) =>
+      (lines ?? []).some((line) => isKeyOf(line, key.section, key.name)),
+    );
+  if (wider && !betweenSets) {
+    after[fromIndex] = withoutKey(source, key.section, key.name);
+  }
+
+  if (!sameKeys(mergedSlotKeys(before), mergedSlotKeys(after))) {
+    return {
+      ok: false,
+      error: `moving ${path} to ${to} would change the merged result`,
+    };
+  }
+  return {
+    ok: true,
+    value: slots.map((slot, index) => {
+      const lines = after[index];
+      return lines === before[index] || lines === undefined
+        ? slot
+        : { ...slot, bytes: encode(printGitConfig(lines)) };
+    }),
+  };
 }
 
 /**
