@@ -897,7 +897,22 @@ describe("decodedGitText", () => {
     const text =
       '[alias]\n\tx = "a""b" # note\n\ty = c\\\nd\n\tz\n[url "h\\q/"]\n\tk = v\n';
     expect(decodedGitText(text)).toBe(
-      ["alias.x = ab", "alias.y = cd", "alias.z", 'url "hq/".k = v'].join("\n"),
+      [
+        "alias",
+        'url "hq/"',
+        "alias.x = ab",
+        "alias.y = cd",
+        "alias.z",
+        'url "hq/".k = v',
+      ].join("\n"),
+    );
+  });
+
+  test("should keep a header with no key and a remove marker in the text", () => {
+    const text = '[url "gw.exa\\mple/"]\n[core]\n\t#mksync:remove editor\n';
+
+    expect(decodedGitText(text)).toBe(
+      ['url "gw.example/"', "core", "core.editor (removed)"].join("\n"),
     );
   });
 

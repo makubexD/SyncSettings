@@ -20,6 +20,7 @@ import {
 import type { JsonLayer } from "../merge/json.ts";
 import { formatLine } from "../status.ts";
 import { changeLines, changeMoveSources } from "./changes.ts";
+import { gitListedKey } from "./settings.ts";
 import type { MoveSource } from "./changes.ts";
 import { withoutNewSettings } from "./groups.ts";
 import type {
@@ -685,7 +686,13 @@ export function applyMove(
     }
     moved =
       source.entry.entry.merge === "gitconfig"
-        ? moveGitKey(slots, path, source.layer, to)
+        ? moveGitKey(
+            slots,
+            path,
+            source.layer,
+            to,
+            gitListedKey(path, snapshot.values),
+          )
         : moveJsonChange(
             slots,
             path,

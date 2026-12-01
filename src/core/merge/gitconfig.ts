@@ -105,7 +105,8 @@ export function readKeys(lines: readonly GitLine[]): GitKeys {
  * A git config text as git reads it: one line per key value, `<key path> =
  * <value>`, or the bare path for a key with no value. Adjacent quoted parts,
  * continued lines and a backslash in a subsection name are already decoded,
- * and comments are left out. A text git can't read comes back as it is, so a
+ * and comments are left out; a header and a remove marker add a row of their
+ * own, so a section with no key is still searched. A text git can't read comes back as it is, so a
  * search over it still sees the raw bytes.
  */
 export function decodedGitText(text: string): string {
@@ -114,6 +115,15 @@ export function decodedGitText(text: string): string {
     return text;
   }
   const rows: string[] = [];
+  // A header with no key, and a `#mksync:remove` line, still name text git
+  // reads: a subsection can hold a value or a path.
+  for (const line of parsed.lines) {
+    if (line.kind === "header") {
+      rows.push(sectionPath(line.section));
+    } else if (line.kind === "remove") {
+      rows.push(`${keyPath(line.section, line.name)} (removed)`);
+    }
+  }
   for (const [path, values] of readKeys(parsed.lines)) {
     for (const value of values) {
       rows.push(value === true ? path : `${path} = ${value}`);

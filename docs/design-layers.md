@@ -2269,6 +2269,21 @@ the merged result`, `no value at <path>`) prints the key path without `escapeCon
     setting list", with a case.
   - `sameGitConfig` (`move.ts`) compares keys only, so a text that differs from the repo only in a `#mksync:remove`
     line would lose it when swapped back to the repo's bytes. No flow produces that today; compare markers too.
+- **Left by profile-isolation phase 5 (`docs/plan-profile-isolation-5.md`, 2026-12-01).** Each is a printed value or a
+  gap the phase's two reviews found; none reaches the repo.
+  - The push change block prints a refused gitconfig line (`formatLine`, `groups.ts`) with its subsection as git decodes
+    it, so the line above `refused:` can show the host the refusal names only as a placeholder. Hide it with
+    `hideValues`; the step 1 expectations then change.
+  - A push move error for a `json` path, and `ERROR: no layer sets …` for a typed raw key, name the path with
+    control characters escaped but values not always hidden.
+  - A hit in the key part of a gitconfig change line is numbered as the file's first change (`numberOf`,
+    `profilevalues.ts`), so with two changes in a file the `refused: change N` line can name the wrong one.
+  - Cell values escape C0 controls only: U+009B, U+202E and U+200B print raw in a listing cell and a preview value.
+  - A `gitconfig` kept as a whole file gets the raw search only, until the switch PR.
+  - Two raw keys that print alike in one layer list as one row, and `setting move` moves the first only.
+  - Hiding folds case with the regex `iu`, the refusal with `toLowerCase`; they differ for `İ` and `ſ`.
+  - Tests the plan asked for and the reviews found missing: a `move.test.ts` case for ESC in a `json` path, and one per
+    swap-back call site of `sameGitConfig` (`move.ts`).
 - **Left by profile-isolation phase 3 (`docs/plan-profile-isolation-3.md`, 2026-11-30).** A whole file has no removal
   marker, so a work machine's removal of a shared whole file (or an `import` side file) still stops its push; a
   profile layer can't hide it. The reference check reads `json` and `import` entries only: a path named in a

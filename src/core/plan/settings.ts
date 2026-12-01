@@ -16,6 +16,7 @@ import {
   readKeys,
 } from "../merge/gitconfig.ts";
 import type { GitKeys } from "../merge/gitconfig.ts";
+import { readRemovals, REMOVE_MARKER } from "../merge/json.ts";
 import {
   formsFor,
   placeholdersByLength,
@@ -242,7 +243,12 @@ function parseLayer(bytes: Uint8Array): JsonValue | undefined {
   return parsed.ok ? parsed.value : undefined;
 }
 
-const REMOVE_MARKER = "mksync:remove";
+/** A parsed json layer: its settings, and the key paths its marker removes. */
+interface ListedLayer {
+  readonly layer: Layer;
+  readonly value: JsonValue;
+  readonly removed: ReadonlyMap<string, readonly string[]>;
+}
 
 /** A row's cells, base first: one per layer that has text for it. */
 function cellsOf(
@@ -255,46 +261,31 @@ function cellsOf(
   });
 }
 
-/** A parsed json layer: its settings, and the key paths its marker removes. */
-interface JsonLayer {
-  readonly layer: Layer;
-  readonly value: JsonValue;
-  readonly removed: ReadonlyMap<string, readonly string[]>;
-}
-
 /**
- * Splits a layer's top-level `"mksync:remove"` marker from its settings: the
- * marker is no setting, and each `{"key": [...]}` item names a removed key.
+ * Splits a layer's `mksync:remove` marker from its settings, as the merge
+ * reads it: the marker is no setting, and each key item names a removed key.
+ * A marker the merge refuses names nothing here.
  */
-function splitMarker(layer: Layer, value: JsonValue): JsonLayer {
-  if (value.kind !== "object") {
-    return { layer, value, removed: new Map() };
+function splitMarker(layer: Layer, value: JsonValue): ListedLayer {
+  const read = readRemovals(value);
+  if (!read.ok) {
+    const entries =
+      value.kind === "object"
+        ? new Map([...value.entries].filter(([key]) => key !== REMOVE_MARKER))
+        : new Map<string, JsonValue>();
+    return {
+      layer,
+      value: value.kind === "object" ? { kind: "object", entries } : value,
+      removed: new Map(),
+    };
   }
-  const marker = value.entries.get(REMOVE_MARKER);
-  const settings: JsonValue = {
-    kind: "object",
-    entries: new Map(
-      [...value.entries].filter(([key]) => key !== REMOVE_MARKER),
-    ),
-  };
   const removed = new Map<string, readonly string[]>();
-  for (const item of marker?.kind === "array" ? marker.items : []) {
-    const key = item.kind === "object" ? item.entries.get("key") : undefined;
-    if (
-      item.kind !== "object" ||
-      item.entries.has("item") ||
-      key?.kind !== "array"
-    ) {
-      continue;
-    }
-    const segments = key.items.flatMap((segment) =>
-      segment.kind === "string" ? [segment.value] : [],
-    );
-    if (segments.length > 0 && segments.length === key.items.length) {
-      removed.set(segments.reduce(childKeyPath, ""), segments);
+  for (const removal of read.value.removals) {
+    if (removal.item === undefined) {
+      removed.set(removal.key.reduce(childKeyPath, ""), removal.key);
     }
   }
-  return { layer, value: settings, removed };
+  return { layer, value: read.value.value, removed };
 }
 
 /**

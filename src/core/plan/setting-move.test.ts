@@ -366,7 +366,7 @@ describe("planSettingMove", () => {
     // Assert
     expect(result).toEqual({
       ok: true,
-      value: { already: "profile" },
+      value: { already: "profile", key: "editor.fontSize" },
     });
   });
 
@@ -515,7 +515,10 @@ describe("planSettingMove", () => {
     );
 
     // Assert
-    expect(result).toEqual({ ok: true, value: { already: "machine" } });
+    expect(result).toEqual({
+      ok: true,
+      value: { already: "machine", key: "allow[]" },
+    });
   });
 
   test.each([
@@ -769,6 +772,21 @@ describe("planSettingMove for a gitconfig entry", () => {
     expect(written(moved.plan, KEYED, "profile")).toBe(
       '[url "https://gw.example.invalid/"]\n\tinsteadof = gh:\n',
     );
+  });
+
+  test("should take a json key as the listing prints it and name it hidden", () => {
+    // Arrange
+    const files = {
+      [VS]: { base: "{}\n", machine: json({ "gw.example.invalid": { a: 1 } }) },
+    };
+    const values = { "<WORK_HOST>": "gw.example.invalid" };
+
+    // Act
+    const moved = move(files, VS, "<WORK_HOST>.a", "profile", values);
+
+    // Assert
+    expect(moved.text).toBe("Move vscode settings.json <WORK_HOST>.a: 1");
+    expect(moved.key).toBe("<WORK_HOST>.a");
   });
 
   test("should still say a whole-file entry takes no key", () => {
