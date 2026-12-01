@@ -1,0 +1,9 @@
+{
+  "mksync:remove": [
+    {
+      "key": [
+        "editor.fontSize"
+      ]
+    }
+  ]
+}

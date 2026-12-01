@@ -1,0 +1,32 @@
+{
+  "description": "setting list lists two raw keys that print the same once hidden as one row with a cell per layer, and sorts a hidden subsection by its printed text (<WORK_HOST> before a.example), exit 0 (mksync setting list).",
+  "os": [
+    "linux"
+  ],
+  "configV2": {
+    "schemaVersion": 2,
+    "modules": {
+      "git": {
+        "description": "Git settings"
+      }
+    },
+    "entries": [
+      {
+        "file": "git/gitconfig",
+        "module": "git",
+        "merge": "gitconfig",
+        "localPath": "~/.config/parity/gitconfig",
+        "description": "Parity git config"
+      }
+    ]
+  },
+  "env": {
+    "SYNC_HOSTNAME": "wk1-laptop",
+    "SYNC_DOMAIN": ""
+  },
+  "commands": [
+    {
+      "command": "setting-list"
+    }
+  ]
+}

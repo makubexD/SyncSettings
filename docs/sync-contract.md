@@ -1255,7 +1255,18 @@ Other profiles: unknown while the repo is public.
   The key path prints with the same values hidden as in a cell, and each control or format character as
   `\u{<hex>}`. `mksync setting move` takes the key as the listing prints it, or as the file writes it; for a git config key, the section and the name match without case (as git reads them), the quoted subsection with it.
 
-  A layer file that sets no key adds no line.
+  Hiding ignores case, as the [profile-value search](#profile-values) does: a subsection or a cell holding
+  `https://GW.example.invalid/` prints `https://<WORK_HOST>/` for the profile value `gw.example.invalid`, the
+  placeholder replacing the text as written. Rows are ordered and unique by what they print: two keys that print the
+  same once hidden list once (one row, a cell per layer), and a key whose subsection is hidden sorts by its printed
+  text, in code-unit order.
+
+  A layer file that sets no key adds no line. A `gitconfig` layer file git can't read lists as one `(whole file)` line,
+  as any other kind does, with its `<n> line(s)` cell.
+
+- A `json` line prints its key path hidden and escaped the same way (a key path that holds a profile value prints the
+  placeholder; a control character prints `\u{<hex>}`), and a [`"mksync:remove"`](#layers) item for a key prints the
+  cell `removed`, as a `#mksync:remove` marker does for a `gitconfig` key. The `mksync:remove` key itself is not listed.
 
 - Any other kind is one `(whole file)` line with a cell per layer that holds the file: `<n> line(s)`, or
   `same as <group>` when its bytes equal a wider layer's. An `import` side file prints under its resolved name.
@@ -1263,7 +1274,7 @@ Other profiles: unknown while the repo is public.
   prints it. A setting line is two spaces, the key path (or `(whole file)`), two spaces, then its cells, two spaces
   apart, each `<group>: <value>`. Module and key are padded to the widest in the listing. A blank line follows the
   header and comes before the last line.
-- Order: the config's entry order, then key path in code-unit order. Nothing above the base: one line `(none)` in
+- Order: the config's entry order, then the printed key path in code-unit order. Nothing above the base: one line `(none)` in
   place of the entries, between the two blank lines.
 - No record: header `Settings above the base on this machine:`, the OS layer only.
 - `--profile <p>` lists that profile's layer and this machine's OS layer instead of the record's, under the header
@@ -1306,6 +1317,10 @@ Lines and codes:
 | A `gitconfig` layer git can't read             | `ERROR: not valid git config: <repo path>`                     | 1    |
 
 A whole-file move leaves `<key>` out of the first line, and its second line is `ERROR: no layer holds <file>`.
+
+A `gitconfig` `<key>` in the refusal lines and in the "already" line below is the key as the listing prints it (values
+hidden, control characters escaped), never as typed: a typed `url "https://gw.example.invalid/".insteadOf` that a
+check refuses prints `url "https://<WORK_HOST>/".insteadof`, and the line never holds the value.
 
 **Checks.** Text bound for the base or an OS layer is checked after sanitize, before anything is written or asked:
 
@@ -3017,7 +3032,8 @@ Move a change? Type its number, or press Enter to go on:
 - On this machine, the merged result of every file is the same after a move as before it; only who else receives the
   change differs. A `json` move that would change it (a layer between the two, or a narrower one, setting the same key
   differently) is refused with `moving <path> to <layer> would change the merged result`, and the push stops with
-  exit 1 before anything is written. A key is found by its own key path, so a name holding a `.` (`"[python]"` >
+  exit 1 before anything is written; the path in that message (and in `no value at <path>`) prints with each control
+  character as `\u{<hex>}`. A key is found by its own key path, so a name holding a `.` (`"[python]"` >
   `"editor.formatOnSave"`) moves whole. A move that removes the last key of an object removes the emptied object too,
   and a layer file only the export created that a move leaves as `{}` isn't written. A `gitconfig` layer file only the
   export created that a move leaves with no key and no `#mksync:remove` isn't written either; one that already exists in
@@ -3049,7 +3065,8 @@ Move it to "profile work-1", or put <YOUR_EMAIL> in the file instead.
 ```
 
 `would reach` names the group in lower case (`all machines`, `linux machines`). The message names the placeholder,
-never the value. `export --preview` prints the same lines after the block and exits 1. Each value is searched in the
+never the value. `export --preview` prints the same lines after the block and exits 1. A refusal line that names a setting (`setting
+move`) names a `gitconfig` key as the listing prints it, never as typed. Each value is searched in the
 forms sanitize replaces: as it is, with its backslashes doubled, and for a `json` entry as a JSON string body (`\\`,
 `\"`); a `json` entry's text is also searched with every escape read back in one pass (`\n`, `\t`, `\"`, `\\`, `\/`,
 `\uXXXX`), so a value right after a `\n` is still a whole token. An `import` entry with no

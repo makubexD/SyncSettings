@@ -1,0 +1,2 @@
+refused: git gitconfig url "https://<WORK_HOST>/".insteadof holds a value of profile work1 (<WORK_HOST>) and would reach all machines.
+Leave it in "profile work1", or put <WORK_HOST> in the file instead.

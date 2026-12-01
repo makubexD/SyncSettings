@@ -1,0 +1,4 @@
+[url "https://gw.example.invalid/"]
+	insteadOf = gh:
+[url "https://a.example.invalid/"]
+	insteadOf = ax:

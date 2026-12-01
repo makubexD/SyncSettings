@@ -1,0 +1,6 @@
+Settings above the base on wk1-laptop (profile work-1):
+
+vscode  settings.json
+  hosts.<WORK_HOST>.port  profile work-1: 8080
+
+Other profiles: unknown while the repo is public.
