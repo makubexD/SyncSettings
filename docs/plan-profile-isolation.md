@@ -40,5 +40,8 @@ Work #1 is clean of DeepSeek: profile `work1` lists no `claude-worker`, none of 
 4. **gitconfig moves**: a gitconfig key moves between layers, narrows on a work push, takes the picker's `p`, reads in
    diff's private-layer check and lists and moves in `mksync setting` (`docs/plan-profile-isolation-4.md`). **Done** 2026-12-01. Then
    `v1.12.0`, the switch PR and the private switch, in that plan's "After the finish".
+5. **gitconfig value checks**: the refusal search reads a git config text as git reads it (joined and continued
+   values, a backslash in a subsection, an `includeIf` home folder), and refusals, listings and push errors never
+   print a refused value (`docs/plan-profile-isolation-5.md`). **Done** 2026-12-01. Then `v1.13.0`, the switch PR and the private switch.
 
 Each phase's step plan is written when it starts. Phase 1 is the smallest set that lets work #1 push safely.

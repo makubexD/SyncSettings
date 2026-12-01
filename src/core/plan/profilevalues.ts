@@ -1,4 +1,5 @@
 import type { Os } from "../config/types.ts";
+import { decodedGitText } from "../merge/gitconfig.ts";
 import { selectEntries } from "../layers/select.ts";
 import { formsFor } from "../values/sanitize.ts";
 import type { Values } from "../values/sanitize.ts";
@@ -236,7 +237,11 @@ export function sharedWrites(
       const module = entry.module;
       const json = isJsonEntry(entry);
       const text = textOf(action.bytes);
-      const texts = json ? [text, decodedJsonText(text)] : [text];
+      const texts = json
+        ? [text, decodedJsonText(text)]
+        : entry.merge === "gitconfig"
+          ? [text, decodedGitText(text)]
+          : [text];
       writes.push({ layer, module, file, json, texts });
     }
   }

@@ -1,0 +1,6 @@
+Settings above the base on wk1-laptop (profile work-1):
+
+git  gitconfig
+  (whole file)  profile work-1: 2 line(s)
+
+Other profiles: unknown while the repo is public.

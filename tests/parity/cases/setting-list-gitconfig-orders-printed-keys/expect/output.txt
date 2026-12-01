@@ -1,0 +1,7 @@
+Settings above the base on wk1-laptop (profile work-1):
+
+git  gitconfig
+  url "https://<WORK_HOST>/".insteadof        Linux machines: gh:  profile work-1: gl:
+  url "https://a.example.invalid/".insteadof  Linux machines: ax:
+
+Other profiles: unknown while the repo is public.

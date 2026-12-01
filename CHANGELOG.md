@@ -2,6 +2,14 @@
 
 Newest first. Each release is a `v<x.y.z>` tag on `master`; update a machine with `mksync update`.
 
+## Unreleased
+
+### Changed
+
+- The value checks read a git config entry as git reads it: a profile value split by a quote pair, a continued line or a backslash in a subsection is refused like a plain one.
+- Refusals, listings and push errors never print a refused value: `setting list` hides it in any case, `setting move` names the key as the listing prints it, and a `json` key path prints hidden.
+- `setting list` orders git config rows by what it prints and shows `removed` for a `json` marker.
+
 ## v1.12.0 (2026-12-01)
 
 ### Added

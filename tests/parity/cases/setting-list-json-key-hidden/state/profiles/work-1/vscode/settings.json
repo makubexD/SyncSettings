@@ -1,0 +1,7 @@
+{
+  "hosts": {
+    "gw.example.invalid": {
+      "port": 8080
+    }
+  }
+}

@@ -878,11 +878,13 @@ run_case() {
 
     # <CASE_HOME> in a seeded state file stands for the case's temp home, so a
     # case can hold this machine's home folder in a layer (not <HOME>, which
-    # is a placeholder name cases use).
+    # is a placeholder name cases use). <CASE_HOME_JOIN> is the same folder with
+    # a quoted join inside its last name (ho""me), as git joins it.
     if [[ -d $t/home/.local/state/sync-settings ]]; then
         while IFS= read -r -d '' file; do
-            sed -i "s|<CASE_HOME>|$t/home|g" "$file" || die 'substituting <CASE_HOME> failed'
-        done < <(grep -rlFZ '<CASE_HOME>' "$t/home/.local/state/sync-settings")
+            sed -i -e "s|<CASE_HOME>|$t/home|g" -e "s|<CASE_HOME_JOIN>|$t/ho\"\"me|g" "$file" \
+                || die 'substituting <CASE_HOME> failed'
+        done < <(grep -rlFZ -e '<CASE_HOME>' -e '<CASE_HOME_JOIN>' "$t/home/.local/state/sync-settings")
     fi
 
     stubs=$(jq -r '(.stubs // []) | join(" ")' "$dir/case.json") || die 'reading stubs failed'

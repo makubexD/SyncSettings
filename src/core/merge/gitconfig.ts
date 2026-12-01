@@ -1,3 +1,4 @@
+import { escapeControl } from "../answer.ts";
 import type { Result } from "../config/types.ts";
 import type { JsonValue } from "../json/value.ts";
 import type { LayerName } from "../layers/select.ts";
@@ -100,6 +101,36 @@ export function readKeys(lines: readonly GitLine[]): GitKeys {
   return keys;
 }
 
+/**
+ * A git config text as git reads it: one line per key value, `<key path> =
+ * <value>`, or the bare path for a key with no value. Adjacent quoted parts,
+ * continued lines and a backslash in a subsection name are already decoded,
+ * and comments are left out; a header and a remove marker add a row of their
+ * own, so a section with no key is still searched. A text git can't read comes back as it is, so a
+ * search over it still sees the raw bytes.
+ */
+export function decodedGitText(text: string): string {
+  const parsed = parseText(new TextEncoder().encode(text));
+  if (!parsed.ok) {
+    return text;
+  }
+  const rows: string[] = [];
+  // A header with no key, and a `#mksync:remove` line, still name text git
+  // reads: a subsection can hold a value or a path.
+  for (const line of parsed.lines) {
+    if (line.kind === "header") {
+      rows.push(sectionPath(line.section));
+    } else if (line.kind === "remove") {
+      rows.push(`${keyPath(line.section, line.name)} (removed)`);
+    }
+  }
+  for (const [path, values] of readKeys(parsed.lines)) {
+    for (const value of values) {
+      rows.push(value === true ? path : `${path} = ${value}`);
+    }
+  }
+  return rows.join(LF);
+}
 function sameValues(
   left: readonly (string | true)[],
   right: readonly (string | true)[],
@@ -123,9 +154,19 @@ function sameKeys(left: GitKeys, right: GitKeys): boolean {
   return true;
 }
 
+/** The key paths a text's `#mksync:remove` markers name, sorted. */
+function markerPaths(lines: readonly GitLine[]): readonly string[] {
+  return lines
+    .flatMap((line) =>
+      line.kind === "remove" ? [keyPath(line.section, line.name)] : [],
+    )
+    .sort();
+}
+
 /**
- * Whether two git config texts set the same keys to the same values. A text
- * git can't read is the same only as the same bytes.
+ * Whether two git config texts set the same keys to the same values and carry
+ * the same `#mksync:remove` markers. A text git can't read is the same only as
+ * the same bytes.
  */
 export function sameGitConfig(left: Uint8Array, right: Uint8Array): boolean {
   const leftParsed = parseText(left);
@@ -133,7 +174,11 @@ export function sameGitConfig(left: Uint8Array, right: Uint8Array): boolean {
   if (!leftParsed.ok || !rightParsed.ok) {
     return Buffer.compare(left, right) === 0;
   }
-  return sameKeys(readKeys(leftParsed.lines), readKeys(rightParsed.lines));
+  return (
+    sameKeys(readKeys(leftParsed.lines), readKeys(rightParsed.lines)) &&
+    markerPaths(leftParsed.lines).join("\0") ===
+      markerPaths(rightParsed.lines).join("\0")
+  );
 }
 
 /**
@@ -795,13 +840,15 @@ function mergedSlotKeys(lines: readonly (GitLine[] | undefined)[]): GitKeys {
  * left with no key, unless a slot between the two sets it. Slots are in layer
  * order; one with no file can take the key and gets the file. A missing layer
  * or key, a slot git can't read, or a merged result the move would change is
- * an error; the same layer leaves the slots as they are.
+ * an error; the same layer leaves the slots as they are. The errors name the key
+ * as `label`, by default `path` with its control characters escaped.
  */
 export function moveGitKey(
   slots: readonly JsonLayer[],
   path: string,
   from: LayerName,
   to: LayerName,
+  label: string = escapeControl(path),
 ): Result<readonly JsonLayer[], string> {
   const fromIndex = slots.findIndex((slot) => slot.name === from);
   const toIndex = slots.findIndex((slot) => slot.name === to);
@@ -829,7 +876,7 @@ export function moveGitKey(
   const source = before[fromIndex] ?? [];
   const key = localKeys(source).get(path);
   if (key === undefined) {
-    return { ok: false, error: `no value at ${path}` };
+    return { ok: false, error: `no value at ${label}` };
   }
 
   const after = [...before];
@@ -867,7 +914,7 @@ export function moveGitKey(
   if (!sameKeys(mergedSlotKeys(before), mergedSlotKeys(after))) {
     return {
       ok: false,
-      error: `moving ${path} to ${to} would change the merged result`,
+      error: `moving ${label} to ${to} would change the merged result`,
     };
   }
   return {

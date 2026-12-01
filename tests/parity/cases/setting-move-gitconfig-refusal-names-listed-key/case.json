@@ -1,0 +1,40 @@
+{
+  "description": "setting move of a gitconfig key typed with the profile's host in its subsection is refused with the key as the listing prints it (url \"https://<WORK_HOST>/\".insteadof), never the host or the key as typed, exit 1, nothing written (mksync setting move, Checks).",
+  "os": [
+    "linux"
+  ],
+  "git": "committed",
+  "configV2": {
+    "schemaVersion": 2,
+    "modules": {
+      "git": {
+        "description": "Git settings"
+      }
+    },
+    "entries": [
+      {
+        "file": "git/gitconfig",
+        "module": "git",
+        "merge": "gitconfig",
+        "localPath": "~/.config/parity/gitconfig",
+        "description": "Parity git config"
+      }
+    ]
+  },
+  "env": {
+    "SYNC_HOSTNAME": "wk1-laptop",
+    "SYNC_DOMAIN": ""
+  },
+  "commands": [
+    {
+      "command": "setting-move",
+      "options": {
+        "target": "git/gitconfig",
+        "key": "url \"https://gw.example.invalid/\".insteadOf",
+        "to": "base",
+        "yes": true
+      },
+      "stderr": true
+    }
+  ]
+}

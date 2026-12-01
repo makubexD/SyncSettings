@@ -20,6 +20,13 @@ const CONFIG: ConfigV2 = {
       localPath: "~/.config/Code/User/settings.json",
       description: "VS Code settings",
     },
+    {
+      file: "git/gitconfig",
+      module: "vscode",
+      merge: "gitconfig",
+      localPath: "~/.config/parity/gitconfig",
+      description: "Parity git config",
+    },
   ],
 };
 
@@ -378,6 +385,49 @@ describe("settingMoveRefusals: scope and order", () => {
       ...MACHINE_VALUE_LINES,
       `refused: ${LABEL} holds <WORK_X>, a value of profile work1; machines outside it have no value for it.`,
       HOME_LINE,
+    ]);
+  });
+});
+
+describe("settingMoveRefusals: a gitconfig entry as git reads it", () => {
+  const GIT_BASE = "dotfiles/common/git/gitconfig";
+
+  test("should refuse the home folder when a quote pair splits it", () => {
+    // Arrange
+    const text = `[alias]\n\tx = "${LINUX_HOME.slice(0, -2)}""${LINUX_HOME.slice(-2)}/bin"\n`;
+
+    // Act
+    const lines = refusalsFor({ writes: { [GIT_BASE]: text } });
+
+    // Assert
+    expect(lines).toEqual([HOME_LINE]);
+  });
+
+  test("should refuse the home folder when a subsection drops a backslash", () => {
+    // Arrange
+    const text = `[includeIf "gitdir:/home/us\\er/work/"]\n\tpath = x\n`;
+
+    // Act
+    const lines = refusalsFor({ writes: { [GIT_BASE]: text } });
+
+    // Assert
+    expect(lines).toEqual([HOME_LINE]);
+  });
+
+  test("should refuse a profile value that git joins from a continued line", () => {
+    // Arrange
+    const text = "[alias]\n\tx = https://gw.exa\\\nmple.invalid\n";
+
+    // Act
+    const lines = refusalsFor({
+      writes: { [GIT_BASE]: text },
+      values: { "<WORK_HOST>": WORK_HOST_VALUE },
+    });
+
+    // Assert
+    expect(lines).toEqual([
+      `refused: ${LABEL} holds a value of profile work1 (<WORK_HOST>) and would reach all machines.`,
+      `Leave it in "profile work1", or put <WORK_HOST> in the file instead.`,
     ]);
   });
 });

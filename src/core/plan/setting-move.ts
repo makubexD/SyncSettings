@@ -47,6 +47,8 @@ export interface SettingMove {
   readonly plan: RunPlan;
   readonly source: LayerName;
   readonly text: string;
+  /** A gitconfig key as the listing prints it; the typed key for any other. */
+  readonly key?: string;
 }
 
 /** A refusal: the line the command prints and its exit code. */
@@ -58,6 +60,8 @@ export interface SettingMoveError {
 /** The target is already the layer that sets the key or holds the file. */
 export interface AlreadyThere {
   readonly already: LayerName;
+  /** A gitconfig key as the listing prints it; the typed key for any other. */
+  readonly key?: string;
 }
 
 /** The narrowest gitconfig layer that sets the key, with its values there. */
@@ -104,11 +108,15 @@ function slotsOf(
   }));
 }
 
-/** The narrowest layer whose file sets `key`, as the listing prints it. */
+/**
+ * The narrowest layer whose file sets `key`, as the listing prints it or as
+ * the file writes it; the found key is the file's.
+ */
 function findKey(
   slots: readonly JsonLayer[],
   entry: SelectedEntry,
   key: string,
+  values: Values,
 ): FoundKey | undefined {
   for (let index = entry.slots.length - 1; index >= 0; index--) {
     const layer = entry.slots[index];
@@ -120,9 +128,14 @@ function findKey(
     if (value === undefined) {
       continue;
     }
-    const listed = listedPaths(value).get(key);
-    if (listed !== undefined) {
-      return { layer, value, key, listed };
+    const paths = listedPaths(value);
+    const raw =
+      paths.has(key) || key !== gitListedKey(key, values)
+        ? key
+        : [...paths.keys()].find((path) => gitListedKey(path, values) === key);
+    const listed = raw === undefined ? undefined : paths.get(raw);
+    if (raw !== undefined && listed !== undefined) {
+      return { layer, value, key: raw, listed };
     }
   }
   return undefined;
@@ -367,7 +380,7 @@ export function planSettingMove(
       : undefined;
   const found =
     merge === "json" && key !== undefined
-      ? findKey(slots, entry, key)
+      ? findKey(slots, entry, key, snapshot.values)
       : undefined;
   // shortcut: a `dir` entry's folder and an `import` side file aren't found
   // by `file` here; they need the listing's per-file names (design "Open").
@@ -379,12 +392,18 @@ export function planSettingMove(
     return refused(
       key === undefined
         ? `ERROR: no layer holds ${shownTarget}`
-        : `ERROR: no layer sets ${escapeControl(key)} in ${shownTarget}`,
+        : `ERROR: no layer sets ${gitListedKey(key, snapshot.values)} in ${shownTarget}`,
       REFUSED_CODE,
     );
   }
+  const foundKey = gitFound?.key ?? found?.key;
+  const listedKey =
+    foundKey === undefined
+      ? undefined
+      : gitListedKey(foundKey, snapshot.values);
+  const keyField = listedKey === undefined ? {} : { key: listedKey };
   if (holder.name === to) {
-    return { ok: true, value: { already: to } };
+    return { ok: true, value: { already: to, ...keyField } };
   }
   const order = slots.map((slot) => slot.name);
   const narrower = order.indexOf(to) > order.indexOf(holder.name);
@@ -392,29 +411,22 @@ export function planSettingMove(
     found === undefined ? [] : itemsToMove(slots, found, to, !narrower);
   if (found?.listed.array === true && narrower && items.length === 0) {
     // The target already holds every item: there is nothing to move.
-    return { ok: true, value: { already: to } };
+    return { ok: true, value: { already: to, ...keyField } };
   }
   let moved: Result<readonly JsonLayer[], string>;
   let shown: string;
   if (found !== undefined) {
     moved = moveKey(slots, found, to, items);
-    shown = `${found.key}: ${jsonCellText(found.value, found.listed, snapshot.values) ?? ""}`;
+    shown = `${listedKey}: ${jsonCellText(found.value, found.listed, snapshot.values) ?? ""}`;
   } else if (gitFound !== undefined) {
-    moved = moveGitKey(slots, gitFound.key, holder.name, to);
-    shown = `${gitListedKey(gitFound.key, snapshot.values)}: ${gitCellValue(gitFound.values, snapshot.values)}`;
+    moved = moveGitKey(slots, gitFound.key, holder.name, to, listedKey);
+    shown = `${listedKey}: ${gitCellValue(gitFound.values, snapshot.values)}`;
   } else {
     moved = moveWholeFile(slots, holder.name, to);
     shown = WHOLE_FILE;
   }
   if (!moved.ok) {
-    return refused(
-      gitFound === undefined
-        ? moved.error
-        : moved.error.replace(gitFound.key, () =>
-            gitListedKey(gitFound.key, snapshot.values),
-          ),
-      REFUSED_CODE,
-    );
+    return refused(moved.error, REFUSED_CODE);
   }
   // A narrower move leaves the source as the repo holds it, byte for byte.
   const sourceIndex = order.indexOf(holder.name);
@@ -435,6 +447,7 @@ export function planSettingMove(
       plan: written,
       source: holder.name,
       text: `Move ${label} ${shown}`,
+      ...keyField,
     },
   };
 }

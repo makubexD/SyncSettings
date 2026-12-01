@@ -1,0 +1,10 @@
+{
+  "modules": [
+    "parity"
+  ],
+  "values": {
+    "<WORK_HOST>": "gw.example.invalid"
+  },
+  "destinations": {},
+  "retired": false
+}

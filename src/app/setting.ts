@@ -548,8 +548,8 @@ export async function runSettingMove(
   const profileName = input.layers.profile?.name ?? record?.profile ?? "";
   const group = (layer: LayerName): string =>
     layerWords(layer, input.os, profileName);
-  const named =
-    command.key === undefined ? command.file : `${command.file} ${command.key}`;
+  const key = planned.value.key ?? command.key;
+  const named = key === undefined ? command.file : `${command.file} ${key}`;
   if ("already" in planned.value) {
     return {
       code: 0,
@@ -567,7 +567,7 @@ export async function runSettingMove(
     ({ entry }) =>
       entry.file === command.file || command.file.startsWith(`${entry.file}/`),
   )?.entry.module;
-  const label = [module, fileLabel(command.file), command.key]
+  const label = [module, fileLabel(command.file), key]
     .filter((part) => part !== undefined && part !== "")
     .join(" ");
   const refusals = settingMoveRefusals(

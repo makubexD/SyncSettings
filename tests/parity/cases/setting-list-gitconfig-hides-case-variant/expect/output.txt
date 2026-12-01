@@ -1,0 +1,7 @@
+Settings above the base on wk1-laptop (profile work-1):
+
+git  gitconfig
+  url "https://<WORK_HOST>/".insteadof  profile work-1: gh:
+  work.host                             profile work-1: https://<WORK_HOST>/a
+
+Other profiles: unknown while the repo is public.

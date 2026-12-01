@@ -524,3 +524,53 @@ describe("profileValueHits with the values the run saves", () => {
     expect(hits).toEqual([]);
   });
 });
+
+const GIT_ENTRY: ConfigV2Entry = {
+  file: "parity/gitconfig",
+  module: "parity",
+  merge: "gitconfig",
+  localPath: "~/.config/parity/gitconfig",
+  description: "Parity git config",
+};
+
+const GIT_BASE = "dotfiles/common/parity/gitconfig";
+
+const GIT_HOST = "gw.example.invalid";
+
+const GIT_HOST_VALUES = { "<WORK_HOST>": GIT_HOST };
+
+function gitHits(text: string): readonly string[] {
+  return hitsFor(
+    { [GIT_BASE]: "[alias]\n\tx = old\n" },
+    GIT_BASE,
+    text,
+    GIT_HOST_VALUES,
+    GIT_ENTRY,
+  ).map((hit) => hit.placeholder);
+}
+
+describe("profileValueHits in a gitconfig entry", () => {
+  test.each<[string, string]>([
+    [
+      "adjacent quoted parts",
+      '[alias]\n\tx = "https://gw.exa""mple.invalid"\n',
+    ],
+    ["a continued line", "[alias]\n\tx = https://gw.exa\\\nmple.invalid\n"],
+    [
+      "a backslash in a subsection",
+      '[url "https://gw.exa\\mple.invalid/"]\n\tinsteadOf = x\n',
+    ],
+    ["the value as typed", `[alias]\n\tx = https://${GIT_HOST}\n`],
+    ["a case variant", "[alias]\n\tx = https://GW.Example.INVALID\n"],
+  ])("should find the value when it is written with %s", (_form, text) => {
+    expect(gitHits(text)).toEqual(["<WORK_HOST>"]);
+  });
+
+  test("should find no hit when the text holds no value", () => {
+    expect(gitHits("[alias]\n\tx = new\n")).toEqual([]);
+  });
+
+  test("should still search the raw text when git can't read it", () => {
+    expect(gitHits(`[alias\n\tx = ${GIT_HOST}\n`)).toEqual(["<WORK_HOST>"]);
+  });
+});

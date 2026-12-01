@@ -240,7 +240,9 @@ Each entry has a `merge` that says how its layers combine ([contract](sync-contr
 
 A `gitconfig` entry moves, narrows, lists and keeps like a `json` one, key by key: `mksync setting list` shows each key
 a layer above the base sets, `mksync setting move` moves a key's lines between layers, a work machine's change narrows
-to its profile layer, and `p` at the no-sync-point picker keeps each change in the profile layer.
+to its profile layer, and `p` at the no-sync-point picker keeps each change in the profile layer. The value checks
+read a `gitconfig` entry as git reads it, so a value split by a quote pair, a continued line or a backslash in a
+subsection is refused like a plain one; a refusal, a listing and a push error name a key with its values hidden.
 
 ### `merge: dir`
 

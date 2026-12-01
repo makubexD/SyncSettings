@@ -3,6 +3,7 @@ import type { LayerName } from "../layers/select.ts";
 import {
   GITCONFIG_MERGE,
   addGitRemoval,
+  decodedGitText,
   gitConfigJson,
   moveGitKey,
   restoreGitKey,
@@ -201,6 +202,20 @@ describe("sameGitConfig", () => {
     const local = "[user]\n\tname = A\n[core]\n\teditor = code\n";
 
     expect(sameGitConfig(bytes(local), bytes(EDITOR_VIM))).toBe(false);
+  });
+});
+
+describe("sameGitConfig markers", () => {
+  const WITH_MARKER = `${EDITOR_VIM}[user]\n\t#mksync:remove name\n`;
+
+  test("should be false when only a #mksync:remove line differs", () => {
+    expect(sameGitConfig(bytes(WITH_MARKER), bytes(EDITOR_VIM))).toBe(false);
+  });
+
+  test("should be true when the same markers sit in another order or place", () => {
+    const other = `[user]\n\t#mksync:remove name\n${EDITOR_VIM}`;
+
+    expect(sameGitConfig(bytes(WITH_MARKER), bytes(other))).toBe(true);
   });
 });
 
@@ -874,5 +889,62 @@ describe("setsNoGitKey", () => {
     ["a text git can't read", "[alias\n", false],
   ])("should be %s: %s", (_label, content, expected) => {
     expect(setsNoGitKey(bytes(content))).toBe(expected);
+  });
+});
+
+describe("decodedGitText", () => {
+  test("should print one line per key with git's decoded value", () => {
+    const text =
+      '[alias]\n\tx = "a""b" # note\n\ty = c\\\nd\n\tz\n[url "h\\q/"]\n\tk = v\n';
+    expect(decodedGitText(text)).toBe(
+      [
+        "alias",
+        'url "hq/"',
+        "alias.x = ab",
+        "alias.y = cd",
+        "alias.z",
+        'url "hq/".k = v',
+      ].join("\n"),
+    );
+  });
+
+  test("should keep a header with no key and a remove marker in the text", () => {
+    const text = '[url "gw.exa\\mple/"]\n[core]\n\t#mksync:remove editor\n';
+
+    expect(decodedGitText(text)).toBe(
+      ['url "gw.example/"', "core", "core.editor (removed)"].join("\n"),
+    );
+  });
+
+  test("should return the text as it is when git can't read it", () => {
+    expect(decodedGitText("[alias\n")).toBe("[alias\n");
+  });
+});
+
+describe("moveGitKey errors", () => {
+  test("should escape a control character in the path when no layer sets the key", () => {
+    const result = moveGitKey(
+      moveSlots("[user]\n\tname = A\n"),
+      'x "a\u001bb".k',
+      "base",
+      "profile",
+    );
+
+    expect(result).toEqual({
+      ok: false,
+      error: 'no value at x "a\\u{1b}b".k',
+    });
+  });
+
+  test("should name the key as the label when one is given", () => {
+    const result = moveGitKey(
+      moveSlots(ALIAS_CO, "[alias]\n\t#mksync:remove co\n"),
+      "alias.co",
+      "base",
+      "profile",
+      "LISTED",
+    );
+
+    expect(result.ok ? "" : result.error).toContain("LISTED");
   });
 });
