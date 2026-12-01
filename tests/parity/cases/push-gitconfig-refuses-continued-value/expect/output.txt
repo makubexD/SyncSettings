@@ -1,4 +1,5 @@
 Changes on wk1-laptop (profile work-1):
+
 All machines
   1  M  parity  gitconfig  alias.x: "old" -> "https://gw.example.invalid"
 Linux machines
@@ -7,5 +8,6 @@ Profile work-1
      (none)
 This machine only
      (none)
+
 refused: change 1 (parity gitconfig) holds a value of profile work-1 (<WORK_HOST>) and would reach all machines.
 Move it to "profile work-1", or put <WORK_HOST> in the file instead.

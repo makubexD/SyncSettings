@@ -3,6 +3,7 @@ import type { LayerName } from "../layers/select.ts";
 import {
   GITCONFIG_MERGE,
   addGitRemoval,
+  decodedGitText,
   gitConfigJson,
   moveGitKey,
   restoreGitKey,
@@ -874,5 +875,19 @@ describe("setsNoGitKey", () => {
     ["a text git can't read", "[alias\n", false],
   ])("should be %s: %s", (_label, content, expected) => {
     expect(setsNoGitKey(bytes(content))).toBe(expected);
+  });
+});
+
+describe("decodedGitText", () => {
+  test("should print one line per key with git's decoded value", () => {
+    const text =
+      '[alias]\n\tx = "a""b" # note\n\ty = c\\\nd\n\tz\n[url "h\\q/"]\n\tk = v\n';
+    expect(decodedGitText(text)).toBe(
+      ["alias.x = ab", "alias.y = cd", "alias.z", 'url "hq/".k = v'].join("\n"),
+    );
+  });
+
+  test("should return the text as it is when git can't read it", () => {
+    expect(decodedGitText("[alias\n")).toBe("[alias\n");
   });
 });

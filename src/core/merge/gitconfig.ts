@@ -100,6 +100,26 @@ export function readKeys(lines: readonly GitLine[]): GitKeys {
   return keys;
 }
 
+/**
+ * A git config text as git reads it: one line per key value, `<key path> =
+ * <value>`, or the bare path for a key with no value. Adjacent quoted parts,
+ * continued lines and a backslash in a subsection name are already decoded,
+ * and comments are left out. A text git can't read comes back as it is, so a
+ * search over it still sees the raw bytes.
+ */
+export function decodedGitText(text: string): string {
+  const parsed = parseText(new TextEncoder().encode(text));
+  if (!parsed.ok) {
+    return text;
+  }
+  const rows: string[] = [];
+  for (const [path, values] of readKeys(parsed.lines)) {
+    for (const value of values) {
+      rows.push(value === true ? path : `${path} = ${value}`);
+    }
+  }
+  return rows.join(LF);
+}
 function sameValues(
   left: readonly (string | true)[],
   right: readonly (string | true)[],
