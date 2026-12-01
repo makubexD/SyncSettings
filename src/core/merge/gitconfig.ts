@@ -144,9 +144,19 @@ function sameKeys(left: GitKeys, right: GitKeys): boolean {
   return true;
 }
 
+/** The key paths a text's `#mksync:remove` markers name, sorted. */
+function markerPaths(lines: readonly GitLine[]): readonly string[] {
+  return lines
+    .flatMap((line) =>
+      line.kind === "remove" ? [keyPath(line.section, line.name)] : [],
+    )
+    .sort();
+}
+
 /**
- * Whether two git config texts set the same keys to the same values. A text
- * git can't read is the same only as the same bytes.
+ * Whether two git config texts set the same keys to the same values and carry
+ * the same `#mksync:remove` markers. A text git can't read is the same only as
+ * the same bytes.
  */
 export function sameGitConfig(left: Uint8Array, right: Uint8Array): boolean {
   const leftParsed = parseText(left);
@@ -154,7 +164,11 @@ export function sameGitConfig(left: Uint8Array, right: Uint8Array): boolean {
   if (!leftParsed.ok || !rightParsed.ok) {
     return Buffer.compare(left, right) === 0;
   }
-  return sameKeys(readKeys(leftParsed.lines), readKeys(rightParsed.lines));
+  return (
+    sameKeys(readKeys(leftParsed.lines), readKeys(rightParsed.lines)) &&
+    markerPaths(leftParsed.lines).join("\0") ===
+      markerPaths(rightParsed.lines).join("\0")
+  );
 }
 
 /**

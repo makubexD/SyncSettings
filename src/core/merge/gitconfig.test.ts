@@ -205,6 +205,20 @@ describe("sameGitConfig", () => {
   });
 });
 
+describe("sameGitConfig markers", () => {
+  const WITH_MARKER = `${EDITOR_VIM}[user]\n\t#mksync:remove name\n`;
+
+  test("should be false when only a #mksync:remove line differs", () => {
+    expect(sameGitConfig(bytes(WITH_MARKER), bytes(EDITOR_VIM))).toBe(false);
+  });
+
+  test("should be true when the same markers sit in another order or place", () => {
+    const other = `[user]\n\t#mksync:remove name\n${EDITOR_VIM}`;
+
+    expect(sameGitConfig(bytes(WITH_MARKER), bytes(other))).toBe(true);
+  });
+});
+
 describe("gitConfigJson", () => {
   test("should give one value per key line and an array for a repeated key", () => {
     const value = gitConfigJson(bytes(`${HELPER_BASE}[core]\n\tbare\n`));
