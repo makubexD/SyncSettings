@@ -4,7 +4,9 @@ import type { JsonValue } from "../json/value.ts";
 import type { LayerName } from "../layers/select.ts";
 import {
   addGitRemoval,
+  moveGitKey,
   restoreGitKey,
+  revertGitKey,
   sameGitConfig,
 } from "../merge/gitconfig.ts";
 import {
@@ -679,16 +681,19 @@ export function applyMove(
     if (path === undefined) {
       return { ok: false, error: `no path for the change on line ${line}` };
     }
-    moved = moveJsonChange(
-      slots,
-      path,
-      source.keyPath,
-      source.kind,
-      source.layer,
-      to,
-      REPO_EOL,
-      source.item,
-    );
+    moved =
+      source.entry.entry.merge === "gitconfig"
+        ? moveGitKey(slots, path, source.layer, to)
+        : moveJsonChange(
+            slots,
+            path,
+            source.keyPath,
+            source.kind,
+            source.layer,
+            to,
+            REPO_EOL,
+            source.item,
+          );
   }
   if (!moved.ok) {
     return moved;
@@ -702,7 +707,7 @@ export function applyMove(
     return result;
   }
   const kept =
-    source.kind === "whole"
+    source.kind === "whole" || source.entry.entry.merge !== "json"
       ? result.value
       : withoutEmptiedNewFiles(result.value, snapshot);
   return { ok: true, value: withMovedSlots(plan, snapshot, kept) };
@@ -750,6 +755,24 @@ function sourceAsInRepo(
     }
     if (source.kind === "whole" || slot.bytes === undefined) {
       result.push({ ...slot, bytes: repoBytes });
+      continue;
+    }
+    if (source.entry.entry.merge === "gitconfig") {
+      const reverted =
+        source.path === undefined
+          ? undefined
+          : revertGitKey(slot.bytes, repoBytes, source.path);
+      if (reverted === undefined) {
+        return { ok: false, error: `not valid git config: ${slot.repoPath}` };
+      }
+      // A layer back to the repo's keys keeps the repo's bytes.
+      result.push({
+        ...slot,
+        bytes:
+          repoBytes !== undefined && sameGitConfig(reverted, repoBytes)
+            ? repoBytes
+            : reverted,
+      });
       continue;
     }
     const current = parseJsonBytes(slot.bytes);
@@ -1001,23 +1024,20 @@ export function keepInProfile(
   return { ok: false, error: `could not keep ${file} in the profile` };
 }
 
-/** The merges a narrowing moves (Decided 3 of the profile-isolation plan): a
- * json key or item, a whole file and an `import` side file. A `dir` entry's
- * files have no profile copy to move to. */
+/** The merges a narrowing moves (Decided 3 of the profile-isolation plan,
+ * Decided 2 of its phase 4): a json key or item, a git config key, a whole
+ * file and an `import` side file. A `dir` entry's files have no profile copy
+ * to move to. */
 const NARROWED_MERGES: ReadonlySet<string> = new Set([
   "json",
+  "gitconfig",
   "whole",
   "import",
 ]);
 
 /** The merges whose shared removals a work profile's push asks about: the
- * narrowed ones and `gitconfig`, which keeps a removal with its own marker.
- * shortcut: a gitconfig change isn't narrowed yet (design-layers.md, "Left by
- * profile-isolation phase 3"). */
-const ASKED_REMOVAL_MERGES: ReadonlySet<string> = new Set([
-  ...NARROWED_MERGES,
-  "gitconfig",
-]);
+ * narrowed ones; gitconfig keeps a removal with its own marker. */
+const ASKED_REMOVAL_MERGES: ReadonlySet<string> = NARROWED_MERGES;
 
 /** Contract "Move a change": the line after the first block when a work
  * profile's narrowing moved `moved` changes, and the blank line after it. */

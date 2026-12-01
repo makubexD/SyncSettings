@@ -12,16 +12,16 @@ This machine only
 Move a change? Type its number, or press Enter to go on: Move it to? 1) all machines  2) Linux machines  3) profile personal  4) this machine [2] Changes on wk1-laptop (profile personal):
 
 All machines
-  1  M  parity  gitconfig  alias.co: "checkout" -> "switch"
+  1  +  parity  gitconfig  alias.co: "switch"
 Linux machines
-     (none)
+  2  -  parity  gitconfig  alias.co: "checkout"
 Profile personal
      (none)
 This machine only
      (none)
 
-Move a change? Type its number, or press Enter to go on:   MODIFIED   dotfiles/common/git/gitconfig
-  MODIFIED   dotfiles/linux/git/gitconfig
+Move a change? Type its number, or press Enter to go on:   MODIFIED   dotfiles/linux/git/gitconfig
+  MODIFIED   dotfiles/common/git/gitconfig
 
   --------------------------------------------------
 

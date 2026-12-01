@@ -510,7 +510,13 @@ const BASHRC_ENTRY: ConfigV2Entry = {
   description: "Shell start-up file",
 };
 
+const BASE_GITCONFIG = "dotfiles/common/git/gitconfig";
+
 const OS_GITCONFIG = "dotfiles/linux/git/gitconfig";
+
+const ALIAS_STATUS = "[user]\n\tname = A\n[alias]\n\tst = status\n";
+
+const ALIAS_STATUS_SB = "[user]\n\tname = A\n[alias]\n\tst = status -sb\n";
 
 const PROFILE_GITCONFIG = `profiles/${PROFILE_NAME}/git/gitconfig`;
 
@@ -1058,6 +1064,53 @@ describe("applyMove", () => {
     expect(moved.value.steps.map((step) => step.line)).toEqual([0]);
     expectStepsOnTheirLines(moved.value);
   });
+
+  test("should move a changed base gitconfig key to the profile and leave base as the repo holds it", () => {
+    const snapshot = snapshotOf({
+      config: configOf([GITCONFIG_ENTRY]),
+      repo: { [BASE_GITCONFIG]: ALIAS_STATUS },
+      profile: PROFILE,
+    });
+    const plan = planOf([writeRepo(BASE_GITCONFIG, ALIAS_STATUS_SB)]);
+
+    const moved = applyMove(plan, snapshot, 1, "profile");
+
+    expect(moved.ok && writtenPaths(moved.value)).toEqual([PROFILE_GITCONFIG]);
+    expect(
+      moved.ok ? writtenText(moved.value, PROFILE_GITCONFIG) : undefined,
+    ).toBe("[alias]\n\tst = status -sb\n");
+  });
+
+  test("should move a changed OS gitconfig key to base and take it out of the OS layer", () => {
+    const snapshot = snapshotOf({
+      config: configOf([GITCONFIG_ENTRY]),
+      repo: {
+        [BASE_GITCONFIG]: "[user]\n\tname = A\n",
+        [OS_GITCONFIG]: "[core]\n\teditor = vim\n[alias]\n\tco = checkout\n",
+      },
+      profile: PROFILE,
+    });
+    const plan = planOf([
+      writeRepo(
+        OS_GITCONFIG,
+        "[core]\n\teditor = vim\n[alias]\n\tco = switch\n",
+      ),
+    ]);
+
+    const moved = applyMove(plan, snapshot, 1, "base");
+
+    expect(
+      moved.ok
+        ? [
+            writtenText(moved.value, BASE_GITCONFIG),
+            writtenText(moved.value, OS_GITCONFIG),
+          ]
+        : [],
+    ).toEqual([
+      "[user]\n\tname = A\n[alias]\n\tco = switch\n",
+      "[core]\n\teditor = vim\n",
+    ]);
+  });
 });
 
 /** The repo paths a plan writes. */
@@ -1444,6 +1497,47 @@ describe("narrowToProfile", () => {
       profile: PROFILE,
     });
     const plan = planOf([writeRepo(BASE_JSON, BASE_FONT_SIZE_15)]);
+
+    // Act
+    const narrowed = narrowToProfile(plan, snapshot);
+
+    // Assert
+    expect(narrowed).toEqual({ ok: true, value: { plan, moved: 0 } });
+  });
+
+  test("should move a changed base gitconfig key to the profile and count it when the profile is a work one", () => {
+    // Arrange
+    const snapshot = withRecord(
+      snapshotOf({
+        config: configOf([GITCONFIG_ENTRY]),
+        repo: { [BASE_GITCONFIG]: ALIAS_STATUS },
+        profile: PROFILE,
+      }),
+      PROFILE_NAME,
+    );
+    const plan = planOf([writeRepo(BASE_GITCONFIG, ALIAS_STATUS_SB)]);
+
+    // Act
+    const narrowed = narrowToProfile(plan, snapshot);
+
+    // Assert
+    expect(narrowed.ok && narrowed.value.moved).toBe(1);
+    expect(narrowed.ok && writtenPaths(narrowed.value.plan)).toEqual([
+      PROFILE_GITCONFIG,
+    ]);
+  });
+
+  test("should leave a gitconfig removal in its layer when the profile is a work one", () => {
+    // Arrange
+    const snapshot = withRecord(
+      snapshotOf({
+        config: configOf([GITCONFIG_ENTRY]),
+        repo: { [BASE_GITCONFIG]: ALIAS_STATUS },
+        profile: PROFILE,
+      }),
+      PROFILE_NAME,
+    );
+    const plan = planOf([writeRepo(BASE_GITCONFIG, "[user]\n\tname = A\n")]);
 
     // Act
     const narrowed = narrowToProfile(plan, snapshot);

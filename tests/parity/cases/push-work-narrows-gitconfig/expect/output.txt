@@ -5,7 +5,7 @@ All machines
 Linux machines
      (none)
 Profile work-1
-  1  M  parity  gitconfig  alias.st: "status" -> "status -sb"
+  1  +  parity  gitconfig  alias.st: "status -sb"
 This machine only
      (none)
 

@@ -608,6 +608,33 @@ export function restoreGitKey(
 }
 
 /**
+ * Contract "Move a change", a narrower move's source: `current`, a layer's
+ * planned text, with the key `path` names as `original`, the repo's text,
+ * holds it, or without it (and a header that leaves with no key) when the
+ * repo has no file or lacks the key. Undefined when git can't read either
+ * text.
+ */
+export function revertGitKey(
+  current: Uint8Array,
+  original: Uint8Array | undefined,
+  path: string,
+): Uint8Array | undefined {
+  const parsed = parseText(current);
+  const repo = original === undefined ? undefined : parseText(original);
+  if (!parsed.ok || (repo !== undefined && !repo.ok)) {
+    return undefined;
+  }
+  const key = repo === undefined ? undefined : localKeys(repo.lines).get(path);
+  if (key !== undefined) {
+    return encode(printGitConfig(withKey(parsed.lines, key)));
+  }
+  const held = localKeys(parsed.lines).get(path);
+  return held === undefined
+    ? current
+    : encode(printGitConfig(withoutKey(parsed.lines, held.section, held.name)));
+}
+
+/**
  * Decided 7 of profile-isolation phase 3: `layer`, a profile layer's text
  * (undefined: no file yet), with `#mksync:remove <name>` for the key `path`
  * names, at the end of its section; a layer without the section gets the
