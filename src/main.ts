@@ -156,7 +156,9 @@ function entryOffersKeep(config: ConfigV2, path: string): boolean {
   return config.entries.some(
     (entry) =>
       entry.file === file &&
-      (entry.merge === "json" || entry.merge === "whole"),
+      (entry.merge === "json" ||
+        entry.merge === "whole" ||
+        entry.merge === "gitconfig"),
   );
 }
 

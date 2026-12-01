@@ -859,6 +859,17 @@ function restoreRemoved(
       result.push({ ...slot, bytes: repoBytes });
       continue;
     }
+    if (source.entry.entry.merge === "gitconfig") {
+      const restored =
+        repoBytes === undefined || source.path === undefined
+          ? undefined
+          : restoreGitKey(slot.bytes, repoBytes, source.path);
+      if (restored === undefined) {
+        return { ok: false, error: `not valid git config: ${slot.repoPath}` };
+      }
+      result.push({ ...slot, bytes: restored });
+      continue;
+    }
     const current = parseJsonBytes(slot.bytes);
     const original =
       repoBytes === undefined ? undefined : parseJsonBytes(repoBytes);
@@ -923,6 +934,7 @@ function repoBytesWhereEqual(
   slots: readonly JsonLayer[],
   snapshot: Snapshot,
   keep: LayerName,
+  merge: string,
 ): readonly JsonLayer[] {
   return slots.map((slot) => {
     const repoBytes = snapshot.repoFiles.get(slot.repoPath);
@@ -932,6 +944,11 @@ function repoBytesWhereEqual(
       repoBytes === undefined
     ) {
       return slot;
+    }
+    if (merge === "gitconfig") {
+      return sameGitConfig(slot.bytes, repoBytes)
+        ? { ...slot, bytes: repoBytes }
+        : slot;
     }
     const planned = parseJsonBytes(slot.bytes);
     const original = parseJsonBytes(repoBytes);
@@ -993,6 +1010,7 @@ export function keepInProfile(
         plannedSlots(current, snapshot, entrySource),
         snapshot,
         "profile",
+        entrySource.entry.entry.merge,
       );
       return {
         ok: true,

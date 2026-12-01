@@ -1150,6 +1150,32 @@ function writtenText(plan: RunPlan, path: string): string | undefined {
 const JSON_SNAPSHOT_REPO = '{"a":1,"b":1,"c":[1]}';
 
 describe("keepInProfile", () => {
+  test("should keep a changed gitconfig key in the profile and undo a removal when the base holds both", () => {
+    // Arrange
+    const snapshot = snapshotOf({
+      config: configOf([GITCONFIG_ENTRY]),
+      repo: { [BASE_GITCONFIG]: ALIAS_STATUS },
+      profile: PROFILE,
+    });
+    const plan = planOf([
+      writeRepo(BASE_GITCONFIG, "[alias]\n\tst = status -sb\n"),
+    ]);
+
+    // Act
+    const kept = keepInProfile(plan, snapshot, BASE_GITCONFIG);
+
+    // Assert
+    expect(kept.ok).toBe(true);
+    if (!kept.ok) {
+      return;
+    }
+    expect([kept.value.kept, kept.value.added]).toEqual([1, 1]);
+    expect(writtenPaths(kept.value.plan)).toEqual([PROFILE_GITCONFIG]);
+    expect(writtenText(kept.value.plan, PROFILE_GITCONFIG)).toBe(
+      "[alias]\n\tst = status -sb\n",
+    );
+  });
+
   test("should keep a changed base key in the profile and leave the base as the repo holds it", () => {
     // Arrange
     const snapshot = snapshotOf({
