@@ -2246,7 +2246,8 @@ restrict <path>\.personal.json.<pid>.tmp:` and `Done: none. Not started: record,
   parses git config, and `mksync setting` lists and moves a gitconfig entry key by key. What phase 4 left is the next
   item.
 - **Left by profile-isolation phase 4 (`docs/plan-profile-isolation-4.md`, 2026-12-01): a precondition of the
-  `merge: gitconfig` switch PR.** The value checks (the profile-value refusal on push, `setting move`'s four checks,
+  `merge: gitconfig` switch PR.** Settled by profile-isolation phase 5 (`docs/plan-profile-isolation-5.md`,
+  2026-12-01). The value checks (the profile-value refusal on push, `setting move`'s four checks,
   and sanitize's search) read a gitconfig text raw, not as git reads it, so a value git joins gets past them. The
   parser reads each of these as `https://gw.example.invalid`, and the checks find nothing: `x = "https://gw.exa""mple.invalid"`;
   `x = https://gw.exa\` then a line `mple.invalid` (a continued line); `[url "https://gw.exa\mple.invalid/"]` (a
@@ -2255,7 +2256,8 @@ restrict <path>\.personal.json.<pid>.tmp:` and `Done: none. Not started: record,
   `decodedJsonText` does for `json`; sanitize can't rewrite a split value, so the refusal is the fix. Needs shared cases.
   Also open: a `json` key path (`jsonRows`) prints with values unhidden and unescaped, as a gitconfig key did before
   this phase; and a `json` listing's `"mksync:remove"` marker has no `removed` cell (above).
-- **Left by the phase 4 finish review (2026-12-01).** Each is open before the `merge: gitconfig` switch PR, with shared
+- **Left by the phase 4 finish review (2026-12-01).** Settled by profile-isolation phase 5
+  (`docs/plan-profile-isolation-5.md`, 2026-12-01). Each was open before the `merge: gitconfig` switch PR, with shared
   cases:
   - No shared case pairs a `gitconfig` entry with a `refused: … holds a value of profile …` line: a wider `m` in push,
     `setting move --to base` with the value only in a header's inline comment, and a home folder in an `includeIf`
