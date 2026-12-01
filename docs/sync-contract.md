@@ -838,7 +838,9 @@ the diff reads the stored ones and adds the same content to `base` and `theirs`,
 writes. They never give `IN`: a private layer the export would leave alone gives nothing, and a setting the export
 would write into one gives `OUT`. They have no history, so what one holds and the local file lacks may never have been
 applied here (a profile just chosen): it gives nothing, and a pull applies it. That is the case when the export would
-only remove from the layer file, or when the local file is exactly what git's layers alone build.
+only remove from the layer file, or when the local file is exactly what git's layers alone build. Only a `json` or
+`gitconfig` layer can be removed from, compared on parsed values: the export only removes when every key of the text it
+would write is in the stored text with the same value (for `gitconfig`, the same values in the same order).
 
 Only paths this OS's entries own are compared: a `json` or `gitconfig` entry owns the file of each of its
 [layers](#layers) (base, OS, profile and machine), an `import` entry its base and OS layer files, any other file or
