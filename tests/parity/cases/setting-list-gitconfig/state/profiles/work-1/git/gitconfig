@@ -1,0 +1,4 @@
+[user]
+	email = someone@example.test
+[credential "https://github.com"]
+	#mksync:remove helper

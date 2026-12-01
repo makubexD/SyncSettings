@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { ownedPaths } from "../core/plan/diff.ts";
 import type { RepoFiles } from "../core/plan/types.ts";
-import { conflictLines } from "./diff.ts";
+import { conflictLines, removesOnly } from "./diff.ts";
 
 const A = "dotfiles/common/parity/a.conf";
 const B = "dotfiles/common/parity/b.conf";
@@ -98,5 +98,49 @@ describe("conflictLines", () => {
     expect(lines.filter((line) => line.startsWith("  --- "))).toEqual([
       `  --- repo           ${JSON_OS}`,
     ]);
+  });
+});
+
+const STORED_ALIASES = "[alias]\n\tst = status\n\tco = checkout\n";
+
+function textBytes(text: string): Uint8Array {
+  return new TextEncoder().encode(text);
+}
+
+describe("removesOnly", () => {
+  test("should be true when a gitconfig layer loses a key", () => {
+    expect(
+      removesOnly(
+        textBytes(STORED_ALIASES),
+        textBytes("[alias]\n\tst = status\n"),
+        "gitconfig",
+      ),
+    ).toBe(true);
+  });
+
+  test("should be false when a gitconfig layer changes a value", () => {
+    expect(
+      removesOnly(
+        textBytes(STORED_ALIASES),
+        textBytes("[alias]\n\tst = status -sb\n"),
+        "gitconfig",
+      ),
+    ).toBe(false);
+  });
+
+  test("should be false when a gitconfig text can't be read", () => {
+    expect(
+      removesOnly(
+        textBytes(STORED_ALIASES),
+        textBytes("[alias\n"),
+        "gitconfig",
+      ),
+    ).toBe(false);
+  });
+
+  test("should be true when a gitconfig layer is gone", () => {
+    expect(removesOnly(textBytes(STORED_ALIASES), undefined, "gitconfig")).toBe(
+      true,
+    );
   });
 });

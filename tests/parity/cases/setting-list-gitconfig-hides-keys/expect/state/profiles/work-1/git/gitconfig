@@ -1,0 +1,4 @@
+[url "https://gw.example.invalid/"]
+	insteadOf = gh:
+[x "ab"]
+	k = v

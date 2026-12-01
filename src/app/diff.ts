@@ -10,6 +10,8 @@ import type { EntryType, MergeType, Os } from "../core/config/types.ts";
 import { selectEntries } from "../core/layers/select.ts";
 import type { Layer, SelectedEntry } from "../core/layers/select.ts";
 import { onlyRemoves } from "../core/json/removal.ts";
+import { jsonEqual } from "../core/json/value.ts";
+import { gitConfigJson } from "../core/merge/gitconfig.ts";
 import { parseJsonBytes } from "../core/merge/json.ts";
 import { conflictBlock } from "../core/plan/conflict.ts";
 import { changedLines } from "../core/plan/changes.ts";
@@ -244,12 +246,35 @@ function sameFile(
     : Buffer.compare(a, b) === 0;
 }
 
-function removesOnly(
+/**
+ * Contract "Diff", private layers: whether the export's text `after` (none:
+ * the file goes) only removes from the stored layer text `before`. A `json`
+ * text may lose keys or array items at any depth; a `gitconfig` text may lose
+ * keys, and every key it keeps has the same values in the same order. Any
+ * other merge, or a text that doesn't parse, doesn't only remove.
+ */
+export function removesOnly(
   before: Uint8Array,
   after: Uint8Array | undefined,
+  merge: MergeType,
 ): boolean {
   if (after === undefined) {
-    return true;
+    return merge === "json" || merge === "gitconfig";
+  }
+  if (merge === "gitconfig") {
+    const old = gitConfigJson(before);
+    const now = gitConfigJson(after);
+    return (
+      old?.kind === "object" &&
+      now?.kind === "object" &&
+      [...now.entries].every(([path, value]) => {
+        const stored = old.entries.get(path);
+        return stored !== undefined && jsonEqual(stored, value);
+      })
+    );
+  }
+  if (merge !== "json") {
+    return false;
   }
   const old = parseJsonBytes(before);
   const now = parseJsonBytes(after);
@@ -260,8 +285,8 @@ function removesOnly(
  * Contract "Diff": a private layer has no history, so what it holds and the
  * local file lacks may never have been applied here. Such a layer file goes
  * back to its stored version: when the export would only remove from it, or
- * when the local file is what git's layers alone build. Only a `json` layer
- * can be removed from; a `whole` copy is replaced.
+ * when the local file is what git's layers alone build. Only a `json` or
+ * `gitconfig` layer can be removed from; a `whole` copy is replaced.
  */
 function withoutUnapplied(
   mine: RepoFiles,
@@ -277,8 +302,11 @@ function withoutUnapplied(
       if (!isPrivate(slot) || stored === undefined) {
         continue;
       }
-      const removing =
-        entry.merge === "json" && removesOnly(stored, mine.get(slot.repoPath));
+      const removing = removesOnly(
+        stored,
+        mine.get(slot.repoPath),
+        entry.merge,
+      );
       if (untouched || removing) {
         tree.set(slot.repoPath, stored);
       }

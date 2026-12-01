@@ -238,6 +238,10 @@ Each entry has a `merge` that says how its layers combine ([contract](sync-contr
 | `dir`       | a whole folder, recursively ([details](#merge-dir))                                                                          |                     |
 | `dconf`     | one folder of GNOME settings in one `.ini` file ([details](#merge-dconf))                                                    | `dconfPath`, `keys` |
 
+A `gitconfig` entry moves, narrows, lists and keeps like a `json` one, key by key: `mksync setting list` shows each key
+a layer above the base sets, `mksync setting move` moves a key's lines between layers, a work machine's change narrows
+to its profile layer, and `p` at the no-sync-point picker keeps each change in the profile layer.
+
 ### `merge: dir`
 
 ```json

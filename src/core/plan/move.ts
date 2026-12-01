@@ -1,11 +1,14 @@
-import type { Result } from "../config/types.ts";
+import type { MergeType, Result } from "../config/types.ts";
 import { jsonEqual, writeJson } from "../json/value.ts";
 import type { JsonValue } from "../json/value.ts";
 import type { LayerName } from "../layers/select.ts";
 import {
   addGitRemoval,
+  moveGitKey,
   restoreGitKey,
+  revertGitKey,
   sameGitConfig,
+  setsNoGitKey,
 } from "../merge/gitconfig.ts";
 import {
   addRemoval,
@@ -679,16 +682,19 @@ export function applyMove(
     if (path === undefined) {
       return { ok: false, error: `no path for the change on line ${line}` };
     }
-    moved = moveJsonChange(
-      slots,
-      path,
-      source.keyPath,
-      source.kind,
-      source.layer,
-      to,
-      REPO_EOL,
-      source.item,
-    );
+    moved =
+      source.entry.entry.merge === "gitconfig"
+        ? moveGitKey(slots, path, source.layer, to)
+        : moveJsonChange(
+            slots,
+            path,
+            source.keyPath,
+            source.kind,
+            source.layer,
+            to,
+            REPO_EOL,
+            source.item,
+          );
   }
   if (!moved.ok) {
     return moved;
@@ -702,31 +708,44 @@ export function applyMove(
     return result;
   }
   const kept =
-    source.kind === "whole"
+    source.kind === "whole" ||
+    (source.entry.entry.merge !== "json" &&
+      source.entry.entry.merge !== "gitconfig")
       ? result.value
-      : withoutEmptiedNewFiles(result.value, snapshot);
+      : withoutEmptiedNewFiles(
+          result.value,
+          snapshot,
+          source.entry.entry.merge,
+        );
   return { ok: true, value: withMovedSlots(plan, snapshot, kept) };
+}
+
+function isEmptyObject(value: JsonValue | undefined): boolean {
+  return (
+    value !== undefined && value.kind === "object" && value.entries.size === 0
+  );
 }
 
 /**
  * Contract "Move a change": a move that removes the last key of an object
  * removes the emptied object too, so a json layer file only the plan created
- * that a move leaves as `{}` isn't written at all.
+ * that a move leaves as `{}` isn't written at all. A gitconfig layer file the
+ * plan created that a move leaves with no key and no removal isn't either.
  */
 function withoutEmptiedNewFiles(
   slots: readonly JsonLayer[],
   snapshot: Snapshot,
+  merge: MergeType,
 ): readonly JsonLayer[] {
   return slots.map((slot) => {
     if (slot.bytes === undefined || snapshot.repoFiles.has(slot.repoPath)) {
       return slot;
     }
-    const value = parseJsonBytes(slot.bytes);
-    return value !== undefined &&
-      value.kind === "object" &&
-      value.entries.size === 0
-      ? { ...slot, bytes: undefined }
-      : slot;
+    const emptied =
+      merge === "gitconfig"
+        ? setsNoGitKey(slot.bytes)
+        : isEmptyObject(parseJsonBytes(slot.bytes));
+    return emptied ? { ...slot, bytes: undefined } : slot;
   });
 }
 
@@ -750,6 +769,24 @@ function sourceAsInRepo(
     }
     if (source.kind === "whole" || slot.bytes === undefined) {
       result.push({ ...slot, bytes: repoBytes });
+      continue;
+    }
+    if (source.entry.entry.merge === "gitconfig") {
+      const reverted =
+        source.path === undefined
+          ? undefined
+          : revertGitKey(slot.bytes, repoBytes, source.path);
+      if (reverted === undefined) {
+        return { ok: false, error: `not valid git config: ${slot.repoPath}` };
+      }
+      // A layer back to the repo's keys keeps the repo's bytes.
+      result.push({
+        ...slot,
+        bytes:
+          repoBytes !== undefined && sameGitConfig(reverted, repoBytes)
+            ? repoBytes
+            : reverted,
+      });
       continue;
     }
     const current = parseJsonBytes(slot.bytes);
@@ -836,6 +873,17 @@ function restoreRemoved(
       result.push({ ...slot, bytes: repoBytes });
       continue;
     }
+    if (source.entry.entry.merge === "gitconfig") {
+      const restored =
+        repoBytes === undefined || source.path === undefined
+          ? undefined
+          : restoreGitKey(slot.bytes, repoBytes, source.path);
+      if (restored === undefined) {
+        return { ok: false, error: `not valid git config: ${slot.repoPath}` };
+      }
+      result.push({ ...slot, bytes: restored });
+      continue;
+    }
     const current = parseJsonBytes(slot.bytes);
     const original =
       repoBytes === undefined ? undefined : parseJsonBytes(repoBytes);
@@ -900,6 +948,7 @@ function repoBytesWhereEqual(
   slots: readonly JsonLayer[],
   snapshot: Snapshot,
   keep: LayerName,
+  merge: MergeType,
 ): readonly JsonLayer[] {
   return slots.map((slot) => {
     const repoBytes = snapshot.repoFiles.get(slot.repoPath);
@@ -909,6 +958,11 @@ function repoBytesWhereEqual(
       repoBytes === undefined
     ) {
       return slot;
+    }
+    if (merge === "gitconfig") {
+      return sameGitConfig(slot.bytes, repoBytes)
+        ? { ...slot, bytes: repoBytes }
+        : slot;
     }
     const planned = parseJsonBytes(slot.bytes);
     const original = parseJsonBytes(repoBytes);
@@ -970,6 +1024,7 @@ export function keepInProfile(
         plannedSlots(current, snapshot, entrySource),
         snapshot,
         "profile",
+        entrySource.entry.entry.merge,
       );
       return {
         ok: true,
@@ -1001,23 +1056,20 @@ export function keepInProfile(
   return { ok: false, error: `could not keep ${file} in the profile` };
 }
 
-/** The merges a narrowing moves (Decided 3 of the profile-isolation plan): a
- * json key or item, a whole file and an `import` side file. A `dir` entry's
- * files have no profile copy to move to. */
+/** The merges a narrowing moves (Decided 3 of the profile-isolation plan,
+ * Decided 2 of its phase 4): a json key or item, a git config key, a whole
+ * file and an `import` side file. A `dir` entry's files have no profile copy
+ * to move to. */
 const NARROWED_MERGES: ReadonlySet<string> = new Set([
   "json",
+  "gitconfig",
   "whole",
   "import",
 ]);
 
 /** The merges whose shared removals a work profile's push asks about: the
- * narrowed ones and `gitconfig`, which keeps a removal with its own marker.
- * shortcut: a gitconfig change isn't narrowed yet (design-layers.md, "Left by
- * profile-isolation phase 3"). */
-const ASKED_REMOVAL_MERGES: ReadonlySet<string> = new Set([
-  ...NARROWED_MERGES,
-  "gitconfig",
-]);
+ * narrowed ones; gitconfig keeps a removal with its own marker. */
+const ASKED_REMOVAL_MERGES: ReadonlySet<string> = NARROWED_MERGES;
 
 /** Contract "Move a change": the line after the first block when a work
  * profile's narrowing moved `moved` changes, and the blank line after it. */
@@ -1043,7 +1095,7 @@ export interface Narrowed {
 /**
  * Contract "Move a change", a work machine narrows by default: with a record
  * whose profile isn't `personal`, every change line in the base or OS layer
- * that isn't a removal, of a json, whole or import entry, is moved to the
+ * that isn't a removal, of a json, gitconfig, whole or import entry, is moved to the
  * profile layer through `applyMove`. The
  * answered new settings (`settings`) keep the group they were given. A move's
  * refusal stops the narrowing with its error, so nothing is sent wider

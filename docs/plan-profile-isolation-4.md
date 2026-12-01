@@ -19,8 +19,8 @@ it's recharged, each `[inline: deepseek balance out]` step can be retagged `[wor
      the end of the file. A `#mksync:remove <name>` for the key in the target goes. The source stays as the repo holds
      it.
    - **Wider:** the target gets the lines the same way. The source loses them, unless a layer between the two sets
-     the key. A section the removal leaves with only blank lines loses its header too, like an emptied JSON object.
-     Its comment lines stay.
+     the key. A section the removal leaves with no key and no `#mksync:remove` line loses its header too, like an emptied JSON
+     object. Its comment and blank lines stay.
    - **Same merged result:** the merged keys of every layer must be the same before and after the move. Otherwise
      the move is refused with `moving <path> to <layer> would change the merged result`. That covers a layer between
      that sets the key differently or removes it with a marker.
@@ -65,17 +65,22 @@ Files: `docs/sync-contract.md` ("Move a change"), `tests/parity/cases/push-work-
 - `push-work-narrows-gitconfig`, modeled on `push-work-narrows-key` and `push-gitconfig-key`:
   - Setup: entry `git/gitconfig` (`gitconfig`), record on profile `work-1`. The base has `[user]\n\tname = A\n` and
     `[alias]\n\tst = status\n`. The local file sets `alias.st` to `status -sb`.
-  - `export --yes`: the `M alias.st` line is under `profile work-1`, followed by the `Kept in profile work-1: 1
+  - `push --yes` (export doesn't narrow): the `M alias.st` line is under `profile work-1`, followed by the `Kept in profile work-1: 1
 change(s) …` line.
-  - Repo: the base is unchanged, and `dotfiles/profiles/work-1/git/gitconfig` holds only `[alias]\n\tst = status -sb\n`.
+  - Repo: the base is unchanged; the block shows `ADDED profiles/work-1/git/gitconfig`. A push case's `expect/repo/`
+    is `master` after the PR, so the profile file's text (only `[alias]\n\tst = status -sb\n`) is step 2's unit test.
 - `push-move-gitconfig-wider`:
   - Setup: personal machine. The Linux layer sets `alias.co`, and the base doesn't.
   - Stdin moves change 1 to `1) all machines`.
-  - Repo: the base gains `co` at the end of `[alias]`. The Linux layer loses it, along with its now-empty `[alias]`
-    header.
+  - The Linux layer sets `alias.co = checkout` and the machine has `switch`. The block prints again with change 1
+    under all machines, then `MODIFIED` for the base and the Linux layer; the PR question is answered n, so the repo
+    is unchanged. The texts (the base gains `co` at the end of `[alias]`, the Linux layer loses it with its emptied
+    `[alias]` header) are step 2's unit tests.
 - `push-move-gitconfig-refused`:
-  - Setup: the profile layer sets `alias.co = checkout`, and the OS layer sets it to `co`. The change is in the base.
-  - Moving the change to `profile` prints `moving alias.co to profile would change the merged result`.
+  - Setup (amended: export puts a changed key in the narrowest layer holding it, so the change can't be in the base
+    while the profile sets it): work profile; the base sets `alias.co = checkout`, the Linux layer removes it with
+    `#mksync:remove co`, the profile layer sets it to `co`, and the machine has `switch`. The change is in the profile.
+  - Moving it to `1) all machines` prints `moving alias.co to base would change the merged result`.
   - Exit 1, and the repo is unchanged.
 - `expect/` is written from the contract. All three fail today:
   - narrows: the key stays in the base;
@@ -286,7 +291,7 @@ Files: `docs/design-layers.md`, `docs/plan-profile-isolation.md`, `docs/configur
 - Changelog (Unreleased):
   - gitconfig keys move, narrow on work machines, list in `setting list` and move with `setting move`;
   - `p` covers git config files;
-  - `.gitconfig` and `.gitconfig.local` switch in a later PR, once every machine runs this release.
+  - `.gitconfig` and `.gitconfig.local` switch in a later PR, once every machine runs this release, and only after the design's Open item "Left by profile-isolation phase 4" (git escapes get past the value checks) is fixed.
 
 Test: `npx prettier --check docs CHANGELOG.md && bun run tools/check-config.ts`.
 

@@ -2,6 +2,20 @@
 
 Newest first. Each release is a `v<x.y.z>` tag on `master`; update a machine with `mksync update`.
 
+## Unreleased
+
+### Added
+
+- A git config key moves between layers: `mksync setting move` moves a `gitconfig` entry's key, and `mksync setting list` shows the entry key by key.
+- `p` (keep in the profile) at the no-sync-point picker covers git config files.
+
+### Changed
+
+- On a work machine, a changed or new git config key narrows to the profile layer on push, as a `json` key does.
+- `.gitconfig` and `.gitconfig.local` switch to `merge: gitconfig` in a later PR, once every machine runs this release
+  and only after the design's Open item "Left by profile-isolation phase 4" (git escapes get past the value checks) is
+  fixed.
+
 ## v1.11.0 (2026-11-30)
 
 ### Added

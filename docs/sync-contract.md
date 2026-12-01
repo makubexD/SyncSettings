@@ -838,7 +838,9 @@ the diff reads the stored ones and adds the same content to `base` and `theirs`,
 writes. They never give `IN`: a private layer the export would leave alone gives nothing, and a setting the export
 would write into one gives `OUT`. They have no history, so what one holds and the local file lacks may never have been
 applied here (a profile just chosen): it gives nothing, and a pull applies it. That is the case when the export would
-only remove from the layer file, or when the local file is exactly what git's layers alone build.
+only remove from the layer file, or when the local file is exactly what git's layers alone build. Only a `json` or
+`gitconfig` layer can be removed from, compared on parsed values: the export only removes when every key of the text it
+would write is in the stored text with the same value (for `gitconfig`, the same values in the same order).
 
 Only paths this OS's entries own are compared: a `json` or `gitconfig` entry owns the file of each of its
 [layers](#layers) (base, OS, profile and machine), an `import` entry its base and OS layer files, any other file or
@@ -1038,7 +1040,7 @@ diff after the value questions and before the export; a failed fetch leaves it c
     Send this machine's version (s), take the repo's (r) or skip (k)? [s/r/k]
   ```
 
-  With a machine record and a `json` or `whole` entry, the question also offers `p`, keep this machine's differences
+  With a machine record and a `json`, `whole` or `gitconfig` entry, the question also offers `p`, keep this machine's differences
   in its profile, and ends with a suggestion:
 
   ```text
@@ -1066,6 +1068,10 @@ diff after the value questions and before the export; a failed fetch leaves it c
     [move](#move-a-change) to `profile <p>` would place it. A key or array item the base or OS layer has and the local
     file lacks is removed nowhere. After the export, the local file is written from its layers, as an import writes
     it (keeping a `.bak`), so it gains those settings; every value this machine already had stays as it was.
+  - `gitconfig`: as `json`, key by key: every changed or new key goes to the profile layer as a
+    [move](#move-a-change) to `profile <p>` would place it. A removal is undone by putting the key's lines back, as
+    the repo holds them, into the layer that lost them, so the base and OS layers keep every key; a layer whose keys
+    end up equal to the repo's keeps the repo's bytes. The local file is then written from its layers, as for `json`.
   - `whole`: the local file becomes the profile layer's copy; the base keeps its own.
   - Before the export's status lines for that entry it prints
     `  PROFILE    dotfiles/common/claude/settings.json  (9 change(s) kept in profile work2; 4 shared setting(s) added here)`.
@@ -1190,9 +1196,9 @@ mksync setting move <file> [<key>] --to base|os|profile|machine [--dry-run | --y
 ```
 
 `<file>` is the entry's `file` as `sync-config.json` writes it (`vscode/settings.json`), or for a `dir` entry
-`<file>/<name inside>`. `<key>` is a `json` key path exactly as the change block prints it (`editor.fontSize`,
-`permissions.allow[]`): required for a `json` entry, refused for every other kind. Usage errors, on stderr, exit 2,
-before anything is read or written:
+`<file>/<name inside>`. `<key>` is a `json` or `gitconfig` key path exactly as the change block prints it
+(`editor.fontSize`, `permissions.allow[]`, `alias.co`): required for a `json` or `gitconfig` entry, refused for every
+other kind. Usage errors, on stderr, exit 2, before anything is read or written:
 
 ```text
 ERROR: setting needs list or move
@@ -1204,6 +1210,7 @@ ERROR: --to takes base, os, profile or machine
 ERROR: --dry-run and --yes can't be used together
 ERROR: no entry <file> in sync-config.json
 ERROR: <file> is a json entry; name a key
+ERROR: <file> is a gitconfig entry; name a key
 ERROR: <file> is not a json entry; it moves as a whole file, with no key
 ```
 
@@ -1222,12 +1229,12 @@ For this machine's record, every setting a layer above the base sets, from the b
 Settings above the base on wk1-laptop (profile work1):
 
 vscode  settings.json
-  editor.fontSize      all machines: 14  profile work1: 15
-  window.zoomLevel     Linux machines: 1
+  editor.fontSize                         all machines: 14  profile work1: 15
+  window.zoomLevel                        Linux machines: 1
 claude  settings.json
-  permissions.allow[]  all machines: 4 item(s)  profile work1: 2 item(s)
+  permissions.allow[]                     all machines: 4 item(s)  profile work1: 2 item(s)
 git     .gitconfig.local
-  (whole file)         Windows machines: 12 line(s)
+  credential "https://github.com".helper  Windows machines: 2 value(s)  profile work1: manager
 
 Other profiles: unknown while the repo is public.
 ```
@@ -1238,6 +1245,18 @@ Other profiles: unknown while the repo is public.
   non-empty value of the profile and of the machine record replaced with its placeholder, longest value first, as
   export's sanitize replaces them, then up to 40 characters as it is, longer ones cut to their first 37 and `...`. An array path counts the items each layer holds
   (`<n> item(s)`). A layer file that sets nothing (`{}`, as a wider move can leave it) adds no line.
+- A `gitconfig` line is a key path (`<section>[ "<subsection>"].<name>`, as a change line names it) that one of those
+  layers sets, with a cell per layer that sets it, base first, as for `json`. The value is:
+  - one value: the value, sanitized and cut as a `json` value, without JSON quotes (`helper: manager`);
+  - more than one: `<n> value(s)`;
+  - a bare key: `true`;
+  - a `#mksync:remove` marker: `removed`.
+
+  The key path prints with the same values hidden as in a cell, and each control or format character as
+  `\u{<hex>}`. `mksync setting move` takes the key as the listing prints it, or as the file writes it; for a git config key, the section and the name match without case (as git reads them), the quoted subsection with it.
+
+  A layer file that sets no key adds no line.
+
 - Any other kind is one `(whole file)` line with a cell per layer that holds the file: `<n> line(s)`, or
   `same as <group>` when its bytes equal a wider layer's. An `import` side file prints under its resolved name.
 - Layout: an entry line is the module, two spaces, the entry's `file` without its first folder, as the change block
@@ -1265,6 +1284,7 @@ same after it as before it:
 - A narrower move writes the target and leaves the source as it is.
 - A wider move writes the target and removes the key from the source, unless a layer between them sets it; then the
   source keeps it. A move that removes the last key of an object removes the emptied object too.
+- A `gitconfig` key moves with every line the source holds for it, as [Move a change](#move-a-change) writes one.
 - An array path moves every item the source holds that the target doesn't. A wider move also takes out of the
   source the items the target already holds, which leaves the merged result the same. A narrower move with no item
   to carry prints the "already" line below.
@@ -1283,6 +1303,7 @@ Lines and codes:
 | The target is already the source               | `<file> <key> is already in <group>; nothing to move.`         | 0    |
 | No layer sets the key or holds the file        | `ERROR: no layer sets <key> in <file>`                         | 1    |
 | `--to profile` or `--to machine` and no record | `ERROR: --to <layer> needs a machine record; run mksync setup` | 2    |
+| A `gitconfig` layer git can't read             | `ERROR: not valid git config: <repo path>`                     | 1    |
 
 A whole-file move leaves `<key>` out of the first line, and its second line is `ERROR: no layer holds <file>`.
 
@@ -1922,8 +1943,8 @@ machine's merged result. Shows the writes and asks first.
 
 Arguments:
   <file>        the entry's file, as sync-config.json names it
-  <key>         the key path in a json entry (editor.fontSize); none for
-                other kinds
+  <key>         the key path in a json or gitconfig entry
+                (editor.fontSize, alias.co); none for other kinds
 
 Options:
   --to <layer>  base (all machines), os (this OS), profile or machine
@@ -2916,7 +2937,7 @@ New settings
 ### Move a change
 
 A work machine narrows by default. On any profile but `personal`, every change export would place in the base or OS
-layer (a changed JSON key or item, a whole file, an `import` side file) is moved to the profile layer before the push
+layer (a changed JSON key or item, a changed git config key, a whole file, an `import` side file) is moved to the profile layer before the push
 block prints, through the same move as below. After the first block, one line:
 
 ```text
@@ -2977,12 +2998,30 @@ Move a change? Type its number, or press Enter to go on:
   past a layer that has the file keeps the old copy, and a narrower move past one is refused with
   `a layer narrower than <layer> has the file`. A removed setting or file has nothing to place, so moving it prints
   `change <n> removes a setting; it can't move.` Either refusal stops the push with exit 1 before anything is written.
+- **A gitconfig change moves key by key.** A change line of a `gitconfig` entry names one key (`<section>[
+"<subsection>"].<name>`), and a move takes every line of that key in the source layer. The move follows the `json`
+  rules above:
+  - **Narrower:** the target layer's lines for the key are replaced in place, at its first line. If the target has
+    none, the lines go at the end of the key's section, or after a new header (written as the source writes it) at
+    the end of the file. A `#mksync:remove <name>` for the key in the target goes. The source stays as the repo holds
+    it.
+  - **Wider:** the target gets the lines the same way. The source loses them, unless a layer between the two sets
+    the key. A section the removal leaves with no key and no `#mksync:remove` line loses its header too, like an emptied JSON
+    object. Its comment and blank lines stay. A file's byte order mark goes to the next line kept when the first header leaves.
+  - **Comments travel with the lines:** a comment after a moved key or header on the same line goes with it.
+  - **Same merged result:** the merged keys of every layer must be the same before and after the move. Otherwise
+    the move is refused with `moving <path> to <layer> would change the merged result`. That covers a layer between
+    that sets the key differently or removes it with a marker.
+  - **Invalid layer:** a layer git can't read is refused with `not valid git config: <repo path>`.
 - On this machine, the merged result of every file is the same after a move as before it; only who else receives the
   change differs. A `json` move that would change it (a layer between the two, or a narrower one, setting the same key
   differently) is refused with `moving <path> to <layer> would change the merged result`, and the push stops with
   exit 1 before anything is written. A key is found by its own key path, so a name holding a `.` (`"[python]"` >
   `"editor.formatOnSave"`) moves whole. A move that removes the last key of an object removes the emptied object too,
-  and a layer file only the export created that a move leaves as `{}` isn't written.
+  and a layer file only the export created that a move leaves as `{}` isn't written. A `gitconfig` layer file only the
+  export created that a move leaves with no key and no `#mksync:remove` isn't written either; one that already exists in
+  the repo is written empty, as a `json` layer keeps `{}`. A narrower move leaves the source as the repo holds it,
+  its `#mksync:remove` lines included.
 - A layer file a move creates prints its `ADDED` or `MODIFIED` line right after its entry's other lines, before any
   `ORPHAN` line.
 - The block prints again after each move, with the change under its new group and its number kept. A change's number

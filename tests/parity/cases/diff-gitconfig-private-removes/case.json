@@ -1,0 +1,29 @@
+{
+  "description": "Diff with a stored gitconfig profile layer that sets a key the local file lacks agrees, exit 0: every key the export would leave in that layer is in the stored one with the same values, so the export would only remove from it, and a pull applies the key (Diff, private layers).",
+  "os": ["linux"],
+  "git": "remote",
+  "syncPoint": true,
+  "configV2": {
+    "schemaVersion": 2,
+    "excludePatterns": ["*.bak"],
+    "modules": {
+      "parity": {
+        "description": "Parity case files"
+      }
+    },
+    "entries": [
+      {
+        "file": "git/gitconfig",
+        "module": "parity",
+        "merge": "gitconfig",
+        "localPath": "~/.config/parity/gitconfig",
+        "description": "Parity git config"
+      }
+    ]
+  },
+  "commands": [
+    {
+      "command": "diff"
+    }
+  ]
+}
