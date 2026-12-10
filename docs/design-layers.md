@@ -2298,6 +2298,32 @@ the merged result`, `no value at <path>`) prints the key path without `escapeCon
   refuses a restricted module's layer that names a file of that same module; a kept gitconfig removal goes back at
   the end of its section when the shared layer has other changes; a `#mksync:remove` outside any section, or in a
   gitconfig base, is a plain comment with no warning, while a json base marker stops the merge but not the split.
+- **Found by work #2's lost settings (`docs/plan-no-silent-loss.md`, 2026-12-10).** Its first syncs replaced local
+  files whose differences were never sent, and only `.bak` and dated backups kept them. Each Open, for that plan's
+  phases:
+  - *The repo's history as a sync point (phase 1).* With no usable `last-sync`, compare each file's export with the
+    repo's past versions of its layer files: equal to one is `IN`, equal to none is this machine's change. Open: how far
+    back to look (every commit that touched the path, or a limit), how a `json` or `gitconfig` entry's merged layers
+    compare (the export of each past commit, or the base file only), whether the commit found is recorded as the sync
+    point, and the label a file gets that matches no past version and no current one (`OUT`, or `BOTH` when the repo
+    changed since the file was added).
+  - *Hold and revert (phase 2).* A hold list per machine: a held key (`json`, `gitconfig`) or file (other types) is
+    never sent, never overwritten, and status shows only a count. Open: where it lives (the machine record, or the
+    machine layer as a marker), whether a held key that the repo then changes is still held, and the command names
+    and flags (the `cli` skill and "Front door"). A revert takes the repo's value back for one key, keeping a `.bak`
+    (built on `revertGitKey` and its `json` counterpart).
+  - *Layered shell rc files and Windows Terminal (phase 4).* A shell rc is `whole`, so a machine's difference is a
+    whole private copy. Open: an `import`-like merge that writes each layer beside the local file and sources it from
+    the base text, or a marked block per layer. Windows Terminal's settings: `json`, with the profile list's items
+    collected per layer, and an `os` of `windows`.
+  - *`whole` where a finer merge exists (phase 4).* `tools/check-config.ts` could warn on `whole` for a `.json` file or
+    a git config file. Open: a warning or an error, and how an entry says it means `whole`.
+  - *Conciliation (after the plan).* An on-demand command that reads every profile layer, finds keys each profile sets
+    to the same value, and offers to move them to the base or an OS layer through `setting move`. Open: its name, how
+    it reads profiles it isn't on (the repo store after the private switch), and what "every profile" means for a
+    retired one.
+  - *One copy of the private layers (phase 7).* Until the private switch, `<state>/profiles/` and `<state>/machines/`
+    exist on one disk. Open: a backup the engine makes, or a documented copy after a push that wrote one.
 
 ### Confirm on Windows
 
