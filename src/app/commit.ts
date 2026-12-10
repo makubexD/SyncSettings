@@ -67,6 +67,7 @@ import {
   suggestAlias,
 } from "../core/plan/commit.ts";
 import type { RunPlan } from "../core/plan/types.ts";
+import { SYNC_POINT_FILE } from "../core/paths.ts";
 import { parseValuesFile } from "../core/values/file.ts";
 import { CANNOT_LIST_TRACKED, exportGuard } from "./export.ts";
 import type { Result } from "./export.ts";
@@ -134,9 +135,6 @@ const PACKAGES_ROOT = "packages";
 const VALUES_FILE = ".user-values.json";
 
 const MACHINE_ALIAS_KEY = "syncsettings.machine";
-
-/** The sync point file under the state folder (contract "Sync point"). */
-const SYNC_POINT_FILE = "last-sync";
 
 /** The base the PR merges into, as `commit.sh` passes it. */
 const BASE_BRANCH = "master";

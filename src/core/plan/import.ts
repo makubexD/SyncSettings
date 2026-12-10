@@ -10,6 +10,7 @@ import { mergeImport } from "../merge/import.ts";
 import { parseJsonBytes } from "../merge/json.ts";
 import { strategyFor } from "../merge/strategy.ts";
 import type { LayerFile } from "../merge/types.ts";
+import { SYNC_POINT_FILE } from "../paths.ts";
 import { formatLine } from "../status.ts";
 import type { StatusWord } from "../status.ts";
 import {
@@ -75,8 +76,6 @@ const DCONF_CONFIG_NOTE = "XDG_CONFIG_HOME is not ~/.config; dconf left alone";
 const DCONF_FAILED_NOTE = "dconf dump failed";
 
 const DCONF_LOAD_FAILURE = "dconf load failed";
-
-const SYNC_POINT_FILE = "last-sync";
 
 const BACKUP_FAILURE = "cannot create backup";
 

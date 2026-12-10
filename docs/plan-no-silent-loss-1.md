@@ -96,15 +96,22 @@ Test: `bun run build && tests/parity/run.sh --engine dist/mksync "history|no-syn
 
 Files: `src/adapters/git.ts`, `src/adapters/git.test.ts`.
 
-- `commitsTouching(repoRoot, ref, paths, limit): Promise<readonly string[]>`: `git rev-list --max-count=<limit> <ref>
-  -- <paths>`, newest first; an unknown ref or no commit gives `[]`.
+- `commitsTouching(repoRoot, ref, paths, limit): Promise<readonly string[] | undefined>`: `git rev-list
+  --max-count=<limit> <ref> -- <paths>`, newest first; no commit gives `[]`, and an unknown ref `undefined` (git
+  can't tell), as the module's other readers do.
 - `readTreesAt(repoRoot, refs, paths)`: one `cat-file --batch` over every `<sha>:<path>` (reusing `parseBatchOutput`),
-  so a 50-commit walk is two git calls per file group, not fifty.
+  so a 50-commit walk is two git calls per file group, not fifty. A path a commit lacks, or that is a folder, is left
+  out of that commit's files. `parseBatchOutput` now skips a tree object's body and reads a `missing` header whole, so a
+  folder or a spaced path can't shift the files after it (today's callers ask for blobs only).
 - Move `"last-sync"` to one exported constant in `git.ts`; `commit.ts:139` and `import.ts:79` import it (duplicated
   knowledge, found by the code map).
 - Unit tests on a temp repo: order, limit, a path no commit touched, a missing path in one commit.
 
 Test: `bun test src/adapters/git.test.ts && bun run lint`.
+
+Done 2026-12-10 on work #2 (Windows): 9 new tests pass. On Windows the unit suite has 107 failures before and after
+the step, the same tests (symlinks, the `dconf` and `getent` stubs, POSIX modes, and three `git archive` tests whose
+`tar -xO` reads `C:` as a host); the full suite belongs on Linux.
 
 ## Step 3: The diff labels from the history `[inline: deepseek balance out]`
 
