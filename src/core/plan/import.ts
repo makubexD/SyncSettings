@@ -10,6 +10,7 @@ import { mergeImport } from "../merge/import.ts";
 import { parseJsonBytes } from "../merge/json.ts";
 import { strategyFor } from "../merge/strategy.ts";
 import type { LayerFile } from "../merge/types.ts";
+import { SYNC_POINT_FILE } from "../paths.ts";
 import { formatLine } from "../status.ts";
 import type { StatusWord } from "../status.ts";
 import {
@@ -41,6 +42,11 @@ import {
   scopeFor,
   separatorFor,
 } from "./pick.ts";
+import {
+  droppedLines,
+  dropsMachineChanges,
+  entryRepoPaths,
+} from "./changes.ts";
 import type {
   Action,
   FileStep,
@@ -76,8 +82,6 @@ const DCONF_FAILED_NOTE = "dconf dump failed";
 
 const DCONF_LOAD_FAILURE = "dconf load failed";
 
-const SYNC_POINT_FILE = "last-sync";
-
 const BACKUP_FAILURE = "cannot create backup";
 
 const COPY_FROM_REPO_FAILURE = "cannot copy from repo";
@@ -101,6 +105,11 @@ interface State {
   errors: number;
   userSkips: number;
   hits: number;
+  /** An overwrite drops this machine's changes: contract "Backups"' kept- folder. */
+  keepBackups: boolean;
+  /** The repo paths of what is being planned, matched against the snapshot's
+   * `machineChanges`: an entry's every layer, or one file of a folder. */
+  plannedPaths: readonly string[];
   readonly createdDirs: Set<string>;
 }
 
@@ -130,11 +139,18 @@ function recordStep(
   label: string,
   line: number,
   counted: boolean,
+  after?: string,
 ): void {
   if (state.pending.length === 0) {
     return;
   }
-  state.steps.push({ label, line, counted, actions: state.pending });
+  state.steps.push({
+    label,
+    line,
+    counted,
+    actions: state.pending,
+    ...(after !== undefined ? { after } : {}),
+  });
   state.pending = [];
 }
 
@@ -195,6 +211,27 @@ function writeCreated(
   recordStep(state, label, line, true);
 }
 
+/** Contract "Import": the line after an `UPDATED` that drops `count` lines
+ * only this machine had; none for a count of 0. */
+function droppedLine(count: number, backupName: string): string | undefined {
+  return count > 0
+    ? `  dropped ${count} line(s) only this machine had; ${backupName} keeps them`
+    : undefined;
+}
+
+/** Whether an overwrite of what is being planned drops this machine's
+ * changes; such a run keeps its dated copies (contract "Backups"). */
+function overwritesMachineChanges(state: State): boolean {
+  const drops = dropsMachineChanges(
+    state.snapshot.machineChanges,
+    state.plannedPaths,
+  );
+  if (drops) {
+    state.keepBackups = true;
+  }
+  return drops;
+}
+
 function writeUpdated(
   state: State,
   label: string,
@@ -202,6 +239,7 @@ function writeUpdated(
   repoPath: string,
   bytes: Uint8Array,
   failure: string,
+  oldBytes: Uint8Array,
 ): void {
   state.pending.push({
     action: { kind: "backup", path: localPath, repoPath },
@@ -211,13 +249,17 @@ function writeUpdated(
     action: { kind: "writeLocal", path: localPath, bytes },
     failure,
   });
+  const backupName = `${basename(localPath)}.bak`;
   const line = pushStatus(
     state,
     "UPDATED",
     label,
-    `backup saved as ${basename(localPath)}.bak`,
+    `backup saved as ${backupName}`,
   );
-  recordStep(state, label, line, true);
+  const after = overwritesMachineChanges(state)
+    ? droppedLine(droppedLines(oldBytes, bytes), backupName)
+    : undefined;
+  recordStep(state, label, line, true, after);
 }
 
 /** Compare a repo side with the local file, then prompt, back up and write. */
@@ -260,7 +302,15 @@ function applyBytes(
       recordStep(state, label, line, false);
       return;
     }
-    writeUpdated(state, label, localPath, repoPath, bytes, failure);
+    writeUpdated(
+      state,
+      label,
+      localPath,
+      repoPath,
+      bytes,
+      failure,
+      local.bytes,
+    );
     return;
   }
 
@@ -412,6 +462,7 @@ function planFile(state: State, selected: SelectedEntry): void {
     return;
   }
   state.pending = [];
+  state.plannedPaths = entryRepoPaths(selected);
 
   const localPath = resolvedLocal(
     entry,
@@ -502,6 +553,7 @@ function planDir(state: State, selected: SelectedEntry): void {
     state.pending = [];
     const relative = repoName.slice(repoPrefix.length);
     const label = `${repoPath}/${relative}`;
+    state.plannedPaths = [label];
     if (!onlySelected(label, state.only)) {
       continue;
     }
@@ -576,6 +628,7 @@ function planDconf(state: State, selected: SelectedEntry): void {
     return;
   }
   state.pending = [];
+  state.plannedPaths = entryRepoPaths(selected);
 
   const entry = selected.entry;
   const dconfPath = entry.dconfPath;
@@ -675,6 +728,10 @@ function planDconf(state: State, selected: SelectedEntry): void {
     repoPath,
     `backup saved as ${basename(repoPath)}.bak`,
   );
+  // shortcut: a dconf load only adds or replaces keys, so the dump's lines a
+  // line count would call dropped mostly stay; the run keeps its backups, but
+  // the dropped line waits for a key-level count (plan Open).
+  overwritesMachineChanges(state);
   recordStep(state, repoPath, line, true);
 }
 
@@ -1097,6 +1154,8 @@ function buildImportPlan(
     errors: 0,
     userSkips: 0,
     hits: 0,
+    keepBackups: false,
+    plannedPaths: [],
     createdDirs: new Set<string>(),
   };
 
@@ -1146,6 +1205,7 @@ function buildImportPlan(
     lines: state.lines,
     summary,
     code: 0,
+    ...(state.keepBackups ? { keepBackups: true } : {}),
   };
 }
 

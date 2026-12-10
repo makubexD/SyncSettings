@@ -121,15 +121,18 @@ export interface SetupFlags {
   readonly noBootstrap?: boolean;
 }
 
-/** The diff's outcome when it ran: success with its counts and the `OUT` and
- * `BOTH` lines it printed, or a failure that couldn't tell which side is newer. */
+/** The diff's outcome when it ran: success with its counts and the `OUT`,
+ * `BOTH` and `?` lines it printed, or a failure that couldn't tell which side
+ * is newer. */
 export type SetupDiff =
   | {
       readonly ok: true;
       readonly inCount: number;
       readonly outCount: number;
       readonly bothCount: number;
-      /** The diff's `OUT` and `BOTH` lines, in the order it printed them. */
+      /** The `?` lines: no sync point, and no repo version has the file. */
+      readonly unknownCount: number;
+      /** The diff's `OUT`, `BOTH` and `?` lines, in the order it printed them. */
       readonly blocked: readonly string[];
     }
   | { readonly ok: false };
@@ -145,8 +148,8 @@ export interface SetupDiffer {
   /** The local paths of the check's `UPDATE` lines, `~/` form, in its order. */
   readonly replaced: readonly string[];
   readonly hasSyncPoint: boolean;
-  /** Present when the diff ran (the check found changes and a sync point
-   * exists); absent when nothing told it to run. */
+  /** Present when the diff ran (the check found changes; without a sync
+   * point it reads the repo's history); absent when nothing told it to run. */
   readonly diff?: SetupDiff;
 }
 
@@ -362,29 +365,30 @@ function isNo(answer: string): boolean {
   return answer.startsWith("n") || answer.startsWith("N");
 }
 
-/** The guard for answer 4, when one applies: `backup` with a sync point and
- * either a failed diff or a diff that printed an `OUT` or `BOTH` line. */
+/** The guard for answer 4, when one applies: `backup` with a diff that
+ * printed an `OUT`, `BOTH` or `?` line, or one that failed while an existing
+ * file would change. */
 type SetupGuard =
   | {
       readonly kind: "blocked";
       readonly lines: readonly string[];
       readonly count: number;
+      /** No sync point: the lines are `?`, files no repo version has. */
+      readonly noSyncPoint: boolean;
     }
   | { readonly kind: "failed" };
 
+/** Contract "Guard block". */
 function guardOf(
   differ: SetupDiffer,
   action: ExistingAction,
 ): SetupGuard | undefined {
-  if (
-    action !== "backup" ||
-    !differ.hasSyncPoint ||
-    differ.diff === undefined
-  ) {
+  if (action !== "backup" || differ.diff === undefined) {
     return undefined;
   }
   if (!differ.diff.ok) {
-    return { kind: "failed" };
+    // Only an existing file can lose this machine's changes.
+    return differ.updates > 0 ? { kind: "failed" } : undefined;
   }
   return differ.diff.blocked.length === 0
     ? undefined
@@ -392,7 +396,15 @@ function guardOf(
         kind: "blocked",
         lines: differ.diff.blocked,
         count: differ.diff.blocked.length,
+        noSyncPoint: !differ.hasSyncPoint,
       };
+}
+
+/** Contract "Guard block": why the guarded files would lose something. */
+function guardReason(guard: { readonly noSyncPoint: boolean }): string {
+  return guard.noSyncPoint
+    ? "hold changes no repo version has"
+    : "changed on this machine since the last sync";
 }
 
 /** Contract "Guard block": the blocked diff lines and the count line, or the
@@ -401,7 +413,7 @@ function guardBlockText(guard: SetupGuard): string {
   if (guard.kind === "failed") {
     return "  Could not tell which side is newer; back up and replace may overwrite files changed here (each keeps a .bak).\n";
   }
-  const countLine = `  ${guard.count} file(s) changed on this machine since the last sync; back up and replace overwrites them (each keeps a .bak).`;
+  const countLine = `  ${guard.count} file(s) ${guardReason(guard)}; back up and replace overwrites them (each keeps a .bak).`;
   return `${[...guard.lines, countLine].join("\n")}\n`;
 }
 
@@ -415,7 +427,7 @@ function guardRefusalText(guard: SetupGuard, mode: SetupMode): string {
   const next = canKeep
     ? "Run mksync setup --existing keep to push them first, or run it without --yes to confirm."
     : "Run it without --yes to confirm.";
-  return `ERROR: ${guard.count} file(s) changed on this machine since the last sync, and setup would overwrite them.\n${next}`;
+  return `ERROR: ${guard.count} file(s) ${guardReason(guard)}, and setup would overwrite them.\n${next}`;
 }
 
 /** The hostname up to its first dot: the name `setup` suggests, since macOS
@@ -897,15 +909,9 @@ export async function runSetup(
         valuesBlock(valueAnswers) +
         sameAsLine(answers, scan.os),
     );
-    // Contract "Guard block": after `Same as:`, the diff lines and the count when
-    // answer 4 is `backup` with a sync point and an `OUT` or `BOTH` file (or a
-    // failed diff). It turns the confirm's default into no.
-    const guard = guardOf(input.differ, action);
-    if (guard !== undefined) {
-      io.write(guardBlockText(guard));
-    }
     // Contract "Replace list": with no sync point, `backup` lists the files the
     // import replaces, also under `--yes`, and the default turns into no.
+    const guard = guardOf(input.differ, action);
     const facts: ReviewFacts = {
       hasSyncPoint: input.differ.hasSyncPoint,
       replaced: input.differ.replaced,
@@ -913,6 +919,12 @@ export async function runSetup(
     };
     if (showsReplaced(answers, facts)) {
       io.write(replacedBlock(facts.replaced));
+    }
+    // Contract "Guard block": after `Same as:` and the replace list, the diff
+    // lines and the count when answer 4 is `backup` and the diff found this
+    // machine's changes (or failed). It turns the confirm's default into no.
+    if (guard !== undefined) {
+      io.write(guardBlockText(guard));
     }
     return {
       ok: {

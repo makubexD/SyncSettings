@@ -18,6 +18,7 @@ import {
 } from "../core/answer.ts";
 import type { AnswerDefaults } from "../core/answer.ts";
 import type { Result as CoreResult } from "../core/config/types.ts";
+import type { MachineChanges } from "../core/plan/types.ts";
 import { formatLine } from "../core/status.ts";
 import { writeLines } from "./export.ts";
 import type { SyncPointWrite } from "./commit.ts";
@@ -118,8 +119,12 @@ export interface PushDeps {
    * end of input. */
   readonly askChoice: (question: string) => Promise<string | undefined>;
   /** `import --force --only` over `take`: each file written from its layers,
-   * keeping a `.bak`. */
-  readonly runImport: (take: readonly string[]) => Promise<Result>;
+   * keeping a `.bak`; `machineChanges` names the files whose overwrite drops
+   * this machine's changes. */
+  readonly runImport: (
+    take: readonly string[],
+    machineChanges: MachineChanges,
+  ) => Promise<Result>;
   /** `import --force` over the first sync's `p` files, each named by its
    * local path, since a `whole` entry's copy is the profile's now and no
    * `dotfiles/` path names it; a `.bak` is kept. */
@@ -210,7 +215,7 @@ function keptWarning(count: number, profile: string): string {
 }
 
 const NO_SYNC_POINT =
-  "  WARNING: no sync is recorded on this machine, so this sends every file that differs.\n";
+  "  WARNING: no sync is recorded on this machine, so this sends every file no repo version matches.\n";
 
 function leftAloneLine(count: number): string {
   return `  ${count} file(s) are newer in the repo and were left alone; run mksync pull to take them.`;
@@ -589,36 +594,47 @@ async function pickFirstSync(
   };
 }
 
+/** The `IN` paths of a diff report, in the order it labelled them. */
+function inPaths(report: DiffReport): readonly string[] {
+  return report.labels
+    .filter(({ label }) => label === "IN")
+    .map(({ path }) => path);
+}
+
+/** Contract "Front door": the `IN` lines and the left-alone sentence, or
+ * nothing when no file is `IN`. */
+function leftAloneText(paths: readonly string[]): string {
+  return paths.length === 0
+    ? ""
+    : writeLines([
+        ...paths.map((path) => formatLine("IN", path)),
+        leftAloneLine(paths.length),
+      ]);
+}
+
 /**
- * Contract "Front door", no sync point, `--yes`: each file takes its
- * suggestion, so with a work record the diff runs and every `?` file that
- * offers `p` stays in the profile. Without one every file that differs is
- * sent, as before. A failed diff on a work record stops with the could-not-tell
- * line, unless `--force` sends everything.
+ * Contract "Front door", no sync point, `--yes`: the diff runs with the repo's
+ * history. An `IN` file is left alone, and every `?` file takes its
+ * suggestion: with a work record a `?` file that offers `p` stays in the
+ * profile, every other one is sent. A failed diff stops with the
+ * could-not-tell line, unless `--force` sends everything.
  */
 async function yesFirstSync(
   input: PushInput,
   deps: PushDeps,
 ): Promise<GuardOutcome> {
-  const sendAll: GuardOutcome = {
-    kind: "go",
-    shown: NO_SYNC_POINT,
-    skip: [],
-    take: [],
-    keep: [],
-    partial: false,
-  };
-  const profile = deps.recordProfile();
-  if (profile === undefined || suggestionFor(profile) !== "p") {
-    return sendAll;
-  }
   const diff = await deps.runDiff(input.paths, false);
   const report = reportOf(diff);
   if (report === undefined) {
-    // Sending all would put this job's settings in the shared layers, which
-    // the `p` suggestion exists to prevent: stop as the interactive push does.
     if (input.force) {
-      return sendAll;
+      return {
+        kind: "go",
+        shown: NO_SYNC_POINT,
+        skip: [],
+        take: [],
+        keep: [],
+        partial: false,
+      };
     }
     const reason = input.paths.length > 0 ? diff.stdout : "";
     return {
@@ -626,11 +642,24 @@ async function yesFirstSync(
       result: { code: 1, stdout: reason, stderr: COULD_NOT_TELL },
     };
   }
-  const keep = unknownPaths(report).filter((path) => deps.offersKeep(path));
-  if (keep.length === 0) {
-    return sendAll;
-  }
-  return { ...sendAll, shown: keptWarning(keep.length, profile), keep };
+  const left = inPaths(report);
+  const profile = deps.recordProfile();
+  const keep =
+    profile !== undefined && suggestionFor(profile) === "p"
+      ? unknownPaths(report).filter((path) => deps.offersKeep(path))
+      : [];
+  const warning =
+    profile !== undefined && keep.length > 0
+      ? keptWarning(keep.length, profile)
+      : NO_SYNC_POINT;
+  return {
+    kind: "go",
+    shown: leftAloneText(left) + warning,
+    skip: left,
+    take: [],
+    keep,
+    partial: left.length > 0,
+  };
 }
 
 /** The diff's labels, when it ran to its end. */
@@ -640,8 +669,9 @@ function reportOf(diff: Result): DiffReport | undefined {
 
 /**
  * Contract "Front door": what the repo changed since the last sync is never
- * sent back to its old version. Without a sync point the newer side is
- * unknown, so everything is sent after a warning.
+ * sent back to its old version. Without a sync point the diff reads the repo's
+ * history: an `IN` file is left alone and each `?` file is asked about, or
+ * under `--yes` takes its suggestion.
  */
 async function guardPush(
   input: PushInput,
@@ -674,14 +704,20 @@ async function guardPush(
     };
   }
   if (!hasSyncPoint) {
-    return pickFirstSync(report, deps);
+    // An `IN` file needs no question: its lines print before the first one.
+    const left = inPaths(report);
+    if (left.length > 0) {
+      deps.print({ code: 0, stdout: leftAloneText(left), stderr: "" });
+    }
+    const picked = await pickFirstSync(report, deps);
+    if (picked.kind !== "go" || left.length === 0) {
+      return picked;
+    }
+    return { ...picked, skip: [...left, ...picked.skip], partial: true };
   }
-  const linesOf = (word: "IN" | "BOTH"): readonly string[] =>
-    report.labels
-      .filter(({ label }) => label === word)
-      .map(({ path }) => formatLine(word, path));
-
-  const both = linesOf("BOTH");
+  const both = report.labels
+    .filter(({ label }) => label === "BOTH")
+    .map(({ path }) => formatLine("BOTH", path));
   if (both.length > 0 && !input.force) {
     return {
       kind: "stop",
@@ -692,26 +728,14 @@ async function guardPush(
       },
     };
   }
-  const left = linesOf("IN");
-  if (left.length === 0) {
-    return {
-      kind: "go",
-      shown: "",
-      skip: [],
-      take: [],
-      keep: [],
-      partial: false,
-    };
-  }
+  const left = inPaths(report);
   return {
     kind: "go",
-    shown: writeLines([...left, leftAloneLine(left.length)]),
-    skip: report.labels
-      .filter(({ label }) => label === "IN")
-      .map(({ path }) => path),
+    shown: leftAloneText(left),
+    skip: left,
     take: [],
     keep: [],
-    partial: true,
+    partial: left.length > 0,
   };
 }
 
@@ -850,9 +874,11 @@ export async function executePush(
   }
 
   // Contract "Front door": the picker's `r` files are imported before the
-  // export, which leaves them out; a failed import stops the push.
+  // export, which leaves them out; a failed import stops the push. The picker
+  // asks only about `?` files, so each holds this machine's changes (contract
+  // "Import", the dropped line).
   if (guard.take.length > 0) {
-    const imported = await deps.runImport(guard.take);
+    const imported = await deps.runImport(guard.take, guard.take);
     if (imported.code !== 0) {
       return imported;
     }

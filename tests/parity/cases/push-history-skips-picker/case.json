@@ -1,0 +1,46 @@
+{
+  "description": "Push with no sync point leaves alone a file whose home version equals an older repo version (IN line and sentence first) and asks only about the file no repo version has: s sends b.conf through a PR, exit 0 (Front door, push; No sync point, interactive; Diff, The repo's history).",
+  "os": [
+    "linux"
+  ],
+  "git": "remote",
+  "stubs": [
+    "gh"
+  ],
+  "env": {
+    "GIT_CONFIG_GLOBAL": "../home/gitconfig"
+  },
+  "configV2": {
+    "schemaVersion": 2,
+    "excludePatterns": [
+      "*.bak"
+    ],
+    "modules": {
+      "parity": {
+        "description": "Parity case files"
+      }
+    },
+    "entries": [
+      {
+        "file": "parity/a.conf",
+        "module": "parity",
+        "merge": "whole",
+        "localPath": "~/.config/parity/a.conf",
+        "description": "Parity case file a"
+      },
+      {
+        "file": "parity/b.conf",
+        "module": "parity",
+        "merge": "whole",
+        "localPath": "~/.config/parity/b.conf",
+        "description": "Parity case file b"
+      }
+    ]
+  },
+  "commands": [
+    {
+      "command": "push",
+      "stdin": "s\ny\n"
+    }
+  ]
+}

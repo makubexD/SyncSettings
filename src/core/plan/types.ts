@@ -151,6 +151,9 @@ export interface Snapshot {
   readonly skip?: readonly string[];
   /** `--force`: overwrite without asking. Never skips the `.bak` backup. */
   readonly force?: boolean;
+  /** The files whose overwrite drops this machine's changes (contract
+   * "Import", the dropped line); set by the program, no flag sets it. */
+  readonly machineChanges?: MachineChanges;
   /**
    * `--reset-values`: contract "Sanitize and hydrate" asks every placeholder
    * again, with the cached value only as the default, and never infers one.
@@ -298,7 +301,16 @@ export interface FileStep {
   readonly line: number;
   readonly counted: boolean;
   readonly actions: readonly StepAction[];
+  /** A line printed after the status line when every action worked. */
+  readonly after?: string;
 }
+
+/**
+ * Contract "Import", the dropped line: the repo paths of the files that hold
+ * this machine's changes (the diff's `OUT`, `BOTH` and `?` files), or `all`
+ * when the diff failed and couldn't tell.
+ */
+export type MachineChanges = readonly string[] | "all";
 
 /** What `import.ts`'s `summaryLines` reads besides the count. */
 export interface ImportSummary {
@@ -343,6 +355,9 @@ export interface RunPlan {
   readonly newSettings?: readonly NewSettingLine[];
   /** An export plan's `ERROR` lines, one per file it couldn't plan. */
   readonly errorLines?: readonly string[];
+  /** The run overwrites this machine's changes, so its dated copies go to a
+   * `kept-<run>` folder that pruning never removes (contract "Backups"). */
+  readonly keepBackups?: boolean;
 }
 
 /**

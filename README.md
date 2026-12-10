@@ -149,9 +149,9 @@ overwrite (keeping a `.bak`), and `EXTRA` a local file the repo doesn't have, wh
 
 The check can't tell which side is newer; `mksync diff` can. It marks each file `IN` (only the repo changed: pull
 takes it), `OUT` (only this machine changed: push sends it) or `BOTH` (merge by hand). `mksync pull` stops before it
-overwrites an `OUT` or `BOTH` file unless you add `--force`. `mksync push` leaves `IN` files alone and stops on `BOTH`.
-Both ask first, and Enter is No; [Pull and push modes](docs/pull-push-modes.md) has every case. Until this machine's first pull or push, the diff marks
-differing files `?`, because it has no sync to compare against.
+overwrites an `OUT`, `BOTH` or `?` file unless you add `--force`. `mksync push` leaves `IN` files alone and stops on `BOTH`.
+Both ask first, and Enter is No; [Pull and push modes](docs/pull-push-modes.md) has every case. Until this machine's first pull or push, the diff
+compares with the repo's history: a file that equals an older repo version is `IN`, and one that equals none is `?`.
 
 ## Run from a clone
 

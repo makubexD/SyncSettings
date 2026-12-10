@@ -1,0 +1,24 @@
+{
+  "description": "With no sync point, pull --force --yes overwrites a file whose home version equals an older repo version (IN): no dropped line, and the dated copy goes to a plain backups/<run>/ folder, exit 0 (Import, dropped line; Backups).",
+  "os": ["linux", "windows"],
+  "git": "remote",
+  "configV2": {
+    "schemaVersion": 2,
+    "excludePatterns": ["*.bak"],
+    "modules": {
+      "parity": {
+        "description": "Parity case files"
+      }
+    },
+    "entries": [
+      {
+        "file": "parity/a.conf",
+        "module": "parity",
+        "merge": "whole",
+        "localPath": "~/.config/parity/a.conf",
+        "description": "Parity case file a"
+      }
+    ]
+  },
+  "commands": [{ "command": "pull", "options": { "yes": true, "force": true } }]
+}

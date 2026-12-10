@@ -10,6 +10,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
+import { SYNC_POINT_FILE } from "../core/paths.ts";
 import type { RepoFiles } from "../core/plan/types.ts";
 import { decode, run } from "./process.ts";
 import { originUrls } from "./visibility.ts";
@@ -161,9 +162,6 @@ const DOTFILES_FOLDER = "dotfiles";
 /** The repo paths `readHeadTree` covers: every dotfile and the config. */
 const HEAD_TREE_PATHS = [DOTFILES_FOLDER, "sync-config.json"] as const;
 
-/** The sync point file under the state folder (contract "Sync point"). */
-const SYNC_POINT_FILE = "last-sync";
-
 /** A sync point is a full lowercase SHA, as the contract's state file holds it. */
 const SYNC_POINT_PATTERN = /^[0-9a-f]{40}$/;
 
@@ -197,10 +195,14 @@ function parseTreeEntries(output: Uint8Array): readonly TreeEntry[] {
   return entries;
 }
 
+/** The header endings `cat-file --batch` prints, with no object after, for a request it can't resolve. */
+const UNRESOLVED_HEADER_ENDINGS = [" missing", " ambiguous"] as const;
+
 /**
  * The blob bytes `cat-file --batch` printed for `entries`, in its order: each
- * header is `<oid> blob <size>` then exactly `<size>` bytes and a newline. A
- * non-blob or missing object contributes no file. Bytes are never decoded.
+ * header is `<oid> <type> <size>` then exactly `<size>` bytes and a newline,
+ * or `<request> missing` with nothing after. A missing object or one that
+ * isn't a blob (a folder's tree) contributes no file. Bytes are never decoded.
  */
 function parseBatchOutput(
   output: Uint8Array,
@@ -214,18 +216,21 @@ function parseBatchOutput(
     if (headerEnd === -1) {
       break;
     }
-    const fields = decodeText(output.subarray(offset, headerEnd)).split(" ");
+    const header = decodeText(output.subarray(offset, headerEnd));
     const entry = entries[index];
     index++;
     offset = headerEnd + 1;
-    if (fields[1] !== "blob" || entry === undefined) {
+    if (UNRESOLVED_HEADER_ENDINGS.some((ending) => header.endsWith(ending))) {
       continue;
     }
+    const fields = header.split(" ");
     const size = Number(fields[2]);
-    if (!Number.isFinite(size) || offset + size > output.length) {
+    if (!Number.isInteger(size) || size < 0 || offset + size > output.length) {
       break;
     }
-    files.set(entry.path, output.slice(offset, offset + size));
+    if (fields[1] === "blob" && entry !== undefined) {
+      files.set(entry.path, output.slice(offset, offset + size));
+    }
     offset += size + 1;
   }
   return files;
@@ -287,6 +292,79 @@ export async function readHeadTree(
   repoRoot: string,
 ): Promise<RepoFiles | undefined> {
   return readTreePaths(repoRoot, "HEAD", HEAD_TREE_PATHS);
+}
+
+/**
+ * The commits on `ref` that changed any of `paths`, newest first, at most
+ * `limit` of them, for the diff's look at the repo's history (contract
+ * "Diff"). No commit touched them: an empty list. `undefined` when git cannot
+ * tell (no repo or no such ref).
+ */
+export async function commitsTouching(
+  repoRoot: string,
+  ref: string,
+  paths: readonly string[],
+  limit: number,
+): Promise<readonly string[] | undefined> {
+  // A repo path is a file name, never a pattern: `*` or `[` in it is literal.
+  const output = await runGitText(repoRoot, [
+    "--literal-pathspecs",
+    "rev-list",
+    `--max-count=${limit}`,
+    "--end-of-options",
+    ref,
+    "--",
+    ...paths,
+  ]);
+  if (output === undefined || output.code !== 0) {
+    return undefined;
+  }
+  return output.stdout.split(/\r?\n/).filter((line) => line !== "");
+}
+
+/** Separates a commit's index from a path in the keys `readTreesAt` reads back. */
+const REF_PATH_SEPARATOR = "\u0000";
+
+/**
+ * Each of `paths` at each of `refs`, as one `cat-file --batch` over every
+ * `<ref>:<path>`, so a walk over many commits costs one process. A commit's
+ * files leave out a path it lacks or that is a folder. A path holding a
+ * newline can't be asked for (the batch reads one request per line) and is
+ * left out everywhere. `undefined` when git cannot tell (no repo).
+ */
+export async function readTreesAt(
+  repoRoot: string,
+  refs: readonly string[],
+  paths: readonly string[],
+): Promise<ReadonlyMap<string, RepoFiles> | undefined> {
+  const askable = paths.filter((path) => !path.includes("\n"));
+  const trees = new Map<string, Map<string, Uint8Array>>(
+    refs.map((ref) => [ref, new Map<string, Uint8Array>()]),
+  );
+  if (refs.length === 0 || askable.length === 0) {
+    return trees;
+  }
+  const entries = refs.flatMap((ref, refIndex) =>
+    askable.map((path) => ({
+      oid: `${ref}:${path}`,
+      path: `${refIndex}${REF_PATH_SEPARATOR}${path}`,
+    })),
+  );
+  const request = new TextEncoder().encode(
+    `${entries.map((entry) => entry.oid).join("\n")}\n`,
+  );
+  const batch = await runGit(repoRoot, ["cat-file", "--batch"], request);
+  if (batch === undefined || batch.code !== 0) {
+    return undefined;
+  }
+  for (const [key, bytes] of parseBatchOutput(batch.stdout, entries)) {
+    const separator = key.indexOf(REF_PATH_SEPARATOR);
+    const ref = refs[Number(key.slice(0, separator))];
+    if (ref !== undefined) {
+      trees.get(ref)?.set(key.slice(separator + 1), bytes);
+    }
+  }
+  return trees;
 }
 
 /**

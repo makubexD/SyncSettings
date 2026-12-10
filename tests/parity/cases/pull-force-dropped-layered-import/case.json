@@ -1,0 +1,25 @@
+{
+  "description": "With no sync point, pull --force --yes overwrites an import entry whose diff line names its OS layer (?): the base file's UPDATED line is still followed by the dropped line, and the dated copy goes to backups/kept-<run>/, exit 0 (Import, dropped line: the entry's every layer counts; Backups).",
+  "os": ["linux"],
+  "git": "remote",
+  "configV2": {
+    "schemaVersion": 2,
+    "excludePatterns": ["*.bak"],
+    "modules": {
+      "parity": {
+        "description": "Parity case files"
+      }
+    },
+    "entries": [
+      {
+        "file": "claude/CLAUDE.md",
+        "module": "parity",
+        "merge": "import",
+        "localPath": "~/.config/parity/CLAUDE.md",
+        "importName": "CLAUDE.{layer}.md",
+        "description": "Parity import block"
+      }
+    ]
+  },
+  "commands": [{ "command": "pull", "options": { "yes": true, "force": true } }]
+}

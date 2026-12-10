@@ -1,0 +1,3 @@
+UPDATED dotfiles/common/claude/CLAUDE.md backup saved as CLAUDE.md.bak
+dropped 2 line(s) only this machine had; CLAUDE.md.bak keeps them
+! ? dotfiles/linux/claude/CLAUDE.md

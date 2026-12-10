@@ -15,7 +15,7 @@ Scanning this machine...
 Profiles on this machine:
   1) personal
 
-  2 file(s) differ. No sync is recorded on this machine, so the newer side is unknown.
+  2 file(s) differ: 2 in, 0 unknown. No sync is recorded on this machine, so these were compared with the repo's history.
 Machine box1: profile personal, none, push with a preview.
 This will:
   - save this machine's record (profile personal)

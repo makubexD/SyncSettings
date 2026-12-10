@@ -1,0 +1,50 @@
+{
+  "description": "Setup with no sync point and one file no repo version has (?) prints the history differ line above question 4 and suggests keep ([2]); the Enter keeps this machine's file, so Same as: names --existing keep and a yes exports only that file into the repo, then imports, exit 0 (mksync setup, What differs, Question 4's suggestion, Then; Diff, The repo's history).",
+  "os": [
+    "linux"
+  ],
+  "git": "remote",
+  "configV2": {
+    "schemaVersion": 2,
+    "excludePatterns": [
+      "*.bak"
+    ],
+    "modules": {
+      "shell": {
+        "description": "Shell start-up files"
+      },
+      "git": {
+        "description": "Git settings"
+      }
+    },
+    "entries": [
+      {
+        "file": "shell/a.conf",
+        "module": "shell",
+        "merge": "whole",
+        "localPath": "~/.config/parity/a.conf",
+        "description": "Parity case file"
+      }
+    ]
+  },
+  "env": {
+    "SYNC_HOSTNAME": "wk1-laptop",
+    "SYNC_DOMAIN": "",
+    "SYNC_TOOLS": "git,gh,claude"
+  },
+  "stubs": [
+    "gh"
+  ],
+  "commands": [
+    {
+      "command": "setup",
+      "options": {
+        "profile": "personal",
+        "name": "box1",
+        "claude": "none",
+        "mode": "push"
+      },
+      "stdin": "\ny\n"
+    }
+  ]
+}

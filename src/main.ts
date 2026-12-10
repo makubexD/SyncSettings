@@ -392,9 +392,10 @@ async function execute(
             },
             runCheck: (only) => execute(pullImportCommand(true, false, only)),
             runDiff: (only) => execute(diffCommand(only, true)),
-            runImport: (only) =>
+            runImport: (only, machineChanges) =>
               execute(pullImportCommand(false, true, only, command.yes), {
                 terminal,
+                ...(machineChanges !== undefined ? { machineChanges } : {}),
               }),
             unsent: async () => (await unsentCount(repoRoot)) ?? 0,
             fetchAndFastForward: () => fetchAndFastForward(repoRoot),
@@ -474,8 +475,11 @@ async function execute(
               terminal.io.write(question);
               return terminal.io.readLine();
             },
-            runImport: (take) =>
-              execute(pullImportCommand(false, true, take), { terminal }),
+            runImport: (take, machineChanges) =>
+              execute(pullImportCommand(false, true, take), {
+                terminal,
+                machineChanges,
+              }),
             runKeptImport: (keep) =>
               execute(
                 pullImportCommand(

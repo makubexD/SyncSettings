@@ -1,0 +1,1 @@
+dropped 1 line(s) only this machine had; plain.txt.bak keeps them

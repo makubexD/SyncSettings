@@ -1,9 +1,11 @@
 import { escapeControl } from "../core/answer.ts";
 import {
   commitExists,
+  commitsTouching,
   readCommitStamp,
   readSyncPoint,
   readTreeAt,
+  readTreesAt,
   textDiff,
 } from "../adapters/git.ts";
 import type { EntryType, MergeType, Os } from "../core/config/types.ts";
@@ -15,7 +17,12 @@ import { gitConfigJson } from "../core/merge/gitconfig.ts";
 import { parseJsonBytes } from "../core/merge/json.ts";
 import { conflictBlock } from "../core/plan/conflict.ts";
 import { changedLines } from "../core/plan/changes.ts";
-import { diffText, labelDiff, ownedPaths } from "../core/plan/diff.ts";
+import {
+  diffText,
+  labelDiff,
+  labelFromHistory,
+  ownedPaths,
+} from "../core/plan/diff.ts";
 import type {
   DiffHeader,
   DiffLine,
@@ -337,7 +344,7 @@ export interface ConflictInput {
 }
 
 /**
- * Contract "Conflict block": the blocks of the `BOTH` labels, in label order,
+ * Contract "Conflict block": the blocks of the `BOTH` and `?` labels, in label order,
  * one per `dotfiles/` file of the label where the two sides differ. A file git
  * can't diff keeps its header lines, so the refusal it explains still prints.
  */
@@ -355,7 +362,7 @@ export async function conflictLines(
     )
     .sort();
   const paths = input.labels
-    .filter(({ label }) => label === "BOTH")
+    .filter(({ label }) => label === "BOTH" || label === "?")
     .flatMap(({ path: label }) =>
       all.filter((path) => owned.labelOf(path) === label),
     );
@@ -369,6 +376,165 @@ export async function conflictLines(
     lines.push(...conflictBlock(path, sides, diff ?? ""));
   }
   return lines;
+}
+
+/** `mine` as an export planned against one `base` would leave it, or the plan that failed. */
+type PlannedMine =
+  | { readonly ok: true; readonly mine: RepoFiles }
+  | { readonly ok: false; readonly plan: RunPlan };
+
+/**
+ * Contract "Diff": `mine` for one `base`. `base` is git's tree and `baseTree`
+ * the same with the private layers; the export is planned against `baseTree`,
+ * and a private layer file the local file never took goes back to its stored
+ * version (`withoutUnapplied`, judged against what git's layers alone build).
+ */
+function planMine(
+  scoped: Snapshot,
+  base: RepoFiles,
+  baseTree: RepoFiles,
+  selected: readonly SelectedEntry[],
+): PlannedMine {
+  const exportPlan = planSuggested(scoped, baseTree);
+  if (!planned(exportPlan)) {
+    return { ok: false, plan: exportPlan };
+  }
+  // What the export would write with no private layer at all. `--only` was
+  // resolved before and can name a label git's layers alone don't have here.
+  const gitPlan = planSuggested({ ...scoped, only: [] }, base);
+  const gitMine = appliedTree(base, gitPlan);
+  const mine = withoutUnapplied(
+    appliedTree(baseTree, exportPlan),
+    baseTree,
+    selected.filter(({ entry }) => PRIVATE_LAYER_MERGES.has(entry.merge)),
+    (path) => planned(gitPlan) && sameFile(gitMine.get(path), base.get(path)),
+  );
+  return { ok: true, mine };
+}
+
+/** Contract "Diff", the repo's history: how many past commits one diff reads at most. */
+const HISTORY_LIMIT = 50;
+
+/** What the history's look needs from the diff that labelled a file `?`. */
+interface HistoryInput {
+  readonly repoRoot: string;
+  readonly repoRef: RepoRef;
+  readonly labels: readonly DiffLine[];
+  readonly owned: OwnedPaths;
+  /** `theirs` as git holds it, without the private layers. */
+  readonly theirs: RepoFiles;
+  /** `theirs` with the private layers, as the labels were read against it. */
+  readonly theirsTree: RepoFiles;
+  readonly mine: RepoFiles;
+  readonly scoped: Snapshot;
+  readonly selected: readonly SelectedEntry[];
+}
+
+/** Each `?` label's paths: every owned path that labels as it, private layers included. */
+function unknownGroups(input: HistoryInput): ReadonlyMap<string, string[]> {
+  const unknown = new Set(
+    input.labels.filter(({ label }) => label === "?").map(({ path }) => path),
+  );
+  const groups = new Map<string, string[]>();
+  const paths = new Set([
+    ...input.owned.exact,
+    ...input.theirsTree.keys(),
+    ...input.mine.keys(),
+  ]);
+  for (const path of paths) {
+    if (!input.owned.owns(path)) {
+      continue;
+    }
+    const label = input.owned.labelOf(path);
+    if (!unknown.has(label)) {
+      continue;
+    }
+    const group = groups.get(label);
+    if (group === undefined) {
+      groups.set(label, [path]);
+    } else {
+      group.push(path);
+    }
+  }
+  return groups;
+}
+
+/**
+ * Contract "Diff", the repo's history: with no sync point, each `?` entry gets
+ * one more look. The commits of `theirs` that touched its git files, newest
+ * first and at most `HISTORY_LIMIT`, each stand in as `base`: `theirs` with
+ * those files as the commit held them, plus the private layers, and `mine`
+ * planned against it. The first commit where `mine` equals `base` decides
+ * (`labelFromHistory`); none keeps `?`. When git can't tell, every label
+ * stays as it was: a `?` is the safe side.
+ */
+async function withHistory(
+  input: HistoryInput,
+): Promise<readonly DiffLine[]> {
+  const groups = unknownGroups(input);
+  const gitPaths = [
+    ...new Set(
+      [...groups.values()].flatMap((paths) =>
+        paths.filter((path) => path.startsWith(DOTFILES_PREFIX)),
+      ),
+    ),
+  ];
+  if (gitPaths.length === 0) {
+    return input.labels;
+  }
+  const commits = await commitsTouching(
+    input.repoRoot,
+    input.repoRef,
+    gitPaths,
+    HISTORY_LIMIT,
+  );
+  if (commits === undefined || commits.length === 0) {
+    return input.labels;
+  }
+  const versions = await readTreesAt(input.repoRoot, commits, gitPaths);
+  if (versions === undefined) {
+    return input.labels;
+  }
+  const settled = new Map<string, "IN" | undefined>();
+  for (const commit of commits) {
+    if (settled.size === groups.size) {
+      break;
+    }
+    const base = new Map(input.theirs);
+    for (const path of gitPaths) {
+      base.delete(path);
+    }
+    for (const [path, bytes] of versions.get(commit) ?? []) {
+      base.set(path, bytes);
+    }
+    const baseTree = withPrivateLayers(
+      base,
+      input.selected,
+      input.scoped.repoFiles,
+    );
+    const atCommit = planMine(input.scoped, base, baseTree, input.selected);
+    if (!atCommit.ok) {
+      continue;
+    }
+    for (const [label, paths] of groups) {
+      if (settled.has(label)) {
+        continue;
+      }
+      const verdict = labelFromHistory(paths, input.theirsTree, [
+        { base: baseTree, mine: atCommit.mine },
+      ]);
+      if (verdict !== "?") {
+        settled.set(label, verdict);
+      }
+    }
+  }
+  return input.labels.flatMap((line) => {
+    if (line.label !== "?" || !settled.has(line.path)) {
+      return [line];
+    }
+    const verdict = settled.get(line.path);
+    return verdict === undefined ? [] : [{ label: verdict, path: line.path }];
+  });
 }
 
 /**
@@ -468,28 +634,18 @@ export async function diffExport(
       ? snapshot
       : { ...snapshot, skip: [...(snapshot.skip ?? []), ...gapLabels] };
 
-  const exportPlan = planSuggested(scoped, baseTree);
-  if (!planned(exportPlan)) {
+  const plannedMine = planMine(scoped, base, baseTree, selected.value);
+  if (!plannedMine.ok) {
     return {
       code: 1,
       // A plan that stopped has only its message; else only the failed files.
-      stdout: writeLines(exportPlan.errorLines ?? exportPlan.lines),
+      stdout: writeLines(plannedMine.plan.errorLines ?? plannedMine.plan.lines),
       stderr: `${EXPORT_FAILED}\n`,
     };
   }
-
-  // What the export would write with no private layer at all. `--only` was
-  // resolved above and can name a label git's layers alone don't have here.
-  const gitPlan = planSuggested({ ...scoped, only: [] }, base);
-  const gitMine = appliedTree(base, gitPlan);
+  const mine = plannedMine.mine;
   const keyedEntries = selected.value.filter(
     ({ entry }) => entry.merge === "json" || entry.merge === "gitconfig",
-  );
-  const mine = withoutUnapplied(
-    appliedTree(baseTree, exportPlan),
-    baseTree,
-    selected.value.filter(({ entry }) => PRIVATE_LAYER_MERGES.has(entry.merge)),
-    (path) => planned(gitPlan) && sameFile(gitMine.get(path), base.get(path)),
   );
   const selectedTheirs = selectEntries(
     snapshot.config,
@@ -523,10 +679,24 @@ export async function diffExport(
     ? settledLabels({ ...scoped, only: [] }, theirsTree, keyedEntries)
     : new Set<string>();
   const gaps = allGaps.filter((gap) => owned.owns(gap.label));
-  const labels = verdicts.filter(
+  const tableLabels = verdicts.filter(
     ({ label, path }) =>
       !gapLabels.has(path) && (label !== "BOTH" || !settled.has(path)),
   );
+  const labels =
+    syncPoint === undefined
+      ? await withHistory({
+          repoRoot,
+          repoRef,
+          labels: tableLabels,
+          owned,
+          theirs,
+          theirsTree,
+          mine,
+          scoped,
+          selected: selected.value,
+        })
+      : tableLabels;
   const text = diffText(
     labels,
     headerOf(repoRef, repoStamp.short, lastSync),

@@ -1,0 +1,24 @@
+{
+  "description": "With no sync point, a home file no repo version has stays ?, exit 3, writes nothing (Diff, The repo's history).",
+  "os": ["linux", "windows"],
+  "git": "remote",
+  "configV2": {
+    "schemaVersion": 2,
+    "excludePatterns": ["*.bak"],
+    "modules": {
+      "parity": {
+        "description": "Parity case files"
+      }
+    },
+    "entries": [
+      {
+        "file": "parity/a.conf",
+        "module": "parity",
+        "merge": "whole",
+        "localPath": "~/.config/parity/a.conf",
+        "description": "Parity case file a"
+      }
+    ]
+  },
+  "commands": [{ "command": "diff" }]
+}

@@ -15,7 +15,7 @@ Scanning this machine...
 Profiles on this machine:
   1) personal
 
-  1 file(s) differ. No sync is recorded on this machine, so the newer side is unknown.
+  1 file(s) differ; could not tell which side is newer.
 Machine wk1-laptop: profile work-1, Claude only, push with a preview.
 This will:
   - save this machine's record (profile work-1)

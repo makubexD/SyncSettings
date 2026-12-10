@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { diffText, labelDiff, ownedPaths } from "./diff.ts";
+import { diffText, labelDiff, labelFromHistory, ownedPaths } from "./diff.ts";
 import type {
   DiffHeader,
   DiffLabel,
@@ -50,6 +50,14 @@ const HEADER: DiffHeader = {
 const NO_SYNC_HEADER: DiffHeader = {
   repo: { ref: "HEAD", short: REPO_SHORT },
 };
+
+/** Contract "Diff": the hint for a `?` line with no sync point. */
+const UNKNOWN_HINT =
+  "?: no repo version has this machine's file; mksync push asks about each.";
+
+/** Contract "Diff": the note that the repo's history stood in for a sync point. */
+const HISTORY_NOTE =
+  "No sync is recorded on this machine, so these were compared with the repo's history.";
 
 /** Every path under `dotfiles/` is owned, so a case tests only the table. */
 const ALL_OWNED = ownedPaths([{ repoPath: "dotfiles", type: "dir" }]);
@@ -456,6 +464,97 @@ describe("labelDiff", () => {
   });
 });
 
+describe("labelFromHistory", () => {
+  test("should label IN when this machine's file equals an older version the repo changed since", () => {
+    // Arrange
+    const theirs = tree({ [BASHRC]: V2 });
+    const candidates = [
+      { base: tree({ [BASHRC]: V2 }), mine: tree({ [BASHRC]: V1 }) },
+      { base: tree({ [BASHRC]: V1 }), mine: tree({ [BASHRC]: V1 }) },
+    ];
+
+    // Act
+    const label = labelFromHistory([BASHRC], theirs, candidates);
+
+    // Assert
+    expect(label).toBe("IN");
+  });
+
+  test("should give no label when the newest matching version is the repo's current one", () => {
+    // Arrange
+    const theirs = tree({ [BASHRC]: V2 });
+    const candidates = [
+      { base: tree({ [BASHRC]: V2 }), mine: tree({ [BASHRC]: V2 }) },
+      { base: tree({ [BASHRC]: V1 }), mine: tree({ [BASHRC]: V1 }) },
+    ];
+
+    // Act
+    const label = labelFromHistory([BASHRC], theirs, candidates);
+
+    // Assert
+    expect(label).toBeUndefined();
+  });
+
+  test("should keep ? when no version matches this machine's file", () => {
+    // Arrange
+    const theirs = tree({ [BASHRC]: V3 });
+    const candidates = [
+      { base: tree({ [BASHRC]: V3 }), mine: tree({ [BASHRC]: "mine" }) },
+      { base: tree({ [BASHRC]: V1 }), mine: tree({ [BASHRC]: "mine" }) },
+    ];
+
+    // Act
+    const label = labelFromHistory([BASHRC], theirs, candidates);
+
+    // Assert
+    expect(label).toBe("?");
+  });
+
+  test("should keep ? when the repo has no past version", () => {
+    // Arrange
+    const theirs = tree({ [BASHRC]: V2 });
+
+    // Act
+    const label = labelFromHistory([BASHRC], theirs, []);
+
+    // Assert
+    expect(label).toBe("?");
+  });
+
+  test("should keep ? when a layered entry's files match only in different versions", () => {
+    // Arrange
+    const theirs = tree({ [LAYER_BASE]: V3, [LAYER_OS]: V3 });
+    const candidates = [
+      {
+        base: tree({ [LAYER_BASE]: V2, [LAYER_OS]: V2 }),
+        mine: tree({ [LAYER_BASE]: V2, [LAYER_OS]: "mine" }),
+      },
+      {
+        base: tree({ [LAYER_BASE]: V1, [LAYER_OS]: V1 }),
+        mine: tree({ [LAYER_BASE]: "mine", [LAYER_OS]: V1 }),
+      },
+    ];
+
+    // Act
+    const label = labelFromHistory([LAYER_BASE, LAYER_OS], theirs, candidates);
+
+    // Assert
+    expect(label).toBe("?");
+  });
+
+  test("should treat a file missing from both trees as matching", () => {
+    // Arrange
+    const theirs = tree({ [BASHRC]: V2 });
+    const candidates = [{ base: tree({}), mine: tree({}) }];
+
+    // Act
+    const label = labelFromHistory([BASHRC], theirs, candidates);
+
+    // Assert
+    expect(label).toBe("IN");
+  });
+});
+
 describe("diffText", () => {
   test("should print the contract's lines after the title", () => {
     // Arrange
@@ -554,11 +653,32 @@ describe("diffText", () => {
       "",
       DASHES,
       "",
-      "  1 file(s) differ. No sync is recorded on this machine, so the newer side is unknown.",
+      "  1 file(s) differ: 0 in, 1 unknown.",
+      `  ${UNKNOWN_HINT}`,
+      `  ${HISTORY_NOTE}`,
       "  Run mksync pull or mksync push once to record one.",
       "",
     ]);
     expect(result.exit).toBe(3);
+  });
+
+  test("should count the history's IN labels and name both hints when there is no sync point", () => {
+    // Arrange
+    const labels: readonly DiffLine[] = [
+      { label: "IN", path: BASHRC },
+      { label: "?", path: GITCONFIG },
+    ];
+
+    // Act
+    const result = diffText(labels, NO_SYNC_HEADER, false);
+
+    // Assert
+    expect(result.lines.slice(-5, -1)).toEqual([
+      "  2 file(s) differ: 1 in, 1 unknown.",
+      `  IN: mksync pull takes them. ${UNKNOWN_HINT}`,
+      `  ${HISTORY_NOTE}`,
+      "  Run mksync pull or mksync push once to record one.",
+    ]);
   });
 
   test("should count every label in the summary", () => {

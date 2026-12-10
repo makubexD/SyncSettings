@@ -1,0 +1,2 @@
+2 file(s) differ: 1 in, 1 unknown.
+IN: mksync pull takes them. ?: no repo version has this machine's file; mksync push asks about each.

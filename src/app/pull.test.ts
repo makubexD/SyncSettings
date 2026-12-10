@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { DEFAULT_NO, yesNoAnswer } from "../core/answer.ts";
 import type { AnswerDefaults } from "../core/answer.ts";
+import type { MachineChanges } from "../core/plan/types.ts";
 import type { Result } from "./export.ts";
 import { executePull } from "./pull.ts";
 import type { FetchResult, PullDeps, PullInput } from "./pull.ts";
@@ -19,9 +20,7 @@ const IN_LINE = "  IN         dotfiles/common/parity/a.conf";
 
 const NOTHING_APPLIED = "  Nothing applied.\n";
 
-const NO_SYNC_QUESTION =
-  "  No sync is recorded on this machine: if you changed these files here, a pull overwrites them (each keeps a .bak).\n" +
-  "  Apply these changes? [y/N] ";
+const UNKNOWN_LINE = "  ?          dotfiles/common/parity/a.conf";
 
 const APPLY_QUESTION = "  Apply these changes? [Y/n] ";
 
@@ -49,9 +48,24 @@ const CONFLICT_LINES = [
 
 const BLOCK = CONFLICT_LINES.map((line) => `${line}\n`).join("");
 
-const NO_SYNC_ERROR =
-  "  ERROR: no sync is recorded on this machine, so a pull can't tell which side changed these files.\n" +
-  "  Run mksync diff, then mksync push, mksync pull <path> without --yes, or mksync pull --force (each keeps a .bak).\n";
+/** Contract "Front door", pull: the stop when no repo version has a file. */
+const NO_VERSION_ERROR =
+  "  ERROR: 1 file(s) hold changes no repo version has, and a pull would overwrite them.\n" +
+  "  Run mksync push first, or mksync pull --force to overwrite them (each keeps a .bak).\n";
+
+/** A no-sync-point diff with one `?` file and its conflict block. */
+function unknownDiff(): Result {
+  return {
+    code: 3,
+    stdout: `${UNKNOWN_LINE}\n`,
+    stderr: "",
+    diff: {
+      labels: [{ label: "?", path: "dotfiles/common/parity/a.conf" }],
+      skipped: [],
+      conflictLines: CONFLICT_LINES,
+    },
+  };
+}
 
 const CLONE_ERROR =
   "ERROR: pull needs the repo clone on master with an origin remote.\n";
@@ -66,6 +80,8 @@ interface Calls {
   readonly checks: (readonly string[])[];
   readonly diffs: (readonly string[])[];
   readonly imports: (readonly string[])[];
+  /** The machine changes each import was told about. */
+  readonly importChanges: (MachineChanges | undefined)[];
   fetch: number;
   readonly questions: {
     readonly question: string;
@@ -102,6 +118,7 @@ function deps(given: Scenario = {}): {
     checks: (readonly string[])[];
     diffs: (readonly string[])[];
     imports: (readonly string[])[];
+    importChanges: (MachineChanges | undefined)[];
     fetch: number;
     questions: { question: string; answers: AnswerDefaults }[];
     printed: Result[];
@@ -110,6 +127,7 @@ function deps(given: Scenario = {}): {
     checks: [],
     diffs: [],
     imports: [],
+    importChanges: [],
     fetch: 0,
     questions: [],
     printed: [],
@@ -130,7 +148,8 @@ function deps(given: Scenario = {}): {
       calls.diffs.push(only);
       return given.diff ?? OK;
     },
-    runImport: async (only) => {
+    runImport: async (only, machineChanges) => {
+      calls.importChanges.push(machineChanges);
       calls.imports.push(only);
       return given.importResult ?? OK;
     },
@@ -296,11 +315,12 @@ describe("executePull", () => {
     expect(calls.imports).toEqual([]);
   });
 
-  test("should refuse a first pull under --yes without a sync point", async () => {
+  test("should stop with the conflict block when a file is ? without a sync point", async () => {
     // Arrange
     const { deps: fake, calls } = deps({
       check: CHANGED,
       hasSyncPoint: false,
+      diff: unknownDiff(),
     });
 
     // Act
@@ -309,18 +329,19 @@ describe("executePull", () => {
     // Assert
     expect(result).toEqual({
       code: 1,
-      stdout: CHECK_OUTPUT,
-      stderr: NO_SYNC_ERROR,
+      stdout: `${CHECK_OUTPUT}${UNKNOWN_LINE}\n${BLOCK}`,
+      stderr: NO_VERSION_ERROR,
     });
-    expect(calls.diffs).toEqual([]);
+    expect(calls.diffs).toEqual([[]]);
     expect(calls.imports).toEqual([]);
   });
 
-  test("should warn and ask with a no default for a first interactive pull", async () => {
+  test("should ask the normal question when the history labels every file IN without a sync point", async () => {
     // Arrange
     const { deps: fake, calls } = deps({
       check: CHANGED,
       hasSyncPoint: false,
+      diff: { code: 3, stdout: `${IN_LINE}\n`, stderr: "" },
       answers: [NO],
     });
 
@@ -328,31 +349,27 @@ describe("executePull", () => {
     const result = await executePull(pullInput(), fake);
 
     // Assert
-    expect(result).toEqual({
-      code: 0,
-      stdout: NOTHING_APPLIED,
-      stderr: "",
-    });
+    expect(result).toEqual({ code: 0, stdout: NOTHING_APPLIED, stderr: "" });
     expect(calls.questions).toEqual([
-      { question: NO_SYNC_QUESTION, answers: DEFAULT_NO },
+      { question: APPLY_QUESTION, answers: APPLY_ANSWERS },
     ]);
     expect(calls.imports).toEqual([]);
   });
 
-  test("should apply nothing on an empty answer to a first interactive pull", async () => {
+  test("should apply under --yes when the history labels every file IN without a sync point", async () => {
     // Arrange
     const { deps: fake, calls } = deps({
       check: CHANGED,
       hasSyncPoint: false,
-      answers: [EMPTY],
+      diff: { code: 3, stdout: `${IN_LINE}\n`, stderr: "" },
     });
 
     // Act
-    const result = await executePull(pullInput(), fake);
+    await executePull(pullInput({ yes: true }), fake);
 
     // Assert
-    expect(result).toEqual({ code: 0, stdout: NOTHING_APPLIED, stderr: "" });
-    expect(calls.imports).toEqual([]);
+    expect(calls.questions).toEqual([]);
+    expect(calls.imports).toEqual([[]]);
   });
 
   test("should import a first interactive pull when the answer is yes", async () => {
@@ -575,10 +592,12 @@ describe("executePull", () => {
     expect(calls.imports).toEqual([]);
   });
 
-  test("should skip the diff with --force", async () => {
+  test("should apply with --force over a ? file, printing none of the diff", async () => {
     // Arrange
     const { deps: fake, calls } = deps({
       check: CHANGED,
+      diff: unknownDiff(),
+      hasSyncPoint: false,
       importResult: { code: 0, stdout: IMPORT_OUTPUT, stderr: "" },
     });
 
@@ -594,8 +613,27 @@ describe("executePull", () => {
       stdout: CHECK_OUTPUT + IMPORT_OUTPUT,
       stderr: "",
     });
-    expect(calls.diffs).toEqual([]);
+    expect(calls.diffs).toEqual([[]]);
     expect(calls.imports).toEqual([[]]);
+    expect(calls.importChanges).toEqual([["dotfiles/common/parity/a.conf"]]);
+  });
+
+  test("should tell the import every file holds changes when --force meets a failed diff", async () => {
+    // Arrange
+    const { deps: fake, calls } = deps({
+      check: CHANGED,
+      diff: { code: 1, stdout: "", stderr: "ERROR: diff failed\n" },
+    });
+
+    // Act
+    const result = await executePull(
+      pullInput({ yes: true, force: true }),
+      fake,
+    );
+
+    // Assert
+    expect(result.code).toBe(0);
+    expect(calls.importChanges).toEqual(["all"]);
   });
 
   test("should print the check output before it asks the apply question", async () => {

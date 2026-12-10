@@ -88,6 +88,7 @@ import {
 import { renderRun } from "../core/plan/run.ts";
 import type {
   ChangeLine,
+  MachineChanges,
   NewSettingLine,
   Plan,
   RepoFiles,
@@ -339,6 +340,9 @@ export interface ExecuteOptions {
    * stopping, so the pull's guard decides (contract "Front door", pull). */
   readonly unansweredGoesOn?: boolean;
   readonly terminal?: SetupTerminal;
+  /** An import's files whose overwrite drops this machine's changes, from the
+   * guard's diff (contract "Import", the dropped line). */
+  readonly machineChanges?: MachineChanges;
 }
 
 /** What running a plan gave back: its printed result and the run's dated

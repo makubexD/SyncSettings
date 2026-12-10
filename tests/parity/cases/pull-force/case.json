@@ -1,5 +1,5 @@
 {
-  "description": "Pull --force skips the diff and overwrites the file this machine changed, keeping a .bak, exit 0 (Front door, pull guard, --force).",
+  "description": "Pull --force never stops on the diff: it overwrites the file this machine changed since the sync point (OUT), keeping a .bak; the UPDATED line is followed by the dropped line and the dated copy goes to backups/kept-<run>/, exit 0 (Front door, pull guard, --force; Import, dropped line; Backups).",
   "os": [
     "linux",
     "windows"

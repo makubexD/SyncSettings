@@ -1,0 +1,4 @@
+UPDATE dotfiles/common/parity/a.conf
+? dotfiles/common/parity/a.conf
+  ERROR: 1 file(s) hold changes no repo version has, and a pull would overwrite them.
+  Run mksync push first, or mksync pull --force to overwrite them (each keeps a .bak).

@@ -40,6 +40,7 @@ import type { StoreLocation } from "./store.ts";
 const FILE_MODE = 0o644;
 
 const PRIVATE_MODE = 0o600;
+/** Contract "Backups": a run folder only its owner opens. */ const OWNER_ONLY_MODE = 0o700;
 
 const BACKUP_MODE = 0o640;
 
@@ -1708,6 +1709,96 @@ describe("runPlan", () => {
     expect(kept).toHaveLength(KEPT_BACKUP_RUNS);
     expect(kept).not.toContain(olderRuns[0]);
     expect(kept).toContain(RUN_NAME);
+  });
+
+  test("should put a run that overwrites this machine's changes in a kept- folder", () => {
+    // Arrange
+    const { home, repo } = fixture();
+    const localFile = join(home, ".gitconfig");
+    writeFixture(localFile, "old\n");
+    const backups = join(stateFolder("linux", home, {}), "backups");
+    const plan: RunPlan = {
+      ...planOf([
+        stepOf([
+          actionOf({
+            kind: "backup",
+            path: localFile,
+            repoPath: "dotfiles/common/git/config",
+          }),
+        ]),
+      ]),
+      keepBackups: true,
+    };
+
+    // Act
+    const outcome = runPlan(plan, runContext(home, repo));
+
+    // Assert
+    expect(readdirSync(backups)).toEqual([`kept-${RUN_NAME}`]);
+    expect(outcome.backups).toBe(join(backups, `kept-${RUN_NAME}`));
+  });
+
+  test.skipIf(process.platform === "win32")(
+    "should make the run folder open to its owner only when it holds a dated copy",
+    () => {
+      // Arrange
+      const { home, repo } = fixture();
+      const localFile = join(home, ".gitconfig");
+      writeFixture(localFile, "old\n");
+      const backups = join(stateFolder("linux", home, {}), "backups");
+      const plan = planOf([
+        stepOf([
+          actionOf({
+            kind: "backup",
+            path: localFile,
+            repoPath: "dotfiles/common/git/config",
+          }),
+        ]),
+      ]);
+
+      // Act
+      runPlan(plan, runContext(home, repo));
+
+      // Assert
+      expect(statSync(join(backups, RUN_NAME)).mode & 0o777).toBe(
+        OWNER_ONLY_MODE,
+      );
+    },
+  );
+
+  test("should never count or remove a kept- folder when pruning", () => {
+    // Arrange
+    const { home, repo } = fixture();
+    const localFile = join(home, ".gitconfig");
+    writeFixture(localFile, "old\n");
+    const backups = join(stateFolder("linux", home, {}), "backups");
+    const keptRun = "kept-20250101-000000-1";
+    const olderRuns = Array.from(
+      { length: KEPT_BACKUP_RUNS },
+      (_, index) => `202601${String(index + 1).padStart(2, "0")}-000000-1`,
+    );
+    for (const name of [keptRun, ...olderRuns]) {
+      mkdirSync(join(backups, name), { recursive: true });
+    }
+    const plan = planOf([
+      stepOf([
+        actionOf({
+          kind: "backup",
+          path: localFile,
+          repoPath: "dotfiles/common/git/config",
+        }),
+      ]),
+    ]);
+
+    // Act
+    runPlan(plan, runContext(home, repo));
+
+    // Assert
+    const kept = readdirSync(backups);
+    expect(kept).toContain(keptRun);
+    expect(kept).not.toContain(olderRuns[0]);
+    expect(kept).toContain(olderRuns[1] ?? "");
+    expect(kept).toHaveLength(KEPT_BACKUP_RUNS + 1);
   });
 
   test("should copy the repo file's mode when creating a local file", () => {

@@ -17,6 +17,7 @@ import {
   changedSyncPaths,
   commitExists,
   commitStaged,
+  commitsTouching,
   deleteBranch,
   pathsClean,
   previewDiff,
@@ -28,6 +29,7 @@ import {
   readParentSha,
   readPorcelain,
   readSyncPoint,
+  readTreesAt,
   readUnpushedHistory,
   restoreFiles,
   runGitResult,
@@ -380,6 +382,154 @@ describe("readHeadTree", () => {
 
     // Assert
     expect(files).toBeUndefined();
+  });
+});
+
+/** The history tests' dotfile, as each commit holds it. */
+const HISTORY_FILE = "dotfiles/common/parity/a.conf";
+
+/** A second dotfile only the later commits hold. */
+const LATER_FILE = "dotfiles/common/parity/b.conf";
+
+/** A pattern that would match both history files if git read it as one. */
+const GLOB_REPO_PATH = "dotfiles/common/parity/*.conf";
+
+/** Write `text` to `path` in `root`, commit it, and return the commit's SHA. */
+function commitText(root: string, path: string, text: string): string {
+  mkdirSync(join(root, path, ".."), { recursive: true });
+  writeFileSync(join(root, path), text);
+  git(root, ["add", "-A"]);
+  git(root, [...IDENTITY, "commit", "-q", "-m", `write ${path}`]);
+  return git(root, ["rev-parse", "HEAD"]).trim();
+}
+
+/** A repo whose history writes `HISTORY_FILE` three times, oldest first, with an unrelated commit between. */
+function repoWithHistory(): {
+  readonly root: string;
+  readonly shas: readonly [string, string, string];
+} {
+  const root = repoWithCommit();
+  const first = commitText(root, HISTORY_FILE, "v1\n");
+  const second = commitText(root, HISTORY_FILE, "v2\n");
+  commitText(root, LATER_FILE, "later\n");
+  const third = commitText(root, HISTORY_FILE, "v3\n");
+  return { root, shas: [first, second, third] };
+}
+
+describe("commitsTouching", () => {
+  test("should list the commits that touched a path, newest first, when several did", async () => {
+    // Arrange
+    const { root, shas } = repoWithHistory();
+
+    // Act
+    const commits = await commitsTouching(root, "HEAD", [HISTORY_FILE], 50);
+
+    // Assert
+    expect(commits).toEqual([shas[2], shas[1], shas[0]]);
+  });
+
+  test("should stop at the limit when more commits touched the path", async () => {
+    // Arrange
+    const { root, shas } = repoWithHistory();
+
+    // Act
+    const commits = await commitsTouching(root, "HEAD", [HISTORY_FILE], 2);
+
+    // Assert
+    expect(commits).toEqual([shas[2], shas[1]]);
+  });
+
+  test("should return no commit when none touched the path", async () => {
+    // Arrange
+    const { root } = repoWithHistory();
+
+    // Act
+    const commits = await commitsTouching(root, "HEAD", [MISSING_REPO_PATH], 50);
+
+    // Assert
+    expect(commits).toEqual([]);
+  });
+
+  test("should read a path with a glob character as a file name when no file has that name", async () => {
+    // Arrange
+    const { root } = repoWithHistory();
+
+    // Act
+    const commits = await commitsTouching(root, "HEAD", [GLOB_REPO_PATH], 50);
+
+    // Assert
+    expect(commits).toEqual([]);
+  });
+
+  test("should report that git cannot tell when the ref names nothing", async () => {
+    // Arrange
+    const { root } = repoWithHistory();
+
+    // Act
+    const commits = await commitsTouching(root, UNKNOWN_SHA, [HISTORY_FILE], 50);
+
+    // Assert
+    expect(commits).toBeUndefined();
+  });
+});
+
+describe("readTreesAt", () => {
+  test("should return each commit's bytes for each path when the commits hold them", async () => {
+    // Arrange
+    const { root, shas } = repoWithHistory();
+
+    // Act
+    const trees = await readTreesAt(root, [shas[0], shas[2]], [HISTORY_FILE]);
+
+    // Assert
+    expect(textOf(trees?.get(shas[0])?.get(HISTORY_FILE) ?? new Uint8Array())).toBe("v1\n");
+    expect(textOf(trees?.get(shas[2])?.get(HISTORY_FILE) ?? new Uint8Array())).toBe("v3\n");
+  });
+
+  test("should leave a path out of a commit's files when that commit lacks it", async () => {
+    // Arrange
+    const { root, shas } = repoWithHistory();
+
+    // Act
+    const trees = await readTreesAt(root, [shas[0], shas[2]], [HISTORY_FILE, LATER_FILE]);
+
+    // Assert
+    expect(trees?.get(shas[0])?.has(LATER_FILE)).toBe(false);
+    expect(textOf(trees?.get(shas[2])?.get(LATER_FILE) ?? new Uint8Array())).toBe("later\n");
+  });
+
+  test("should leave out a folder and still read the paths after it when a path names a folder", async () => {
+    // Arrange
+    const { root, shas } = repoWithHistory();
+
+    // Act
+    const trees = await readTreesAt(root, [shas[2]], ["dotfiles/common", HISTORY_FILE]);
+
+    // Assert
+    expect(trees?.get(shas[2])?.has("dotfiles/common")).toBe(false);
+    expect(textOf(trees?.get(shas[2])?.get(HISTORY_FILE) ?? new Uint8Array())).toBe("v3\n");
+  });
+
+  test("should return an empty map when no commit is asked for", async () => {
+    // Arrange
+    const root = tempFolder();
+
+    // Act
+    const trees = await readTreesAt(root, [], [HISTORY_FILE]);
+
+    // Assert
+    expect(trees?.size).toBe(0);
+  });
+
+  test("should report that git cannot tell outside a repo", async () => {
+    // Arrange
+    const root = tempFolder();
+
+    // Act
+    const trees = await readTreesAt(root, [UNKNOWN_SHA], [HISTORY_FILE]);
+
+    // Assert
+    expect(trees).toBeUndefined();
   });
 });
 

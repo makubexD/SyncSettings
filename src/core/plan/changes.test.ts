@@ -1,11 +1,17 @@
 import { describe, expect, test } from "bun:test";
 import type { Profile } from "../config/profile.ts";
 import type { ConfigV2, ConfigV2Entry } from "../config/types.ts";
-import { changeLines, importChangeLines } from "./changes.ts";
+import {
+  changeLines,
+  droppedLines,
+  dropsMachineChanges,
+  importChangeLines,
+} from "./changes.ts";
 import type {
   Action,
   ChangeLine,
   LocalEntry,
+  MachineChanges,
   RunPlan,
   Snapshot,
 } from "./types.ts";
@@ -698,5 +704,45 @@ describe("importChangeLines", () => {
         what: "new file, 2 line(s)",
       },
     ]);
+  });
+});
+
+describe("droppedLines", () => {
+  const encode = (text: string): Uint8Array => new TextEncoder().encode(text);
+
+  test.each([
+    { name: "a replaced line", before: "a\nb\n", after: "a\nc\n", count: 1 },
+    { name: "two extra lines", before: "a\nx\ny\nb\n", after: "a\nb\n", count: 2 },
+    { name: "only added lines", before: "a\n", after: "a\nb\n", count: 0 },
+    { name: "the same text in CRLF", before: "a\r\nb\r\n", after: "a\nb\n", count: 0 },
+    { name: "an emptied file", before: "a\nb\n", after: "", count: 2 },
+  ])("should count $count line(s) for $name", ({ before, after, count }) => {
+    // Act
+    const dropped = droppedLines(encode(before), encode(after));
+
+    // Assert
+    expect(dropped).toBe(count);
+  });
+});
+
+describe("dropsMachineChanges", () => {
+  const paths = [BASE_JSON, OS_JSON];
+
+  test.each<{
+    name: string;
+    changes: MachineChanges | undefined;
+    drops: boolean;
+  }>([
+    { name: "no diff ran", changes: undefined, drops: false },
+    { name: "the diff could not tell", changes: "all", drops: true },
+    { name: "the diff named another layer", changes: [OS_JSON], drops: true },
+    { name: "the diff named another file", changes: [BASE_BASHRC], drops: false },
+    { name: "the diff named nothing", changes: [], drops: false },
+  ])("should give $drops when $name", ({ changes, drops }) => {
+    // Act
+    const result = dropsMachineChanges(changes, paths);
+
+    // Assert
+    expect(result).toBe(drops);
   });
 });

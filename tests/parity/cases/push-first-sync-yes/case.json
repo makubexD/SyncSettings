@@ -1,5 +1,5 @@
 {
-  "description": "Push --yes with no sync point keeps the warning and sends every file that differs, asking nothing, exit 0 (Front door, push; No sync point, --yes).",
+  "description": "Push --yes with no sync point: no file matches a repo version, so it warns and sends every file, asking nothing, exit 0 (Front door, push; No sync point, --yes; Diff, The repo's history).",
   "os": ["linux"],
   "git": "remote",
   "stubs": ["gh"],

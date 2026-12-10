@@ -1,5 +1,5 @@
 {
-  "description": "Setup on a first run (no sync point) whose import would replace two existing local files lists both under These files on this machine will be replaced, asks [y/N], and end of input stops with the --yes hint, exit 0, files unchanged (mksync setup, Replace list, Confirm).",
+  "description": "Setup on a first run (no sync point) whose two existing local files equal an older repo version (IN, from the history) suggests back up and replace ([1]), lists both under These files on this machine will be replaced, asks [y/N], and end of input stops with the --yes hint, exit 0, files unchanged (mksync setup, What differs, Question 4's suggestion, Replace list, Confirm).",
   "os": [
     "linux"
   ],

@@ -1,0 +1,11 @@
+# 3
+? dotfiles/common/git/.gitconfig
+--- repo           dotfiles/common/git/.gitconfig
++++ this machine   dotfiles/common/git/.gitconfig
++draft-new = !echo draft
++draft-list = !echo list
+! Apply these changes?
+# 4
+UPDATED dotfiles/common/git/.gitconfig backup saved as .gitconfig.bak
+dropped 2 line(s) only this machine had; .gitconfig.bak keeps them
+! ? dotfiles/common/git/.gitconfig

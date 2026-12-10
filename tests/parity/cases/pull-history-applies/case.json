@@ -1,0 +1,24 @@
+{
+  "description": "With no sync point, pull --yes applies a file whose home version equals an older repo version (IN), keeps a .bak and records the sync point, exit 0 (Front door, pull guard; Diff, The repo's history).",
+  "os": ["linux", "windows"],
+  "git": "remote",
+  "configV2": {
+    "schemaVersion": 2,
+    "excludePatterns": ["*.bak"],
+    "modules": {
+      "parity": {
+        "description": "Parity case files"
+      }
+    },
+    "entries": [
+      {
+        "file": "parity/a.conf",
+        "module": "parity",
+        "merge": "whole",
+        "localPath": "~/.config/parity/a.conf",
+        "description": "Parity case file a"
+      }
+    ]
+  },
+  "commands": [{ "command": "pull", "options": { "yes": true } }]
+}

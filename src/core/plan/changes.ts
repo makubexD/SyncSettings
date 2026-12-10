@@ -8,10 +8,17 @@ import type { Layer, LayerName, SelectedEntry } from "../layers/select.ts";
 import { inferValues, resolveValues } from "../values/hydrate.ts";
 import { encodeUtf8, sanitize } from "../values/sanitize.ts";
 import type { Values } from "../values/sanitize.ts";
-import { joinPath, resolvedLocal, scopeFor, separatorFor } from "./pick.ts";
+import {
+  joinPath,
+  primaryRepoPath,
+  resolvedLocal,
+  scopeFor,
+  separatorFor,
+} from "./pick.ts";
 import type {
   Action,
   ChangeLine,
+  MachineChanges,
   RepoFiles,
   RunPlan,
   Snapshot,
@@ -434,6 +441,41 @@ export function changedLines(
   const newLines = splitLines(textOf(newBytes));
   const common = commonLines(oldLines, newLines);
   return Math.max(newLines.length - common, oldLines.length - common);
+}
+
+/**
+ * Every repo path an entry answers to: each layer's file and the entry's own
+ * path. The diff prints one path per entry (its last layer, or the folded
+ * `dotfiles/` line), while the import labels each file by the layer it writes.
+ */
+export function entryRepoPaths(selected: SelectedEntry): readonly string[] {
+  return [
+    ...new Set([
+      ...selected.slots.map((slot) => slot.repoPath),
+      primaryRepoPath(selected),
+    ]),
+  ];
+}
+
+/** Whether overwriting a file known by `paths` drops this machine's changes. */
+export function dropsMachineChanges(
+  changes: MachineChanges | undefined,
+  paths: readonly string[],
+): boolean {
+  if (changes === "all") {
+    return true;
+  }
+  return changes?.some((path) => paths.includes(path)) ?? false;
+}
+
+/** Contract "Import", the dropped line: the old text's lines the new one
+ * doesn't keep, its line count minus the longest run both share in order. */
+export function droppedLines(
+  oldBytes: Uint8Array,
+  newBytes: Uint8Array,
+): number {
+  const oldLines = splitLines(textOf(oldBytes));
+  return oldLines.length - commonLines(oldLines, splitLines(textOf(newBytes)));
 }
 
 /** The entry's `file` without its first folder: `claude/docs/x.html` is

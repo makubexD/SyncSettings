@@ -1,0 +1,38 @@
+{
+  "description": "With no sync point: a.conf equals an older repo version (IN), b.conf no version (?), c.conf the current one (no line); one line each, sorted, exit 3 (Diff, The repo's history).",
+  "os": ["linux", "windows"],
+  "git": "remote",
+  "configV2": {
+    "schemaVersion": 2,
+    "excludePatterns": ["*.bak"],
+    "modules": {
+      "parity": {
+        "description": "Parity case files"
+      }
+    },
+    "entries": [
+      {
+        "file": "parity/a.conf",
+        "module": "parity",
+        "merge": "whole",
+        "localPath": "~/.config/parity/a.conf",
+        "description": "Parity case file a"
+      },
+      {
+        "file": "parity/b.conf",
+        "module": "parity",
+        "merge": "whole",
+        "localPath": "~/.config/parity/b.conf",
+        "description": "Parity case file b"
+      },
+      {
+        "file": "parity/c.conf",
+        "module": "parity",
+        "merge": "whole",
+        "localPath": "~/.config/parity/c.conf",
+        "description": "Parity case file c"
+      }
+    ]
+  },
+  "commands": [{ "command": "diff" }]
+}

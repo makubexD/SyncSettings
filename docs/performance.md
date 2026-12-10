@@ -157,6 +157,22 @@ close to the baseline's, so the rows compare directly.
   is the leak scan's Git Bash start (about 470 ms) and about a dozen `git` calls one after another at 70–110 ms each.
   Named in the design's "Open" ("Speed leftovers").
 
+## The repo's history (no sync point)
+
+2026-12-10, `engine/no-silent-loss-1` step 3 (`docs/plan-no-silent-loss-1.md`), on work #2 (Windows 11, not the VM),
+median of 5 runs of `mksync diff`. A throwaway clone of this repo (local origin, so the fetch is near free), a temp
+home and state folder, no sync point and no machine record. The old engine is `HEAD` before the step, built with
+the same flags. Only a diff with no sync point and a `?` file reads the history; with a sync point nothing changes.
+
+| Home files                                                | Labels (new engine)  | Before   | After    |
+| --------------------------------------------------------- | -------------------- | -------- | -------- |
+| four `whole` files, each the repo's with a line added     | 4 `?` (no match)     | 813 ms   | 956 ms   |
+| two of them an older repo version (over 1,100 commits ago) | 2 `IN`, 2 `?`        | 1,023 ms | 1,243 ms |
+
+The walk read at most 9 commits (the files' whole history; `HISTORY_LIMIT` is 50) with two git calls, and planned
+the export once per commit until every file was settled: 143 to 220 ms more in all, roughly 15 to 25 ms per commit
+read. How that splits between git and the planning wasn't traced.
+
 ## Next
 
 The design's "Open" ("Speed leftovers") holds what this plan left:

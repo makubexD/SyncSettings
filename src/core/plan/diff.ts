@@ -10,9 +10,9 @@ const DASHES = "  --------------------------------------------------";
 
 const NONE_RECORDED = "none recorded on this machine";
 
-/** Contract "Diff": the file(s) that differ when no sync point is recorded. */
+/** Contract "Diff": what the labels were read against when no sync point is recorded. */
 const NO_SYNC_NOTE =
-  "No sync is recorded on this machine, so the newer side is unknown.";
+  "No sync is recorded on this machine, so these were compared with the repo's history.";
 
 const NO_SYNC_HINT = "Run mksync pull or mksync push once to record one.";
 
@@ -28,8 +28,11 @@ const HINTS: Readonly<Record<DiffLabel, string | undefined>> = {
   IN: "IN: mksync pull takes them.",
   OUT: "OUT: mksync push sends them.",
   BOTH: "BOTH: changed on both sides; merge by hand.",
-  "?": undefined,
+  "?": "?: no repo version has this machine's file; mksync push asks about each.",
 };
+
+/** The labels in the order their hints print. */
+const HINT_ORDER = ["IN", "OUT", "BOTH", "?"] as const;
 
 /** A config entry's repo path, type, and the files of its layers. A v1 entry
  * fits as it is; a v2 entry's layer slots are passed one each. */
@@ -198,6 +201,36 @@ function labelFor(
   return sameVersion(mine, theirs, path) ? undefined : "BOTH";
 }
 
+/** One past repo version for the history's look: that commit's tree as `base`,
+ * and `mine` as the export planned against it would leave it. */
+export interface HistoryCandidate {
+  readonly base: RepoFiles;
+  readonly mine: RepoFiles;
+}
+
+/**
+ * Contract "Diff", the repo's history: the label a `?` entry gets when the
+ * repo's past versions stand in for a missing sync point. `candidates` are
+ * newest first; the first whose `mine` equals its `base` on every one of
+ * `paths` decides, as a sync point at that commit would: `IN` when `theirs`
+ * changed since, no label when it didn't. No match keeps `?`.
+ */
+export function labelFromHistory(
+  paths: readonly string[],
+  theirs: RepoFiles,
+  candidates: readonly HistoryCandidate[],
+): "IN" | "?" | undefined {
+  const match = candidates.find(({ base, mine }) =>
+    paths.every((path) => sameVersion(mine, base, path)),
+  );
+  if (match === undefined) {
+    return "?";
+  }
+  return paths.every((path) => sameVersion(theirs, match.base, path))
+    ? undefined
+    : "IN";
+}
+
 /** Contract "Diff": the one label an entry's verdicts fold into. */
 function foldLabels(labels: readonly DiffLabel[]): DiffLabel {
   if (labels.includes("BOTH")) {
@@ -264,7 +297,7 @@ export function labelDiff(input: DiffInput): readonly DiffLine[] {
 /** The hint line, naming only the labels the diff printed. */
 function hintLine(labels: readonly DiffLine[]): string {
   const hints: string[] = [];
-  for (const label of ["IN", "OUT", "BOTH"] as const) {
+  for (const label of HINT_ORDER) {
     if (!labels.some((line) => line.label === label)) {
       continue;
     }
@@ -351,15 +384,17 @@ function differLines(
   if (labels.length === 0) {
     return [];
   }
-  if (header.lastSync === undefined) {
-    return [
-      `  ${labels.length} file(s) differ. ${NO_SYNC_NOTE}`,
-      `  ${NO_SYNC_HINT}`,
-    ];
-  }
   const counts: Record<DiffLabel, number> = { IN: 0, OUT: 0, BOTH: 0, "?": 0 };
   for (const line of labels) {
     counts[line.label] += 1;
+  }
+  if (header.lastSync === undefined) {
+    return [
+      `  ${labels.length} file(s) differ: ${counts.IN} in, ${counts["?"]} unknown.`,
+      hintLine(labels),
+      `  ${NO_SYNC_NOTE}`,
+      `  ${NO_SYNC_HINT}`,
+    ];
   }
   return [summaryLine(counts), hintLine(labels)];
 }

@@ -25,12 +25,13 @@ Same as: mksync setup --profile personal --name box1 --claude claude --mode push
   OUT        dotfiles/common/shell/a.conf
   1 file(s) changed on this machine since the last sync; back up and replace overwrites them (each keeps a .bak).
 Save these choices and copy the settings? [y/N]   UPDATED    dotfiles/common/shell/a.conf  (backup saved as a.conf.bak)
+  dropped 1 line(s) only this machine had; a.conf.bak keeps them
 
   --------------------------------------------------
 
   1 file(s) applied.
 
-  Backups    : <HOME>/.local/state/sync-settings/backups/RUN
+  Backups    : <HOME>/.local/state/sync-settings/backups/kept-RUN
 
   Sync point : <HEAD>
 

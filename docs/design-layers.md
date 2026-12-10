@@ -2298,6 +2298,73 @@ the merged result`, `no value at <path>`) prints the key path without `escapeCon
   refuses a restricted module's layer that names a file of that same module; a kept gitconfig removal goes back at
   the end of its section when the shared layer has other changes; a `#mksync:remove` outside any section, or in a
   gitconfig base, is a plain comment with no warning, while a json base marker stops the merge but not the split.
+- **Found by work #2's lost settings (`docs/plan-no-silent-loss.md`, 2026-12-10).** Its first syncs replaced local
+  files whose differences were never sent, and only `.bak` and dated backups kept them. Each Open, for that plan's
+  phases:
+  - _The repo's history as a sync point (phase 1)._ With no usable `last-sync`, compare each file's export with the
+    repo's past versions of its layer files: equal to one is `IN`, equal to none is this machine's change. Open: how far
+    back to look (every commit that touched the path, or a limit), how a `json` or `gitconfig` entry's merged layers
+    compare (the export of each past commit, or the base file only), whether the commit found is recorded as the sync
+    point, and the label a file gets that matches no past version and no current one (`OUT`, or `BOTH` when the repo
+    changed since the file was added). Settled by no-silent-loss phase 1
+    ([`plan-no-silent-loss-1.md`](plan-no-silent-loss-1.md), Decided 1 to 4; contract
+    [Diff](sync-contract.md#diff)): at most `HISTORY_LIMIT` (50) commits that touched the entry's layer files, newest
+    first; each commit is planned as a sync point's tree would be (every layer, the private layers added); the commit
+    found is never recorded as the sync point; a file that matches no commit stays `?`, and a pull stops on it.
+  - _Hold and revert (phase 2)._ A hold list per machine: a held key (`json`, `gitconfig`) or file (other types) is
+    never sent, never overwritten, and status shows only a count. Open: where it lives (the machine record, or the
+    machine layer as a marker), whether a held key that the repo then changes is still held, and the command names
+    and flags (the `cli` skill and "Front door"). A revert takes the repo's value back for one key, keeping a `.bak`
+    (built on `revertGitKey` and its `json` counterpart).
+  - _Layered shell rc files and Windows Terminal (phase 4)._ A shell rc is `whole`, so a machine's difference is a
+    whole private copy. Open: an `import`-like merge that writes each layer beside the local file and sources it from
+    the base text, or a marked block per layer. Windows Terminal's settings: `json`, with the profile list's items
+    collected per layer, and an `os` of `windows`.
+  - _`whole` where a finer merge exists (phase 4)._ `tools/check-config.ts` could warn on `whole` for a `.json` file or
+    a git config file. Open: a warning or an error, and how an entry says it means `whole`.
+  - _Conciliation (after the plan)._ An on-demand command that reads every profile layer, finds keys each profile sets
+    to the same value, and offers to move them to the base or an OS layer through `setting move`. Open: its name, how
+    it reads profiles it isn't on (the repo store after the private switch), and what "every profile" means for a
+    retired one.
+  - _One copy of the private layers (phase 7)._ Until the private switch, `<state>/profiles/` and `<state>/machines/`
+    exist on one disk. Open: a backup the engine makes, or a documented copy after a push that wrote one.
+- **Left by no-silent-loss phase 1 ([`plan-no-silent-loss-1.md`](plan-no-silent-loss-1.md), 2026-12-10).**
+  - The history walk:
+    - `mksync status` with no sync point keeps its plain machine line; the history could give it the diff summary too.
+    - `HISTORY_LIMIT` (50) is a guess: step 3 measured this repo's real walk (at most 9 commits, +143 to 220 ms on
+      Windows, `docs/performance.md`), not a 50-commit one. A longer history per file costs about 15 to 25 ms more per
+      commit read.
+    - `HISTORY_LIMIT` counts the commits of every `?` file together, so a file that changes often can use up the 50 and
+      leave a rarely changed one `?` (safe: pull refuses it). One walk per file would fix it.
+    - A file that moved between layer paths (config v1 to v2) matches no past version and stays `?`.
+    - A `dir` entry's folder has no history (`readTreesAt` leaves a folder out), so a `dir` entry stays `?`.
+    - The first-match rule is split: `labelFromHistory` (core) picks the first matching candidate, but `withHistory`
+      (app) feeds it one commit at a time and keeps its own `settled` map. One owner, either side.
+    - The history read's git calls have no timeout.
+  - Setup and import:
+    - Setup's diff runs before the value questions, so a placeholder nothing fills yet (`.gitconfig`'s `<YOUR_NAME>`)
+      makes the diff fail on a fresh machine. The failed-diff rule still keeps `1` from being suggested and guards
+      `backup`, but the differ line can't say which files are `?`. Asking values before the diff would fix it.
+    - `mksync import --force` run on its own overwrites without a diff, so it prints no `dropped` line and keeps plain
+      run folders. Running the diff in `import` too would close it, at the diff's cost on every import.
+    - Setup's bootstrap (`--bootstrap`, Ubuntu) runs question 4's import inside `bootstrap/linux.sh`, which doesn't get
+      setup's `machineChanges`: no `dropped` line, plain run folders.
+    - The guard reads the labels back out of the printed diff with patterns (`guard.ts`), though `Result.diff` carries
+      them as data.
+  - The `dropped` line and `kept-` folders:
+    - A dconf overwrite prints no `dropped` line; a count of the keys the load replaces would give one.
+    - After a failed diff every `UPDATED` file gets the `dropped` line ("only this machine had"), also files the repo
+      changed and this machine never touched; a wording for "can't tell" would say what is known.
+    - A machine whose diff keeps failing makes a `kept-` folder on every forced pull, never removed; a cap for the
+      "can't tell" folders, or a command that clears them, would bound it.
+    - A run names its folder `kept-` when it plans such an overwrite, even if that write then fails.
+    - A `localPath` with control characters reaches the terminal unescaped in `UPDATED … backup saved as <name>` and
+      in the `dropped` line; `conflict.ts`'s escaping would cover both.
+    - The `dropped` count is an LCS, O(n·m) per forced overwrite, like `changedLines`.
+  - Tests: a dconf `pull --force` case with its `kept-` folder; `withHistory` with two `?` groups where one settles; a
+    match on a commit that deleted the path. On Windows, `bun test src` leaves `machines/` and `profiles/` fixtures
+    and sometimes a `.git/index.lock` in the clone, so a test writes or runs git relative to the working directory
+    instead of its temp folder.
 
 ### Confirm on Windows
 

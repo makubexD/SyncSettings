@@ -303,6 +303,57 @@ describe("renderRun", () => {
   });
 });
 
+const DROPPED_LINE =
+  "  dropped 1 line(s) only this machine had; a.conf.bak keeps them";
+
+/** One UPDATED step with a dropped line after it, and no summary. */
+function droppedPlan(): RunPlan {
+  return {
+    steps: [
+      {
+        label: REPO_A,
+        line: 0,
+        counted: true,
+        actions: [],
+        after: DROPPED_LINE,
+      },
+    ],
+    finish: [],
+    lines: [formatLine("UPDATED", REPO_A)],
+    summary: { kind: "none" },
+    code: 0,
+  };
+}
+
+describe("renderRun after lines", () => {
+  test("should print a step's after line under its status line when the step worked", () => {
+    // Act
+    const rendered = renderRun(droppedPlan(), NO_FAILURES);
+
+    // Assert
+    expect(rendered.lines).toEqual([
+      formatLine("UPDATED", REPO_A),
+      DROPPED_LINE,
+    ]);
+  });
+
+  test("should leave out the after line when the step failed", () => {
+    // Arrange
+    const outcome: RunOutcome = {
+      failed: new Map([[0, "cannot write local file"]]),
+      warnings: new Map(),
+    };
+
+    // Act
+    const rendered = renderRun(droppedPlan(), outcome);
+
+    // Assert
+    expect(rendered.lines).toEqual([
+      formatLine("ERROR", REPO_A, "cannot write local file"),
+    ]);
+  });
+});
+
 describe("renderRun inside push", () => {
   const PUSH_LINE = "  Review the changes, then run  mksync push";
   const COPIED_LINE = "  2 file(s) copied to the repo.";

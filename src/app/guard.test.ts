@@ -1,6 +1,11 @@
 import { describe, expect, test } from "bun:test";
 import type { Result } from "./export.ts";
-import { blockedLines, blockedPaths, diffCounts } from "./guard.ts";
+import {
+  blockedLines,
+  blockedPaths,
+  diffCounts,
+  machineChangesOf,
+} from "./guard.ts";
 
 const OUT_LINE = "  OUT        dotfiles/common/parity/a.conf";
 
@@ -15,14 +20,14 @@ function diff(lines: readonly string[]): Result {
 }
 
 describe("blockedLines", () => {
-  test("should keep OUT and BOTH lines and drop IN and ?", () => {
+  test("should keep OUT, BOTH and ? lines and drop IN", () => {
     // Act
     const blocked = blockedLines(
       diff([OUT_LINE, IN_LINE, BOTH_LINE, UNKNOWN_LINE]),
     );
 
     // Assert
-    expect(blocked).toEqual([OUT_LINE, BOTH_LINE]);
+    expect(blocked).toEqual([OUT_LINE, BOTH_LINE, UNKNOWN_LINE]);
   });
 
   test("should count the blocking lines by their length", () => {
@@ -33,9 +38,9 @@ describe("blockedLines", () => {
     expect(blocked.length).toBe(2);
   });
 
-  test("should keep no lines when the diff has only IN and ?", () => {
+  test("should keep no lines when the diff has only IN", () => {
     // Act
-    const blocked = blockedLines(diff([IN_LINE, UNKNOWN_LINE]));
+    const blocked = blockedLines(diff([IN_LINE]));
 
     // Assert
     expect(blocked).toEqual([]);
@@ -57,16 +62,24 @@ describe("blockedPaths", () => {
     ]);
   });
 
-  test("should give no path for IN and ? lines and for summary or hint lines", () => {
+  test("should give no path for IN lines and for summary or hint lines", () => {
     // Arrange
     const summary = "  2 file(s) differ: 1 in, 0 out, 0 both.";
     const hint = "  IN: mksync pull takes them.";
 
     // Act
-    const paths = blockedPaths([IN_LINE, UNKNOWN_LINE, summary, hint]);
+    const paths = blockedPaths([IN_LINE, summary, hint]);
 
     // Assert
     expect(paths).toEqual([]);
+  });
+
+  test("should give the path of a ? line", () => {
+    // Act
+    const paths = blockedPaths([UNKNOWN_LINE]);
+
+    // Assert
+    expect(paths).toEqual(["dotfiles/common/parity/d.conf"]);
   });
 
   test("should keep a path with a space whole", () => {
@@ -82,14 +95,19 @@ describe("blockedPaths", () => {
 });
 
 describe("diffCounts", () => {
-  test("should count the IN, OUT and BOTH lines", () => {
+  test("should count the IN, OUT, BOTH and ? lines", () => {
     // Act
     const counts = diffCounts(
       diff([OUT_LINE, IN_LINE, BOTH_LINE, IN_LINE, UNKNOWN_LINE]),
     );
 
     // Assert
-    expect(counts).toEqual({ inCount: 2, outCount: 1, bothCount: 1 });
+    expect(counts).toEqual({
+      inCount: 2,
+      outCount: 1,
+      bothCount: 1,
+      unknownCount: 1,
+    });
   });
 
   test("should return zeroes when the diff printed no label lines", () => {
@@ -97,6 +115,55 @@ describe("diffCounts", () => {
     const counts = diffCounts({ code: 0, stdout: "", stderr: "" });
 
     // Assert
-    expect(counts).toEqual({ inCount: 0, outCount: 0, bothCount: 0 });
+    expect(counts).toEqual({
+      inCount: 0,
+      outCount: 0,
+      bothCount: 0,
+      unknownCount: 0,
+    });
+  });
+});
+
+describe("machineChangesOf", () => {
+  test("should name the OUT, BOTH and ? files when the diff worked", () => {
+    // Act
+    const changes = machineChangesOf(
+      diff([OUT_LINE, IN_LINE, BOTH_LINE, UNKNOWN_LINE]),
+    );
+
+    // Assert
+    expect(changes).toEqual([
+      "dotfiles/common/parity/a.conf",
+      "dotfiles/common/parity/b.conf",
+      "dotfiles/common/parity/d.conf",
+    ]);
+  });
+
+  test("should name every file when the diff failed", () => {
+    // Act
+    const changes = machineChangesOf({ code: 1, stdout: "", stderr: "" });
+
+    // Assert
+    expect(changes).toBe("all");
+  });
+
+  test("should name every file when the diff left a file out for a missing value", () => {
+    // Arrange
+    const leftOut: Result = {
+      ...diff([IN_LINE]),
+      diff: {
+        labels: [],
+        skipped: [
+          { label: "dotfiles/common/parity/e.conf", placeholder: "<YOUR_NAME>" },
+        ],
+        conflictLines: [],
+      },
+    };
+
+    // Act
+    const changes = machineChangesOf(leftOut);
+
+    // Assert
+    expect(changes).toBe("all");
   });
 });

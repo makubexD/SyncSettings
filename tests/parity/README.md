@@ -90,6 +90,7 @@ cases/<name>/
 | `gitConfigLocal`   | Optional. A list of `[key, value]` string pairs (`[["credential.https://github.com.helper", ""]]`), keys of letters, digits and `. : / _ -`, values any string, empty included. After the git setup and before the first command each pair runs as `git config --local --add <key> <value>` in the case's clone, in order, so a key twice is a multi-valued entry. Needs `"git": "committed"` or `"remote"`; anything else is a runner error         |
 | `stubs`            | Optional. Any of `gh`, `dconf`, `getent`, `bootstrap` and `packages`, as a list: each names a stub put first on `PATH`; see [The stubs](#the-stubs) below                                                                                                                                                                                                                                                                                            |
 | `ghAccounts`       | Optional. A list of gh account names (`["owner", "bot"]`, each non-empty, letters, digits and dashes), first = the active one. Needs `"stubs": ["gh"]`; anything else is a runner error. The stub then answers `gh auth token` with `tok-<first>` and `gh auth token --user <name>` with `tok-<name>` for a listed name; otherwise both print nothing and exit 1                                                                                     |
+| `past/` (folder)   | Optional. A tree of repo-relative files for the commit before the case's: the runner commits the case's starting tree with each `repo/` file swapped for `past/`'s (`parity past`), then the starting tree on top (`parity case`), so `master` has a history and `<START_HEAD>` and `syncPoint` name the second commit. Needs `"git": "committed"` or `"remote"`; without one, a runner error |
 | `origin/` (folder) | Optional. A tree of repo-relative files committed on top of `master` in a second clone and pushed to the bare origin, then `git fetch origin` in the repo: `origin/master` is one commit ahead, while the repo's `master` and working tree stay unchanged. Needs `"git": "remote"`; without it, a runner error                                                                                                                                       |
 | `unsent/` (folder) | Optional. A tree of repo-relative files copied over the repo's working tree after the initial commit, the push and `origin/`, and left uncommitted, so `git status --porcelain` shows them. They are compared like any other repo file, so `expect/repo/` must hold them. Needs `"git": "committed"` or `"remote"`; without one, a runner error                                                                                                      |
 | `differences`      | Required when the case has an `expect.<os>/` folder, and only then: the names of the rows it records                                                                                                                                                                                                                                                                                                                                                 |
@@ -205,13 +206,17 @@ before it looks at the stubs, and fails one that would run on Windows with them.
    - **Values**, when `expect/values.json` exists: the repo's `.user-values.json` after the run, as JSON with key
      order ignored.
    - **State**, when `expect/state/` exists: each file in it must be in the state folder with the same bytes; other
-     state files, such as the sync point, whose SHA changes per run, are ignored. A run's dated backup folder
-     `backups/<run>/` is read as `backups/RUN/`, and there must be exactly one, so the time and pid don't matter. An
+     state files, such as the sync point, whose SHA changes per run, are ignored. The dated backup folder the commands
+     made (one not in the case's seeded `state/backups/`) is read as `backups/RUN/`, or `backups/kept-RUN/` for a
+     `kept-<run>/` folder, and there may be at most one, so the time and pid don't matter. The bash runner wants mode
+     700 for it, since its copies hold hydrated values. Seeded folders keep their
+     names. When `expect/state/backups/` exists, its folders are the exact list the state's `backups/` must hold, so a
+     pruned folder must be gone. An
      expected state file may hold `<START_HEAD>`: the runner replaces it with the repo's `HEAD`, recorded right after
      setup (the commit the case starts from), before comparing; without a git repo it is a case error.
    - **Placeholders** in a whole-stdout command's output (above), after every command ran: the case's temp clone becomes
      `<REPO>` and its temp home folder `<HOME>` (`/` separators on Windows too); `backups/<name>` (`backups\<name>` on Windows), where `<name>` is
-     the one backup run folder in the state folder, becomes `backups/RUN`; and in a line `  Sync point : <sha>`, a
+     the backup run folder the commands made, becomes `backups/RUN` (`backups/kept-RUN` for a `kept-` folder); and in a line `  Sync point : <sha>`, a
      `<sha>` that begins the repo's `HEAD` after the run becomes `<HEAD>`. Status-line output is left alone.
    - **Lines**, when `expect/lines.txt` exists: notes, `ERROR:` and `WARNING:` lines and summaries the status-line
      check drops. Each command's output is read with color removed and each line trimmed, and a status line in

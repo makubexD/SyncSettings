@@ -243,6 +243,25 @@ push goes on to send the changes itself.
 | `merge: dconf`: dump, backup or load failed                               | `ERROR`     | `dconf dump failed`, `cannot create backup`, `dconf load failed` |
 | Read, write or copy failed                                                | `ERROR`     | the reason                                                       |
 
+Three paths can overwrite a file that holds this machine's changes: `mksync pull --force`, `mksync setup`'s `backup`
+after its guard, and push's first-sync `r`. Each has the [diff](#diff)'s labels (with no sync point it reads the
+repo's history). When one of them overwrites a file the diff labels `OUT`, `BOTH` or `?`, or any file when the diff
+failed, its `UPDATED` line is followed by:
+
+```text
+  dropped <n> line(s) only this machine had; <name>.bak keeps them
+```
+
+The diff prints one line per entry, so its label covers every file the import writes for that entry: each layer's
+file, and an `import` entry's side files. A `dir` entry's files have their own lines.
+
+`<n>` counts the lines of the old local file that are not in the new one: its line count minus the longest run of
+lines both share in order. `<name>.bak` is the `UPDATED` note's. A count of 0 prints no line. The lines themselves are
+not printed: they can hold values, and the conflict block showed them where the guard stopped. `mksync import` on its
+own runs no diff, so it never prints this line. Such a run keeps its dated copies ([Backups](#backups)). A dconf
+entry's overwrite keeps them too but prints no `dropped` line: a load only adds or replaces keys, so a count of the
+dump's lines would overstate what it drops.
+
 ### Both
 
 | Case                                                   | Status   | Note                                                                 |
@@ -425,9 +444,13 @@ Every import that overwrites a file also copies the old version into a folder fo
 - Linux and macOS: `${XDG_STATE_HOME:-$HOME/.local/state}/sync-settings/backups/<run>/<label>`
 - Windows: `%LOCALAPPDATA%\SyncSettings\backups\<run>\<label>`, with `\` separators
 
-`<run>` is `YYYYMMDD-HHMMSS-<pid>` in local time. The folder is created at the first backup of the run, so a run that
-overwrites nothing makes none, and a `--check` run never makes one. After the run the newest 20 run folders are kept
-and older ones removed, sorted by name. When the run made a dated copy, the summary adds `  Backups    : <folder>`. A
+`<run>` is `YYYYMMDD-HHMMSS-<pid>` in local time. Its copies are the old files as they were, hydrated values included,
+so on Linux and macOS the run folder is created with mode 700. The folder is created at the first backup of the run, so a run that
+overwrites nothing makes none, and a `--check` run never makes one. A run that overwrote a file [Import](#import)'s
+`dropped` rule covers (an `OUT`, `BOTH` or `?` file, or any file after a failed diff, with a count of 0 too) names its
+folder `kept-<run>` instead, and every dated copy of that run goes there. After the run the newest 20 `<run>` folders are kept and older ones removed,
+sorted by name; a `kept-` folder is never removed and stays until deleted by hand. When the run made a dated copy, the
+summary adds `  Backups    : <folder>`. A
 failed dated copy prints a `WARNING` line and doesn't change the exit code; the `.bak` stays the backup that must
 succeed.
 
@@ -792,7 +815,8 @@ A per-machine file remembers the repo commit the machine last agreed with: on Li
 `%LOCALAPPDATA%\SyncSettings\last-sync`. It holds one line, the full SHA.
 
 It is read only when that line is 40 hex characters and the commit exists in the clone; anything else counts as no
-sync point.
+sync point. With no sync point the diff compares with the repo's history instead ([Diff](#diff)); a commit found
+that way is never written here.
 
 A real import writes it, with `HEAD`, when the run had no `ERROR` line, no `SKIPPED` line noted `user skipped`, `HEAD`
 resolves, and `git status --porcelain -- dotfiles sync-config.json` is empty (so `HEAD` is what was imported). The
@@ -859,6 +883,14 @@ as a version, and each owned path in the union of the three trees gets at most o
 | differs                          | differs, `mine` ≠ `theirs` | `BOTH`: merge by hand                             |
 | no sync point, `mine` ≠ `theirs` |                            | `?`                                               |
 
+**The repo's history.** With no sync point, a path the table would label `?` gets one more look first. The diff reads
+the commits of `theirs` that touched the entry's layer files, newest first, at most 50, and plans `mine` again with
+each one as `base` (its tree plus the private layers, as a sync point's tree). The first commit where `mine` equals
+`base` gives the path the label it would have with that commit as the sync point: `IN` when `theirs` differs from it,
+none when it doesn't. A path no commit matches keeps `?`: this machine's file holds changes no repo version has. The
+commits are read with today's `sync-config.json`, so a version stored under an older path matches nothing. The
+history is never recorded as a sync point ([Sync point](#sync-point)).
+
 A `json` entry prints one line, however many of its layer files changed, so `--only` and the counts see the entry
 once. Its label is always a `dotfiles/` path: the OS file if it exists, else the base file, else the file under
 the entry's write root. A private layer's path is never printed. The verdicts of its layer files fold into that line:
@@ -897,7 +929,9 @@ compared (`Repo       : origin/master <short>` or `Repo       : HEAD <short>`).
 ```
 
 The hint line names only the labels present; `BOTH` adds `BOTH: changed on both sides; merge by hand.` With no sync
-point the summary reads `N file(s) differ. No sync is recorded on this machine, so the newer side is unknown.` and
+point the summary reads `N file(s) differ: I in, U unknown.`, the hint line names `IN: mksync pull takes them.` and
+`?: no repo version has this machine's file; mksync push asks about each.` as present, and two lines follow:
+`No sync is recorded on this machine, so these were compared with the repo's history.` and
 `Run mksync pull or mksync push once to record one.` When nothing differs it prints `This machine and the repo agree.`
 
 A file whose placeholder has no value (after the cached value, inference, `default` and `defaultEnv`; the diff never
@@ -919,8 +953,9 @@ file, no sync point and no `.user-values.json`.
 
 ### Conflict block
 
-When a `BOTH` file stops `mksync pull` or `mksync push`, they show the lines of both sides. `mksync diff` itself prints
-no block. One block per `BOTH` file, in the order of the label lines, after the last of them:
+When a `BOTH` file stops `mksync pull` or `mksync push`, or a `?` file stops `mksync pull`, they show the lines of both
+sides. `mksync diff` itself prints
+no block. One block per `BOTH` or `?` file, in the order of the label lines, after the last of them:
 
 ```text
   --- repo           dotfiles/common/parity/b.conf
@@ -931,7 +966,9 @@ no block. One block per `BOTH` file, in the order of the label lines, after the 
 ```
 
 - The body is git's unified diff from `theirs` to `mine`, with git's own header dropped and two spaces in front of each
-  line. Both sides are the sanitized repo form. The user's git diff settings (external diff, color) don't apply.
+  line. Both sides are the sanitized repo form. The user's git diff settings (external diff, color) don't apply. A `?`
+  file the repo doesn't have prints its whole sanitized form as added lines, so a value no `sanitize` rule covers shows
+  there before any push.
 - A control or text-direction character (tab excepted), in a line or a path, prints as `\u` and its four-digit hex
   code. A body line over 200 characters is cut there, ending in `…`.
 - Over 40 body lines: the first 40, then `  … <n> more line(s)`.
@@ -952,8 +989,8 @@ system, except where this section says otherwise.
 | -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
 | `mksync`, `mksync status`                          | `mksync` with no command is `mksync status`: the same output and exit. Prints OS, repo, origin, unsent, machine, and the next command. When the check finds changes and a sync point exists, it runs the diff: the machine line gives its summary (`N file(s) differ: I in, O out, B both`) and the next command is `mksync pull` (in only), `mksync push` (out only), or `mksync diff, then push or pull file by file.` (both, or in and out). No sync point, a failed diff or a diff that agrees keeps the plain machine line and next command. Writes nothing in the repo or home; it fetches `origin master`. The fetch runs alongside the import check; the diff split waits for it.                                                                                                                                                                                                                                                                                                                                                         | 0                                                                       |
 | `mksync doctor`                                    | One `OK`, `WARN` or `MISSING` line per check, below                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               | 0, or 1 with a `MISSING` line                                           |
-| `mksync pull [--yes] [--force] [path…]`            | Refuses with exported changes not sent. Fetches, fast-forwards, then (without `--yes`) asks for every value of this machine's entries that nothing fills, with push's questions, suggestions and saving (an empty answer or end of input goes on, and the guard stops as before), then the import check. Nothing to change: a pull without paths still runs the import to record the sync point. Changes with no sync point: `--yes` refuses, interactive warns and asks `Apply these changes? [y/N]`. With `--force` it asks `Apply these changes? [y/N]`. Otherwise the diff stops it on an `OUT` or `BOTH` file, then it asks `Apply these changes? [Y/n]`. A yes runs `mksync import --force`. Picked paths go to the check, the diff and the import as `--only`, so a partial pull records no sync point                                                                                                                                                                                                                                     | 0, or 1 on an error                                                     |
-| `mksync push [--yes] [--force] [-m <msg>] [path…]` | First runs `git fetch -q origin master`: any commit in `HEAD..origin/master` stops it with `ERROR: origin has updates; run mksync pull first.`, nothing exported (a failed fetch skips this check). Then asks for every value of this machine's entries that nothing fills, picked paths or not (with `--yes`, an unknown one stops it), then the diff guards it (with no sync point and no `--yes`, it asks per file instead): an `IN` file is left alone, a `BOTH` file stops it unless `--force`. Then runs the export without the `IN` files. Picked paths go to the diff and the export as `--only`. Any path, an `IN` file left alone, an `r` or `k` answer to the first-sync question, or a failed diff passed with `--force` makes `mksync commit` run with `--partial`, so that push records no sync point. Nothing changed: `Nothing to send`. Otherwise shows `git status --short` (over `dotfiles`, `packages`, `sync-config.json`, `profiles` and `machines`), asks `Open a PR with these changes? [y/N]`, then runs `mksync commit` | 0, or the failing step's code                                           |
+| `mksync pull [--yes] [--force] [path…]`            | Refuses with exported changes not sent. Fetches, fast-forwards, then (without `--yes`) asks for every value of this machine's entries that nothing fills, with push's questions, suggestions and saving (an empty answer or end of input goes on, and the guard stops as before), then the import check. Nothing to change: a pull without paths still runs the import to record the sync point. With `--force` it asks `Apply these changes? [y/N]`. Otherwise the diff, which reads the repo's history when there is no sync point, stops it on an `OUT`, `BOTH` or `?` file, then it asks `Apply these changes? [Y/n]`. A yes runs `mksync import --force`. Picked paths go to the check, the diff and the import as `--only`, so a partial pull records no sync point                                                                                                                                                                                                                                     | 0, or 1 on an error                                                     |
+| `mksync push [--yes] [--force] [-m <msg>] [path…]` | First runs `git fetch -q origin master`: any commit in `HEAD..origin/master` stops it with `ERROR: origin has updates; run mksync pull first.`, nothing exported (a failed fetch skips this check). Then asks for every value of this machine's entries that nothing fills, picked paths or not (with `--yes`, an unknown one stops it), then the diff guards it (with no sync point it reads the repo's history, and without `--yes` it asks about each `?` file instead): an `IN` file is left alone, a `BOTH` file stops it unless `--force`. Then runs the export without the `IN` files. Picked paths go to the diff and the export as `--only`. Any path, an `IN` file left alone, an `r` or `k` answer to the first-sync question, or a failed diff passed with `--force` makes `mksync commit` run with `--partial`, so that push records no sync point. Nothing changed: `Nothing to send`. Otherwise shows `git status --short` (over `dotfiles`, `packages`, `sync-config.json`, `profiles` and `machines`), asks `Open a PR with these changes? [y/N]`, then runs `mksync commit` | 0, or the failing step's code                                           |
 | `mksync diff [path…]`                              | Fetches `origin master` with the status's 15-second timeout; offline prints `Offline: comparing with the last fetch.` and carries on. Then runs `mksync export --diff` ([Diff](#diff)): one line per changed file saying which side changed it. Picked paths go through as `--only`, so only those are labeled and counted. Writes nothing                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        | 0 when nothing differs, 3 when something does, or 1 on an error         |
 | `mksync check`, `mksync preview`                   | The [import check](#import-check) and the [export preview](#export-preview); neither writes anything                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              | 0, 3 from a check that found changes, or 1 on an error                  |
 | `mksync setup [--yes] [--bootstrap] …`             | Doctor first: a `MISSING` line stops setup with exit 1, before the import check or any question. Then the scan, the profiles, the machine record's questions with the import check's and diff's summary above question 4, and on Ubuntu with an executable `bootstrap/linux.sh` `Also restore apps and packages … [y/N]` (`--bootstrap` chooses it). Then the summary, the guard block and `Save these choices and copy the settings?` ([`mksync setup`](#mksync-setup)); only a yes writes anything. The bootstrap runs question 4's choice as its import step; without it, setup acts on question 4. macOS and Windows never ask, and `--bootstrap` there is `ERROR: --bootstrap is Ubuntu only.`, exit 1, before the doctor. Ctrl-C at a question or the review cancels (exit 130); during the run it starts nothing more (exit 130).                                                                                                                                                                                                          | 0, 1 on an error, 2 on a usage error, 130 when cancelled or interrupted |
@@ -961,24 +998,23 @@ system, except where this section says otherwise.
 | `mksync machine …`, `mksync profile …`             | The machine record, a profile (`mksync profile show`) and retiring a machine or profile ([Machines](#machines))                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   | as there                                                                |
 | `mksync setting list`, `mksync setting move …`     | Lists the settings the layers above the base set, and moves one setting into another layer ([`mksync setting`](#mksync-setting))                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  | as there                                                                |
 
-`mksync pull` protects this machine's own changes: when the import check finds changes, `--force` isn't given and a
-sync point exists, it runs the diff ([Diff](#diff)) first. Any `OUT` or `BOTH` line prints, then a
-[conflict block](#conflict-block) per `BOTH` file, then `ERROR: <n> file(s) changed on this machine
-since the last sync, and a pull would overwrite them.` and `Run mksync push first, or mksync pull --force to overwrite
-them (each keeps a .bak).`, and the pull stops with exit 1 before anything is applied. `IN` lines never block.
+`mksync pull` protects this machine's own changes: when the import check finds changes and `--force` isn't given, it
+runs the diff ([Diff](#diff)) first, which reads the repo's history when there is no sync point. Any `OUT`, `BOTH` or
+`?` line prints, then a [conflict block](#conflict-block) per `BOTH` or `?` file, then `ERROR: <n> file(s) changed on
+this machine since the last sync, and a pull would overwrite them.` (with a sync point) or `ERROR: <n> file(s) hold
+changes no repo version has, and a pull would overwrite them.` (without one), and `Run mksync push first, or mksync
+pull --force to overwrite them (each keeps a .bak).`, and the pull stops with exit 1 before anything is applied. `IN`
+lines never block.
 A diff that fails (exit 1), or that leaves out a file whose value is missing (its `SKIPPED … needs` line: that file can
 hold this machine's change), stops the pull with `ERROR: could not tell which side is newer; run mksync diff to see why,
-or mksync pull --force.` `mksync push` asks the value and saves it, so the next pull can compare the file. When the diff lets the pull go on, it asks ` Apply these changes? [Y/n]`: an answer starting with `y` or `Y` applies, and so does an empty answer when stdin and stdout are a terminal; any other answer, an empty one piped in, and end of input print `  Nothing applied.`, exit 0 (nobody saw the question). `--force` skips the diff and asks ` Apply these changes? [y/N]` instead, where only an answer starting with `y` or `Y` applies; `--yes` answers either. The clone
+or mksync pull --force.` `mksync push` asks the value and saves it, so the next pull can compare the file. When the diff lets the pull go on, it asks ` Apply these changes? [Y/n]`: an answer starting with `y` or `Y` applies, and so does an empty answer when stdin and stdout are a terminal; any other answer, an empty one piped in, and end of input print `  Nothing applied.`, exit 0 (nobody saw the question). `--force` never stops on the diff and prints none of its lines; it runs it only to name the files whose
+overwrite drops this machine's lines ([Import](#import)), and asks ` Apply these changes? [y/N]` instead, where only an answer starting with `y` or `Y` applies; `--yes` answers either. The clone
 fast-forwards before the question, so a declined pull leaves the clone updated and this machine as it was.
 
-Without a sync point every label would be `?`, so the diff doesn't run and the first pull is guarded instead: with
-`--yes` it stops with `ERROR: no sync is recorded on this machine, so a pull can't tell which side changed these
-files.` and `Run mksync diff, then mksync push, mksync pull <path> without --yes, or mksync pull --force (each keeps a .bak).`,
-exit 1; interactive it prints `No sync is recorded on this machine: if you changed these files here, a pull overwrites
-them (each keeps a .bak).` and asks `Apply these changes? [y/N]`, so only an answer starting with `y` or `Y` applies: like `--force`, it overwrites
-files the pull can't check.
+Without a sync point a file that matches a past repo version is `IN` or agrees, so only a `?` file blocks: a first
+pull whose files all match a past version asks `[Y/n]` as any other, and `--yes` applies it.
 When nothing differs, a pull without paths still runs the import, which records the sync point. `mksync setup` guards the same way before
-its confirm: with `--existing backup`, a sync point and an `OUT` or `BOTH` file (or a failed diff), it shows them and asks
+its confirm: with `--existing backup` and an `OUT`, `BOTH` or `?` file (or a failed diff), it shows them and asks
 `[y/N]`, and `--yes` stops with exit 1 ([`mksync setup`](#mksync-setup)). The bootstrap it runs imports as setup's fourth
 answer says (`MKSYNC_SETUP_EXISTING`), so only that answer changes files.
 
@@ -1013,12 +1049,13 @@ diff after the value questions and before the export; a failed fetch leaves it c
     ERROR: could not tell which side is newer; run mksync diff to see why, or mksync push --force.
   ```
 
-- **No sync point, `--yes`**: the newer side is unknown, so the diff doesn't run and the push sends every file that
-  differs, after this line on stdout. `--yes` isn't refused: a PR is reviewed before it is merged, unlike a pull, and push has stopped already if a
-  value this machine syncs is unknown.
+- **No sync point, `--yes`**: the diff runs with the repo's history ([Diff](#diff)). An `IN` file is left alone as
+  above, and the push sends every `?` file, after this line on stdout. A failed diff stops it as above. `--yes` isn't
+  refused: a PR is reviewed before it is merged, unlike a pull, and push has stopped already if a value this machine
+  syncs is unknown.
 
   ```text
-    WARNING: no sync is recorded on this machine, so this sends every file that differs.
+    WARNING: no sync is recorded on this machine, so this sends every file no repo version matches.
   ```
 
   With a machine record, `--yes` takes each file's suggestion from the question below instead: `p` where it is offered
@@ -1030,8 +1067,10 @@ diff after the value questions and before the export; a failed fetch leaves it c
     WARNING: no sync is recorded on this machine; the differences of 1 file(s) stay in profile work2, the rest are sent.
   ```
 
-- **No sync point, interactive**: after the value questions ([Push asks](#sanitize-and-hydrate)), the diff runs and
-  push asks about each file it labels `?`, in path order, with its line count:
+- **No sync point, interactive**: after the value questions ([Push asks](#sanitize-and-hydrate)), the diff runs with
+  the repo's history and push asks about each file it labels `?`, in path order, with its line count. A file the
+  history labels `IN` is left alone, as with a sync point, and gets no question: its line and the left-alone sentence
+  print before the first question:
 
   ```text
     No sync is recorded on this machine, so the newer side of each file is unknown. mksync preview shows each change.
@@ -2528,10 +2567,10 @@ Profiles on this machine:
   `<profile>` is the name alone. The files line follows the fourth answer: `backup` →
   `copy <n> file(s) from the repo; files already here keep a .bak`, where `<n>` is the import check's count (its
   `<n> file(s) would change`), or `leave every file as it is: this machine matches the repo` when that count is 0;
-  `stop` → `leave every file as it is`. `keep` with a sync point and a diff lists both sides:
+  `stop` → `leave every file as it is`. `keep` with a diff that ran lists both sides:
   `copy this machine's <o> changed file(s) into the repo folder; mksync push sends them for review` when the diff's
-  `OUT` plus `BOTH` count `<o>` is above 0, then the `backup` line with the diff's `IN` count when it is above 0 (keep's
-  import takes those), and the match line when both are 0. `keep` with no sync point or after a failed diff (no counts)
+  `OUT` plus `BOTH` plus `?` count `<o>` is above 0, then the `backup` line with the diff's `IN` count when it is above
+  0 (keep's import takes those), and the match line when both are 0. `keep` after a failed diff (no counts)
   → `copy this machine's changed files into the repo folder; mksync push sends them for review`. Keep only exports into
   the clone: nothing is sent during setup. The install line is there only when the bootstrap will run (answered `y`, or
   `--bootstrap`). Each linked folder answered 1 or 2 adds one line, in question order:
@@ -2551,19 +2590,26 @@ Profiles on this machine:
   one line after `Same as:`: `Same as: leaves out --value KEY (its value holds a ").` So is a value holding a space or
   tab that ends in `\`, which Windows PowerShell 5.1 hands on as an escaped quote:
   `Same as: leaves out --value KEY (its value ends in \ and holds a space).`
-- **What differs.** Before question 4, setup runs the [import check](#import-check) and, when it finds changes and a
-  [sync point](#sync-point) exists, the [diff](#diff). It prints one line above question 4 (also when a flag answers
-  it): with a sync point, `  <n> file(s) differ: <i> in, <o> out, <b> both.`; without one,
-  `  <n> file(s) differ. No sync is recorded on this machine, so the newer side is unknown.`; after a failed diff,
-  `  <n> file(s) differ; could not tell which side is newer.` A diff that leaves out a file for a missing value counts as
-  failed. `<n>` is the diff's count (`<i> + <o> + <b>`); without a
-  sync point or after a failed diff it is the check's `UPDATE` count. A `CREATE` never counts, since a file this
-  machine lacks has nothing to overwrite, so a fresh machine gets no line. A count of 0 prints no line. Question 4 suggests `2`
-  (keep mine) when the diff has an `OUT` or `BOTH` file and the mode is push, else `1`.
-- **Guard block.** When the fourth answer is `backup`, a sync point exists and the diff has an `OUT` or `BOTH` file,
-  setup prints those diff lines after `Same as:`, then
+- **What differs.** Before question 4, setup runs the [import check](#import-check) and, when it finds changes, the
+  [diff](#diff), which reads [the repo's history](#diff) when no [sync point](#sync-point) is recorded. It prints one
+  line above question 4 (also when a flag answers it): with a sync point,
+  `  <n> file(s) differ: <i> in, <o> out, <b> both.`; without one,
+  `  <n> file(s) differ: <i> in, <u> unknown. No sync is recorded on this machine, so these were compared with the repo's history.`;
+  after a failed diff, `  <n> file(s) differ; could not tell which side is newer.` A diff that leaves out a file for a
+  missing value counts as failed. `<n>` is the diff's count (`<i> + <o> + <b>`, or `<i> + <u>` without a sync point,
+  `<u>` being its `?` files); after a failed diff it is the check's `UPDATE` count. A `CREATE` never counts, since a
+  file this machine lacks has nothing to overwrite, so a fresh machine gets no line. A count of 0 prints no line.
+- **Question 4's suggestion.** Setup never suggests replacing this machine's changes. When the diff has an `OUT`,
+  `BOTH` or `?` file, or failed while the check has an `UPDATE` line (an existing file would change), question 4
+  suggests `2` (keep mine) in push mode and `3` (don't touch my files now) in pull-only mode, which can't keep.
+  Otherwise it suggests `1` (back up and replace): every file that differs is `IN`, so the repo's version is newer, or
+  the import only creates files. `--yes` without `--existing` takes the suggestion.
+- **Guard block.** When the fourth answer is `backup` and the diff has an `OUT`, `BOTH` or `?` file, setup prints those
+  diff lines after `Same as:` (and after the replace list, when there is one), then
   `  <n> file(s) changed on this machine since the last sync; back up and replace overwrites them (each keeps a .bak).`
-  When the diff failed instead, it prints
+  with a sync point, or
+  `  <n> file(s) hold changes no repo version has; back up and replace overwrites them (each keeps a .bak).`
+  without one. When the diff failed instead and the check has an `UPDATE` line, it prints
   `  Could not tell which side is newer; back up and replace may overwrite files changed here (each keeps a .bak).`
   `IN` lines never make a guard block, and `keep` or `stop` never do.
 - **Replace list.** With no sync point, the fourth answer `backup` and an import that would update or replace at
@@ -2578,8 +2624,8 @@ Profiles on this machine:
   one local path per line, in the import check's order, in `~/` form, control characters escaped. A GNOME settings
   folder the import would load over (its backup goes to the state folder) reads as its dconf path then
   `(GNOME settings)`, e.g. `/org/gnome/desktop/interface/ (GNOME settings)`. Files the import only creates aren't listed. It
-  isn't a guard block: it prints with `--yes` too, and `--yes` then applies, unlike `pull --yes`, which refuses with no
-  sync point, since setup is the first run the user asked for and every replaced file keeps its `.bak`.
+  isn't a guard block: it prints with `--yes` too, and `--yes` then applies when no guard block follows it. Its files
+  are then all `IN`: older repo versions, which the repo has changed since.
 
 - **Confirm.** `Save these choices and copy the settings? [Y/n] `, or `[y/N] ` after a guard block or the replace
   list. When the fourth answer is `stop`, nothing is copied, so the question is `Save these choices? [Y/n] ` (`stop` never makes a
@@ -2588,7 +2634,8 @@ Profiles on this machine:
   answered: it prints `Stopped: nothing was written. Run it again with --yes to apply without asking.` and exits 0,
   or the plain `Stopped: nothing was written.` after a guard block, where `--yes` refuses. `--yes` answers yes, also
   after the replace list, except after a guard block: there setup stops before anything is written with
-  `ERROR: <n> file(s) changed on this machine since the last sync, and setup would overwrite them.` and
+  `ERROR: <n> file(s) changed on this machine since the last sync, and setup would overwrite them.` (without a sync
+  point `ERROR: <n> file(s) hold changes no repo version has, and setup would overwrite them.`) and
   `Run mksync setup --existing keep to push them first, or run it without --yes to confirm.`, exit 1; after a failed
   diff, `ERROR: could not tell which side is newer; run mksync diff to see why, or run setup without --yes to confirm.`,
   exit 1. With `--mode pull-only`, which can't keep, the second line is `Run it without --yes to confirm.` A declined
@@ -2635,11 +2682,11 @@ Profiles on this machine:
   restores without Bun or Node.
 - **Then**, after a yes, it writes the record and the profile. With the bootstrap chosen, the script acts on the fourth
   answer ("Bootstrap"); otherwise setup does: `backup` runs `import --force` (each
-  file keeps its `.bak`); `keep`, with a sync point and a diff that ran, runs `export` with `--only` for each file the
-  diff labelled `OUT` or `BOTH`, prints `Pushed into the repo folder; commit it with mksync push.`, then runs
-  `import --force`, which brings the `IN` files; when the diff labelled no such file, only the import runs and no
-  `Pushed into` line prints; without a sync point it runs the whole `export`, since
-  the newer side is unknown; after a failed diff `keep` stops before any export with
+  file keeps its `.bak`); `keep`, with a diff that ran, runs `export` with `--only` for each file the diff labelled
+  `OUT`, `BOTH` or `?` (without a sync point the diff reads the repo's history, so only its `?` files), prints
+  `Pushed into the repo folder; commit it with mksync push.`, then runs `import --force`, which brings the `IN` files;
+  when the diff labelled no such file, only the import runs and no `Pushed into` line prints; after a failed diff
+  `keep` stops before any export with
   `ERROR: could not tell which side is newer; run mksync diff to see why, then run setup again.`, exit 1, the record and
   profile staying written; and when `--only` refuses a path (a layer added since the sync point) the whole export
   runs too; `stop` prints `Stopped: the record is written, no file was changed.` Exit 0, or the

@@ -122,12 +122,12 @@ a pull brings those too, and its own list (shown before it asks) is the one to r
 
 The check can't tell which side is newer; the diff can. It fetches first, then gives each differing file one label:
 
-| Label  | Meaning                               | Next                                              |
-| ------ | ------------------------------------- | ------------------------------------------------- |
-| `IN`   | Only the repo changed it              | `mksync pull` takes it                            |
-| `OUT`  | Only this machine changed it          | `mksync push` sends it                            |
-| `BOTH` | Both changed it, differently          | [Settle it](pull-push-modes.md#settle-a-conflict) |
-| `?`    | This machine has no sync recorded yet | Decide by hand; the next pull or push records one |
+| Label  | Meaning                                                      | Next                                              |
+| ------ | ------------------------------------------------------------ | ------------------------------------------------- |
+| `IN`   | Only the repo changed it                                     | `mksync pull` takes it                            |
+| `OUT`  | Only this machine changed it                                 | `mksync push` sends it                            |
+| `BOTH` | Both changed it, differently                                 | [Settle it](pull-push-modes.md#settle-a-conflict) |
+| `?`    | No sync recorded, and no repo version matches this machine's | Decide by hand; the next pull or push records one |
 
 Each machine remembers the repo commit it last agreed with (`~/.local/state/sync-settings/last-sync`, or
 `%LOCALAPPDATA%\SyncSettings\last-sync` on Windows). A full pull records it, and so does a push once its PR opens. Files
@@ -136,23 +136,32 @@ you pushed read `OUT` until the PR merges, then drop out of the list.
 A JSON file built from several layers (common, system, profile, machine) is one line, whichever layer changed. If the
 repo changed one layer and this machine another, the line is `BOTH`.
 
-`mksync pull` runs the diff before it applies anything and stops if a file is `OUT` or `BOTH`, so it can't replace an
-edit you haven't sent. Run `mksync push` first, or `mksync pull --force` to overwrite anyway (each file keeps its
+`mksync pull` runs the diff before it applies anything and stops if a file is `OUT`, `BOTH` or `?`, so it can't replace
+an edit you haven't sent. Run `mksync push` first, or `mksync pull --force` to overwrite anyway (each file keeps its
 `.bak`, and a dated copy: see [Getting an old version back](#getting-an-old-version-back)). A `BOTH` file's lines are
 shown from both sides.
 
 `mksync push` runs the same diff before it exports: it sends the `OUT` files, leaves the `IN` ones alone and stops on
 `BOTH`. Pull and push both ask before acting. Once the check passed, Enter at pull's question applies the repo's
-files; push's question, `mksync pull --force` and the first pull take Enter as No.
+files; push's question and `mksync pull --force` take Enter as No.
 [Pull and push modes](pull-push-modes.md) has every label, option and case.
 
-The first pull on a machine has no sync recorded, so it can't tell which side changed a file. It warns, and asks
-`Apply these changes? [y/N]`: on the first pull Enter is No and keeps your files, `y` applies the repo's.
-`mksync pull --yes` refuses outright, so a script never overwrites a machine it knows nothing about, even with paths. Take files one at a time without
-`--yes` instead (below), or
-`mksync pull --force`. A pull that finds nothing to change records the sync anyway, so the next diff has labels.
-`mksync setup` guards the same way: once a machine has a sync point, its "back up and replace" lists the files changed
-here and asks `[y/N]`, and `--yes` refuses. Run by hand, the restore script still imports without that guard.
+The first pull on a machine that already had its own settings has no sync recorded, so the diff compares each file
+with the repo's history instead: a file that equals an older repo version is `IN` (the repo is newer, and the pull
+takes it), and a file that equals none is `?`, since it holds changes no repo version has. A `?` file stops the pull
+as an `OUT` one does, with its changes shown and
+`ERROR: <n> file(s) hold changes no repo version has, and a pull would overwrite them.` Run `mksync push` first to send
+them or keep them in your profile ([The first push](#the-first-push-of-a-machine-that-already-has-settings)), or
+`mksync pull --force` to replace them. When no file is `?`, the pull asks `[Y/n]` as usual, and `--yes` applies it. The
+history only labels files: the pull records the sync point as any full pull does, so the next diff starts from there.
+
+`mksync setup` guards the same way: when a file holds this machine's changes (`OUT`, `BOTH` or `?`), question 4
+suggests keeping them (`2`, or `3` in pull-only mode), never "back up and replace"; picking `backup` lists them and asks
+`[y/N]`, and `--yes` refuses. Run by hand, the restore script still imports without that guard.
+
+When a forced pull, setup's `backup` or the push picker's `r` replaces such a file, the `UPDATED` line is followed by
+`dropped <n> line(s) only this machine had; <file>.bak keeps them`, and that run's dated copies are kept for good (see
+[Getting an old version back](#getting-an-old-version-back)).
 
 ## Take or send only some files
 
@@ -180,7 +189,9 @@ the same file, and a dated copy that stays for the last 20 pulls:
 - Windows: `%LOCALAPPDATA%\SyncSettings\backups\<run>\<repo path>`
 
 `<run>` is the date and time of the pull, so the newest folder sorts last, and the pull prints it as `Backups : <folder>`.
-To restore a file, copy it back over the current one:
+A run that replaced this machine's own changes (the `dropped` line above) names its folder `kept-<run>` instead, and
+those folders are never pruned: delete one by hand once you no longer need it. To restore a file, copy it back over the
+current one:
 
 ```bash
 cp ~/.local/state/sync-settings/backups/20261109-153000-4242/dotfiles/common/git/.gitconfig ~/.gitconfig
@@ -232,8 +243,10 @@ from a terminal.
 
 ### The first push of a machine that already has settings
 
-A machine that had its own settings before `mksync` came has no sync point, so push can't tell which side of a file is
-newer. From a terminal it asks about each file that differs, in path order, with its line count:
+A machine that had its own settings before `mksync` came has no sync point, so push compares each file with the repo's
+history. A file that equals an older repo version is newer in the repo: push leaves it alone and prints its `IN` line
+(`mksync pull` takes it). From a terminal it asks about each other file that differs, the ones no repo version has, in
+path order, with its line count:
 
 ```text
   No sync is recorded on this machine, so the newer side of each file is unknown. mksync preview shows each change.
@@ -565,10 +578,11 @@ the command. A word that is no command says `ERROR: unknown command <word>` and 
 | `WARN gh is <found path>, not <GH_CLI_PATH value>; mksync pull would point git at the wrong gh`                                                                                                | Windows: the saved `gh` path is not the `gh` on `PATH`. Run `mksync import --reset-values` in a terminal and answer the `gh` question with the found path                                                                                                                         |
 | `mksync check` exits with 3                                                                                                                                                                    | Not an error: it means `<n> file(s) would change`. Read the list. If you changed any of those files on this machine, run `mksync push` first; otherwise `mksync pull` applies it. Exit 0 means the machine matches, and exit 1 means a check couldn't run (see its `ERROR` lines) |
 | `ERROR: <n> file(s) changed on this machine since the last sync, and a pull would overwrite them.`                                                                                             | The pull found `OUT` or `BOTH` files (listed above the error). Run `mksync push` to send them, or `mksync pull --force` to replace them with the repo's version (each keeps a `.bak`)                                                                                             |
+| `ERROR: <n> file(s) hold changes no repo version has, and a pull would overwrite them.`                                                                                                        | No sync is recorded, and the `?` files (listed above the error, with their changes) match no version the repo ever had. Run `mksync push` to send or keep them, or `mksync pull --force` to replace them (each keeps a `.bak`)                                                    |
 | `ERROR: <n> file(s) changed on both sides since the last sync.`                                                                                                                                | The push found `BOTH` files and sent nothing. [Settle each one](pull-push-modes.md#settle-a-conflict), then push                                                                                                                                                                  |
 | `ERROR: the repo folder has changes not sent yet, and they can hold older versions of these files; …`                                                                                          | An earlier export is still in the clone, and the push would send the repo's newer files back. Run `git stash -u` in the clone, then `mksync push`                                                                                                                                 |
 | `<n> file(s) are newer in the repo and were left alone; …`                                                                                                                                     | Not an error: the push sent your other changes. Merge its PR, then `mksync pull` takes those files                                                                                                                                                                                |
-| `WARNING: no sync is recorded on this machine, so this sends every file that differs.`                                                                                                         | The push can't tell which side is newer. Read the changes before you answer `y`; a file the repo changed would go back to this machine's version                                                                                                                                  |
+| `WARNING: no sync is recorded on this machine, so this sends every file no repo version matches.`                                                                                              | `mksync push --yes` with no sync point. A file that matches an older repo version is left alone; every other file that differs is sent. Read the PR before you merge it                                                                                                           |
 | `ERROR: could not tell which side is newer; …`                                                                                                                                                 | The diff couldn't run. Run `mksync diff` and read its `ERROR` line. `mksync pull --force` and `mksync push --force` go on without it; a push then exports every file                                                                                                              |
 | `ERROR: the repo has changes not sent yet; run mksync push first, …`                                                                                                                           | `pull` won't mix your unsent changes with the repo's. Send them with `mksync push`, or drop them with `git restore`, then pull                                                                                                                                                    |
 | `ERROR: <dir> exists and isn't a SyncSettings clone; set SYNCSETTINGS_DIR.`                                                                                                                    | The installer won't write into a folder it didn't make. Move that folder, or set `SYNCSETTINGS_DIR` to another place and run it again                                                                                                                                             |

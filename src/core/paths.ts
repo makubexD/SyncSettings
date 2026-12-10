@@ -1,5 +1,8 @@
 import type { Os } from "./config/types.ts";
 
+/** The sync point file under the state folder (contract "Sync point"). */
+export const SYNC_POINT_FILE = "last-sync";
+
 /** The separator this OS uses in a local path. */
 export function separatorFor(os: Os): "/" | "\\" {
   return os === "windows" ? "\\" : "/";

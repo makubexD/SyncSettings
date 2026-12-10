@@ -1,1 +1,2 @@
-1 file(s) differ. No sync is recorded on this machine, so the newer side is unknown.
+1 file(s) differ: 0 in, 1 unknown.
+No sync is recorded on this machine, so these were compared with the repo's history.

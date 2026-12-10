@@ -1,0 +1,24 @@
+{
+  "description": "A seeded state holds 20 dated run folders and one kept- folder older than all of them; a pull that makes a backup leaves the newest 20 run folders (its own and 19 seeded) and the kept- folder, removing only the oldest seeded run (Backups).",
+  "os": ["linux", "windows"],
+  "git": "remote",
+  "configV2": {
+    "schemaVersion": 2,
+    "excludePatterns": ["*.bak"],
+    "modules": {
+      "parity": {
+        "description": "Parity case files"
+      }
+    },
+    "entries": [
+      {
+        "file": "parity/a.conf",
+        "module": "parity",
+        "merge": "whole",
+        "localPath": "~/.config/parity/a.conf",
+        "description": "Parity case file a"
+      }
+    ]
+  },
+  "commands": [{ "command": "pull", "options": { "yes": true } }]
+}
