@@ -8,8 +8,9 @@ import type { RunCommand } from "../cli/parse.ts";
 import type { Result } from "./export.ts";
 
 /** A diff label line the guard stops on: `formatLine` leaves two spaces, the
- * word and one more space. */
-const BLOCKED_LINE = /^ {2}(?:OUT|BOTH) /;
+ * word and one more space. A `?` line comes only without a sync point: no repo
+ * version has that file. */
+const BLOCKED_LINE = /^ {2}(?:OUT|BOTH|\?) /;
 
 /** Where `formatLine` starts the label: two spaces, the word padded to ten
  * columns, one space (`src/core/status.ts`). */
@@ -21,14 +22,14 @@ const OUT_LINE = /^ {2}OUT /;
 
 const BOTH_LINE = /^ {2}BOTH /;
 
-/** The diff's `OUT` and `BOTH` lines, in the order it printed them. */
+/** The diff's `OUT`, `BOTH` and `?` lines, in the order it printed them. */
 export function blockedLines(diff: Result): readonly string[] {
   const lines = `${diff.stdout}${diff.stderr}`.split("\n");
   return lines.filter((line) => BLOCKED_LINE.test(line));
 }
 
 /**
- * The repo path of each `OUT` and `BOTH` line, in the order the diff printed
+ * The repo path of each `OUT`, `BOTH` and `?` line, in the order the diff printed
  * them. Only the label prefix is cut, so a path with spaces comes back whole;
  * a line with any other label gives no path.
  */

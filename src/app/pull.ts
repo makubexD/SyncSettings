@@ -82,17 +82,6 @@ function pulledLine(count: number): string {
 const COULD_NOT_TELL =
   "  ERROR: could not tell which side is newer; run mksync diff to see why, or mksync pull --force.\n";
 
-/** The first pull's warning and its `[y/N]` question, as `front_pull` prints
- * them. It shares a line with the warning's newline and the question. */
-const NO_SYNC_QUESTION =
-  "  No sync is recorded on this machine: if you changed these files here, a pull overwrites them (each keeps a .bak).\n" +
-  "  Apply these changes? [y/N] ";
-
-/** The first pull's refusal under `--yes`. */
-const NO_SYNC_ERROR =
-  "  ERROR: no sync is recorded on this machine, so a pull can't tell which side changed these files.\n" +
-  "  Run mksync diff, then mksync push, mksync pull <path> without --yes, or mksync pull --force (each keeps a .bak).\n";
-
 /** The apply question, after the guard passed: nothing here is newer, so an
  * empty answer applies, but only at a terminal; piped, a stray newline is no.
  * End of input is still no: nobody is there to answer. */
@@ -109,10 +98,15 @@ const FORCE_QUESTION = "  Apply these changes? [y/N] ";
 /** What a declined question prints, exit 0. */
 const NOTHING_APPLIED = "  Nothing applied.\n";
 
-/** `front_pull`'s two lines for the labels that would be overwritten. */
-function overwriteError(count: number): string {
+/** Contract "Front door", pull: the two lines for the labels that would be
+ * overwritten. Without a sync point only a `?` file blocks: no repo version
+ * has it. */
+function overwriteError(count: number, hasSyncPoint: boolean): string {
+  const reason = hasSyncPoint
+    ? "changed on this machine since the last sync"
+    : "hold changes no repo version has";
   return (
-    `  ERROR: ${count} file(s) changed on this machine since the last sync, and a pull would overwrite them.\n` +
+    `  ERROR: ${count} file(s) ${reason}, and a pull would overwrite them.\n` +
     "  Run mksync push first, or mksync pull --force to overwrite them (each keeps a .bak).\n"
   );
 }
@@ -207,27 +201,11 @@ export async function executePull(
     return check;
   }
 
-  const hasSyncPoint = await deps.hasSyncPoint();
-
-  // With no sync point every diff label would be '?', so the diff doesn't run
-  // and the first pull is guarded instead.
-  if (!input.force && !hasSyncPoint) {
-    if (!input.yes) {
-      if (!(await askAfter(deps, check, NO_SYNC_QUESTION, DEFAULT_NO))) {
-        return { code: 0, stdout: NOTHING_APPLIED, stderr: "" };
-      }
-      return append(NOTHING_LEFT, await deps.runImport(only));
-    }
-    return {
-      code: 1,
-      stdout: check.stdout,
-      stderr: check.stderr + NO_SYNC_ERROR,
-    };
-  }
-
   // A pull overwrites this machine's version of every changed file, so ask
-  // the diff which side changed them first. OUT and BOTH would be lost.
-  if (!input.force && hasSyncPoint) {
+  // the diff which side changed them first. OUT, BOTH and ? would be lost;
+  // with no sync point the diff reads the repo's history.
+  if (!input.force) {
+    const hasSyncPoint = await deps.hasSyncPoint();
     const diff = await deps.runDiff(only);
     // A file the diff left out for a missing value can hold this machine's
     // change, so the pull can't tell what it would overwrite.
@@ -247,7 +225,7 @@ export async function executePull(
           check.stdout +
           writeLines(blocked) +
           writeLines(diff.diff?.conflictLines ?? []),
-        stderr: check.stderr + overwriteError(blocked.length),
+        stderr: check.stderr + overwriteError(blocked.length, hasSyncPoint),
       };
     }
   }

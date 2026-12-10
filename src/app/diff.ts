@@ -344,7 +344,7 @@ export interface ConflictInput {
 }
 
 /**
- * Contract "Conflict block": the blocks of the `BOTH` labels, in label order,
+ * Contract "Conflict block": the blocks of the `BOTH` and `?` labels, in label order,
  * one per `dotfiles/` file of the label where the two sides differ. A file git
  * can't diff keeps its header lines, so the refusal it explains still prints.
  */
@@ -362,7 +362,7 @@ export async function conflictLines(
     )
     .sort();
   const paths = input.labels
-    .filter(({ label }) => label === "BOTH")
+    .filter(({ label }) => label === "BOTH" || label === "?")
     .flatMap(({ path: label }) =>
       all.filter((path) => owned.labelOf(path) === label),
     );

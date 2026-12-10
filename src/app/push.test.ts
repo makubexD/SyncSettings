@@ -76,7 +76,7 @@ const DIFF_FAILED = { code: 1, stdout: "reason\n", stderr: "bad\n" };
 const COULD_NOT_TELL =
   "  ERROR: could not tell which side is newer; run mksync diff to see why, or mksync push --force.\n";
 
-function diffOf(...labels: ["IN" | "OUT" | "BOTH", string][]): Result {
+function diffOf(...labels: ["IN" | "OUT" | "BOTH" | "?", string][]): Result {
   return {
     code: labels.length === 0 ? 0 : 3,
     stdout: "",
@@ -764,19 +764,34 @@ describe("executePush guard", () => {
     expect(run.commits).toEqual([true]);
   });
 
-  test("no sync point warns, runs no diff and sends everything", async () => {
+  test("should leave an IN file alone and send the ? files when --yes has no sync point", async () => {
+    // Act
     const run = await runGuarded(
-      diffOf(["BOTH", B]),
+      diffOf(["IN", A], ["?", B]),
       pushInput({ yes: true }),
       { hasSyncPoint: async () => false },
     );
 
+    // Assert
     expect(run.printed).toStartWith(
-      "  WARNING: no sync is recorded on this machine, so this sends every file that differs.\n",
+      "  IN         dotfiles/common/parity/a.conf\n" +
+        "  1 file(s) are newer in the repo and were left alone; run mksync pull to take them.\n" +
+        "  WARNING: no sync is recorded on this machine, so this sends every file no repo version matches.\n",
     );
-    expect(run.diffs).toEqual([]);
-    expect(run.exports).toEqual([{ only: [], skip: [] }]);
-    expect(run.commits).toEqual([false]);
+    expect(run.diffs).toEqual([{ only: [], conflicts: false }]);
+    expect(run.exports).toEqual([{ only: [], skip: [A] }]);
+    expect(run.commits).toEqual([true]);
+  });
+
+  test("should stop when --yes has no sync point and the diff fails", async () => {
+    // Act
+    const run = await runGuarded(DIFF_FAILED, pushInput({ yes: true }), {
+      hasSyncPoint: async () => false,
+    });
+
+    // Assert
+    expect(run.result.code).toBe(1);
+    expect(run.exports).toEqual([]);
   });
 
   test("picked paths narrow the diff and make the commit partial", async () => {
@@ -998,6 +1013,35 @@ async function runPicker(
 }
 
 describe("executePush first-sync picker", () => {
+  test("should leave an IN file alone and ask only about the ? file when the history labels one IN", async () => {
+    // Arrange
+    const withIn: Result = {
+      ...unknownDiff(B),
+      diff: {
+        skipped: [],
+        labels: [
+          { label: "IN", path: A },
+          { label: "?", path: B },
+        ],
+        conflictLines: [],
+        lineCounts: new Map([[B, 1]]),
+      },
+    };
+
+    // Act
+    const run = await runPicker(["s"], { runDiff: async () => withIn });
+
+    // Assert
+    expect(run.questions).toHaveLength(1);
+    expect(run.printed).toStartWith(
+      `  IN         ${A}\n` +
+        "  1 file(s) are newer in the repo and were left alone; run mksync pull to take them.\n",
+    );
+    expect(run.printed).toContain(`\n  ${B}  1 line(s) changed\n`);
+    expect(run.skips).toEqual([[A]]);
+    expect(run.commits).toEqual([true]);
+  });
+
   test("asks each file in path order with its line count", async () => {
     // Arrange
     const answers = ["s", "s", "s"];
@@ -1416,7 +1460,7 @@ describe("executePush first-sync picker with p", () => {
     expect(run.exports).toEqual([{ only: [], skip: [] }]);
   });
 
-  test("--yes on personal sends everything after the old warning", async () => {
+  test("--yes on personal sends every ? file after the warning", async () => {
     // Arrange
     const answers: string[] = [];
 
@@ -1429,7 +1473,7 @@ describe("executePush first-sync picker with p", () => {
 
     // Assert
     expect(run.printed).toContain(
-      "WARNING: no sync is recorded on this machine, so this sends every file that differs.",
+      "WARNING: no sync is recorded on this machine, so this sends every file no repo version matches.",
     );
   });
 });

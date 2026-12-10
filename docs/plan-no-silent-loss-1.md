@@ -55,6 +55,11 @@ the user updates Bun here.
   Windows, `docs/performance.md`), not a 50-commit one. A repo with a longer history per file costs about 15 to 25 ms
   more per commit read.
 - A file that moved between layer paths (config v1 to v2) matches no past version and stays `?`.
+- A `dir` entry's folder has no history: `readTreesAt` leaves a folder out, so a `dir` entry stays `?`.
+- Found in step 4 (2026-12-10): on Windows a stale `.git/index.lock` kept appearing in the clone. The status line
+  script's `git status` (no `--no-optional-locks`) was one source and is fixed on work #2 (outside the repo); a lock
+  still appeared after a full `bun test src` run, so a test may run git in the clone itself, like the fixture leak
+  below.
 - Found in step 2 (2026-12-10): on Windows, `bun test src` leaves `machines/` and `profiles/` fixtures in the clone
   (`{"machine":1}`, `work-1/x.json`; from the store, snapshot, scan, fs or commit tests), so a test writes relative
   to the working directory there instead of its temp folder. Removed by hand; not caught by `.gitignore`.
@@ -154,6 +159,16 @@ Files: `src/app/pull.ts`, `src/app/push.ts`, `src/app/guard.ts`, `src/main.ts`, 
 - The step-1 cases pass.
 
 Test: `bun test src/app && bun run lint && bun run build && tests/parity/run.sh --engine dist/mksync pull && tests/parity/run.sh --engine dist/mksync push`.
+
+Done 2026-12-10 on work #2 (Windows). Pull runs the diff whenever `--force` isn't given; `blockedLines` takes `?`
+lines, `conflictLines` makes blocks for `?` labels too, and the error names the reason by whether a sync point exists.
+`NO_SYNC_QUESTION` and `NO_SYNC_ERROR` are gone. Push: `--yes` with no sync point always runs the diff now (not only
+on a work record), leaves `IN` files alone and sends the rest; the interactive picker prints the `IN` lines and the
+left-alone sentence first and adds them to `skip`. The sync-point branch shares the same two helpers. Unit tests: the
+8 that pinned the old rule were rewritten, 4 added (pull `?` stop, pull all-`IN` asks `[Y/n]` and `--yes` applies,
+picker with an `IN` file). `docs/daily-workflow.md` gives the new pull error and push warning. Windows runner: 197 of
+197 cases pass; `bun test src` keeps its 107 known Windows failures, none in these files. `push-history-skips-picker`
+is Linux-only and wasn't run here.
 
 ## Step 5: Contract and shared cases for setup and the incident `[inline: contract wording and expectations]`
 

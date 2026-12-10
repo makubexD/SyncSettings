@@ -15,14 +15,14 @@ function diff(lines: readonly string[]): Result {
 }
 
 describe("blockedLines", () => {
-  test("should keep OUT and BOTH lines and drop IN and ?", () => {
+  test("should keep OUT, BOTH and ? lines and drop IN", () => {
     // Act
     const blocked = blockedLines(
       diff([OUT_LINE, IN_LINE, BOTH_LINE, UNKNOWN_LINE]),
     );
 
     // Assert
-    expect(blocked).toEqual([OUT_LINE, BOTH_LINE]);
+    expect(blocked).toEqual([OUT_LINE, BOTH_LINE, UNKNOWN_LINE]);
   });
 
   test("should count the blocking lines by their length", () => {
@@ -33,9 +33,9 @@ describe("blockedLines", () => {
     expect(blocked.length).toBe(2);
   });
 
-  test("should keep no lines when the diff has only IN and ?", () => {
+  test("should keep no lines when the diff has only IN", () => {
     // Act
-    const blocked = blockedLines(diff([IN_LINE, UNKNOWN_LINE]));
+    const blocked = blockedLines(diff([IN_LINE]));
 
     // Assert
     expect(blocked).toEqual([]);
@@ -57,16 +57,24 @@ describe("blockedPaths", () => {
     ]);
   });
 
-  test("should give no path for IN and ? lines and for summary or hint lines", () => {
+  test("should give no path for IN lines and for summary or hint lines", () => {
     // Arrange
     const summary = "  2 file(s) differ: 1 in, 0 out, 0 both.";
     const hint = "  IN: mksync pull takes them.";
 
     // Act
-    const paths = blockedPaths([IN_LINE, UNKNOWN_LINE, summary, hint]);
+    const paths = blockedPaths([IN_LINE, summary, hint]);
 
     // Assert
     expect(paths).toEqual([]);
+  });
+
+  test("should give the path of a ? line", () => {
+    // Act
+    const paths = blockedPaths([UNKNOWN_LINE]);
+
+    // Assert
+    expect(paths).toEqual(["dotfiles/common/parity/d.conf"]);
   });
 
   test("should keep a path with a space whole", () => {
