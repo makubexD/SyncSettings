@@ -56,6 +56,11 @@ the user updates Bun here.
   more per commit read.
 - A file that moved between layer paths (config v1 to v2) matches no past version and stays `?`.
 - A `dir` entry's folder has no history: `readTreesAt` leaves a folder out, so a `dir` entry stays `?`.
+- Found in step 5: setup's diff runs before the value questions, so a file with a placeholder nothing fills yet
+  (`.gitconfig`'s `<YOUR_NAME>`) makes the diff fail on a fresh machine. The failed-diff rule still keeps `1` from
+  being suggested and guards `backup`, but the differ line can't say which files are `?`. Asking values before the
+  diff would fix it.
+- For step 10: `docs/restore.md` (line 51) still says a setup without a sync point can't tell the newer side.
 - Found in step 4 (2026-12-10): on Windows a stale `.git/index.lock` kept appearing in the clone. The status line
   script's `git status` (no `--no-optional-locks`) was one source and is fixed on work #2 (outside the repo); a lock
   still appeared after a full `bun test src` run, so a test may run git in the clone itself, like the fixture leak
@@ -185,14 +190,37 @@ Files: `docs/sync-contract.md` ("mksync setup", question 4 and its guard), and u
 Test: `bun run build && tests/parity/run.sh --engine dist/mksync setup-history && tests/parity/run.sh --engine dist/mksync incident`
 (they fail until step 6).
 
+Done 2026-12-10 on work #2 (Windows). The contract's "mksync setup" now has a "Question 4's suggestion" item, and
+"What differs", "Guard block", "Replace list", "Confirm", "This will" and "Then" read the history. Three points the
+Decided list left open, settled here from Decided 3 and 5:
+
+- **A failed diff** suggests `2` or `3` and makes the "Could not tell" guard block only when the check has an `UPDATE`
+  line. Without that limit, every first setup on a repo folder that isn't a git repo, or that only creates files,
+  would stop suggesting `1`. Without a sync point the line after a failed diff is the failed-diff line.
+- **`keep` without a sync point** exports only the `?` files (`--only`), as push leaves `IN` files alone (Decided 3);
+  it used to export everything. The `This will` line counts the `?` files with `OUT` and `BOTH`.
+- **The replace list and a guard block** can both print now: the list first, then the guard block; `--yes` refuses.
+
+Cases: `setup-history-suggests-keep`, `setup-history-pull-only-suggests-stop`, `setup-history-stale-suggests-replace`
+(`--yes` without `--existing` takes `1`) and `setup-history-guard-yes-refused`, all new. `incident-local-aliases`
+replays Decided 8 in three commands: setup suggests `2` (typed `n`), `setup --yes --existing backup` refuses, pull
+stops with the alias lines in its conflict block. `pull --force` joins it in step 7. Changed:
+`setup-first-run-replaces`, `setup-first-run-replaces-yes` and `setup-no-sync-point-note` get a `past/` with this
+machine's files, so they are `IN` and keep testing the replace list and `[1]`; `setup-existing-stop` (no git repo)
+now prints the failed-diff line. Every setup case is Linux-only (the scan block), so these run in CI or on the Linux
+machine, not here; the Windows runner skips them.
+
 ## Step 6: Setup's suggestion and guard without a sync point `[inline: deepseek balance out]`
 
 Files: `src/app/setup.ts` (`readDiffer`, `:147-177`), `src/wizard/setup-steps.ts` (`existingSuggestion`, `:144`),
 `src/wizard/setup.ts` (`guardOf`, `:375`), and their `*.test.ts`.
 
-- `readDiffer` runs the diff whenever the check exits 3, sync point or not.
-- `existingSuggestion`: Decided 5's table, unit-tested on each mode and outcome.
-- `guardOf` guards `backup` with `?` files as well.
+- `readDiffer` runs the diff whenever the check exits 3, sync point or not; `diffCounts` counts `?` lines.
+- `differLine`: the history line without a sync point (`<i> in, <u> unknown`), the failed-diff line otherwise.
+- `existingSuggestion`: Decided 5's table, unit-tested on each mode and outcome, with step 5's failed-diff rule.
+- `guardOf` guards `backup` with `?` files as well, with its own count and `--yes` lines; the failed-diff guard needs an
+  `UPDATE`; the replace list prints before a guard block.
+- `keep` exports `--only` the `OUT`, `BOTH` and `?` files with or without a sync point, and `This will` counts them.
 
 Test: `bun test src/wizard src/app/setup.test.ts && bun run lint && bun run build && tests/parity/run.sh --engine dist/mksync setup`.
 

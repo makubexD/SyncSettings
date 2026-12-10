@@ -1,5 +1,5 @@
 {
-  "description": "Setup on a first run with --existing backup and --yes prints the replace list, asks nothing and replaces both files, each with a .bak, exit 0 (mksync setup, Replace list, Confirm).",
+  "description": "Setup on a first run with --existing backup and --yes, both local files an older repo version (IN): prints the replace list with no guard block, asks nothing and replaces both files, each with a .bak, exit 0 (mksync setup, What differs, Replace list, Confirm).",
   "os": [
     "linux"
   ],

@@ -1,0 +1,46 @@
+{
+  "description": "The work #2 incident (no-silent-loss Decided 8): a machine with no sync point whose .gitconfig (merge whole) holds two aliases no repo version has. Setup suggests keep ([2]) and a typed n writes nothing; setup --yes --existing backup shows the replace list and the guard block and refuses, exit 1; pull stops with the ? line, the alias lines in its conflict block and the ERROR pair, exit 1. The file is never overwritten (mksync setup, Question 4's suggestion, Guard block; Front door, pull guard; Diff, The repo's history).",
+  "os": ["linux"],
+  "git": "remote",
+  "env": {
+    "SYNC_HOSTNAME": "wk1-laptop",
+    "SYNC_DOMAIN": "",
+    "SYNC_TOOLS": "git,gh,claude"
+  },
+  "stubs": ["gh"],
+  "configV2": {
+    "schemaVersion": 2,
+    "excludePatterns": ["*.bak"],
+    "modules": {
+      "git": {
+        "description": "Git settings"
+      }
+    },
+    "entries": [
+      {
+        "file": "git/.gitconfig",
+        "module": "git",
+        "merge": "whole",
+        "localPath": "~/.gitconfig",
+        "description": "Global git config"
+      }
+    ]
+  },
+  "commands": [
+    {
+      "command": "setup",
+      "options": { "profile": "personal", "name": "box1", "claude": "none", "mode": "push" },
+      "stdin": "\nn\n"
+    },
+    {
+      "command": "setup",
+      "options": { "profile": "personal", "name": "box1", "claude": "none", "mode": "push", "existing": "backup", "yes": true },
+      "stderr": true
+    },
+    {
+      "command": "pull",
+      "stdin": "y\n",
+      "stderr": true
+    }
+  ]
+}

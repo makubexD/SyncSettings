@@ -1,0 +1,7 @@
+# 3
+? dotfiles/common/git/.gitconfig
+--- repo           dotfiles/common/git/.gitconfig
++++ this machine   dotfiles/common/git/.gitconfig
++draft-new = !echo draft
++draft-list = !echo list
+! Apply these changes?

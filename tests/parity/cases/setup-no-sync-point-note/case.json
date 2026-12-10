@@ -1,5 +1,5 @@
 {
-  "description": "Setup without a sync point and one differing file prints the newer-side-unknown line above question 4 and suggests back up and replace ([1]) with no guard block; the replace list names the file and the confirm is [y/N], so a typed y applies: the import updates the file, keeps the old one in a.conf.bak and records the sync point, exit 0 (mksync setup, What differs, Replace list, Confirm, Then).",
+  "description": "Setup without a sync point and one file that equals an older repo version prints the history differ line (1 in) above question 4 and suggests back up and replace ([1]) with no guard block; the replace list names the file and the confirm is [y/N], so a typed y applies: the import updates the file, keeps the old one in a.conf.bak and records the sync point, exit 0 (mksync setup, What differs, Question 4's suggestion, Replace list, Confirm, Then).",
   "os": [
     "linux"
   ],

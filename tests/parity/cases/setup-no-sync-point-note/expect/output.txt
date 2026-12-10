@@ -15,7 +15,7 @@ Scanning this machine...
 Profiles on this machine:
   1) personal
 
-  1 file(s) differ. No sync is recorded on this machine, so the newer side is unknown.
+  1 file(s) differ: 1 in, 0 unknown. No sync is recorded on this machine, so these were compared with the repo's history.
 4/4 Files that are already here? 1) back up and replace  2) keep mine, push them first  3) don't touch my files now [1] 
 Machine box1: profile personal, none, push with a preview.
 This will:
