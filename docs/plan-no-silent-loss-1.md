@@ -84,7 +84,8 @@ the user updates Bun here.
   - A run names its folder `kept-` when it plans such an overwrite, even if that write then fails.
   - Test gaps: a dconf `pull --force` case with its `kept-` folder; `withHistory` with two `?` groups where one
     settles; a match on a commit that deleted the path.
-- For step 10: `docs/restore.md` (line 51) still says a setup without a sync point can't tell the newer side.
+- For step 10: `docs/restore.md` (line 51) still says a setup without a sync point can't tell the newer side. Fixed
+  in step 10.
 - Found in step 4 (2026-12-10): on Windows a stale `.git/index.lock` kept appearing in the clone. The status line
   script's `git status` (no `--no-optional-locks`) was one source and is fixed on work #2 (outside the repo); a lock
   still appeared after a full `bun test src` run, so a test may run git in the clone itself, like the fixture leak
@@ -360,6 +361,13 @@ Files: `docs/design-layers.md`, `docs/plan-no-silent-loss.md`, `docs/configurati
   what it drops and keeps its backups.
 
 Test: `npx prettier --check docs CHANGELOG.md && bun run tools/check-config.ts`.
+
+Done 2026-12-10. Besides the files above, `pull-push-modes.md`, `restore.md` and `README.md` lost the old first-pull
+rule (`[y/N]`, `--yes` refuses), and `configuration.md` says a `dir` entry and a moved `file` have no history to match.
+This plan's Open items are in the design's "Left by no-silent-loss phase 1". `check-config` passes, and so does
+`prettier --check` on the docs this step rewrote. Today's `npx prettier` (3.10.2) fails 28 other files under `docs/`,
+30 before this step, this plan among them: its `--write` pulls a wrapped code span out of its list item. CI doesn't
+run prettier.
 
 ## After the finish (needs the user)
 

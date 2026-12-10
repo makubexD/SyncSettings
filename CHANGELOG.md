@@ -2,6 +2,16 @@
 
 Newest first. Each release is a `v<x.y.z>` tag on `master`; update a machine with `mksync update`.
 
+## Unreleased
+
+### Changed
+
+- A machine with no sync point compares each file with the repo's history: a file that equals an older repo version is `IN` (pull takes it, push leaves it alone) instead of `?`. Only a file that equals no repo version stays `?`.
+- A pull never overwrites changes no repo version has without `--force`: a `?` file stops it as an `OUT` file does, with its changes shown, and a pull with no `?` file asks `[Y/n]` and runs with `--yes`, as with a sync point.
+- Setup suggests keeping this machine's changes (`2`, or `3` in pull-only mode) whenever a file is `OUT`, `BOTH` or `?`, and its `backup` guard covers `?` files.
+- An overwrite of this machine's changes (`pull --force`, setup's `backup`, the push picker's `r`) prints `dropped <n> line(s) only this machine had; <file>.bak keeps them`, and keeps that run's dated backups in a `kept-<run>` folder that pruning never removes.
+- Backup run folders are created readable by their owner only: their copies hold filled-in values.
+
 ## v1.13.0 (2026-12-01)
 
 ### Changed

@@ -10,13 +10,13 @@ Work #2 had settings added by hand before mksync adopted it. Its first syncs, 20
 with no sync point and replaced four local files with the repo's. Every one kept a `.bak` and a dated backup, but
 nothing said which lines only this machine had, and the `.bak` is replaced by the next import of the same file.
 
-| When (local time) | File                         | Merge             | Lost                                                                                                    |
-| ----------------- | ---------------------------- | ----------------- | ------------------------------------------------------------------------------------------------------- |
-| 11-26 20:08       | `~/.gitconfig`               | `whole`           | five work aliases (the four `draft-*` and one more), `rerere.enabled`, a credential setting, a `url.*.insteadOf` rule |
-| 11-26 22:48       | `~/.bashrc` (Windows)        | `whole`           | the nvm loader and a CLI's shell completion; nvm is still installed, so Git Bash no longer loads it     |
-| 11-26 22:48       | Windows Terminal settings    | `whole`, every OS | six terminal profiles and the default profile, replaced by work #1's file (PR #95)                      |
-| 11-26 22:48       | `~/.claude/settings.json`    | `json`            | `model` (`fable` became the base layer's `opus`)                                                        |
-| 11-26 22:48       | `~/.claude/RTK.md`           | `whole`           | the long text `rtk init` wrote, replaced by the repo's short one                                        |
+| When (local time) | File                      | Merge             | Lost                                                                                                                  |
+| ----------------- | ------------------------- | ----------------- | --------------------------------------------------------------------------------------------------------------------- |
+| 11-26 20:08       | `~/.gitconfig`            | `whole`           | five work aliases (the four `draft-*` and one more), `rerere.enabled`, a credential setting, a `url.*.insteadOf` rule |
+| 11-26 22:48       | `~/.bashrc` (Windows)     | `whole`           | the nvm loader and a CLI's shell completion; nvm is still installed, so Git Bash no longer loads it                   |
+| 11-26 22:48       | Windows Terminal settings | `whole`, every OS | six terminal profiles and the default profile, replaced by work #1's file (PR #95)                                    |
+| 11-26 22:48       | `~/.claude/settings.json` | `json`            | `model` (`fable` became the base layer's `opus`)                                                                      |
+| 11-26 22:48       | `~/.claude/RTK.md`        | `whole`           | the long text `rtk init` wrote, replaced by the repo's short one                                                      |
 
 The machine's own copies are safe outside the repo (taken 2026-12-10, before any change). None of the lost text was
 ever committed: `git log --all -S draft-` finds nothing, and no PR carried it.
@@ -66,21 +66,21 @@ ever committed: `git log --all -S draft-` finds nothing, and no PR carried it.
 
 ## Gaps
 
-| #   | Gap                                                                                                                                                                                  | Phase |
-| --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----- |
+| #   | Gap                                                                                                                                                                                                                         | Phase |
+| --- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----- |
 | A   | No sync point means "unknown": a lost or invalid `last-sync` makes a used machine look new. The repo's history can tell instead: a local file equal to a past repo version is stale, one equal to none holds local changes. | 1     |
-| B   | Setup's first-run question suggests replace even when local files hold changes.                                                                                                     | 1     |
-| C   | A forced overwrite (`pull --force`, setup's replace, the picker's `r`) doesn't print the lines it drops.                                                                             | 1     |
-| D   | The first sync's dated backups rotate out after 20 runs.                                                                                                                             | 1     |
-| E   | No shared case reproduces this incident: local-only keys, no sync point, setup then pull.                                                                                            | 1     |
-| F   | The picker's `k` lasts one run: a change a machine keeps but won't promote is asked about on every push. `localOnlyKeys` is `json` only and per entry, for every machine.            | 2     |
-| G   | No per-key undo: only a whole file goes back to the repo's version (`pull --force <path>`, the picker's `r`).                                                                       | 2     |
-| H   | `.gitconfig` and `.gitconfig.local` are `whole`.                                                                                                                                     | 3     |
-| I   | Windows Terminal's settings are `whole` for every OS; the Windows `.bashrc` is `whole`, and a shell rc has no layered merge.                                                         | 4     |
-| J   | Nothing warns when an entry uses `whole` for a file type that has a finer merge.                                                                                                     | 4     |
-| K   | Work #2's lost settings are still missing.                                                                                                                                           | 5     |
-| L   | Work #1 and the personal machine were adopted the same way and were never checked.                                                                                                  | 6     |
-| M   | Private layers have one copy until the private switch.                                                                                                                               | 7     |
+| B   | Setup's first-run question suggests replace even when local files hold changes.                                                                                                                                             | 1     |
+| C   | A forced overwrite (`pull --force`, setup's replace, the picker's `r`) doesn't print the lines it drops.                                                                                                                    | 1     |
+| D   | The first sync's dated backups rotate out after 20 runs.                                                                                                                                                                    | 1     |
+| E   | No shared case reproduces this incident: local-only keys, no sync point, setup then pull.                                                                                                                                   | 1     |
+| F   | The picker's `k` lasts one run: a change a machine keeps but won't promote is asked about on every push. `localOnlyKeys` is `json` only and per entry, for every machine.                                                   | 2     |
+| G   | No per-key undo: only a whole file goes back to the repo's version (`pull --force <path>`, the picker's `r`).                                                                                                               | 2     |
+| H   | `.gitconfig` and `.gitconfig.local` are `whole`.                                                                                                                                                                            | 3     |
+| I   | Windows Terminal's settings are `whole` for every OS; the Windows `.bashrc` is `whole`, and a shell rc has no layered merge.                                                                                                | 4     |
+| J   | Nothing warns when an entry uses `whole` for a file type that has a finer merge.                                                                                                                                            | 4     |
+| K   | Work #2's lost settings are still missing.                                                                                                                                                                                  | 5     |
+| L   | Work #1 and the personal machine were adopted the same way and were never checked.                                                                                                                                          | 6     |
+| M   | Private layers have one copy until the private switch.                                                                                                                                                                      | 7     |
 
 ## Phases
 
@@ -88,7 +88,9 @@ ever committed: `git log --all -S draft-` finds nothing, and no PR carried it.
    pull, setup and push compare each file's export with the repo's past versions of it and label it as the diff
    would (`IN` when it matches one, local changes when it matches none), and can record the sync point found that
    way; setup suggests keeping, not replacing, when local changes exist; every forced overwrite prints the lines it
-   drops; the first sync's backup folder is kept out of rotation; and a case replays this incident.
+   drops; the first sync's backup folder is kept out of rotation; and a case replays this incident. **Done**
+   2026-12-10 ([`plan-no-silent-loss-1.md`](plan-no-silent-loss-1.md)). As built, the commit found is never recorded
+   as the sync point, and an overwrite prints how many lines it drops, not the lines (they can hold values).
 2. **Hold and revert** (F, G). A per-machine hold list: a held key or file is never sent, never overwritten, and shows
    only as a count. A per-key revert that takes the repo's value back, keeping a `.bak`. New commands: their names,
    flags and exit codes go through the `cli` skill and the contract's "Front door" before any code.

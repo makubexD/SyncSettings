@@ -259,6 +259,8 @@ subsection is refused like a plain one; a refusal, a listing and a push error na
 - Export makes the repo folder match the local one, so it deletes repo files that are gone locally. Git keeps the
   history.
 - Import never deletes. It lists local files the repo doesn't have as `EXTRA` and keeps them.
+- On a machine with no sync point, the diff can't compare a `dir` entry with the repo's history (a folder has none),
+  so a file of it that differs stays `?` and a pull stops on it until a push or `pull --force`.
 - Symlinks are skipped, and `excludePatterns` apply to every file inside.
 - `sanitize`, `dconfPath` and `keys` are not allowed on a `dir` entry.
 - A `dir` entry can't contain another entry, not even another `dir`.
@@ -366,6 +368,10 @@ Keep `*.bak` in the list. It stops the backups that import writes inside a synce
    ```bash
    grep -rl "$HOME" dotfiles/
    ```
+
+Moving an entry's `file` to another path cuts it off from its history: a machine with no sync point compares each
+file with the repo's past versions under today's paths, so a version stored under the old path matches nothing and the
+file reads `?` (its pull stops) until that machine pushes or pulls once.
 
 ## Profiles and machines
 

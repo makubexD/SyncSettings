@@ -10,20 +10,21 @@ conflict. The steps of a normal day are in [daily-workflow.md](daily-workflow.md
 - **Push** sends this machine's changes through a pull request. It leaves files the repo changed alone, and a file both
   sides changed stops it.
 - Both show what they will do and ask. At pull's question Enter is **Yes** once the check found nothing newer here;
-  everywhere else (push, `pull --force`, a first pull) Enter is **No**.
+  everywhere else (push, `pull --force`) Enter is **No**.
 - `mksync diff` says which side changed each file, and changes nothing.
 
 ## The four labels
 
 Each machine remembers the repo commit it last agreed with, its **sync point**. Comparing against it tells which side
-changed a file since:
+changed a file since. A machine with no sync point compares with the repo's history instead: a file that equals an
+older repo version is `IN`, and one that equals none is `?`.
 
-| Label  | Meaning                            | `mksync pull`                        | `mksync push`                          |
-| ------ | ---------------------------------- | ------------------------------------ | -------------------------------------- |
-| `IN`   | Only the repo changed it           | Takes it                             | Leaves it alone and says so            |
-| `OUT`  | Only this machine changed it       | Stops the pull                       | Sends it                               |
-| `BOTH` | Both changed it, differently       | Stops the pull, shows both sides     | Stops the push, shows both sides       |
-| `?`    | This machine has no sync point yet | Warns and asks; refuses with `--yes` | Warns, then sends every differing file |
+| Label  | Meaning                                | `mksync pull`                     | `mksync push`                        |
+| ------ | -------------------------------------- | --------------------------------- | ------------------------------------ |
+| `IN`   | Only the repo changed it               | Takes it                          | Leaves it alone and says so          |
+| `OUT`  | Only this machine changed it           | Stops the pull                    | Sends it                             |
+| `BOTH` | Both changed it, differently           | Stops the pull, shows both sides  | Stops the push, shows both sides     |
+| `?`    | No sync point, no repo version matches | Stops the pull, shows its changes | Asks per file; with `--yes` sends it |
 
 With some files `IN` and others `OUT`, push first. It sends the `OUT` files and leaves the `IN` ones:
 
@@ -43,16 +44,16 @@ the next push gets past that line.
 
 ## The options
 
-| You run               | It asks | It stops on                                | It does                                                                                      |
-| --------------------- | ------- | ------------------------------------------ | -------------------------------------------------------------------------------------------- |
-| `mksync pull`         | yes     | `OUT`, `BOTH`, a failed diff               | Applies the repo's version, keeping a `.bak` of each file it overwrites                      |
-| `mksync pull --yes`   | no      | the same, and a machine with no sync point | The same, for scripts                                                                        |
-| `mksync pull --force` | yes     | nothing above                              | Overwrites `OUT` and `BOTH` files too, each with its `.bak`                                  |
-| `mksync pull <path>…` | yes     | the same, for those files only             | Takes only those files                                                                       |
-| `mksync push`         | yes     | `BOTH`, a failed diff                      | Opens a PR with the `OUT` files                                                              |
-| `mksync push --yes`   | no      | the same                                   | The same, for scripts. It also works with no sync point: a PR is reviewed before it's merged |
-| `mksync push --force` | yes     | nothing above                              | Sends `BOTH` files too, as this machine has them. `IN` files are still left alone            |
-| `mksync push <path>…` | yes     | the same, for those files only             | Exports only those files. Changes already in the repo folder go out with them                |
+| You run               | It asks | It stops on                       | It does                                                                                      |
+| --------------------- | ------- | --------------------------------- | -------------------------------------------------------------------------------------------- |
+| `mksync pull`         | yes     | `OUT`, `BOTH`, `?`, a failed diff | Applies the repo's version, keeping a `.bak` of each file it overwrites                      |
+| `mksync pull --yes`   | no      | the same                          | The same, for scripts                                                                        |
+| `mksync pull --force` | yes     | nothing above                     | Overwrites `OUT`, `BOTH` and `?` files too, each with its `.bak`, and says what it drops     |
+| `mksync pull <path>…` | yes     | the same, for those files only    | Takes only those files                                                                       |
+| `mksync push`         | yes     | `BOTH`, a failed diff             | Opens a PR with the `OUT` files                                                              |
+| `mksync push --yes`   | no      | the same                          | The same, for scripts. It also works with no sync point: a PR is reviewed before it's merged |
+| `mksync push --force` | yes     | nothing above                     | Sends `BOTH` files too, as this machine has them. `IN` files are still left alone            |
+| `mksync push <path>…` | yes     | the same, for those files only    | Exports only those files. Changes already in the repo folder go out with them                |
 
 - `--force` never answers the question; add `--yes` for that.
 - A JSON key that is new on this machine asks where it goes (all machines, this OS, the profile or this machine), even
@@ -60,7 +61,7 @@ the next push gets past that line.
   suggestion is taken: the profile, or all machines on `personal`. While the repo is public a profile's keys stay on
   this machine.
 - An answer starting with `y` or `Y` is yes, and any other typed answer is no. Enter is yes at `mksync pull`'s
-  `[Y/n]` question, and no at the `[y/N]` ones: push, `pull --force` and a first pull with no sync point. No input at
+  `[Y/n]` question, and no at the `[y/N]` ones: push and `pull --force`. No input at
   all is always no.
 - `mksync pull --help` and `mksync push --help` print these options in short.
 - When the diff fails, the newer side is unknown. `mksync push --force` then exports every file, `IN` ones included, so

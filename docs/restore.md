@@ -45,11 +45,14 @@ or stop). You can also run the bootstrap yourself from the clone; it then import
 On a machine that already has its own changes (a reinstall that kept `HOME`, or a second `setup` after
 `--replace`), read the line above question 4, `Files that are already here?`. `<n> file(s) differ: <i> in, <o> out, <b>
 both.` counts the files the import would overwrite, by which side changed since the last sync. Any `out` or `both`
-means this machine has changes the repo lacks: answer `2` (keep mine, push them first), which setup then suggests on a machine that pushes.
+means this machine has changes the repo lacks: answer `2` (keep mine, push them first), which setup then suggests on a
+machine that pushes (`3`, don't touch my files now, in pull-only mode).
 Keep mine sends only the `out` and `both` files into the repo folder and then imports, so the `in` files still arrive. If
 you answer `1` (back up and replace) anyway, setup lists those files and the confirm turns to `[y/N]`, so Enter
-stops; with `--yes` it refuses. Without a sync point the line says the newer side is unknown: run `mksync diff` after
-setup, or answer `2` when in doubt.
+stops; with `--yes` it refuses. Without a sync point the line compares with the repo's history instead (`<n> file(s)
+differ: <i> in, <u> unknown. No sync is recorded on this machine, so these were compared with the repo's history.`):
+an `in` file equals an older repo version, and an `unknown` one holds changes no repo version has, so setup suggests
+keeping it as it does for `out`.
 
 Run it as your own user, not with `sudo`. It installs packages, tools and configs, links the scripts, adds the Claude plugins, and
 ends with `./sync preview`, so the last thing on screen is the state of the machine. Expect it to take a while.
