@@ -1,5 +1,5 @@
 {
-  "description": "The work #2 incident (no-silent-loss Decided 8): a machine with no sync point whose .gitconfig (merge whole) holds two aliases no repo version has. Setup suggests keep ([2]) and a typed n writes nothing; setup --yes --existing backup shows the replace list and the guard block and refuses, exit 1; pull stops with the ? line, the alias lines in its conflict block and the ERROR pair, exit 1. The file is never overwritten (mksync setup, Question 4's suggestion, Guard block; Front door, pull guard; Diff, The repo's history).",
+  "description": "The work #2 incident (no-silent-loss Decided 8): a machine with no sync point whose .gitconfig (merge whole) holds two aliases no repo version has. Setup suggests keep ([2]) and a typed n writes nothing; setup --yes --existing backup shows the replace list and the guard block and refuses, exit 1; pull stops with the ? line, the alias lines in its conflict block and the ERROR pair, exit 1, the file untouched. Last, pull --force --yes overwrites it: the UPDATED line is followed by the dropped line counting the 2 alias lines, the old file stays in .gitconfig.bak and the dated copy in backups/kept-<run>/, exit 0 (mksync setup, Question 4's suggestion, Guard block; Front door, pull guard; Diff, The repo's history; Import, dropped line; Backups).",
   "os": ["linux"],
   "git": "remote",
   "env": {
@@ -41,6 +41,10 @@
       "command": "pull",
       "stdin": "y\n",
       "stderr": true
+    },
+    {
+      "command": "pull",
+      "options": { "force": true, "yes": true }
     }
   ]
 }

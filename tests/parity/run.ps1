@@ -1003,6 +1003,29 @@ function Get-CaseFiles {
         Sort-Object)
 }
 
+# The backup run folders the case's commands made: the folders under
+# $Backups (a state folder's backups\) that the case's seeded
+# state\backups\ (under $Dir, the case folder) didn't hold.
+function Get-NewBackupRuns {
+    param([string]$Backups, [string]$Dir)
+    if (-not (Test-Path -LiteralPath $Backups -PathType Container)) {
+        return @()
+    }
+    $seeded = Join-Path (Join-Path $Dir 'state') 'backups'
+    return @(Get-ChildItem -LiteralPath $Backups -Directory -Force |
+        Where-Object { -not (Test-Path -LiteralPath (Join-Path $seeded $_.Name) -PathType Container) })
+}
+
+# The name a new backup run folder is read as: kept-RUN for a kept- folder,
+# RUN otherwise.
+function Get-BackupRunPlaceholder {
+    param([string]$Name)
+    if ($Name.StartsWith('kept-', [StringComparison]::Ordinal)) {
+        return 'kept-RUN'
+    }
+    return 'RUN'
+}
+
 # Put the case's temp repo under git: everything committed on master, and for
 # `remote` also a bare origin at <temp>\origin.git that master tracks.
 function Setup-Git {
@@ -1716,11 +1739,9 @@ function Run-Case {
         $rewriteRepos += ($repoDir -replace '\\', '/')
         $runName = ''
         $backupsDir = Join-Path (Join-Path $localDir 'SyncSettings') 'backups'
-        if (Test-Path -LiteralPath $backupsDir -PathType Container) {
-            $backupRuns = @(Get-ChildItem -LiteralPath $backupsDir -Directory -Force)
-            if ($backupRuns.Count -eq 1) {
-                $runName = [string]$backupRuns[0].Name
-            }
+        $backupRuns = @(Get-NewBackupRuns -Backups $backupsDir -Dir $Dir)
+        if ($backupRuns.Count -eq 1) {
+            $runName = [string]$backupRuns[0].Name
         }
         $syncHead = ''
         if ($gitMode -ceq 'committed' -or $gitMode -ceq 'remote') {
@@ -1740,8 +1761,9 @@ function Run-Case {
                     $line = $line -creplace [regex]::Escape($homeForm), '<HOME>'
                 }
                 if ($runName -ne '') {
-                    $line = $line -creplace [regex]::Escape('backups\' + $runName), 'backups/RUN'
-                    $line = $line -creplace [regex]::Escape('backups/' + $runName), 'backups/RUN'
+                    $runPlaceholder = 'backups/' + (Get-BackupRunPlaceholder -Name $runName)
+                    $line = $line -creplace [regex]::Escape('backups\' + $runName), $runPlaceholder
+                    $line = $line -creplace [regex]::Escape('backups/' + $runName), $runPlaceholder
                 }
                 if ($syncHead -ne '') {
                     $point = [regex]::Match($line, '^  Sync point : ([0-9a-fA-F]+)$')
@@ -1819,15 +1841,27 @@ function Run-Case {
             Copy-Tree $engineState $stateDir
 
             $backupsDir = Join-Path $stateDir 'backups'
-            $runs = @()
-            if (Test-Path -LiteralPath $backupsDir -PathType Container) {
-                $runs = @(Get-ChildItem -LiteralPath $backupsDir -Directory -Force)
+            $runs = @(Get-NewBackupRuns -Backups $backupsDir -Dir $Dir)
+            if ($runs.Count -gt 1) {
+                Die 'state: want at most one new backup run folder'
             }
-            if ($runs.Count -gt 0) {
-                if ($runs.Count -ne 1) {
-                    Die "state: want one backup run folder, got $($runs.Count)"
+            if ($runs.Count -eq 1) {
+                Rename-Item -LiteralPath $runs[0].FullName -NewName (Get-BackupRunPlaceholder -Name $runs[0].Name)
+            }
+            # An expected backups\ lists every folder the state must hold, so a
+            # pruned folder must be gone.
+            $wantBackups = Join-Path $wantState 'backups'
+            if (Test-Path -LiteralPath $wantBackups -PathType Container) {
+                $wantNames = (@(Get-ChildItem -LiteralPath $wantBackups -Directory -Force |
+                            ForEach-Object { $_.Name }) | Sort-Object) -join '|'
+                $gotNames = ''
+                if (Test-Path -LiteralPath $backupsDir -PathType Container) {
+                    $gotNames = (@(Get-ChildItem -LiteralPath $backupsDir -Directory -Force |
+                                ForEach-Object { $_.Name }) | Sort-Object) -join '|'
                 }
-                Rename-Item -LiteralPath $runs[0].FullName -NewName 'RUN'
+                if ($wantNames -cne $gotNames) {
+                    Die 'state backups: the folders differ from expect'
+                }
             }
         }
         Remove-Item -LiteralPath (Join-Path $localDir 'SyncSettings') -Recurse -Force -ErrorAction SilentlyContinue

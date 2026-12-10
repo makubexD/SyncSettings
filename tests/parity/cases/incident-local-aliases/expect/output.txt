@@ -59,3 +59,5 @@ UPDATE dotfiles/common/git/.gitconfig
 ? dotfiles/common/git/.gitconfig
   ERROR: 1 file(s) hold changes no repo version has, and a pull would overwrite them.
   Run mksync push first, or mksync pull --force to overwrite them (each keeps a .bak).
+UPDATE dotfiles/common/git/.gitconfig
+UPDATED dotfiles/common/git/.gitconfig

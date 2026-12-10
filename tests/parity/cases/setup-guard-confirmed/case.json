@@ -1,5 +1,5 @@
 {
-  "description": "Setup with a sync point and --existing backup prints the OUT line and the guard's count, then a yes at the [y/N] confirm writes the record and profile and imports the repo's version over this machine's file, keeping the old one in a.conf.bak, exit 0 (mksync setup, Guard block, Confirm, Then).",
+  "description": "Setup with a sync point and --existing backup prints the OUT line and the guard's count, then a yes at the [y/N] confirm writes the record and profile and imports the repo's version over this machine's file, keeping the old one in a.conf.bak; the dropped line follows UPDATED and the summary names backups/kept-<run>/, exit 0 (mksync setup, Guard block, Confirm, Then).",
   "os": ["linux"],
   "git": "remote",
   "syncPoint": true,

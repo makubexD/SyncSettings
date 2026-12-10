@@ -243,6 +243,20 @@ push goes on to send the changes itself.
 | `merge: dconf`: dump, backup or load failed                               | `ERROR`     | `dconf dump failed`, `cannot create backup`, `dconf load failed` |
 | Read, write or copy failed                                                | `ERROR`     | the reason                                                       |
 
+Three paths can overwrite a file that holds this machine's changes: `mksync pull --force`, `mksync setup`'s `backup`
+after its guard, and push's first-sync `r`. Each has the [diff](#diff)'s labels (with no sync point it reads the
+repo's history). When one of them overwrites a file the diff labels `OUT`, `BOTH` or `?`, or any file when the diff
+failed, its `UPDATED` line is followed by:
+
+```text
+  dropped <n> line(s) only this machine had; <name>.bak keeps them
+```
+
+`<n>` counts the lines of the old local file that are not in the new one: its line count minus the longest run of
+lines both share in order. `<name>.bak` is the `UPDATED` note's. A count of 0 prints no line. The lines themselves are
+not printed: they can hold values, and the conflict block showed them where the guard stopped. `mksync import` on its
+own runs no diff, so it never prints this line. Such a run keeps its dated copies ([Backups](#backups)).
+
 ### Both
 
 | Case                                                   | Status   | Note                                                                 |
@@ -426,8 +440,11 @@ Every import that overwrites a file also copies the old version into a folder fo
 - Windows: `%LOCALAPPDATA%\SyncSettings\backups\<run>\<label>`, with `\` separators
 
 `<run>` is `YYYYMMDD-HHMMSS-<pid>` in local time. The folder is created at the first backup of the run, so a run that
-overwrites nothing makes none, and a `--check` run never makes one. After the run the newest 20 run folders are kept
-and older ones removed, sorted by name. When the run made a dated copy, the summary adds `  Backups    : <folder>`. A
+overwrites nothing makes none, and a `--check` run never makes one. A run that overwrote a file [Import](#import)'s
+`dropped` rule covers (an `OUT`, `BOTH` or `?` file, or any file after a failed diff, with a count of 0 too) names its
+folder `kept-<run>` instead, and every dated copy of that run goes there. After the run the newest 20 `<run>` folders are kept and older ones removed,
+sorted by name; a `kept-` folder is never removed and stays until deleted by hand. When the run made a dated copy, the
+summary adds `  Backups    : <folder>`. A
 failed dated copy prints a `WARNING` line and doesn't change the exit code; the `.bak` stays the backup that must
 succeed.
 
@@ -982,7 +999,8 @@ pull --force to overwrite them (each keeps a .bak).`, and the pull stops with ex
 lines never block.
 A diff that fails (exit 1), or that leaves out a file whose value is missing (its `SKIPPED … needs` line: that file can
 hold this machine's change), stops the pull with `ERROR: could not tell which side is newer; run mksync diff to see why,
-or mksync pull --force.` `mksync push` asks the value and saves it, so the next pull can compare the file. When the diff lets the pull go on, it asks ` Apply these changes? [Y/n]`: an answer starting with `y` or `Y` applies, and so does an empty answer when stdin and stdout are a terminal; any other answer, an empty one piped in, and end of input print `  Nothing applied.`, exit 0 (nobody saw the question). `--force` skips the diff and asks ` Apply these changes? [y/N]` instead, where only an answer starting with `y` or `Y` applies; `--yes` answers either. The clone
+or mksync pull --force.` `mksync push` asks the value and saves it, so the next pull can compare the file. When the diff lets the pull go on, it asks ` Apply these changes? [Y/n]`: an answer starting with `y` or `Y` applies, and so does an empty answer when stdin and stdout are a terminal; any other answer, an empty one piped in, and end of input print `  Nothing applied.`, exit 0 (nobody saw the question). `--force` never stops on the diff and prints none of its lines; it runs it only to name the files whose
+overwrite drops this machine's lines ([Import](#import)), and asks ` Apply these changes? [y/N]` instead, where only an answer starting with `y` or `Y` applies; `--yes` answers either. The clone
 fast-forwards before the question, so a declined pull leaves the clone updated and this machine as it was.
 
 Without a sync point a file that matches a past repo version is `IN` or agrees, so only a `?` file blocks: a first

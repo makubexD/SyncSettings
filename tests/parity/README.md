@@ -206,13 +206,16 @@ before it looks at the stubs, and fails one that would run on Windows with them.
    - **Values**, when `expect/values.json` exists: the repo's `.user-values.json` after the run, as JSON with key
      order ignored.
    - **State**, when `expect/state/` exists: each file in it must be in the state folder with the same bytes; other
-     state files, such as the sync point, whose SHA changes per run, are ignored. A run's dated backup folder
-     `backups/<run>/` is read as `backups/RUN/`, and there must be exactly one, so the time and pid don't matter. An
+     state files, such as the sync point, whose SHA changes per run, are ignored. The dated backup folder the commands
+     made (one not in the case's seeded `state/backups/`) is read as `backups/RUN/`, or `backups/kept-RUN/` for a
+     `kept-<run>/` folder, and there may be at most one, so the time and pid don't matter. Seeded folders keep their
+     names. When `expect/state/backups/` exists, its folders are the exact list the state's `backups/` must hold, so a
+     pruned folder must be gone. An
      expected state file may hold `<START_HEAD>`: the runner replaces it with the repo's `HEAD`, recorded right after
      setup (the commit the case starts from), before comparing; without a git repo it is a case error.
    - **Placeholders** in a whole-stdout command's output (above), after every command ran: the case's temp clone becomes
      `<REPO>` and its temp home folder `<HOME>` (`/` separators on Windows too); `backups/<name>` (`backups\<name>` on Windows), where `<name>` is
-     the one backup run folder in the state folder, becomes `backups/RUN`; and in a line `  Sync point : <sha>`, a
+     the backup run folder the commands made, becomes `backups/RUN` (`backups/kept-RUN` for a `kept-` folder); and in a line `  Sync point : <sha>`, a
      `<sha>` that begins the repo's `HEAD` after the run becomes `<HEAD>`. Status-line output is left alone.
    - **Lines**, when `expect/lines.txt` exists: notes, `ERROR:` and `WARNING:` lines and summaries the status-line
      check drops. Each command's output is read with color removed and each line trimmed, and a status line in

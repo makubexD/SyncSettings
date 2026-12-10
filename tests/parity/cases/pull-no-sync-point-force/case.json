@@ -1,5 +1,5 @@
 {
-  "description": "Pull --force with no sync point applies the repo's file, keeping the old text in plain.txt.bak, and records origin's head as the sync point, exit 0 (Front door, pull guard without a sync point; Sync point).",
+  "description": "Pull --force with no sync point applies the repo's file over a file no repo version has (?), keeping the old text in plain.txt.bak and printing the dropped line, and records origin's head as the sync point, exit 0 (Front door, pull guard without a sync point; Sync point).",
   "os": [
     "linux"
   ],

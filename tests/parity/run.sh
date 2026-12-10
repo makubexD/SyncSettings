@@ -367,16 +367,44 @@ whole_output() {
     done
 }
 
+# The backup run folder the case's commands made: a folder under $1 (a state
+# folder's backups/) that the case's seeded state/backups/ (under $2, the case
+# folder) didn't hold. Prints its name, or nothing when there is none; returns 1
+# when there are several.
+new_backup_run() {
+    local backups=$1 dir=$2 folder name found='' count=0
+    [[ -d $backups ]] || return 0
+    while IFS= read -r -d '' folder; do
+        name=${folder##*/}
+        [[ -d $dir/state/backups/$name ]] && continue
+        found=$name
+        count=$((count + 1))
+    done < <(find "$backups" -mindepth 1 -maxdepth 1 -type d -print0)
+    (( count <= 1 )) || return 1
+    printf '%s' "$found"
+}
+
+# The name a new backup run folder $1 is read as: kept-RUN for a kept- folder,
+# RUN otherwise.
+backup_run_placeholder() {
+    if [[ $1 == kept-* ]]; then
+        printf 'kept-RUN'
+    else
+        printf 'RUN'
+    fi
+}
+
 # Rewrite the placeholders in the whole-stdout lines of the collected output,
 # after every command ran (see the README's "How the runner checks it"): the
-# case's temp clone becomes <REPO>, its temp home <HOME>, the one backup run folder becomes
-# backups/RUN, and a Sync point's sha that begins the repo's HEAD becomes
-# <HEAD>. The status lines, and every line outside a whole-stdout command, are
-# left alone. $1 is the case's temp folder, $2 the case's git mode.
+# case's temp clone becomes <REPO>, its temp home <HOME>, the backup run folder
+# the commands made becomes backups/RUN (backups/kept-RUN for a kept- folder),
+# and a Sync point's sha that begins the repo's HEAD becomes <HEAD>. The status
+# lines, and every line outside a whole-stdout command, are left alone. $1 is
+# the case's temp folder, $2 the case's git mode, $3 the case folder.
 rewrite_whole_output() {
-    local temp=$1 git_mode=$2 line n=0 start end run='' head='' sha='' in_whole i
+    local temp=$1 git_mode=$2 dir=$3 line n=0 start end run='' head='' sha='' in_whole i
     local result=$temp/actual-output-rewritten
-    local -a starts=() ends=() runs=()
+    local -a starts=() ends=()
     if [[ -f $temp/whole-ranges ]]; then
         while read -r start end; do
             [[ -n $start ]] || continue
@@ -384,17 +412,7 @@ rewrite_whole_output() {
             ends+=("$end")
         done < "$temp/whole-ranges"
     fi
-    if [[ -d $temp/home/.local/state/sync-settings/backups ]]; then
-        while IFS= read -r -d '' folder; do
-            if [[ -n $folder ]]; then
-                runs+=("${folder##*/}")
-            fi
-        done < <(find "$temp/home/.local/state/sync-settings/backups" \
-            -mindepth 1 -maxdepth 1 -type d -print0)
-        if (( ${#runs[@]} == 1 )); then
-            run=${runs[0]}
-        fi
-    fi
+    run=$(new_backup_run "$temp/home/.local/state/sync-settings/backups" "$dir") || run=''
     if [[ $git_mode != none ]]; then
         head=$(git_env -C "$temp/repo" rev-parse HEAD 2> /dev/null) || head=''
     fi
@@ -414,7 +432,7 @@ rewrite_whole_output() {
             line=${line//"$temp/repo"/<REPO>}
             line=${line//"$temp/home"/<HOME>}
             if [[ -n $run ]]; then
-                line=${line//"backups/$run"/backups/RUN}
+                line=${line//"backups/$run"/"backups/$(backup_run_placeholder "$run")"}
             fi
             if [[ -n $head && $line == '  Sync point : '* ]]; then
                 sha=${line#'  Sync point : '}
@@ -1128,7 +1146,7 @@ run_case() {
     # Every command has run: the whole-stdout lines can now be compared with
     # the places whose value changes per run replaced (the temp home, the
     # backup run folder, the sync point's sha).
-    rewrite_whole_output "$t" "$git_mode"
+    rewrite_whole_output "$t" "$git_mode" "$dir"
 
     # Each gh call is cut to its first two words (a leading GH_TOKEN=<value> is
     # kept and not counted), so branch names and titles don't matter. No expected file means gh must not be called.
@@ -1196,12 +1214,17 @@ run_case() {
         [[ -d $t/home/.local/state/sync-settings ]] || die 'state: engine state folder is missing'
         cp -a "$t/home/.local/state/sync-settings" "$t/state" \
             || die 'state: copying the engine state folder failed'
-        while IFS= read -r -d '' rel; do
-            runs+=("$rel")
-        done < <(find "$t/state/backups" -mindepth 1 -maxdepth 1 -type d -print0 2> /dev/null)
-        if (( ${#runs[@]} > 0 )); then
-            (( ${#runs[@]} == 1 )) || die "state: want one backup run folder, got ${#runs[@]}"
-            mv "${runs[0]}" "$t/state/backups/RUN" || die 'state: renaming the backup run folder failed'
+        run=$(new_backup_run "$t/state/backups" "$dir") \
+            || die 'state: want at most one new backup run folder'
+        if [[ -n $run ]]; then
+            mv "$t/state/backups/$run" "$t/state/backups/$(backup_run_placeholder "$run")" \
+                || die 'state: renaming the backup run folder failed'
+        fi
+        # An expected backups/ lists every folder the state must hold, so a
+        # pruned folder must be gone.
+        if [[ -d $want_state/backups ]]; then
+            [[ "$(ls -A "$want_state/backups")" == "$(ls -A "$t/state/backups" 2> /dev/null)" ]] \
+                || die 'state backups: the folders differ from expect'
         fi
     fi
     rm -rf "$t/home/.local/state/sync-settings"

@@ -60,6 +60,9 @@ the user updates Bun here.
   (`.gitconfig`'s `<YOUR_NAME>`) makes the diff fail on a fresh machine. The failed-diff rule still keeps `1` from
   being suggested and guards `backup`, but the differ line can't say which files are `?`. Asking values before the
   diff would fix it.
+- Found in step 7: `mksync import --force` run on its own overwrites without a diff, so it prints no `dropped` line and
+  keeps plain run folders. Pull, setup and the picker cover the daily paths; running the diff in `import` too would
+  close it, at the diff's cost on every import.
 - For step 10: `docs/restore.md` (line 51) still says a setup without a sync point can't tell the newer side.
 - Found in step 4 (2026-12-10): on Windows a stale `.git/index.lock` kept appearing in the clone. The status line
   script's `git status` (no `--no-optional-locks`) was one source and is fixed on work #2 (outside the repo); a lock
@@ -247,6 +250,26 @@ Files: `docs/sync-contract.md` ("Backups", "Import"), and under `tests/parity/ca
 - `incident-local-aliases/` gains its `pull --force` stage.
 
 Test: `bun run build && tests/parity/run.sh --engine dist/mksync dropped && tests/parity/run.sh --engine dist/mksync kept`.
+
+Done 2026-12-10 on work #2 (Windows). The contract's "Import" gets the `dropped` line after its table, "Backups" the
+`kept-<run>` folder and the pruning rule, and the pull guard paragraph says `--force` still runs the diff, only to name
+what it drops. Settled here from Decided 6 and 7:
+
+- **The count** is the old file's lines minus the longest run both files share in order. `changedLines` gives the
+  larger side, so step 8 counts from `commonLines`. A count of 0 prints no line, but the run still keeps its backups.
+- **A failed diff** under `--force` treats every overwritten file as covered: the line and the `kept-` folder.
+- **`pull --force`** prints none of the diff's lines and never stops on it.
+- **`mksync import` alone** runs no diff and keeps today's output (Open).
+
+The runners: a seeded `state/backups/` folder keeps its name, the one folder the commands made is read as `RUN` or
+`kept-RUN`, and an `expect/state/backups/` is the exact folder list, so a pruned folder must be gone (both runners and
+`tests/parity/README.md`). Cases: `pull-force-dropped-lines`, `pull-force-in-no-dropped` and `backups-kept-not-pruned`
+are new; `incident-local-aliases` gains its `pull --force --yes` stage. Changed: `pull-force` (an `OUT` file, so
+`kept-RUN` and the line), `pull-no-sync-point-force` and `push-first-sync-pick` (the line, for `?` and the picker's
+`r`), `setup-guard-confirmed` (the line and `backups/kept-RUN` in its summary). Windows runner: 197 of 200 pass; the 3
+failures are `pull-force`, `pull-force-dropped-lines` and `backups-kept-not-pruned`, on behaviour only, and
+`pull-force-in-no-dropped` already passes. The Linux-only ones (`incident-local-aliases`, `setup-guard-confirmed`,
+`pull-no-sync-point-force`, `push-first-sync-pick`) run in CI.
 
 ## Step 8: Say what an overwrite drops, and keep its backups `[inline: deepseek balance out]`
 
