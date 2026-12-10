@@ -121,14 +121,17 @@ const IMPORT: RunCommand = {
  * Setup's import options after the confirm, told which files hold this
  * machine's changes (contract "Import", the dropped line): the guard's `OUT`,
  * `BOTH` and `?` files, or every file when its diff can't tell. No diff ran
- * when nothing differed, so nothing is overwritten.
+ * when nothing differed, so nothing is overwritten. After keep nothing is
+ * either: its export ran first and sent every such file (a failed diff or
+ * export stops setup before the import).
  */
-function setupImportOptions(
+export function setupImportOptions(
   differ: SetupDiffer,
+  keeps: boolean,
   options: ExecuteOptions,
 ): ExecuteOptions {
   const diff = differ.diff;
-  if (diff === undefined) {
+  if (diff === undefined || keeps) {
     return options;
   }
   return {
@@ -913,7 +916,15 @@ export async function executeSetup(
         ? [
             {
               name: "import",
-              run: () => execute(IMPORT, setupImportOptions(differ, options)),
+              run: () =>
+                execute(
+                  IMPORT,
+                  setupImportOptions(
+                    differ,
+                    outcome.action === "keep",
+                    options,
+                  ),
+                ),
             } satisfies RunStep,
           ]
         : []),

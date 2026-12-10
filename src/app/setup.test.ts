@@ -16,6 +16,7 @@ import {
   fastForwardFirst,
   placeAnswers,
   runRunSteps,
+  setupImportOptions,
   setupValues,
   withDoneLine,
 } from "./setup.ts";
@@ -26,6 +27,7 @@ import type {
   SetupValueSources,
 } from "./setup.ts";
 import type { FetchResult } from "./pull.ts";
+import type { SetupDiffer } from "../wizard/setup.ts";
 
 describe("bootstrapRefusal", () => {
   test("on Windows, --bootstrap is refused with the Ubuntu-only line", () => {
@@ -144,7 +146,14 @@ describe("exportKeep", () => {
         changes: 1,
         replaced: [],
         hasSyncPoint: true,
-        diff: { ok: true, inCount: 1, outCount: 0, bothCount: 0, unknownCount: 0, blocked: [] },
+        diff: {
+          ok: true,
+          inCount: 1,
+          outCount: 0,
+          bothCount: 0,
+          unknownCount: 0,
+          blocked: [],
+        },
       },
     );
     expect(result).toBeUndefined();
@@ -241,6 +250,41 @@ describe("exportKeep", () => {
     );
     expect(r.calls).toHaveLength(1);
     expect(result?.code).toBe(1);
+  });
+});
+
+describe("setupImportOptions", () => {
+  const OUT_PATH = "dotfiles/common/shell/b.conf";
+
+  const differ: SetupDiffer = {
+    updates: 1,
+    changes: 1,
+    replaced: [],
+    hasSyncPoint: true,
+    diff: {
+      ok: true,
+      inCount: 0,
+      outCount: 1,
+      bothCount: 0,
+      unknownCount: 0,
+      blocked: [`  OUT        ${OUT_PATH}`],
+    },
+  };
+
+  test("should name the OUT files when the import replaces them", () => {
+    // Act
+    const options = setupImportOptions(differ, false, {});
+
+    // Assert
+    expect(options.machineChanges).toEqual([OUT_PATH]);
+  });
+
+  test("should name no file after keep, whose export sent them first", () => {
+    // Act
+    const options = setupImportOptions(differ, true, {});
+
+    // Assert
+    expect(options.machineChanges).toBeUndefined();
   });
 });
 

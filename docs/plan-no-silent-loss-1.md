@@ -369,6 +369,12 @@ This plan's Open items are in the design's "Left by no-silent-loss phase 1". `ch
 30 before this step, this plan among them: its `--write` pulls a wrapped code span out of its list item. CI doesn't
 run prettier.
 
+CI on PR #141 (the first run of the Linux-only cases) found two more, fixed on the branch: shellcheck flagged a
+`runs` variable step 9 left unused in `run.sh`, and `setup-keep-layers` got a `dropped` line after `--existing keep`.
+Keep's export sends every `OUT`, `BOTH` and `?` file before the import (a failed diff or export stops setup first), so
+that import drops nothing: `setupImportOptions` passes no `machineChanges` after keep, as Decided 6 says (only
+`pull --force`, `backup` and `r`). Step 9's layered fix exposed it: before, the layer label never matched.
+
 ## After the finish (needs the user)
 
 1. Release `v1.14.0`. Every machine runs `mksync update` and `mksync status`.
