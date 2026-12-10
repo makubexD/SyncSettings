@@ -1,5 +1,5 @@
 {
-  "description": "Diff with a sync point that is not a commit labels the changed file ? and says the newer side is unknown, exit 3 (Diff, Sync point). Ported from diff-bad-record.",
+  "description": "Diff with a sync point that is not a commit reads it as no sync point: the repo's history has no version of the changed file, so it stays ? and the summary says so, exit 3 (Diff, Sync point; Diff, The repo's history). Ported from diff-bad-record.",
   "git": "remote",
   "syncPoint": true,
   "configV2": {

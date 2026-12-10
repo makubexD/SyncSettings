@@ -51,9 +51,10 @@ the user updates Bun here.
 ## Open (for `docs/design-layers.md`)
 
 - `mksync status` with no sync point keeps its plain machine line; the history could give it the diff summary too.
-- `HISTORY_LIMIT` is a guess; step 3 measures a 50-commit walk against `docs/performance.md`'s budget.
+- `HISTORY_LIMIT` (50) is a guess: step 3 measured this repo's real walk (at most 9 commits, +143 to 220 ms on
+  Windows, `docs/performance.md`), not a 50-commit one. A repo with a longer history per file costs about 15 to 25 ms
+  more per commit read.
 - A file that moved between layer paths (config v1 to v2) matches no past version and stays `?`.
-- A `dir` entry's folder has no history: `readTreesAt` leaves a folder out, so a `dir` entry stays `?`.
 - Found in step 2 (2026-12-10): on Windows, `bun test src` leaves `machines/` and `profiles/` fixtures in the clone
   (`{"machine":1}`, `work-1/x.json`; from the store, snapshot, scan, fs or commit tests), so a test writes relative
   to the working directory there instead of its temp folder. Removed by hand; not caught by `.gitignore`.
@@ -132,6 +133,14 @@ Files: `src/app/diff.ts`, `src/core/plan/diff.ts`, `src/app/export.ts` (`DiffRep
   `docs/performance.md`.
 
 Test: `bun test src/core/plan/diff.test.ts src/app/diff.test.ts && bun run lint && bun run build && tests/parity/run.sh --engine dist/mksync diff`.
+
+Done 2026-12-10 on work #2 (Windows). `labelFromHistory` is pure and gets 6 unit tests; `diffExport`'s planning of
+`mine` became `planMine`, used for the sync point's `base` and for each past commit, so the history plans exactly as a
+sync point would. A `?` entry's own private layer files are part of its match, so a change kept only in a private
+layer can't hide behind a matching git file. When git can't tell (no commits, a failed read) every label stays `?`.
+`diff-bad-record` printed the old summary and was missed in step 1; its `lines.txt` now has the new one. The Windows
+runner: 194 cases pass; the three pull cases wait for step 4. Measured on this repo's real history
+(`docs/performance.md`): older `.bashrc` and Windows Terminal versions in a temp home now read `IN`.
 
 ## Step 4: Pull and push use the history `[inline: deepseek balance out]`
 
