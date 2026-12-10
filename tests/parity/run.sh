@@ -793,7 +793,7 @@ run_case() {
     local want_exit want_output want_home want_repo want_values want_state want_gh want_dconf calls first_load
     local want_bootstrap first_run
     local file rel got want_mode got_mode start_head state_want clone positional out_start out_end
-    local -a args=() runs=() path_env=() case_env_unset=() case_env_set=()
+    local -a args=() path_env=() case_env_unset=() case_env_set=()
 
     t=$(mktemp -d)
     trap 'rm -rf "$t"' EXIT
