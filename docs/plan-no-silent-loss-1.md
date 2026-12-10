@@ -63,6 +63,9 @@ the user updates Bun here.
 - Found in step 7: `mksync import --force` run on its own overwrites without a diff, so it prints no `dropped` line and
   keeps plain run folders. Pull, setup and the picker cover the daily paths; running the diff in `import` too would
   close it, at the diff's cost on every import.
+- Found in step 8: a dconf overwrite prints no `dropped` line; a count of the keys the load replaces would give one.
+- Found in step 8: setup's bootstrap (`--bootstrap`, Ubuntu) runs question 4's import inside `bootstrap/linux.sh`,
+  which doesn't get setup's `machineChanges`, so that import prints no `dropped` line and keeps plain run folders.
 - For step 10: `docs/restore.md` (line 51) still says a setup without a sync point can't tell the newer side.
 - Found in step 4 (2026-12-10): on Windows a stale `.git/index.lock` kept appearing in the clone. The status line
   script's `git status` (no `--no-optional-locks`) was one source and is fixed on work #2 (outside the repo); a lock
@@ -284,6 +287,18 @@ Files: `src/core/plan/import.ts` (the `UPDATED` line, `~:200-220`), `src/adapter
 - The step-7 cases pass.
 
 Test: `bun test src/core/plan/import.test.ts src/adapters/fs.test.ts && bun run lint && bun run build && tests/parity/run.sh --engine dist/mksync pull && tests/parity/run.sh --engine dist/mksync incident`.
+
+Done 2026-12-10 on work #2 (Windows). The guard's labels reach the import as `machineChanges` (a program-only field of
+the import command, like `skip`), through the snapshot into the plan: `machineChangesOf` reads them from the diff
+(`OUT`, `BOTH` and `?` paths, or `all` after a failed diff), pull's `--force` runs the diff silently to get them,
+push passes the picker's `r` files, and setup passes its differ's. `writeUpdated` puts the `dropped` line in the step's
+new `after` field, which `renderRun` prints only when the step worked, so a failed write prints no `dropped` line;
+`droppedLines` counts from `commonLines`. A covered overwrite sets the plan's `keepBackups`, and `runPlan` names the
+run folder `kept-<run>`; `pruneBackups` skips `kept-` folders. A dconf overwrite keeps its backups but prints no line
+(contract sentence added; Open). Unit tests: 13 added (`droppedLines` ×5, the plan's line and `keepBackups` ×3,
+`renderRun`'s `after` ×2, `machineChangesOf` ×3), 2 in `fs.test.ts` (the `kept-` folder, pruning) that fail on Windows
+like the pruning test beside them (a Linux context on a Windows temp path), and pull's `--force` test rewritten with
+one added for a failed diff. Full suite: the 108 known Windows failures plus those 2. Windows runner: 200 of 200.
 
 ## Step 9: Review and the full suite `[inline: review and suite are the main session's]`
 

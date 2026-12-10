@@ -255,7 +255,9 @@ failed, its `UPDATED` line is followed by:
 `<n>` counts the lines of the old local file that are not in the new one: its line count minus the longest run of
 lines both share in order. `<name>.bak` is the `UPDATED` note's. A count of 0 prints no line. The lines themselves are
 not printed: they can hold values, and the conflict block showed them where the guard stopped. `mksync import` on its
-own runs no diff, so it never prints this line. Such a run keeps its dated copies ([Backups](#backups)).
+own runs no diff, so it never prints this line. Such a run keeps its dated copies ([Backups](#backups)). A dconf
+entry's overwrite keeps them too but prints no `dropped` line: a load only adds or replaces keys, so a count of the
+dump's lines would overstate what it drops.
 
 ### Both
 

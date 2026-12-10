@@ -6,6 +6,7 @@
 
 import type { LayerName } from "../core/layers/select.ts";
 import type { ClaudeMode } from "../core/machine/record.ts";
+import type { MachineChanges } from "../core/plan/types.ts";
 import { isValidLabel, LABEL_REFUSAL } from "../core/config/profile.ts";
 import { escapeControl, trimAnswer } from "../core/answer.ts";
 import {
@@ -51,6 +52,10 @@ export interface RunCommand {
   /** Repo paths a first-sync push keeps in the profile (`p`); set by the
    * program, no flag sets it. */
   readonly keep?: readonly string[];
+  /** An import's files that hold this machine's changes, from the guard's
+   * diff (contract "Import", the dropped line); set by the program, no flag
+   * sets it. */
+  readonly machineChanges?: MachineChanges;
   /** The front door's `preview`: show the push's block, with a work
    * profile's changes narrowed to it (contract "Move a change"). */
   readonly narrow?: boolean;

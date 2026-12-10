@@ -116,6 +116,23 @@ const IMPORT: RunCommand = {
   only: [],
 };
 
+/**
+ * Setup's import after the confirm, told which files hold this machine's
+ * changes (contract "Import", the dropped line): the guard's `OUT`, `BOTH` and
+ * `?` files, or every file when its diff failed. No diff ran when nothing
+ * differed, so nothing is overwritten.
+ */
+function setupImport(differ: SetupDiffer): RunCommand {
+  const diff = differ.diff;
+  if (diff === undefined) {
+    return IMPORT;
+  }
+  return {
+    ...IMPORT,
+    machineChanges: diff.ok ? blockedPaths(diff.blocked) : "all",
+  };
+}
+
 /** `export --diff`, as pull's diff runs it, for the guard block. */
 const DIFF: RunCommand = diffCommand([]);
 
@@ -896,7 +913,7 @@ export async function executeSetup(
         ? [
             {
               name: "import",
-              run: () => execute(IMPORT, options),
+              run: () => execute(setupImport(differ), options),
             } satisfies RunStep,
           ]
         : []),

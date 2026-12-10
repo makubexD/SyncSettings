@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { DEFAULT_NO, yesNoAnswer } from "../core/answer.ts";
 import type { AnswerDefaults } from "../core/answer.ts";
+import type { MachineChanges } from "../core/plan/types.ts";
 import type { Result } from "./export.ts";
 import { executePull } from "./pull.ts";
 import type { FetchResult, PullDeps, PullInput } from "./pull.ts";
@@ -79,6 +80,8 @@ interface Calls {
   readonly checks: (readonly string[])[];
   readonly diffs: (readonly string[])[];
   readonly imports: (readonly string[])[];
+  /** The machine changes each import was told about. */
+  readonly importChanges: (MachineChanges | undefined)[];
   fetch: number;
   readonly questions: {
     readonly question: string;
@@ -115,6 +118,7 @@ function deps(given: Scenario = {}): {
     checks: (readonly string[])[];
     diffs: (readonly string[])[];
     imports: (readonly string[])[];
+    importChanges: (MachineChanges | undefined)[];
     fetch: number;
     questions: { question: string; answers: AnswerDefaults }[];
     printed: Result[];
@@ -123,6 +127,7 @@ function deps(given: Scenario = {}): {
     checks: [],
     diffs: [],
     imports: [],
+    importChanges: [],
     fetch: 0,
     questions: [],
     printed: [],
@@ -143,7 +148,8 @@ function deps(given: Scenario = {}): {
       calls.diffs.push(only);
       return given.diff ?? OK;
     },
-    runImport: async (only) => {
+    runImport: async (only, machineChanges) => {
+      calls.importChanges.push(machineChanges);
       calls.imports.push(only);
       return given.importResult ?? OK;
     },
@@ -586,10 +592,12 @@ describe("executePull", () => {
     expect(calls.imports).toEqual([]);
   });
 
-  test("should skip the diff with --force", async () => {
+  test("should apply with --force over a ? file, printing none of the diff", async () => {
     // Arrange
     const { deps: fake, calls } = deps({
       check: CHANGED,
+      diff: unknownDiff(),
+      hasSyncPoint: false,
       importResult: { code: 0, stdout: IMPORT_OUTPUT, stderr: "" },
     });
 
@@ -605,8 +613,27 @@ describe("executePull", () => {
       stdout: CHECK_OUTPUT + IMPORT_OUTPUT,
       stderr: "",
     });
-    expect(calls.diffs).toEqual([]);
+    expect(calls.diffs).toEqual([[]]);
     expect(calls.imports).toEqual([[]]);
+    expect(calls.importChanges).toEqual([["dotfiles/common/parity/a.conf"]]);
+  });
+
+  test("should tell the import every file holds changes when --force meets a failed diff", async () => {
+    // Arrange
+    const { deps: fake, calls } = deps({
+      check: CHANGED,
+      diff: { code: 1, stdout: "", stderr: "ERROR: diff failed\n" },
+    });
+
+    // Act
+    const result = await executePull(
+      pullInput({ yes: true, force: true }),
+      fake,
+    );
+
+    // Assert
+    expect(result.code).toBe(0);
+    expect(calls.importChanges).toEqual(["all"]);
   });
 
   test("should print the check output before it asks the apply question", async () => {

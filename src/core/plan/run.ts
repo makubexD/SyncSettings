@@ -136,9 +136,14 @@ export function renderRun(
     }
     lines.push(...(outcome.warnings.get(stepIndex) ?? []));
     const failure = outcome.failed.get(stepIndex);
-    lines.push(
-      failure === undefined ? line : formatLine("ERROR", step.label, failure),
-    );
+    if (failure !== undefined) {
+      lines.push(formatLine("ERROR", step.label, failure));
+      return;
+    }
+    lines.push(line);
+    if (step.after !== undefined) {
+      lines.push(step.after);
+    }
   });
 
   const failed = outcome.failed.size > 0;

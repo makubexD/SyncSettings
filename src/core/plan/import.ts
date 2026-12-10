@@ -42,6 +42,8 @@ import {
   scopeFor,
   separatorFor,
 } from "./pick.ts";
+import { droppedLines } from "./changes.ts";
+import { dropsMachineChanges } from "./types.ts";
 import type {
   Action,
   FileStep,
@@ -100,6 +102,8 @@ interface State {
   errors: number;
   userSkips: number;
   hits: number;
+  /** An overwrite drops this machine's changes: contract "Backups"' kept- folder. */
+  keepBackups: boolean;
   readonly createdDirs: Set<string>;
 }
 
@@ -129,11 +133,18 @@ function recordStep(
   label: string,
   line: number,
   counted: boolean,
+  after?: string,
 ): void {
   if (state.pending.length === 0) {
     return;
   }
-  state.steps.push({ label, line, counted, actions: state.pending });
+  state.steps.push({
+    label,
+    line,
+    counted,
+    actions: state.pending,
+    ...(after !== undefined ? { after } : {}),
+  });
   state.pending = [];
 }
 
@@ -194,6 +205,24 @@ function writeCreated(
   recordStep(state, label, line, true);
 }
 
+/** Contract "Import": the line after an `UPDATED` that drops `count` lines
+ * only this machine had; none for a count of 0. */
+function droppedLine(count: number, backupName: string): string | undefined {
+  return count > 0
+    ? `  dropped ${count} line(s) only this machine had; ${backupName} keeps them`
+    : undefined;
+}
+
+/** Whether overwriting `label` drops this machine's changes; such a run keeps
+ * its dated copies (contract "Backups"). */
+function overwritesMachineChanges(state: State, label: string): boolean {
+  const drops = dropsMachineChanges(state.snapshot.machineChanges, label);
+  if (drops) {
+    state.keepBackups = true;
+  }
+  return drops;
+}
+
 function writeUpdated(
   state: State,
   label: string,
@@ -201,6 +230,7 @@ function writeUpdated(
   repoPath: string,
   bytes: Uint8Array,
   failure: string,
+  oldBytes: Uint8Array,
 ): void {
   state.pending.push({
     action: { kind: "backup", path: localPath, repoPath },
@@ -210,13 +240,17 @@ function writeUpdated(
     action: { kind: "writeLocal", path: localPath, bytes },
     failure,
   });
+  const backupName = `${basename(localPath)}.bak`;
   const line = pushStatus(
     state,
     "UPDATED",
     label,
-    `backup saved as ${basename(localPath)}.bak`,
+    `backup saved as ${backupName}`,
   );
-  recordStep(state, label, line, true);
+  const after = overwritesMachineChanges(state, label)
+    ? droppedLine(droppedLines(oldBytes, bytes), backupName)
+    : undefined;
+  recordStep(state, label, line, true, after);
 }
 
 /** Compare a repo side with the local file, then prompt, back up and write. */
@@ -259,7 +293,15 @@ function applyBytes(
       recordStep(state, label, line, false);
       return;
     }
-    writeUpdated(state, label, localPath, repoPath, bytes, failure);
+    writeUpdated(
+      state,
+      label,
+      localPath,
+      repoPath,
+      bytes,
+      failure,
+      local.bytes,
+    );
     return;
   }
 
@@ -674,6 +716,10 @@ function planDconf(state: State, selected: SelectedEntry): void {
     repoPath,
     `backup saved as ${basename(repoPath)}.bak`,
   );
+  // shortcut: a dconf load only adds or replaces keys, so the dump's lines a
+  // line count would call dropped mostly stay; the run keeps its backups, but
+  // the dropped line waits for a key-level count (plan Open).
+  overwritesMachineChanges(state, repoPath);
   recordStep(state, repoPath, line, true);
 }
 
@@ -1096,6 +1142,7 @@ function buildImportPlan(
     errors: 0,
     userSkips: 0,
     hits: 0,
+    keepBackups: false,
     createdDirs: new Set<string>(),
   };
 
@@ -1145,6 +1192,7 @@ function buildImportPlan(
     lines: state.lines,
     summary,
     code: 0,
+    ...(state.keepBackups ? { keepBackups: true } : {}),
   };
 }
 

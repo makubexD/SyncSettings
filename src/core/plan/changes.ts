@@ -436,6 +436,16 @@ export function changedLines(
   return Math.max(newLines.length - common, oldLines.length - common);
 }
 
+/** Contract "Import", the dropped line: the old text's lines the new one
+ * doesn't keep, its line count minus the longest run both share in order. */
+export function droppedLines(
+  oldBytes: Uint8Array,
+  newBytes: Uint8Array,
+): number {
+  const oldLines = splitLines(textOf(oldBytes));
+  return oldLines.length - commonLines(oldLines, splitLines(textOf(newBytes)));
+}
+
 /** The entry's `file` without its first folder: `claude/docs/x.html` is
  * `docs/x.html` (contract "Push preview (program only)", The file). */
 export function fileLabel(file: string): string {

@@ -18,6 +18,7 @@ import {
 } from "../core/answer.ts";
 import type { AnswerDefaults } from "../core/answer.ts";
 import type { Result as CoreResult } from "../core/config/types.ts";
+import type { MachineChanges } from "../core/plan/types.ts";
 import { formatLine } from "../core/status.ts";
 import { writeLines } from "./export.ts";
 import type { SyncPointWrite } from "./commit.ts";
@@ -118,8 +119,12 @@ export interface PushDeps {
    * end of input. */
   readonly askChoice: (question: string) => Promise<string | undefined>;
   /** `import --force --only` over `take`: each file written from its layers,
-   * keeping a `.bak`. */
-  readonly runImport: (take: readonly string[]) => Promise<Result>;
+   * keeping a `.bak`; `machineChanges` names the files whose overwrite drops
+   * this machine's changes. */
+  readonly runImport: (
+    take: readonly string[],
+    machineChanges: MachineChanges,
+  ) => Promise<Result>;
   /** `import --force` over the first sync's `p` files, each named by its
    * local path, since a `whole` entry's copy is the profile's now and no
    * `dotfiles/` path names it; a `.bak` is kept. */
@@ -869,9 +874,11 @@ export async function executePush(
   }
 
   // Contract "Front door": the picker's `r` files are imported before the
-  // export, which leaves them out; a failed import stops the push.
+  // export, which leaves them out; a failed import stops the push. The picker
+  // asks only about `?` files, so each holds this machine's changes (contract
+  // "Import", the dropped line).
   if (guard.take.length > 0) {
-    const imported = await deps.runImport(guard.take);
+    const imported = await deps.runImport(guard.take, guard.take);
     if (imported.code !== 0) {
       return imported;
     }

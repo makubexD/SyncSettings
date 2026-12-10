@@ -5,6 +5,7 @@
  */
 
 import type { RunCommand } from "../cli/parse.ts";
+import type { MachineChanges } from "../core/plan/types.ts";
 import type { Result } from "./export.ts";
 
 /** A diff label line the guard stops on: `formatLine` leaves two spaces, the
@@ -70,14 +71,29 @@ export function diffCounts(diff: Result): DiffCounts {
   return { inCount, outCount, bothCount, unknownCount };
 }
 
+/**
+ * Contract "Import", the dropped line: the files a forced overwrite would drop
+ * this machine's changes from, read from the diff the guard ran. A diff that
+ * failed, or left a file out for a missing value, can't tell: every file.
+ */
+export function machineChangesOf(diff: Result): MachineChanges {
+  const needsValue = (diff.diff?.skipped.length ?? 0) > 0;
+  if ((diff.code !== 0 && diff.code !== 3) || needsValue) {
+    return "all";
+  }
+  return blockedPaths(blockedLines(diff));
+}
+
 /** A pull child's `import`: the check (`--check`) or the forced apply. Setup's
  * differ line runs the same check. `yes` carries pull's `--yes`, under which no
- * suggest source runs. */
+ * suggest source runs; `machineChanges` the files whose overwrite drops this
+ * machine's changes. */
 export function pullImportCommand(
   check: boolean,
   force: boolean,
   only: readonly string[],
   yes = false,
+  machineChanges?: MachineChanges,
 ): RunCommand {
   return {
     kind: "run",
@@ -88,6 +104,7 @@ export function pullImportCommand(
     resetValues: false,
     yes,
     only,
+    ...(machineChanges !== undefined ? { machineChanges } : {}),
   };
 }
 

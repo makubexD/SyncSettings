@@ -53,6 +53,9 @@ const SYNC_HEAD = "0123456789abcdef0123456789abcdef01234567";
 
 const LAST_SYNC_FILE = "/home/user/.local/state/sync-settings/last-sync";
 
+/** The file `import-updated-backup` overwrites. */
+const UPDATED_LABEL = "dotfiles/common/parity/a.conf";
+
 interface CaseOptions {
   readonly force?: boolean;
   readonly resetValues?: boolean;
@@ -674,6 +677,55 @@ describe("planImport file steps", () => {
       path: "/home/user/.config/parity/a.conf",
       repoPath: "dotfiles/common/parity/a.conf",
     });
+  });
+
+  test("should follow UPDATED with the dropped line and keep the backups when the file holds this machine's changes", () => {
+    // Arrange
+    const snapshot: Snapshot = {
+      ...validSnapshot("import-updated-backup"),
+      machineChanges: [UPDATED_LABEL],
+    };
+
+    // Act
+    const plan = planImport(snapshot, []);
+
+    // Assert
+    expect(plan.steps[0]?.after).toBe(
+      "  dropped 1 line(s) only this machine had; a.conf.bak keeps them",
+    );
+    expect(plan.keepBackups).toBe(true);
+  });
+
+  test("should print no dropped line and keep no backups when no file holds this machine's changes", () => {
+    // Arrange
+    const snapshot: Snapshot = {
+      ...validSnapshot("import-updated-backup"),
+      machineChanges: ["dotfiles/common/parity/other.conf"],
+    };
+
+    // Act
+    const plan = planImport(snapshot, []);
+
+    // Assert
+    expect(plan.steps[0]?.after).toBeUndefined();
+    expect(plan.keepBackups).toBeUndefined();
+  });
+
+  test("should treat every overwrite as dropping changes when the diff could not tell", () => {
+    // Arrange
+    const snapshot: Snapshot = {
+      ...validSnapshot("import-updated-backup"),
+      machineChanges: "all",
+    };
+
+    // Act
+    const plan = planImport(snapshot, []);
+
+    // Assert
+    expect(plan.steps[0]?.after).toBe(
+      "  dropped 1 line(s) only this machine had; a.conf.bak keeps them",
+    );
+    expect(plan.keepBackups).toBe(true);
   });
 
   test("groups a CREATED file's write and points it at the repo file", () => {

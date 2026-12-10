@@ -1,6 +1,11 @@
 import { describe, expect, test } from "bun:test";
 import type { Result } from "./export.ts";
-import { blockedLines, blockedPaths, diffCounts } from "./guard.ts";
+import {
+  blockedLines,
+  blockedPaths,
+  diffCounts,
+  machineChangesOf,
+} from "./guard.ts";
 
 const OUT_LINE = "  OUT        dotfiles/common/parity/a.conf";
 
@@ -116,5 +121,49 @@ describe("diffCounts", () => {
       bothCount: 0,
       unknownCount: 0,
     });
+  });
+});
+
+describe("machineChangesOf", () => {
+  test("should name the OUT, BOTH and ? files when the diff worked", () => {
+    // Act
+    const changes = machineChangesOf(
+      diff([OUT_LINE, IN_LINE, BOTH_LINE, UNKNOWN_LINE]),
+    );
+
+    // Assert
+    expect(changes).toEqual([
+      "dotfiles/common/parity/a.conf",
+      "dotfiles/common/parity/b.conf",
+      "dotfiles/common/parity/d.conf",
+    ]);
+  });
+
+  test("should name every file when the diff failed", () => {
+    // Act
+    const changes = machineChangesOf({ code: 1, stdout: "", stderr: "" });
+
+    // Assert
+    expect(changes).toBe("all");
+  });
+
+  test("should name every file when the diff left a file out for a missing value", () => {
+    // Arrange
+    const leftOut: Result = {
+      ...diff([IN_LINE]),
+      diff: {
+        labels: [],
+        skipped: [
+          { label: "dotfiles/common/parity/e.conf", placeholder: "<YOUR_NAME>" },
+        ],
+        conflictLines: [],
+      },
+    };
+
+    // Act
+    const changes = machineChangesOf(leftOut);
+
+    // Assert
+    expect(changes).toBe("all");
   });
 });

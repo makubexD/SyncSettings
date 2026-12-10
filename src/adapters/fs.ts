@@ -32,6 +32,7 @@ import type {
   Action,
   LocalEntry,
   LocalSymlink,
+  MachineChanges,
   RunOutcome,
   RunPlan,
   Snapshot,
@@ -72,6 +73,7 @@ export interface SnapshotInput {
   readonly only: readonly string[];
   readonly skip?: readonly string[];
   readonly force?: boolean;
+  readonly machineChanges?: MachineChanges;
 }
 
 /** What running a plan's steps needs to know: the repo, the OS, and the run's clock and folder. */
@@ -436,10 +438,13 @@ export function readSnapshot(input: SnapshotInput): Snapshot {
     }
   }
 
-  if (input.force !== undefined) {
-    return { ...snapshot, force: input.force };
-  }
-  return snapshot;
+  return {
+    ...snapshot,
+    ...(input.force !== undefined ? { force: input.force } : {}),
+    ...(input.machineChanges !== undefined
+      ? { machineChanges: input.machineChanges }
+      : {}),
+  };
 }
 
 function addSelectedEntry(
@@ -682,10 +687,15 @@ const KEPT_BACKUP_RUNS = 20;
 
 const DATED_BACKUP_WARNING = "  WARNING: could not keep a dated backup of";
 
-/** The dated backups one run makes: its folder, computed at the first copy, and whether one landed. */
+/** The prefix of a run folder pruning never removes (contract "Backups"). */
+const KEPT_RUN_PREFIX = "kept-";
+
+/** The dated backups one run makes: its folder, computed at the first copy,
+ * whether one landed, and whether the run keeps them in a `kept-` folder. */
 interface DatedBackups {
   folder: string | undefined;
   made: boolean;
+  readonly kept?: boolean;
 }
 
 /** What one action did: whether it worked, the warning it printed when it only
@@ -723,7 +733,7 @@ function datedBackup(
     dated.folder ??= p.join(
       context.stateFolder,
       BACKUPS_FOLDER,
-      runFolderName(context.now(), context.pid),
+      `${dated.kept === true ? KEPT_RUN_PREFIX : ""}${runFolderName(context.now(), context.pid)}`,
     );
     const destination = containedUnder(dated.folder, dated.folder, repoPath, p);
     mkdirSync(p.dirname(destination), { recursive: true });
@@ -805,14 +815,17 @@ function copyModeFrom(
   }
 }
 
-/** Remove every run folder beyond the newest `KEPT_BACKUP_RUNS`, sorted by name. */
+/** Remove every run folder beyond the newest `KEPT_BACKUP_RUNS`, sorted by
+ * name; a `kept-` folder is never counted or removed. */
 function pruneBackups(context: RunContext): void {
   const root = pathFor(context.os).join(context.stateFolder, BACKUPS_FOLDER);
   const entries = listDir(root);
   if (entries === undefined) {
     return;
   }
-  const runs = entries.filter((entry) => entry.isDirectory());
+  const runs = entries.filter(
+    (entry) => entry.isDirectory() && !entry.name.startsWith(KEPT_RUN_PREFIX),
+  );
   const excess = runs.length - KEPT_BACKUP_RUNS;
   for (let index = 0; index < excess; index += 1) {
     const run = runs[index];
@@ -994,7 +1007,11 @@ export function runPlan(plan: RunPlan, context: RunContext): RunPlanOutcome {
   const failed = new Map<number, string>();
   const warnings = new Map<number, readonly string[]>();
   const failedFinish: Action[] = [];
-  const dated: DatedBackups = { folder: undefined, made: false };
+  const dated: DatedBackups = {
+    folder: undefined,
+    made: false,
+    kept: plan.keepBackups === true,
+  };
   let refused: string | undefined;
 
   for (const action of plan.prepare ?? []) {

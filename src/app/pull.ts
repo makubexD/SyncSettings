@@ -14,7 +14,8 @@ import { DEFAULT_NO } from "../core/answer.ts";
 import type { AnswerDefaults } from "../core/answer.ts";
 import { writeLines } from "./export.ts";
 import type { Result } from "./export.ts";
-import { blockedLines } from "./guard.ts";
+import type { MachineChanges } from "../core/plan/types.ts";
+import { blockedLines, machineChangesOf } from "./guard.ts";
 
 /** What the parsed command asks a pull to do. */
 export interface PullInput {
@@ -33,8 +34,12 @@ export interface PullDeps {
   readonly runCheck: (only: readonly string[]) => Promise<Result>;
   /** `export --diff`. */
   readonly runDiff: (only: readonly string[]) => Promise<Result>;
-  /** `import --force`. */
-  readonly runImport: (only: readonly string[]) => Promise<Result>;
+  /** `import --force`; `machineChanges` names the files whose overwrite
+   * drops this machine's changes (contract "Import", the dropped line). */
+  readonly runImport: (
+    only: readonly string[],
+    machineChanges?: MachineChanges,
+  ) => Promise<Result>;
   /** The status's porcelain count of the sync paths. */
   readonly unsent: () => Promise<number>;
   /** `git fetch -q origin master`, then the fast-forward. */
@@ -203,8 +208,13 @@ export async function executePull(
 
   // A pull overwrites this machine's version of every changed file, so ask
   // the diff which side changed them first. OUT, BOTH and ? would be lost;
-  // with no sync point the diff reads the repo's history.
-  if (!input.force) {
+  // with no sync point the diff reads the repo's history. `--force` never
+  // stops on it and prints none of it: the diff only names the files whose
+  // overwrite drops this machine's lines (contract "Import").
+  let machineChanges: MachineChanges | undefined;
+  if (input.force) {
+    machineChanges = machineChangesOf(await deps.runDiff(only));
+  } else {
     const hasSyncPoint = await deps.hasSyncPoint();
     const diff = await deps.runDiff(only);
     // A file the diff left out for a missing value can hold this machine's
@@ -237,7 +247,7 @@ export async function executePull(
     if (!(await asked)) {
       return { code: 0, stdout: NOTHING_APPLIED, stderr: "" };
     }
-    return append(NOTHING_LEFT, await deps.runImport(only));
+    return append(NOTHING_LEFT, await deps.runImport(only, machineChanges));
   }
-  return append(check, await deps.runImport(only));
+  return append(check, await deps.runImport(only, machineChanges));
 }
