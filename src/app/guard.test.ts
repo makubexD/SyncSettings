@@ -90,14 +90,19 @@ describe("blockedPaths", () => {
 });
 
 describe("diffCounts", () => {
-  test("should count the IN, OUT and BOTH lines", () => {
+  test("should count the IN, OUT, BOTH and ? lines", () => {
     // Act
     const counts = diffCounts(
       diff([OUT_LINE, IN_LINE, BOTH_LINE, IN_LINE, UNKNOWN_LINE]),
     );
 
     // Assert
-    expect(counts).toEqual({ inCount: 2, outCount: 1, bothCount: 1 });
+    expect(counts).toEqual({
+      inCount: 2,
+      outCount: 1,
+      bothCount: 1,
+      unknownCount: 1,
+    });
   });
 
   test("should return zeroes when the diff printed no label lines", () => {
@@ -105,6 +110,11 @@ describe("diffCounts", () => {
     const counts = diffCounts({ code: 0, stdout: "", stderr: "" });
 
     // Assert
-    expect(counts).toEqual({ inCount: 0, outCount: 0, bothCount: 0 });
+    expect(counts).toEqual({
+      inCount: 0,
+      outCount: 0,
+      bothCount: 0,
+      unknownCount: 0,
+    });
   });
 });

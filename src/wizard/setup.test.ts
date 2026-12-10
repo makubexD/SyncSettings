@@ -5,6 +5,7 @@ import type { Profile } from "../core/config/profile.ts";
 import type { ConfigV2, ConfigV2Entry } from "../core/config/types.ts";
 import type { MachineRecord } from "../core/machine/record.ts";
 import type {
+  SetupDiff,
   SetupDiffer,
   SetupFlags,
   SetupInput,
@@ -217,8 +218,24 @@ const OUT_DIFF = {
   inCount: 0,
   outCount: 1,
   bothCount: 0,
+  unknownCount: 0,
   blocked: [OUT_LINE],
 } as const;
+
+const UNKNOWN_LINE = "  ?          dotfiles/common/shell/a.conf";
+
+/** A diff with no sync point: one `?` file no repo version has, and `inCount`
+ * files that match an older one. */
+function unknownDiff(inCount: number): SetupDiff {
+  return {
+    ok: true,
+    inCount,
+    outCount: 0,
+    bothCount: 0,
+    unknownCount: 1,
+    blocked: [UNKNOWN_LINE],
+  };
+}
 
 describe("runSetup", () => {
   test("should print the contract's layout for answers on stdin", async () => {
@@ -937,6 +954,7 @@ describe("runSetup", () => {
             inCount: 1,
             outCount: 2,
             bothCount: 0,
+            unknownCount: 0,
             blocked: [OUT_LINE],
           },
         }),
@@ -954,16 +972,120 @@ describe("runSetup", () => {
     expect(output.indexOf(line)).toBeLessThan(output.indexOf("Machine "));
   });
 
-  test("should print the newer-side-unknown differ line without a sync point", async () => {
+  test("should print the history differ line without a sync point", async () => {
     // Arrange
-    const setup = input({ differ: differ({ updates: 2 }) }, ANSWER_FLAGS);
+    const setup = input(
+      { differ: differ({ updates: 2, diff: unknownDiff(1) }) },
+      ANSWER_FLAGS,
+    );
 
     // Act
     const { output } = await run(setup);
 
     // Assert
     expect(output).toContain(
-      "  2 file(s) differ. No sync is recorded on this machine, so the newer side is unknown.\n",
+      "  2 file(s) differ: 1 in, 1 unknown. No sync is recorded on this machine, so these were compared with the repo's history.\n",
+    );
+  });
+
+  test("should suggest keep in push mode when a file is ? without a sync point", async () => {
+    // Arrange
+    const setup = input(
+      { differ: differ({ updates: 1, diff: unknownDiff(0) }) },
+      { profile: "work-1", claude: "claude", mode: "push" },
+    );
+
+    // Act
+    const { outcome, output } = await run(setup, [NO_LABEL, "", ""]);
+
+    // Assert
+    if (!outcome.ok) throw new Error("expected ok");
+    expect(outcome.action).toBe("keep");
+    expect(output).toContain("  3) don't touch my files now [2] ");
+  });
+
+  test.each([
+    ["a ? file", { updates: 1, diff: unknownDiff(0) }],
+    ["an OUT file", { hasSyncPoint: true, updates: 1, diff: OUT_DIFF }],
+  ] as const)(
+    "should suggest don't touch in pull-only mode when the diff has %s",
+    async (_label, given) => {
+      // Arrange
+      const setup = input(
+        { differ: differ(given) },
+        { profile: "work-1", claude: "claude", mode: "pull-only" },
+      );
+
+      // Act
+      const { outcome, output } = await run(setup, [NO_LABEL, "", ""]);
+
+      // Assert
+      if (!outcome.ok) throw new Error("expected ok");
+      expect(outcome.action).toBe("stop");
+      expect(output).toContain("  3) don't touch my files now [3] ");
+    },
+  );
+
+  test("should suggest keep when the diff failed and an existing file would change", async () => {
+    // Arrange
+    const setup = input(
+      { differ: differ({ updates: 1, diff: { ok: false } }) },
+      { profile: "work-1", claude: "claude", mode: "push" },
+    );
+
+    // Act
+    const { output } = await run(setup, [NO_LABEL, ""]);
+
+    // Assert
+    expect(output).toContain("  3) don't touch my files now [2] ");
+  });
+
+  test("should suggest back up and replace and guard nothing when a failed diff only creates files", async () => {
+    // Arrange
+    const setup = input(
+      { differ: differ({ changes: 1, diff: { ok: false } }) },
+      { profile: "work-1", claude: "claude", mode: "push" },
+    );
+
+    // Act
+    const { outcome, output } = await run(setup, [NO_LABEL, "", "y"]);
+
+    // Assert
+    if (!outcome.ok) throw new Error("expected ok");
+    expect(outcome.action).toBe("backup");
+    expect(output).toContain("  3) don't touch my files now [1] ");
+    expect(output).not.toContain("Could not tell which side is newer");
+  });
+
+  test("should print the replace list, then the ? guard block, and refuse --yes without a sync point", async () => {
+    // Arrange
+    const setup = input(
+      {
+        differ: differ({
+          updates: 1,
+          replaced: ["~/.config/parity/a.conf"],
+          diff: unknownDiff(0),
+        }),
+      },
+      { ...ANSWER_FLAGS, yes: true },
+    );
+
+    // Act
+    const { outcome, output } = await run(setup);
+
+    // Assert
+    expect(outcome).toEqual({
+      ok: false,
+      message:
+        "ERROR: 1 file(s) hold changes no repo version has, and setup would overwrite them.\n" +
+        "Run mksync setup --existing keep to push them first, or run it without --yes to confirm.",
+      code: 1,
+    });
+    expect(output).toContain(
+      "These files on this machine will be replaced (each keeps a .bak):\n" +
+        "  ~/.config/parity/a.conf\n" +
+        `${UNKNOWN_LINE}\n` +
+        "  1 file(s) hold changes no repo version has; back up and replace overwrites them (each keeps a .bak).\n",
     );
   });
 
@@ -1007,6 +1129,7 @@ describe("runSetup", () => {
             inCount: 0,
             outCount: 1,
             bothCount: 0,
+            unknownCount: 0,
             blocked: [OUT_LINE],
           },
         }),
@@ -1034,6 +1157,7 @@ describe("runSetup", () => {
             inCount: 1,
             outCount: 0,
             bothCount: 0,
+            unknownCount: 0,
             blocked: [],
           },
         }),
@@ -1165,6 +1289,7 @@ describe("runSetup", () => {
             inCount: 0,
             outCount: 1,
             bothCount: 1,
+            unknownCount: 0,
             blocked: [OUT_LINE, BOTH_LINE],
           },
         }),
@@ -1396,6 +1521,7 @@ describe("runSetup replace list", () => {
             inCount: 2,
             outCount: 0,
             bothCount: 0,
+            unknownCount: 0,
             blocked: [],
           },
         }),

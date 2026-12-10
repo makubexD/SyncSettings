@@ -111,8 +111,7 @@ export function replacedBlock(paths: readonly string[]): string {
 
 /**
  * Contract "Replace list": with no sync point, answer `backup` and at least
- * one replaced file, setup lists them. It never does after a guard block,
- * which only a sync point makes.
+ * one replaced file, setup lists them. A guard block for `?` files follows it.
  */
 export function showsReplaced(
   answers: Pick<SetupAnswers, "existing">,
@@ -147,7 +146,11 @@ function filesLines(
       if (counts.diff === undefined || !counts.diff.ok) {
         return [KEEP_ALL_LINE];
       }
-      const out = counts.diff.outCount + counts.diff.bothCount;
+      // Keep exports this machine's own changes: `OUT`, `BOTH` and `?`.
+      const out =
+        counts.diff.outCount +
+        counts.diff.bothCount +
+        counts.diff.unknownCount;
       const lines = [
         ...(out > 0 ? [copyOutLine(out)] : []),
         ...(counts.diff.inCount > 0 ? [copyInLine(counts.diff.inCount)] : []),

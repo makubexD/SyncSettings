@@ -140,9 +140,10 @@ function updateCount(check: Result): number {
 
 /**
  * The facts question 4 and the guard read: the import check's `UPDATE` count,
- * whether a sync point is recorded, and, with changes and a sync point, the
- * diff's counts and `OUT` / `BOTH` lines (or that it failed). Nothing prints
- * here; the wizard renders the lines.
+ * whether a sync point is recorded, and, with changes, the diff's counts and
+ * `OUT` / `BOTH` / `?` lines (or that it failed). Without a sync point the
+ * diff reads the repo's history. Nothing prints here; the wizard renders the
+ * lines.
  */
 async function readDiffer(
   repoRoot: string,
@@ -156,7 +157,7 @@ async function readDiffer(
   // Contract "Replace list": the local paths, in `~/` form.
   const replaced = (check.replaced ?? []).map((path) => homeForm(path, home));
   const hasSyncPoint = (await readSyncPoint(repoRoot, state)) !== undefined;
-  if (check.code !== 3 || !hasSyncPoint) {
+  if (check.code !== 3) {
     return { updates, changes, replaced, hasSyncPoint };
   }
   const diff = await execute(DIFF);
@@ -1042,8 +1043,9 @@ const KEEP_UNKNOWN =
 
 /**
  * Hotfix decision 1 (docs/plan-setup-hotfix.md): keep exports only this machine's own changes. With a diff that
- * ran, they are the paths its `OUT` and `BOTH` lines name; `undefined` means
- * export everything, as no sync point leaves the newer side unknown. A label outside `dotfiles/` isn't a repo path `export --only` takes
+ * ran, they are the paths its `OUT`, `BOTH` and `?` lines name (without a sync
+ * point the diff reads the repo's history, so `IN` files stay out); `undefined`
+ * means export everything, when no diff ran. A label outside `dotfiles/` isn't a repo path `export --only` takes
  * (contract "Picking files"), so it falls back to the whole export too.
  */
 function keepPaths(differ: SetupDiffer): readonly string[] | undefined {
@@ -1058,9 +1060,8 @@ function keepPaths(differ: SetupDiffer): readonly string[] | undefined {
 
 /**
  * Hotfix decision 1 (docs/plan-setup-hotfix.md): keep's export. With a diff
- * that ran and only this machine's changes, it exports those paths; with no
- * sync point, `keepPaths` says the newer side is unknown and it exports
- * everything. A failed diff stops keep with exit 1. An empty path list means there is nothing to push, so
+ * that ran and only this machine's changes, it exports those paths, with or
+ * without a sync point. A failed diff stops keep with exit 1. An empty path list means there is nothing to push, so
  * `undefined` comes back and no export runs (and no `Pushed into` line prints).
  * Setup's own keep and the bootstrap's share this one rule. The diff reads an
  * entry's repo path from the sync point's tree and the export from today's, so

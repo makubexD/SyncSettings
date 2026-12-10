@@ -119,11 +119,6 @@ export function labelOnExisting(
 /** Contract "What differs": the line above question 4, or undefined when
  * nothing differs (a count of 0 prints no line). */
 export function differLine(differ: SetupDiffer): string | undefined {
-  if (!differ.hasSyncPoint) {
-    return differ.updates === 0
-      ? undefined
-      : `  ${differ.updates} file(s) differ. No sync is recorded on this machine, so the newer side is unknown.`;
-  }
   if (differ.diff === undefined) {
     return undefined;
   }
@@ -132,25 +127,52 @@ export function differLine(differ: SetupDiffer): string | undefined {
       ? undefined
       : `  ${differ.updates} file(s) differ; could not tell which side is newer.`;
   }
-  const count =
-    differ.diff.inCount + differ.diff.outCount + differ.diff.bothCount;
+  const { inCount, outCount, bothCount, unknownCount } = differ.diff;
+  if (!differ.hasSyncPoint) {
+    const count = inCount + unknownCount;
+    return count === 0
+      ? undefined
+      : `  ${count} file(s) differ: ${inCount} in, ${unknownCount} unknown. ${NO_SYNC_HISTORY}`;
+  }
+  const count = inCount + outCount + bothCount;
   return count === 0
     ? undefined
-    : `  ${count} file(s) differ: ${differ.diff.inCount} in, ${differ.diff.outCount} out, ${differ.diff.bothCount} both.`;
+    : `  ${count} file(s) differ: ${inCount} in, ${outCount} out, ${bothCount} both.`;
 }
 
-/** Question 4's suggestion: 2 (keep mine) when a push would overwrite an `OUT`
- * or `BOTH` file, else 1. */
+/** Contract "What differs": the differ line's note with no sync point. */
+const NO_SYNC_HISTORY =
+  "No sync is recorded on this machine, so these were compared with the repo's history.";
+
+/** Question 4's answers that keep this machine's files. */
+const KEEP_MINE = 2;
+const DONT_TOUCH = 3;
+const BACKUP_AND_REPLACE = 1;
+
+/** Whether the diff found this machine's own changes in a file the import
+ * would overwrite: an `OUT`, `BOTH` or `?` file, or a failed diff while an
+ * existing file would change. */
+function holdsMachineChanges(differ: SetupDiffer): boolean {
+  if (differ.diff === undefined) {
+    return false;
+  }
+  if (!differ.diff.ok) {
+    return differ.updates > 0;
+  }
+  return differ.diff.blocked.length > 0;
+}
+
+/** Contract "Question 4's suggestion": never replace this machine's changes.
+ * They suggest keep (2) in push mode and don't touch (3) in pull-only mode,
+ * which can't keep; otherwise back up and replace (1). */
 export function existingSuggestion(
   differ: SetupDiffer,
   mode: SetupMode,
 ): number {
-  return differ.hasSyncPoint &&
-    differ.diff?.ok === true &&
-    (differ.diff.outCount > 0 || differ.diff.bothCount > 0) &&
-    mode === "push"
-    ? 2
-    : 1;
+  if (!holdsMachineChanges(differ)) {
+    return BACKUP_AND_REPLACE;
+  }
+  return mode === "push" ? KEEP_MINE : DONT_TOUCH;
 }
 
 /** What the rows read besides the answers: fixed before the first question. */

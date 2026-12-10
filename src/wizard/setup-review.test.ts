@@ -26,6 +26,7 @@ const MIXED_DIFF = {
   inCount: 1,
   outCount: 1,
   bothCount: 1,
+  unknownCount: 0,
   blocked: [],
 } as const;
 
@@ -98,7 +99,7 @@ describe("willLines", () => {
     const text = willLines(
       answers({ existing: "keep" }),
       counts({
-        diff: { ok: true, inCount: 0, outCount: 0, bothCount: 0, blocked: [] },
+        diff: { ok: true, inCount: 0, outCount: 0, bothCount: 0, unknownCount: 0, blocked: [] },
       }),
     );
 

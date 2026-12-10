@@ -126,6 +126,7 @@ describe("exportKeep", () => {
           inCount: 1,
           outCount: 1,
           bothCount: 0,
+          unknownCount: 0,
           blocked: [OUT_LINE],
         },
       },
@@ -143,14 +144,14 @@ describe("exportKeep", () => {
         changes: 1,
         replaced: [],
         hasSyncPoint: true,
-        diff: { ok: true, inCount: 1, outCount: 0, bothCount: 0, blocked: [] },
+        diff: { ok: true, inCount: 1, outCount: 0, bothCount: 0, unknownCount: 0, blocked: [] },
       },
     );
     expect(result).toBeUndefined();
     expect(r.calls).toEqual([]);
   });
 
-  test("without a sync point, the whole export runs", async () => {
+  test("when no diff ran, the whole export runs", async () => {
     const r = recorder([ok]);
     await exportKeep(
       r.execute,
@@ -158,6 +159,29 @@ describe("exportKeep", () => {
       { updates: 1, changes: 1, replaced: [], hasSyncPoint: false },
     );
     expect(r.calls).toEqual([[]]);
+  });
+
+  test("without a sync point, only the ? paths are exported, not the IN ones", async () => {
+    const r = recorder([ok]);
+    await exportKeep(
+      r.execute,
+      {},
+      {
+        updates: 2,
+        changes: 2,
+        replaced: [],
+        hasSyncPoint: false,
+        diff: {
+          ok: true,
+          inCount: 1,
+          outCount: 0,
+          bothCount: 0,
+          unknownCount: 1,
+          blocked: ["  ?          dotfiles/common/shell/b.conf"],
+        },
+      },
+    );
+    expect(r.calls).toEqual([["dotfiles/common/shell/b.conf"]]);
   });
 
   test("a path --only refuses falls back to the whole export", async () => {
@@ -181,6 +205,7 @@ describe("exportKeep", () => {
           inCount: 0,
           outCount: 1,
           bothCount: 0,
+          unknownCount: 0,
           blocked: [OUT_LINE],
         },
       },
@@ -209,6 +234,7 @@ describe("exportKeep", () => {
           inCount: 0,
           outCount: 1,
           bothCount: 0,
+          unknownCount: 0,
           blocked: [OUT_LINE],
         },
       },

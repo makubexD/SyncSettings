@@ -224,6 +224,18 @@ Files: `src/app/setup.ts` (`readDiffer`, `:147-177`), `src/wizard/setup-steps.ts
 
 Test: `bun test src/wizard src/app/setup.test.ts && bun run lint && bun run build && tests/parity/run.sh --engine dist/mksync setup`.
 
+Done 2026-12-10 on work #2 (Windows). `SetupDiff` gains `unknownCount` and its `blocked` holds `?` lines (step 4's
+`blockedLines`); `readDiffer` runs the diff on any check exit 3. `differLine` prints the history line, and
+`existingSuggestion` follows step 5's table through one `holdsMachineChanges` rule. `guardOf` takes `?` lines with
+their own wording, and needs an `UPDATE` for the failed-diff guard. The replace list now prints before the guard
+block. Keep's export already followed `blocked`, so it exports only `?` files without a sync point, and `This will`
+counts them. Unit tests: 7 added (history line, keep suggested for `?`, don't touch in pull-only for `?` and `OUT`,
+a failed diff with and without an `UPDATE`, the replace list then the `?` guard under `--yes`, keep exporting only
+`?`), and the fixtures gained `unknownCount`. `bun test src/wizard src/app`: the setup, wizard and guard files pass.
+The full suite keeps its known Windows failures; one extra `(unnamed)` entry is `setup.signal.test.ts`'s cleanup
+hitting `EBUSY` on a temp folder, and it doesn't come back on a rerun. Windows runner: 197 of 197. The setup and
+incident cases are Linux-only and weren't run here: CI runs them.
+
 ## Step 7: Contract and shared cases for dropped lines and kept backups `[inline: contract wording and expectations]`
 
 Files: `docs/sync-contract.md` ("Backups", "Import"), and under `tests/parity/cases/` (new):
