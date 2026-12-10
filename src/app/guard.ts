@@ -72,28 +72,33 @@ export function diffCounts(diff: Result): DiffCounts {
 }
 
 /**
+ * Whether the guard's diff can tell which side changed each file. One that
+ * failed can't, nor one that left a file out for a missing value: that file
+ * can hold this machine's change. Pull's guard, setup's and the dropped line
+ * all read this one rule.
+ */
+export function diffCanTell(diff: Result): boolean {
+  const needsValue = (diff.diff?.skipped.length ?? 0) > 0;
+  return (diff.code === 0 || diff.code === 3) && !needsValue;
+}
+
+/**
  * Contract "Import", the dropped line: the files a forced overwrite would drop
- * this machine's changes from, read from the diff the guard ran. A diff that
- * failed, or left a file out for a missing value, can't tell: every file.
+ * this machine's changes from, read from the diff the guard ran; every file
+ * when the diff can't tell.
  */
 export function machineChangesOf(diff: Result): MachineChanges {
-  const needsValue = (diff.diff?.skipped.length ?? 0) > 0;
-  if ((diff.code !== 0 && diff.code !== 3) || needsValue) {
-    return "all";
-  }
-  return blockedPaths(blockedLines(diff));
+  return diffCanTell(diff) ? blockedPaths(blockedLines(diff)) : "all";
 }
 
 /** A pull child's `import`: the check (`--check`) or the forced apply. Setup's
  * differ line runs the same check. `yes` carries pull's `--yes`, under which no
- * suggest source runs; `machineChanges` the files whose overwrite drops this
- * machine's changes. */
+ * suggest source runs. */
 export function pullImportCommand(
   check: boolean,
   force: boolean,
   only: readonly string[],
   yes = false,
-  machineChanges?: MachineChanges,
 ): RunCommand {
   return {
     kind: "run",
@@ -104,7 +109,6 @@ export function pullImportCommand(
     resetValues: false,
     yes,
     only,
-    ...(machineChanges !== undefined ? { machineChanges } : {}),
   };
 }
 

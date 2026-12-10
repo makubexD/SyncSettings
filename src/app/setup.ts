@@ -35,6 +35,7 @@ import { exportValueAsks, failure, setupTerminal } from "./export.ts";
 import {
   blockedLines,
   blockedPaths,
+  diffCanTell,
   diffCommand,
   diffCounts,
   pullImportCommand,
@@ -117,18 +118,21 @@ const IMPORT: RunCommand = {
 };
 
 /**
- * Setup's import after the confirm, told which files hold this machine's
- * changes (contract "Import", the dropped line): the guard's `OUT`, `BOTH` and
- * `?` files, or every file when its diff failed. No diff ran when nothing
- * differed, so nothing is overwritten.
+ * Setup's import options after the confirm, told which files hold this
+ * machine's changes (contract "Import", the dropped line): the guard's `OUT`,
+ * `BOTH` and `?` files, or every file when its diff can't tell. No diff ran
+ * when nothing differed, so nothing is overwritten.
  */
-function setupImport(differ: SetupDiffer): RunCommand {
+function setupImportOptions(
+  differ: SetupDiffer,
+  options: ExecuteOptions,
+): ExecuteOptions {
   const diff = differ.diff;
   if (diff === undefined) {
-    return IMPORT;
+    return options;
   }
   return {
-    ...IMPORT,
+    ...options,
     machineChanges: diff.ok ? blockedPaths(diff.blocked) : "all",
   };
 }
@@ -178,11 +182,7 @@ async function readDiffer(
     return { updates, changes, replaced, hasSyncPoint };
   }
   const diff = await execute(DIFF);
-  // A file left out for a missing value can hold this machine's change.
-  if (
-    (diff.code !== 0 && diff.code !== 3) ||
-    (diff.diff?.skipped.length ?? 0) > 0
-  ) {
+  if (!diffCanTell(diff)) {
     return { updates, changes, replaced, hasSyncPoint, diff: { ok: false } };
   }
   return {
@@ -913,7 +913,7 @@ export async function executeSetup(
         ? [
             {
               name: "import",
-              run: () => execute(setupImport(differ), options),
+              run: () => execute(IMPORT, setupImportOptions(differ, options)),
             } satisfies RunStep,
           ]
         : []),

@@ -15,7 +15,7 @@ import type { AnswerDefaults } from "../core/answer.ts";
 import { writeLines } from "./export.ts";
 import type { Result } from "./export.ts";
 import type { MachineChanges } from "../core/plan/types.ts";
-import { blockedLines, machineChangesOf } from "./guard.ts";
+import { blockedLines, diffCanTell, machineChangesOf } from "./guard.ts";
 
 /** What the parsed command asks a pull to do. */
 export interface PullInput {
@@ -217,10 +217,7 @@ export async function executePull(
   } else {
     const hasSyncPoint = await deps.hasSyncPoint();
     const diff = await deps.runDiff(only);
-    // A file the diff left out for a missing value can hold this machine's
-    // change, so the pull can't tell what it would overwrite.
-    const needsValue = (diff.diff?.skipped.length ?? 0) > 0;
-    if ((diff.code !== 0 && diff.code !== 3) || needsValue) {
+    if (!diffCanTell(diff)) {
       return {
         code: 1,
         stdout: check.stdout,

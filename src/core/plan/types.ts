@@ -312,14 +312,6 @@ export interface FileStep {
  */
 export type MachineChanges = readonly string[] | "all";
 
-/** Whether overwriting `label` drops this machine's changes. */
-export function dropsMachineChanges(
-  changes: MachineChanges | undefined,
-  label: string,
-): boolean {
-  return changes === "all" || (changes?.includes(label) ?? false);
-}
-
 /** What `import.ts`'s `summaryLines` reads besides the count. */
 export interface ImportSummary {
   readonly kind: "import";

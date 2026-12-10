@@ -262,9 +262,6 @@ export async function buildSnapshot(
     only: command.only,
     ...(command.skip !== undefined ? { skip: command.skip } : {}),
     force: command.force,
-    ...(command.machineChanges !== undefined
-      ? { machineChanges: command.machineChanges }
-      : {}),
     ...(layers.profile !== undefined ? { profile: layers.profile } : {}),
     ...(layers.machine !== undefined ? { machine: layers.machine } : {}),
     ...(layers.record !== undefined ? { record: layers.record } : {}),

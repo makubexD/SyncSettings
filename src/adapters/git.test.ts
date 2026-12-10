@@ -391,6 +391,9 @@ const HISTORY_FILE = "dotfiles/common/parity/a.conf";
 /** A second dotfile only the later commits hold. */
 const LATER_FILE = "dotfiles/common/parity/b.conf";
 
+/** A pattern that would match both history files if git read it as one. */
+const GLOB_REPO_PATH = "dotfiles/common/parity/*.conf";
+
 /** Write `text` to `path` in `root`, commit it, and return the commit's SHA. */
 function commitText(root: string, path: string, text: string): string {
   mkdirSync(join(root, path, ".."), { recursive: true });
@@ -442,6 +445,17 @@ describe("commitsTouching", () => {
 
     // Act
     const commits = await commitsTouching(root, "HEAD", [MISSING_REPO_PATH], 50);
+
+    // Assert
+    expect(commits).toEqual([]);
+  });
+
+  test("should read a path with a glob character as a file name when no file has that name", async () => {
+    // Arrange
+    const { root } = repoWithHistory();
+
+    // Act
+    const commits = await commitsTouching(root, "HEAD", [GLOB_REPO_PATH], 50);
 
     // Assert
     expect(commits).toEqual([]);

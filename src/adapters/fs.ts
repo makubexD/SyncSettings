@@ -32,7 +32,6 @@ import type {
   Action,
   LocalEntry,
   LocalSymlink,
-  MachineChanges,
   RunOutcome,
   RunPlan,
   Snapshot,
@@ -73,7 +72,6 @@ export interface SnapshotInput {
   readonly only: readonly string[];
   readonly skip?: readonly string[];
   readonly force?: boolean;
-  readonly machineChanges?: MachineChanges;
 }
 
 /** What running a plan's steps needs to know: the repo, the OS, and the run's clock and folder. */
@@ -441,9 +439,6 @@ export function readSnapshot(input: SnapshotInput): Snapshot {
   return {
     ...snapshot,
     ...(input.force !== undefined ? { force: input.force } : {}),
-    ...(input.machineChanges !== undefined
-      ? { machineChanges: input.machineChanges }
-      : {}),
   };
 }
 
@@ -708,6 +703,10 @@ interface ActionRun {
 
 const ACTION_OK: ActionRun = { ok: true, warning: undefined };
 
+/** Contract "Backups": a run folder holds old local files, hydrated values
+ * and all, so only the owner may open it (`kept-` folders are never removed). */
+const BACKUP_RUN_MODE = 0o700;
+
 /** `<run>` in contract "Backups": `YYYYMMDD-HHMMSS-<pid>` in local time. */
 function runFolderName(at: Date, pid: number): string {
   const pad = (value: number): string => String(value).padStart(2, "0");
@@ -736,6 +735,7 @@ function datedBackup(
       `${dated.kept === true ? KEPT_RUN_PREFIX : ""}${runFolderName(context.now(), context.pid)}`,
     );
     const destination = containedUnder(dated.folder, dated.folder, repoPath, p);
+    mkdirSync(dated.folder, { recursive: true, mode: BACKUP_RUN_MODE });
     mkdirSync(p.dirname(destination), { recursive: true });
     copyPreserving(source, destination, context.os);
     dated.made = true;

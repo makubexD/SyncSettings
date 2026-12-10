@@ -66,6 +66,24 @@ the user updates Bun here.
 - Found in step 8: a dconf overwrite prints no `dropped` line; a count of the keys the load replaces would give one.
 - Found in step 8: setup's bootstrap (`--bootstrap`, Ubuntu) runs question 4's import inside `bootstrap/linux.sh`,
   which doesn't get setup's `machineChanges`, so that import prints no `dropped` line and keeps plain run folders.
+- Found in step 9 (review), left for later:
+  - After a failed diff every `UPDATED` file gets the `dropped` line ("only this machine had"), also files the repo
+    changed and this machine never touched; a wording for "can't tell" would say what is known.
+  - A machine whose diff keeps failing makes a `kept-` folder on every forced pull, never removed; a cap for the
+    "can't tell" folders, or a `mksync` command that clears them, would bound it.
+  - `HISTORY_LIMIT` counts the commits of every `?` file together, so a file that changes often can use up the 50 and
+    leave a rarely changed one `?` (safe: pull refuses it). One walk per file would fix it.
+  - The first-match rule of the history walk is split: `labelFromHistory` (core) picks the first matching candidate,
+    but `withHistory` (app) feeds it one commit at a time and keeps its own `settled` map. One owner, either side.
+  - The guard reads the labels back out of the printed diff with patterns (`guard.ts`, from before this phase), though
+    `Result.diff` carries them as data.
+  - A `localPath` with control characters reaches the terminal unescaped in `UPDATED … backup saved as <name>` (from
+    before this phase) and now in the `dropped` line too; `conflict.ts`'s escaping would cover both.
+  - The history read's git calls have no timeout.
+  - The `dropped` count is an LCS, O(n·m) per forced overwrite, like `changedLines`.
+  - A run names its folder `kept-` when it plans such an overwrite, even if that write then fails.
+  - Test gaps: a dconf `pull --force` case with its `kept-` folder; `withHistory` with two `?` groups where one
+    settles; a match on a commit that deleted the path.
 - For step 10: `docs/restore.md` (line 51) still says a setup without a sync point can't tell the newer side.
 - Found in step 4 (2026-12-10): on Windows a stale `.git/index.lock` kept appearing in the clone. The status line
   script's `git status` (no `--no-optional-locks`) was one source and is fixed on work #2 (outside the repo); a lock
@@ -309,6 +327,24 @@ one added for a failed diff. Full suite: the 108 known Windows failures plus tho
     Fix what they find, then run `tests/all.sh` under `umask 002` (the cases check file modes).
 
 Test: `umask 002 && tests/all.sh`.
+
+Done 2026-12-10 on work #2 (Windows); the three reviews found no Critical. Fixed:
+
+- (code, High) The `dropped` line and the `kept-` folder missed a layered entry: the diff names an entry by its last
+  layer, the import labels a file by the layer it writes, so `CLAUDE.md` with a `linux` layer never matched. The
+  import now matches every repo path of the entry (`entryRepoPaths`, `dropsMachineChanges` in `changes.ts`), a `dir`
+  entry still per file; an import entry's side files count with it. New case `pull-force-dropped-layered-import`.
+- (security, Medium) Backup run folders are created with mode 700: their copies hold hydrated values, and `kept-`
+  ones stay. The contract's "Backups" says so, and the bash runner wants 700 for the run folder.
+- (security, Medium) The contract's "Conflict block" says a `?` file the repo lacks prints its whole sanitized form.
+- (architecture) The "diff can't tell" rule has one home (`diffCanTell` in `guard.ts`) for pull, setup and the
+  dropped line; `machineChanges` moved from the parsed command to the program-only `ExecuteOptions`, so the snapshot
+  adapters no longer carry it; `dropsMachineChanges` moved from `types.ts` to `changes.ts`.
+- (code, Low) The history read passes `--literal-pathspecs`, so `*` or `[` in a path is literal.
+
+The rest is in Open under "Found in step 9". `tests/all.sh` is Linux-only; here: lint, `bun test src` (the known
+Windows failures only) and `run.ps1` on every Windows case (200 of 200; one earlier run failed one case, unnamed by
+its summary, and two reruns passed it). The Linux-only cases run in CI.
 
 ## Step 10: Docs `[inline: docs wording]`
 

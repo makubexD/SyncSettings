@@ -42,8 +42,11 @@ import {
   scopeFor,
   separatorFor,
 } from "./pick.ts";
-import { droppedLines } from "./changes.ts";
-import { dropsMachineChanges } from "./types.ts";
+import {
+  droppedLines,
+  dropsMachineChanges,
+  entryRepoPaths,
+} from "./changes.ts";
 import type {
   Action,
   FileStep,
@@ -104,6 +107,9 @@ interface State {
   hits: number;
   /** An overwrite drops this machine's changes: contract "Backups"' kept- folder. */
   keepBackups: boolean;
+  /** The repo paths of what is being planned, matched against the snapshot's
+   * `machineChanges`: an entry's every layer, or one file of a folder. */
+  plannedPaths: readonly string[];
   readonly createdDirs: Set<string>;
 }
 
@@ -213,10 +219,13 @@ function droppedLine(count: number, backupName: string): string | undefined {
     : undefined;
 }
 
-/** Whether overwriting `label` drops this machine's changes; such a run keeps
- * its dated copies (contract "Backups"). */
-function overwritesMachineChanges(state: State, label: string): boolean {
-  const drops = dropsMachineChanges(state.snapshot.machineChanges, label);
+/** Whether an overwrite of what is being planned drops this machine's
+ * changes; such a run keeps its dated copies (contract "Backups"). */
+function overwritesMachineChanges(state: State): boolean {
+  const drops = dropsMachineChanges(
+    state.snapshot.machineChanges,
+    state.plannedPaths,
+  );
   if (drops) {
     state.keepBackups = true;
   }
@@ -247,7 +256,7 @@ function writeUpdated(
     label,
     `backup saved as ${backupName}`,
   );
-  const after = overwritesMachineChanges(state, label)
+  const after = overwritesMachineChanges(state)
     ? droppedLine(droppedLines(oldBytes, bytes), backupName)
     : undefined;
   recordStep(state, label, line, true, after);
@@ -453,6 +462,7 @@ function planFile(state: State, selected: SelectedEntry): void {
     return;
   }
   state.pending = [];
+  state.plannedPaths = entryRepoPaths(selected);
 
   const localPath = resolvedLocal(
     entry,
@@ -543,6 +553,7 @@ function planDir(state: State, selected: SelectedEntry): void {
     state.pending = [];
     const relative = repoName.slice(repoPrefix.length);
     const label = `${repoPath}/${relative}`;
+    state.plannedPaths = [label];
     if (!onlySelected(label, state.only)) {
       continue;
     }
@@ -617,6 +628,7 @@ function planDconf(state: State, selected: SelectedEntry): void {
     return;
   }
   state.pending = [];
+  state.plannedPaths = entryRepoPaths(selected);
 
   const entry = selected.entry;
   const dconfPath = entry.dconfPath;
@@ -719,7 +731,7 @@ function planDconf(state: State, selected: SelectedEntry): void {
   // shortcut: a dconf load only adds or replaces keys, so the dump's lines a
   // line count would call dropped mostly stay; the run keeps its backups, but
   // the dropped line waits for a key-level count (plan Open).
-  overwritesMachineChanges(state, repoPath);
+  overwritesMachineChanges(state);
   recordStep(state, repoPath, line, true);
 }
 
@@ -1143,6 +1155,7 @@ function buildImportPlan(
     userSkips: 0,
     hits: 0,
     keepBackups: false,
+    plannedPaths: [],
     createdDirs: new Set<string>(),
   };
 

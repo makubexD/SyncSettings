@@ -1,11 +1,17 @@
 import { describe, expect, test } from "bun:test";
 import type { Profile } from "../config/profile.ts";
 import type { ConfigV2, ConfigV2Entry } from "../config/types.ts";
-import { changeLines, droppedLines, importChangeLines } from "./changes.ts";
+import {
+  changeLines,
+  droppedLines,
+  dropsMachineChanges,
+  importChangeLines,
+} from "./changes.ts";
 import type {
   Action,
   ChangeLine,
   LocalEntry,
+  MachineChanges,
   RunPlan,
   Snapshot,
 } from "./types.ts";
@@ -716,5 +722,27 @@ describe("droppedLines", () => {
 
     // Assert
     expect(dropped).toBe(count);
+  });
+});
+
+describe("dropsMachineChanges", () => {
+  const paths = [BASE_JSON, OS_JSON];
+
+  test.each<{
+    name: string;
+    changes: MachineChanges | undefined;
+    drops: boolean;
+  }>([
+    { name: "no diff ran", changes: undefined, drops: false },
+    { name: "the diff could not tell", changes: "all", drops: true },
+    { name: "the diff named another layer", changes: [OS_JSON], drops: true },
+    { name: "the diff named another file", changes: [BASE_BASHRC], drops: false },
+    { name: "the diff named nothing", changes: [], drops: false },
+  ])("should give $drops when $name", ({ changes, drops }) => {
+    // Act
+    const result = dropsMachineChanges(changes, paths);
+
+    // Assert
+    expect(result).toBe(drops);
   });
 });

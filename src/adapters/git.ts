@@ -306,7 +306,9 @@ export async function commitsTouching(
   paths: readonly string[],
   limit: number,
 ): Promise<readonly string[] | undefined> {
+  // A repo path is a file name, never a pattern: `*` or `[` in it is literal.
   const output = await runGitText(repoRoot, [
+    "--literal-pathspecs",
     "rev-list",
     `--max-count=${limit}`,
     "--end-of-options",

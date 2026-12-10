@@ -56,6 +56,11 @@ const LAST_SYNC_FILE = "/home/user/.local/state/sync-settings/last-sync";
 /** The file `import-updated-backup` overwrites. */
 const UPDATED_LABEL = "dotfiles/common/parity/a.conf";
 
+/** The layered import case: the base file the import labels, and the OS
+ * layer the diff prints for the same entry. */
+const LAYERED_BASE_LABEL = "dotfiles/common/claude/CLAUDE.md";
+const LAYERED_OS_LABEL = "dotfiles/linux/claude/CLAUDE.md";
+
 interface CaseOptions {
   readonly force?: boolean;
   readonly resetValues?: boolean;
@@ -709,6 +714,26 @@ describe("planImport file steps", () => {
     // Assert
     expect(plan.steps[0]?.after).toBeUndefined();
     expect(plan.keepBackups).toBeUndefined();
+  });
+
+  test("should follow the base file's UPDATED with the dropped line when the diff named the entry's OS layer", () => {
+    // Arrange
+    const snapshot: Snapshot = {
+      ...validSnapshot("pull-force-dropped-layered-import"),
+      machineChanges: [LAYERED_OS_LABEL],
+    };
+
+    // Act
+    const plan = planImport(snapshot, []);
+
+    // Assert
+    expect(plan.steps.map((step) => [step.label, step.after])).toEqual([
+      [
+        LAYERED_BASE_LABEL,
+        "  dropped 2 line(s) only this machine had; CLAUDE.md.bak keeps them",
+      ],
+    ]);
+    expect(plan.keepBackups).toBe(true);
   });
 
   test("should treat every overwrite as dropping changes when the diff could not tell", () => {

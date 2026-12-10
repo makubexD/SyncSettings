@@ -252,6 +252,9 @@ failed, its `UPDATED` line is followed by:
   dropped <n> line(s) only this machine had; <name>.bak keeps them
 ```
 
+The diff prints one line per entry, so its label covers every file the import writes for that entry: each layer's
+file, and an `import` entry's side files. A `dir` entry's files have their own lines.
+
 `<n>` counts the lines of the old local file that are not in the new one: its line count minus the longest run of
 lines both share in order. `<name>.bak` is the `UPDATED` note's. A count of 0 prints no line. The lines themselves are
 not printed: they can hold values, and the conflict block showed them where the guard stopped. `mksync import` on its
@@ -441,7 +444,8 @@ Every import that overwrites a file also copies the old version into a folder fo
 - Linux and macOS: `${XDG_STATE_HOME:-$HOME/.local/state}/sync-settings/backups/<run>/<label>`
 - Windows: `%LOCALAPPDATA%\SyncSettings\backups\<run>\<label>`, with `\` separators
 
-`<run>` is `YYYYMMDD-HHMMSS-<pid>` in local time. The folder is created at the first backup of the run, so a run that
+`<run>` is `YYYYMMDD-HHMMSS-<pid>` in local time. Its copies are the old files as they were, hydrated values included,
+so on Linux and macOS the run folder is created with mode 700. The folder is created at the first backup of the run, so a run that
 overwrites nothing makes none, and a `--check` run never makes one. A run that overwrote a file [Import](#import)'s
 `dropped` rule covers (an `OUT`, `BOTH` or `?` file, or any file after a failed diff, with a count of 0 too) names its
 folder `kept-<run>` instead, and every dated copy of that run goes there. After the run the newest 20 `<run>` folders are kept and older ones removed,
@@ -962,7 +966,9 @@ no block. One block per `BOTH` or `?` file, in the order of the label lines, aft
 ```
 
 - The body is git's unified diff from `theirs` to `mine`, with git's own header dropped and two spaces in front of each
-  line. Both sides are the sanitized repo form. The user's git diff settings (external diff, color) don't apply.
+  line. Both sides are the sanitized repo form. The user's git diff settings (external diff, color) don't apply. A `?`
+  file the repo doesn't have prints its whole sanitized form as added lines, so a value no `sanitize` rule covers shows
+  there before any push.
 - A control or text-direction character (tab excepted), in a line or a path, prints as `\u` and its four-digit hex
   code. A body line over 200 characters is cut there, ending in `…`.
 - Over 40 body lines: the first 40, then `  … <n> more line(s)`.

@@ -180,9 +180,12 @@ export async function buildRun(
     process.env,
     env.layers,
   );
+  const machineChanges = env.options?.machineChanges;
+  const withChanges: Snapshot =
+    machineChanges !== undefined ? { ...built, machineChanges } : built;
   const snapshot: Snapshot = command.resetValues
-    ? { ...built, resetValues: true }
-    : built;
+    ? { ...withChanges, resetValues: true }
+    : withChanges;
   const context: RunContext = {
     repoRoot: env.repoRoot,
     os: env.os,

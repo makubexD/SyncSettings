@@ -1,0 +1,4 @@
+UPDATE dotfiles/common/claude/CLAUDE.md
+UNCHANGED dotfiles/linux/claude/CLAUDE.md
+UPDATED dotfiles/common/claude/CLAUDE.md
+UNCHANGED dotfiles/linux/claude/CLAUDE.md

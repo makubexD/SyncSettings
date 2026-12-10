@@ -1217,6 +1217,9 @@ run_case() {
         run=$(new_backup_run "$t/state/backups" "$dir") \
             || die 'state: want at most one new backup run folder'
         if [[ -n $run ]]; then
+            # Contract "Backups": the copies hold hydrated values.
+            [[ $(file_mode "$t/state/backups/$run") == 700 ]] \
+                || die "state backups: $run wants mode 700, got $(file_mode "$t/state/backups/$run")"
             mv "$t/state/backups/$run" "$t/state/backups/$(backup_run_placeholder "$run")" \
                 || die 'state: renaming the backup run folder failed'
         fi

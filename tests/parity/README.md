@@ -208,7 +208,8 @@ before it looks at the stubs, and fails one that would run on Windows with them.
    - **State**, when `expect/state/` exists: each file in it must be in the state folder with the same bytes; other
      state files, such as the sync point, whose SHA changes per run, are ignored. The dated backup folder the commands
      made (one not in the case's seeded `state/backups/`) is read as `backups/RUN/`, or `backups/kept-RUN/` for a
-     `kept-<run>/` folder, and there may be at most one, so the time and pid don't matter. Seeded folders keep their
+     `kept-<run>/` folder, and there may be at most one, so the time and pid don't matter. The bash runner wants mode
+     700 for it, since its copies hold hydrated values. Seeded folders keep their
      names. When `expect/state/backups/` exists, its folders are the exact list the state's `backups/` must hold, so a
      pruned folder must be gone. An
      expected state file may hold `<START_HEAD>`: the runner replaces it with the repo's `HEAD`, recorded right after
