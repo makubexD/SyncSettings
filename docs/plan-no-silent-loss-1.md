@@ -27,6 +27,8 @@ the user updates Bun here.
    unchanged: no diff, `[y/N]`.
 3. **Push asks only about `?` files.** With no sync point, push's first-sync picker runs on the files the history
    leaves `?`. A file the history labels `IN` is left alone, as with a sync point; a file it labels none needs nothing.
+   `--yes` follows the same rule (step 1): it sends the `?` files only, and its warning reads `… so this sends every
+   file no repo version matches.`
 4. **No sync point is recorded from the history.** The pull or push that follows records one as today. (YAGNI: one
    rule for writing `last-sync`.)
 5. **Setup never suggests replacing this machine's changes.** Setup's diff runs without a sync point too, with the
@@ -75,8 +77,20 @@ Contract: "Diff" gets the history (Decided 1) beside the `?` row and the no-sync
 and the guard paragraph get Decided 2; push's row and "No sync point, interactive" get Decided 3; "Sync point" gets
 Decided 4's one sentence.
 
-Test: `bun run build && tests/parity/run.sh --engine dist/mksync history` and the changed cases (they fail until
-step 3).
+The runners (done in this step): a case had at most one commit on `master`, so a past version needs a new `past/`
+folder (both runners and `tests/parity/README.md`): the commit before the case's, with `repo/`'s files swapped for
+`past/`'s. `run.ps1` also set `GIT_CONFIG_GLOBAL=NUL`, which Git for Windows 2.56 refuses (`unable to access 'NUL'`);
+it now uses `/dev/null`. On Windows the runner runs under Windows PowerShell 5.1, as its usage line says: under
+PowerShell 7 its shards can't load `Get-FileHash` and `Get-Acl`.
+
+Done 2026-12-10 on work #2 (Windows). Before the step, the Windows runner passed all 192 cases. After it, the new and
+changed cases that run on Windows fail on behaviour only (labels, lines, exit codes); `diff-history-unknown`
+already passes its label check, so `past/` builds a real history. The Linux-only cases (`push-history-skips-picker`,
+the `push-first-sync-*` wording) run on Linux and in CI.
+
+Test: `bun run build && tests/parity/run.sh --engine dist/mksync "history|no-sync-point|push-first-sync"` (Linux), or
+`powershell -NoProfile -ExecutionPolicy Bypass -File tests/parity/run.ps1 -Engine dist/mksync.exe "history|no-sync-point|push-first-sync"`
+(Windows). They fail until step 4.
 
 ## Step 2: Read the commits that touched a path `[inline: deepseek balance out]`
 

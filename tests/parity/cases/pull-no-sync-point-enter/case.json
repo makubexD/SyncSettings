@@ -1,5 +1,5 @@
 {
-  "description": "With no sync point the question is [y/N] after a warning: an empty answer is no, nothing is applied, exit 0 (Front door, pull guard without a sync point).",
+  "description": "With no sync point, a home file equal to an older repo version is IN, so pull asks the normal [Y/n] with no warning: an empty answer piped in is no, nothing is applied, exit 0 (Front door, pull guard; Diff, The repo's history).",
   "os": [
     "linux"
   ],

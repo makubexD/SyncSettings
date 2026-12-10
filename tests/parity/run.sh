@@ -270,6 +270,10 @@ validate_case() {
         jq -e '.git == "committed" or .git == "remote"' "$json" > /dev/null 2>&1 \
             || die 'unsent/ needs git committed or remote'
     fi
+    if [[ -d $dir/past ]]; then
+        jq -e '.git == "committed" or .git == "remote"' "$json" > /dev/null 2>&1 \
+            || die 'past/ needs git committed or remote'
+    fi
     if jq -e 'has("config")' "$json" > /dev/null 2>&1; then
         die 'case.json has a v1 config'
     fi
@@ -592,13 +596,27 @@ git_env() {
 # Put the case's temp repo under git: everything committed on master, and for
 # `remote` also a bare origin at $temp/origin.git that master tracks.
 setup_git() {
-    local repo=$1 temp=$2 mode=$3
+    local repo=$1 temp=$2 mode=$3 case_dir=$4 rel
     git_env -C "$repo" init -q -b master || die 'git init failed'
     git_env -C "$repo" config user.name Parity || die 'git config user.name failed'
     git_env -C "$repo" config user.email parity@example.com || die 'git config user.email failed'
     git_env -C "$repo" config commit.gpgsign false || die 'git config commit.gpgsign failed'
     # The program stays out of git: compressing its 100 MB takes seconds a case.
     printf '%s\n' .user-values.json /mksync >> "$repo/.git/info/exclude" || die 'writing .git/info/exclude failed'
+    # A past/ tree is the commit before the case's: the same tree, with the
+    # case's repo/ files swapped for past/'s, so master has a history.
+    if [[ -d $case_dir/past ]]; then
+        git_env -C "$repo" add -A || die 'git add of the past tree failed'
+        if [[ -d $case_dir/repo ]]; then
+            while IFS= read -r -d '' rel; do
+                git_env -C "$repo" rm -q --cached --ignore-unmatch -- "${rel#./}" || die "git rm --cached $rel failed"
+            done < <(cd "$case_dir/repo" && find . -type f -print0)
+        fi
+        while IFS= read -r -d '' rel; do
+            git_env -C "$repo" --work-tree="$case_dir/past" add -- "${rel#./}" || die "git add of past/$rel failed"
+        done < <(cd "$case_dir/past" && find . -type f -print0)
+        git_env -C "$repo" commit -q -m 'parity past' || die 'git commit of the past tree failed'
+    fi
     git_env -C "$repo" add -A || die 'git add failed'
     git_env -C "$repo" commit -q -m 'parity case' || die 'git commit failed'
     if [[ $mode == remote ]]; then
@@ -808,7 +826,7 @@ run_case() {
     case $git_mode in
         none) ;;
         committed|remote)
-            setup_git "$t/repo" "$t" "$git_mode"
+            setup_git "$t/repo" "$t" "$git_mode" "$dir"
             # The commit the case starts from: a sync point and an expected
             # state file's <START_HEAD> both name it.
             start_head=$(git_env -C "$t/repo" rev-parse HEAD) || die 'reading HEAD failed'

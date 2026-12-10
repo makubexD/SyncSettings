@@ -1,0 +1,4 @@
+1 file(s) differ: 1 in, 0 unknown.
+IN: mksync pull takes them.
+No sync is recorded on this machine, so these were compared with the repo's history.
+Run mksync pull or mksync push once to record one.

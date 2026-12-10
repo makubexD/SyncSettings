@@ -1,5 +1,5 @@
 {
-  "description": "Pull --yes with no sync point refuses to overwrite the files that differ, exit 1 and writes nothing (Front door, pull guard without a sync point).",
+  "description": "Pull --yes with no sync point stops on a file no repo version has: the ? line, its conflict block and the ERROR pair, exit 1 and nothing written (Front door, pull guard; Diff, The repo's history).",
   "os": [
     "linux",
     "windows"

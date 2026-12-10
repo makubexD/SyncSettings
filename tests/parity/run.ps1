@@ -472,6 +472,13 @@ function Validate-Case {
             Die 'unsent/ needs git committed or remote'
         }
     }
+    $hasPast = Test-Path -LiteralPath (Join-Path $Dir 'past') -PathType Container
+    if ($hasPast) {
+        $committed = ($null -ne $gitProp -and $gitProp.Value -is [string] -and ($gitProp.Value -ceq 'committed' -or $gitProp.Value -ceq 'remote'))
+        if (-not $committed) {
+            Die 'past/ needs git committed or remote'
+        }
+    }
 
     if ($configV2Prop.Value -isnot [pscustomobject]) {
         Die 'configV2 must be an object'
@@ -941,13 +948,17 @@ function Get-SortedValuesJson {
 
 # git with the user's own configuration kept out of the case. $What names the
 # operation for the failure message.
+# The global git config the runner's own git calls read: none. Git for Windows 2.56 refuses 'NUL' here
+# ("unable to access 'NUL'") but reads '/dev/null' as the null device, as every older release does.
+$EmptyGitConfig = '/dev/null'
+
 function Invoke-Git {
     param([string]$What, [string[]]$GitArgs)
     $oldGlobal = $env:GIT_CONFIG_GLOBAL
     $oldNoSystem = $env:GIT_CONFIG_NOSYSTEM
     $oldPreference = $ErrorActionPreference
     try {
-        $env:GIT_CONFIG_GLOBAL = 'NUL'
+        $env:GIT_CONFIG_GLOBAL = $EmptyGitConfig
         $env:GIT_CONFIG_NOSYSTEM = '1'
         $ErrorActionPreference = 'Continue'
         & git @GitArgs 2>&1 | Out-Null
@@ -968,7 +979,7 @@ function Get-GitHead {
     $oldNoSystem = $env:GIT_CONFIG_NOSYSTEM
     $oldPreference = $ErrorActionPreference
     try {
-        $env:GIT_CONFIG_GLOBAL = 'NUL'
+        $env:GIT_CONFIG_GLOBAL = $EmptyGitConfig
         $env:GIT_CONFIG_NOSYSTEM = '1'
         $ErrorActionPreference = 'Continue'
         $head = @(& git -C $RepoDir rev-parse HEAD 2> $null)
@@ -983,10 +994,19 @@ function Get-GitHead {
     return [string]$head[0]
 }
 
+# The files under $Root as repo-relative paths with / separators, sorted.
+function Get-CaseFiles {
+    param([string]$Root)
+    $full = (Resolve-Path -LiteralPath $Root).Path.TrimEnd('\', '/')
+    return @(Get-ChildItem -LiteralPath $full -Recurse -File -Force |
+        ForEach-Object { $_.FullName.Substring($full.Length + 1).Replace('\', '/') } |
+        Sort-Object)
+}
+
 # Put the case's temp repo under git: everything committed on master, and for
 # `remote` also a bare origin at <temp>\origin.git that master tracks.
 function Setup-Git {
-    param([string]$RepoDir, [string]$TempDir, [string]$Mode)
+    param([string]$RepoDir, [string]$TempDir, [string]$Mode, [string]$CaseDir)
     Invoke-Git -What 'git init' -GitArgs @('-C', $RepoDir, 'init', '-q', '-b', 'master')
     Invoke-Git -What 'git config user.name' -GitArgs @('-C', $RepoDir, 'config', 'user.name', 'Parity')
     Invoke-Git -What 'git config user.email' -GitArgs @('-C', $RepoDir, 'config', 'user.email', 'parity@example.com')
@@ -994,6 +1014,22 @@ function Setup-Git {
     Invoke-Git -What 'git config core.autocrlf' -GitArgs @('-C', $RepoDir, 'config', 'core.autocrlf', 'false')
     # The program stays out of git: compressing its 100 MB takes seconds a case.
     [IO.File]::AppendAllText((Join-Path $RepoDir '.git\info\exclude'), ".user-values.json`n/mksync.exe`n", [System.Text.UTF8Encoding]::new($false))
+    # A past/ tree is the commit before the case's: the same tree, with the
+    # case's repo/ files swapped for past/'s, so master has a history.
+    $pastDir = Join-Path $CaseDir 'past'
+    if (Test-Path -LiteralPath $pastDir -PathType Container) {
+        Invoke-Git -What 'git add of the past tree' -GitArgs @('-C', $RepoDir, 'add', '-A')
+        $caseRepoDir = Join-Path $CaseDir 'repo'
+        if (Test-Path -LiteralPath $caseRepoDir -PathType Container) {
+            foreach ($rel in (Get-CaseFiles -Root $caseRepoDir)) {
+                Invoke-Git -What "git rm --cached $rel" -GitArgs @('-C', $RepoDir, 'rm', '-q', '--cached', '--ignore-unmatch', '--', $rel)
+            }
+        }
+        foreach ($rel in (Get-CaseFiles -Root $pastDir)) {
+            Invoke-Git -What "git add of past/$rel" -GitArgs @('-C', $RepoDir, "--work-tree=$pastDir", 'add', '--', $rel)
+        }
+        Invoke-Git -What 'git commit of the past tree' -GitArgs @('-C', $RepoDir, 'commit', '-q', '-m', 'parity past')
+    }
     Invoke-Git -What 'git add' -GitArgs @('-C', $RepoDir, 'add', '-A')
     Invoke-Git -What 'git commit' -GitArgs @('-C', $RepoDir, 'commit', '-q', '-m', 'parity case')
     if ($Mode -ceq 'remote') {
@@ -1204,7 +1240,7 @@ function Run-Case {
         }
         $startHead = ''
         if ($gitMode -ceq 'committed' -or $gitMode -ceq 'remote') {
-            Setup-Git -RepoDir $repoDir -TempDir $t -Mode $gitMode
+            Setup-Git -RepoDir $repoDir -TempDir $t -Mode $gitMode -CaseDir $Dir
             # The commit the case starts from: a sync point and an expected
             # state file's <START_HEAD> both name it.
             $startHead = Get-GitHead -RepoDir $repoDir

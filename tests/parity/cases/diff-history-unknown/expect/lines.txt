@@ -1,0 +1,4 @@
+1 file(s) differ: 0 in, 1 unknown.
+?: no repo version has this machine's file; mksync push asks about each.
+No sync is recorded on this machine, so these were compared with the repo's history.
+! IN: mksync pull takes them.
