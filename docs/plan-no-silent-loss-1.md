@@ -53,6 +53,10 @@ the user updates Bun here.
 - `mksync status` with no sync point keeps its plain machine line; the history could give it the diff summary too.
 - `HISTORY_LIMIT` is a guess; step 3 measures a 50-commit walk against `docs/performance.md`'s budget.
 - A file that moved between layer paths (config v1 to v2) matches no past version and stays `?`.
+- A `dir` entry's folder has no history: `readTreesAt` leaves a folder out, so a `dir` entry stays `?`.
+- Found in step 2 (2026-12-10): on Windows, `bun test src` leaves `machines/` and `profiles/` fixtures in the clone
+  (`{"machine":1}`, `work-1/x.json`; from the store, snapshot, scan, fs or commit tests), so a test writes relative
+  to the working directory there instead of its temp folder. Removed by hand; not caught by `.gitignore`.
 
 Whatever the review leaves goes under "Left by no-silent-loss phase 1".
 
