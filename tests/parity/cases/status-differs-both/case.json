@@ -1,0 +1,53 @@
+{
+  "description": "status after a pull of one file leaves another changed on both sides: Next: mksync diff to review; it lists the command for each file. (Front door, status row).",
+  "os": [
+    "linux",
+    "windows"
+  ],
+  "git": "remote",
+  "syncPoint": true,
+  "env": {
+    "GIT_CONFIG_GLOBAL": "../home/gitconfig"
+  },
+  "configV2": {
+    "schemaVersion": 2,
+    "excludePatterns": [
+      "*.bak"
+    ],
+    "modules": {
+      "unsorted": {
+        "description": "Entries converted from v1, not sorted yet."
+      }
+    },
+    "entries": [
+      {
+        "file": "parity/a.conf",
+        "module": "unsorted",
+        "merge": "whole",
+        "localPath": "~/.config/parity/a.conf",
+        "description": "First parity case file"
+      },
+      {
+        "file": "parity/b.conf",
+        "module": "unsorted",
+        "merge": "whole",
+        "localPath": "~/.config/parity/b.conf",
+        "description": "Second parity case file"
+      }
+    ]
+  },
+  "commands": [
+    {
+      "command": "pull",
+      "options": {
+        "paths": [
+          "dotfiles/common/parity/a.conf"
+        ],
+        "yes": true
+      }
+    },
+    {
+      "command": "status"
+    }
+  ]
+}

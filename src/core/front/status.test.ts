@@ -16,7 +16,7 @@ const DOCTOR = "run mksync doctor.";
 const TAKE_REPO_OR_SEND =
   "mksync pull to take the repo's version, or mksync push to send this machine's.";
 
-const FILE_BY_FILE = "mksync diff, then push or pull file by file.";
+const FILE_BY_FILE = "mksync diff to review; it lists the command for each file.";
 
 const FORCE_PULL =
   "mksync diff to review, then mksync pull --force to take the repo's version (each keeps a .bak).";
@@ -149,13 +149,13 @@ describe("nextCommand on a differing machine, not pull-only", () => {
     );
   });
 
-  test("changed on both sides: diff, then push or pull file by file", () => {
+  test("changed on both sides: diff lists the command for each file", () => {
     expect(nextCommand(facts({ machine: differ(split(1, 1, 0)) }))).toBe(
       FILE_BY_FILE,
     );
   });
 
-  test("BOTH: diff, then push or pull file by file", () => {
+  test("BOTH: diff lists the command for each file", () => {
     expect(nextCommand(facts({ machine: differ(split(0, 0, 2)) }))).toBe(
       FILE_BY_FILE,
     );

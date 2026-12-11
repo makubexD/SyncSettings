@@ -2369,9 +2369,10 @@ the merged result`, `no value at <path>`) prints the key path without `escapeCon
   - _Another clone takes over._ A `pull`, `push` or `setup` run in any other clone (a dev worktree on a branch)
     records it, and later commands from outside a clone use it with no warning. Options: record only on `setup`, or
     print a line when the recorded clone changes.
-  - _Status's `Next:` mixes shapes._ `mksync pull` (a bare command), `mksync diff to review, then mksync push.` (a
-    sentence) and the shipped `mksync diff, then push or pull file by file.` (drops the program name). Rewording the
-    shipped line is a change to a released string: needs the user's yes.
+  - _Status's `Next:` for files changed on both sides_ (settled 2026-12-11, the user's yes). It was
+    `mksync diff, then push or pull file by file.`, which dropped the program name before push and pull. It is now
+    `mksync diff to review; it lists the command for each file.`, as git's status hints name the command to run, and
+    the diff prints a runnable row per file (case `status-differs-both`).
   - _`pull` and `push` still print labels and repo paths_ (`IN dotfiles/common/…`) where `mksync diff` now prints
     local paths under plain headings. Bring their lists to the diff's form, or link the two in the docs.
   - _`SKIPPED` in the diff for people_ keeps the internal word and the repo path; a group like the others
