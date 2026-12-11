@@ -2364,7 +2364,22 @@ the merged result`, `no value at <path>`) prints the key path without `escapeCon
     match on a commit that deleted the path. On Windows, `bun test src` leaves `machines/` and `profiles/` fixtures
     and sometimes a `.git/index.lock` in the clone, so a test writes or runs git relative to the working directory
     instead of its temp folder.
-
+- **Left by no-silent-loss phase 8 ([`plan-no-silent-loss-8.md`](plan-no-silent-loss-8.md), 2026-12-11).** From the
+  phase's code review and CLI audit:
+  - _Another clone takes over._ A `pull`, `push` or `setup` run in any other clone (a dev worktree on a branch)
+    records it, and later commands from outside a clone use it with no warning. Options: record only on `setup`, or
+    print a line when the recorded clone changes.
+  - _Status's `Next:` mixes shapes._ `mksync pull` (a bare command), `mksync diff to review, then mksync push.` (a
+    sentence) and the shipped `mksync diff, then push or pull file by file.` (drops the program name). Rewording the
+    shipped line is a change to a released string: needs the user's yes.
+  - _`pull` and `push` still print labels and repo paths_ (`IN dotfiles/common/…`) where `mksync diff` now prints
+    local paths under plain headings. Bring their lists to the diff's form, or link the two in the docs.
+  - _`SKIPPED` in the diff for people_ keeps the internal word and the repo path; a group like the others
+    (`Needs a value before it can sync`) would read better.
+  - _A JSON change as `key: old → new`_ instead of lines, as preview's change block prints it.
+  - _A reason for an unreadable `<state>/clone`._ Any read error counts as no clone recorded; EACCES or EISDIR could
+    name the file instead. Likewise an invalid `SYNC_OS` or a missing home outside a clone reports the unknown-clone
+    line, not the OS or home error.
 ### Confirm on Windows
 
 - **Ctrl-C in setup (friendly phase 3, 2026-11-29). Checked in the VM (2026-11-30, Windows 11, PowerShell 5.1,

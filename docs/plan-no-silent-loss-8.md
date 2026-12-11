@@ -14,11 +14,10 @@ Its output says in plain words what changed, where, and what each next command d
    `setup`, run inside a clone, write its absolute path to `<state>/clone` first (one place in `src/main.ts`, whatever
    the run's outcome). That file is never synced. A command looks for the repo in the working
    folder and its parents first, as today, so a developer inside another clone still uses that one. When none is found
-   there, it uses the clone `<state>/clone` names, if that folder still holds a config. The error then names what to
-   do: `ERROR: mksync doesn't know where your SyncSettings clone is yet. Run mksync from the clone once (cd <folder>),
-   or install again.` and, for a recorded folder that is gone, `ERROR: the SyncSettings clone at <path> is gone. Run
-   mksync from the clone's new folder once, or install again.` Both exit 1. `update` and `statusline` are unchanged.
-   `status` shows `Repo : <path>  (this folder, not mksync's clone <recorded>)` when the two differ. A fixed default
+   there, it uses the clone `<state>/clone` names, if that folder still holds a config. The two errors (no clone recorded, a recorded folder that is gone) say to run `mksync pull` once from the
+   clone, and `status` notes when this folder's clone isn't the recorded one: the wording is the contract's ("Which
+   clone"). The installers run setup inside the clone, so a fresh install records it. `update` and `statusline` are
+   unchanged. A fixed default
    folder (`~/SyncSettings`) is left out: work #1's clone lives elsewhere.
 2. **`mksync diff` is written for people (O).** Only the `mksync diff` command changes; the internal `export --diff`
    that pull, push, setup and status read keeps its form, so their output doesn't change. Each changed file prints

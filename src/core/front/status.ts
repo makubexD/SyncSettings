@@ -190,7 +190,7 @@ export function statusLines(f: StatusFacts): string[] {
       "Repo",
       f.otherClone === undefined
         ? f.repo
-        : `${f.repo}  (this folder; mksync's clone is ${f.otherClone})`,
+        : `${f.repo}  (using this folder's clone; your usual one is ${f.otherClone})`,
     ),
     labelled("Origin", originText(f.origin)),
     labelled("Unsent", unsentText(f.unsent)),

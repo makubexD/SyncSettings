@@ -10,11 +10,12 @@ import type { DiffHeader, DiffLabel, DiffText } from "./diff.ts";
 import {
   DIFF_AGREE,
   DIFF_DASHES,
+  DIFF_NO_SYNC_HINT,
+  DIFF_NO_SYNC_NOTE,
   diffHeaderLines,
   needValueLine,
 } from "./diff.ts";
 import type { ValueGap } from "./export.ts";
-import { ONLY_WARNING } from "./run.ts";
 
 /** One changed layer file of a label: its layer's name when the entry is
  * layered, and its body lines as the conflict block shows them. */
@@ -50,12 +51,29 @@ const BODY_INDENT = "      ";
 /** The note that follows a group's heading, three spaces after it. */
 const NOTE_GAP = "   ";
 
-const PRIVATE_ONLY = `${BODY_INDENT}the change is in a layer kept on this machine; not shown`;
+const PRIVATE_ONLY = `${BODY_INDENT}the change is in a profile or machine layer; not shown`;
 
 const ACTIONS_TITLE = "  What you can do";
 
-/** A placeholder for a command that names more than one file. */
-const ANY_FILE = "<file>";
+/** Picked paths that all match the repo. */
+const PICKED_AGREE = "  The picked file(s) match the repo.";
+
+/** A command row names each file up to this many, then one row with `PATH`. */
+export const MAX_FILE_ROWS = 5;
+
+/** The word a row prints for "one of the files above" past `MAX_FILE_ROWS`. */
+const ANY_FILE = "PATH";
+
+const ANY_FILE_NOTE = "    (PATH is one of the files listed above)";
+
+const PULL_ONLY_NOTE =
+  "    (this machine only takes changes from the repo; changes made here are not sent)";
+
+const HAND_MERGE_NOTE =
+  "    To keep parts of both: edit the file by hand, then mksync push --force on it.";
+
+/** Characters a shell would split or expand: such a path prints quoted. */
+const NEEDS_QUOTES = /[\s"'`$&;|<>()*?![\]{}#\\]/;
 
 /** The groups in the order they print, with their headings and notes. */
 const GROUPS: readonly {
@@ -66,59 +84,81 @@ const GROUPS: readonly {
   {
     label: "IN",
     heading: (n) => `Changed in the repo, not on this machine yet (${n})`,
-    note: "+ is the repo's",
+    note: "(+ the repo, - this machine)",
   },
   {
     label: "OUT",
     heading: (n) => `Changed on this machine, not in the repo yet (${n})`,
-    note: "+ is this machine's",
+    note: "(+ this machine, - the repo)",
   },
   {
     label: "BOTH",
     heading: (n) => `Changed on both sides; you decide (${n})`,
-    note: "+ is this machine's",
+    note: "(+ this machine, - the repo)",
   },
   {
     label: "?",
     heading: (n) => `Different from the repo; no sync recorded here yet (${n})`,
-    note: "+ is this machine's",
+    note: "(+ this machine, - the repo)",
   },
 ];
 
-/** One row of "What you can do": when it applies and what it prints. */
+/** One kind of row in "What you can do". */
 interface ActionRow {
   readonly labels: readonly DiffLabel[];
   readonly pushes: boolean;
-  readonly command: (file: string) => string;
-  readonly text: string;
+  /** `each`: one row per file (up to `MAX_FILE_ROWS`); `one`: a single row,
+   * naming the file when only one is covered. */
+  readonly rows: "each" | "one";
+  readonly command: (file: string | undefined) => string;
+  readonly text: (file: string | undefined) => string;
 }
 
+/** The rows in the order they print: taking before sending, and the safe
+ * `pull --force` (it keeps a `.bak`) before `push --force`. */
 const ACTIONS: readonly ActionRow[] = [
   {
     labels: ["IN"],
     pushes: false,
+    rows: "one",
     command: () => "mksync pull",
-    text: "take the repo's changes",
+    text: () => "take the repo's changes",
   },
   {
     labels: ["OUT", "?"],
     pushes: true,
-    command: () => "mksync push",
-    text: "send this machine's changes to the repo (opens a PR)",
-  },
-  {
-    labels: ["BOTH"],
-    pushes: true,
-    command: (file) => `mksync push --force ${file}`,
-    text: "send this machine's version over the repo's",
+    rows: "one",
+    command: (file) =>
+      file === undefined ? "mksync push" : `mksync push ${file}`,
+    text: (file) =>
+      file === undefined
+        ? "send this machine's changes to the repo (opens a PR)"
+        : "send this file to the repo (opens a PR)",
   },
   {
     labels: ["OUT", "BOTH", "?"],
     pushes: false,
-    command: (file) => `mksync pull --force ${file}`,
-    text: "put the repo's version back here (keeps a .bak)",
+    rows: "each",
+    command: (file) => `mksync pull --force ${file ?? ANY_FILE}`,
+    text: () => "put the repo's version back here (keeps a .bak)",
+  },
+  {
+    labels: ["BOTH"],
+    pushes: true,
+    rows: "each",
+    command: (file) => `mksync push --force ${file ?? ANY_FILE}`,
+    text: () => "replace the repo's version with this machine's (opens a PR)",
   },
 ];
+
+/** A local path as a command argument: quoted when a shell would split it.
+ * mksync expands `~` itself, so a quoted `~` still works. */
+export function shellPath(path: string): string {
+  if (!NEEDS_QUOTES.test(path)) {
+    return path;
+  }
+  return `"${path.replace(/(["\\$`])/g, "\\$1")}"`;
+}
 
 /** The lines of one file: its local path, then each body under its layer. */
 function fileLines(file: ViewFile): readonly string[] {
@@ -135,27 +175,63 @@ function fileLines(file: ViewFile): readonly string[] {
   return lines;
 }
 
-/** "What you can do": the rows that apply, the commands padded to align. */
+/** One printed row before padding. */
+interface Row {
+  readonly command: string;
+  readonly text: string;
+}
+
+/** The rows of one action for the files it covers. */
+function rowsOf(
+  action: ActionRow,
+  covered: readonly ViewFile[],
+): readonly Row[] {
+  if (covered.length === 0) {
+    return [];
+  }
+  const paths = covered.map((file) => shellPath(file.local));
+  const single = paths.length === 1 ? paths[0] : undefined;
+  if (action.rows === "one" || paths.length > MAX_FILE_ROWS) {
+    const file = action.rows === "one" ? single : undefined;
+    return [{ command: action.command(file), text: action.text(file) }];
+  }
+  return paths.map((path) => ({
+    command: action.command(path),
+    text: action.text(path),
+  }));
+}
+
+/** "What you can do": the rows that apply, the commands padded to align, and
+ * the notes they need. */
 function actionLines(
   files: readonly ViewFile[],
   pullOnly: boolean,
 ): readonly string[] {
-  const rows = ACTIONS.filter((row) => !(pullOnly && row.pushes))
-    .map((row) => {
-      const covered = files.filter((file) => row.labels.includes(file.label));
-      const only = covered.length === 1 ? covered[0] : undefined;
-      return covered.length === 0
-        ? undefined
-        : { command: row.command(only?.local ?? ANY_FILE), text: row.text };
-    })
-    .filter((row) => row !== undefined);
+  const rows = ACTIONS.filter((action) => !(pullOnly && action.pushes)).flatMap(
+    (action) =>
+      rowsOf(
+        action,
+        files.filter((file) => action.labels.includes(file.label)),
+      ),
+  );
   if (rows.length === 0) {
     return [];
   }
   const width = Math.max(...rows.map((row) => row.command.length)) + 2;
+  const notes: string[] = [];
+  if (rows.some((row) => row.command.endsWith(` ${ANY_FILE}`))) {
+    notes.push(ANY_FILE_NOTE);
+  }
+  if (!pullOnly && files.some((file) => file.label === "BOTH")) {
+    notes.push(HAND_MERGE_NOTE);
+  }
+  if (pullOnly && files.some((file) => file.label !== "IN")) {
+    notes.push(PULL_ONLY_NOTE);
+  }
   return [
     ACTIONS_TITLE,
     ...rows.map((row) => `    ${row.command.padEnd(width)}${row.text}`),
+    ...notes,
   ];
 }
 
@@ -197,16 +273,16 @@ export function diffView(input: DiffViewInput): DiffText {
     }
   }
   const nothing = input.files.length === 0 && skipped.length === 0;
-  if (input.onlyGiven && nothing) {
-    lines.push(ONLY_WARNING);
-  }
   lines.push(DIFF_DASHES, "");
   if (nothing) {
-    lines.push(`  ${DIFF_AGREE}`, "");
+    lines.push(input.onlyGiven ? PICKED_AGREE : `  ${DIFF_AGREE}`, "");
     return { lines, exit: 0 };
   }
   const actions = actionLines(input.files, input.pullOnly);
   lines.push(...actions);
+  if (input.header.lastSync === undefined && input.files.length > 0) {
+    lines.push("", `  ${DIFF_NO_SYNC_NOTE}`, `  ${DIFF_NO_SYNC_HINT}`);
+  }
   if (skipped.length > 0) {
     if (actions.length > 0) {
       lines.push("");

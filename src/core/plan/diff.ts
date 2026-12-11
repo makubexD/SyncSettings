@@ -12,10 +12,11 @@ export const DIFF_DASHES =
 const NONE_RECORDED = "none recorded on this machine";
 
 /** Contract "Diff": what the labels were read against when no sync point is recorded. */
-const NO_SYNC_NOTE =
+export const DIFF_NO_SYNC_NOTE =
   "No sync is recorded on this machine, so these were compared with the repo's history.";
 
-const NO_SYNC_HINT = "Run mksync pull or mksync push once to record one.";
+export const DIFF_NO_SYNC_HINT =
+  "Run mksync pull or mksync push once to record one.";
 
 export const DIFF_AGREE = "This machine and the repo agree.";
 
@@ -396,8 +397,8 @@ function differLines(
     return [
       `  ${labels.length} file(s) differ: ${counts.IN} in, ${counts["?"]} unknown.`,
       hintLine(labels),
-      `  ${NO_SYNC_NOTE}`,
-      `  ${NO_SYNC_HINT}`,
+      `  ${DIFF_NO_SYNC_NOTE}`,
+      `  ${DIFF_NO_SYNC_HINT}`,
     ];
   }
   return [summaryLine(counts), hintLine(labels)];

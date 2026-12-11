@@ -245,6 +245,8 @@ export async function executeUpdate(deps: UpdateDeps): Promise<Result> {
   if (!isNewer(deps.current, latest.value)) {
     return upToDate(deps.current);
   }
+  // The download is the slow step: say it started, not only when it ends.
+  deps.progress?.(`  Downloading ${asset}...`);
   const sumsText = await download(base, latest.value, SUMS_NAME, viaGh);
   if (!sumsText.ok) {
     return cannotGet(sumsText.error);

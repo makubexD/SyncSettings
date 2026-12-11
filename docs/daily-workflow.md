@@ -169,7 +169,7 @@ When a forced pull, setup's `backup` or the push picker's `r` replaces such a fi
 prints the changed lines, in the repo's form (values show as `<PLACEHOLDERS>`), then lists the commands that apply:
 
 ```text
-  Changed on this machine, not in the repo yet (1)   + is this machine's
+  Changed on this machine, not in the repo yet (1)   (+ this machine, - the repo)
 
     ~/.gitconfig
       @@ -90,3 +90,5 @@
@@ -179,11 +179,12 @@ prints the changed lines, in the repo's form (values show as `<PLACEHOLDERS>`), 
   --------------------------------------------------
 
   What you can do
-    mksync push                       send this machine's changes to the repo (opens a PR)
+    mksync push ~/.gitconfig          send this file to the repo (opens a PR)
     mksync pull --force ~/.gitconfig  put the repo's version back here (keeps a .bak)
 ```
 
-`+` lines are this machine's, except under `Changed in the repo`, where they are what a pull brings. A line that only
+The note after each heading says which side `+` and `-` lines come from: under `Changed in the repo`, `+` is what a
+pull brings. A line that only
 makes sense on this machine (a personal git identity, a local tool path) belongs in a file the repo doesn't sync:
 `~/.gitconfig.machine` for git, `~/.bashrc.local` for the shell. When `mksync` (status) finds files changed here, its
 `Next:` says to read the diff before you push.
@@ -622,8 +623,8 @@ the command. A word that is no command says `ERROR: unknown command <word>` and 
 | `ERROR: sync-config.json: this config needs a newer mksync: run mksync update.`                                                                                                                | The repo moved to a config this program doesn't know yet. Run `mksync update`, then the command again                                                                                                                                                                             |
 | `ERROR: <file>: checksum does not match SHA256SUMS…`                                                                                                                                           | The installer or `mksync update` downloaded a file that isn't the one the release published, and installed nothing. Run it again later; if it keeps failing, the release itself is wrong: don't install around the check                                                          |
 | `ERROR: mksync runs from the clone here; update it with git pull.`                                                                                                                             | This machine runs `mksync` from the clone (installed with `--runtime`), so there is no program to replace: `git pull` in the clone updates it                                                                                                                                     |
-| `ERROR: mksync doesn't know where your SyncSettings clone is yet. …`                                                                                                                           | `mksync` ran outside a clone before it ever ran `pull`, `push` or `setup` in one. Run it once from the clone ([Run it from any folder](#run-it-from-any-folder))                                                                                                                  |
-| `ERROR: the SyncSettings clone at <path> is gone. …`                                                                                                                                           | The clone `mksync` recorded moved or was deleted. Run `mksync pull` once from the clone's new folder, or install again                                                                                                                                                            |
+| `ERROR: mksync can't find your SyncSettings clone. …`                                                                                                                                          | `mksync` ran outside a clone before it ever ran `pull`, `push` or `setup` in one. Run `mksync pull` once from the clone ([Run it from any folder](#run-it-from-any-folder))                                                                                                       |
+| `ERROR: your SyncSettings clone is no longer at <path>. …`                                                                                                                                     | The clone `mksync` recorded moved or was deleted. Run `mksync pull` once from the clone's new folder                                                                                                                                                                              |
 
 ## Cleaning up
 

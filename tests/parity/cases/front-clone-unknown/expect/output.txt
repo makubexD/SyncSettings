@@ -1,1 +1,1 @@
-ERROR: mksync doesn't know where your SyncSettings clone is yet. Run mksync from the clone once (cd <folder>), or install again.
+ERROR: mksync can't find your SyncSettings clone. Go to the clone's folder and run mksync pull once there; mksync remembers it.

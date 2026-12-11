@@ -327,7 +327,7 @@ describe("statusLines", () => {
     const f = facts({ otherClone: "/home/me/SyncSettings" });
 
     expect(labelledLine({ ...f, repo: "/work/dev" }, "Repo")).toBe(
-      "  Repo      : /work/dev  (this folder; mksync's clone is /home/me/SyncSettings)",
+      "  Repo      : /work/dev  (using this folder's clone; your usual one is /home/me/SyncSettings)",
     );
   });
 

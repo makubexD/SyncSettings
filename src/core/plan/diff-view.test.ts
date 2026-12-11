@@ -39,7 +39,7 @@ describe("diffView", () => {
       "  Last sync  : a410994 (2026-11-29)",
       "  Repo       : origin/master 8eb91fe",
       "",
-      "  Changed on this machine, not in the repo yet (1)   + is this machine's",
+      "  Changed on this machine, not in the repo yet (1)   (+ this machine, - the repo)",
       "",
       "    ~/.gitconfig",
       "      @@ -1 +1 @@",
@@ -49,7 +49,7 @@ describe("diffView", () => {
       "  --------------------------------------------------",
       "",
       "  What you can do",
-      "    mksync push                       send this machine's changes to the repo (opens a PR)",
+      "    mksync push ~/.gitconfig          send this file to the repo (opens a PR)",
       "    mksync pull --force ~/.gitconfig  put the repo's version back here (keeps a .bak)",
       "",
     ]);
@@ -69,14 +69,14 @@ describe("diffView", () => {
 
     const headings = view.lines.filter((line) => /^ {2}[A-Z]/.test(line));
     expect(headings.slice(2, 6)).toEqual([
-      "  Changed in the repo, not on this machine yet (1)   + is the repo's",
-      "  Changed on this machine, not in the repo yet (1)   + is this machine's",
-      "  Changed on both sides; you decide (1)   + is this machine's",
-      "  Different from the repo; no sync recorded here yet (1)   + is this machine's",
+      "  Changed in the repo, not on this machine yet (1)   (+ the repo, - this machine)",
+      "  Changed on this machine, not in the repo yet (1)   (+ this machine, - the repo)",
+      "  Changed on both sides; you decide (1)   (+ this machine, - the repo)",
+      "  Different from the repo; no sync recorded here yet (1)   (+ this machine, - the repo)",
     ]);
   });
 
-  test("names <file> when a command covers more than one file", () => {
+  test("names each file in its own runnable row when a command covers several", () => {
     const view = diffView(
       input({
         files: [
@@ -86,8 +86,78 @@ describe("diffView", () => {
       }),
     );
 
+    const width = "mksync pull --force ~/a".length + 2;
     expect(view.lines).toContain(
-      "    mksync pull --force <file>  put the repo's version back here (keeps a .bak)",
+      `    ${"mksync push".padEnd(width)}send this machine's changes to the repo (opens a PR)`,
+    );
+    expect(view.lines).toContain(
+      `    ${"mksync pull --force ~/a".padEnd(width)}put the repo's version back here (keeps a .bak)`,
+    );
+    expect(view.lines).toContain(
+      `    ${"mksync pull --force ~/b".padEnd(width)}put the repo's version back here (keeps a .bak)`,
+    );
+    expect(view.lines.some((line) => line.includes("PATH"))).toBe(false);
+  });
+
+  test("uses PATH and explains it past the row limit", () => {
+    const files = ["1", "2", "3", "4", "5", "6"].map((n) =>
+      file({ path: `d/${n}`, local: `~/${n}` }),
+    );
+
+    const view = diffView(input({ files }));
+
+    expect(view.lines.filter((line) => line.includes("pull --force"))).toEqual([
+      "    mksync pull --force PATH  put the repo's version back here (keeps a .bak)",
+    ]);
+    expect(view.lines).toContain("    (PATH is one of the files listed above)");
+  });
+
+  test("quotes a path with a space in the commands", () => {
+    const view = diffView(
+      input({
+        files: [
+          file({
+            local: "~/Library/Application Support/Code/User/settings.json",
+          }),
+        ],
+      }),
+    );
+
+    expect(
+      view.lines.some((line) =>
+        line.includes(
+          'mksync pull --force "~/Library/Application Support/Code/User/settings.json"',
+        ),
+      ),
+    ).toBe(true);
+  });
+
+  test("puts the repo's version back before it offers to replace the repo's, for BOTH", () => {
+    const view = diffView(input({ files: [file({ label: "BOTH" })] }));
+    const pull = view.lines.findIndex((line) => line.includes("pull --force"));
+    const push = view.lines.findIndex((line) => line.includes("push --force"));
+
+    expect(pull).toBeGreaterThan(-1);
+    expect(push).toBeGreaterThan(pull);
+    expect(view.lines).toContain(
+      "    To keep parts of both: edit the file by hand, then mksync push --force on it.",
+    );
+  });
+
+  test("says the picked files match when picked paths agree", () => {
+    const view = diffView(input({ onlyGiven: true }));
+
+    expect(view.exit).toBe(0);
+    expect(view.lines).toContain("  The picked file(s) match the repo.");
+  });
+
+  test("keeps the no-sync explanation when no sync is recorded", () => {
+    const view = diffView(
+      input({ header: { repo: HEADER.repo }, files: [file({ label: "?" })] }),
+    );
+
+    expect(view.lines.at(-2)).toBe(
+      "  Run mksync pull or mksync push once to record one.",
     );
   });
 
@@ -99,6 +169,9 @@ describe("diffView", () => {
     expect(view.lines.some((line) => line.includes("mksync push"))).toBe(false);
     expect(view.lines).toContain(
       "    mksync pull --force ~/.gitconfig  put the repo's version back here (keeps a .bak)",
+    );
+    expect(view.lines).toContain(
+      "    (this machine only takes changes from the repo; changes made here are not sent)",
     );
   });
 
@@ -126,7 +199,7 @@ describe("diffView", () => {
     const view = diffView(input({ files: [file({ bodies: [] })] }));
 
     expect(view.lines).toContain(
-      "      the change is in a layer kept on this machine; not shown",
+      "      the change is in a profile or machine layer; not shown",
     );
   });
 

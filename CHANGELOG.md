@@ -10,6 +10,7 @@ Newest first. Each release is a `v<x.y.z>` tag on `master`; update a machine wit
 - `mksync diff` is written for people: each changed file under `Changed in the repo`, `Changed on this machine` or `Changed on both sides`, named by its path on this machine, with its changed lines and the commands you can run next. Pull, push, setup and status read the same verdicts as before.
 - `mksync` (status) asks you to review with `mksync diff` before it suggests a push or a `pull --force`.
 - `mksync update` prints each step with its time at a terminal (release found, download and size, checksum, replace), and a `What's new:` link after an update.
+- The installers run `mksync setup` inside the clone, so a fresh install started from any folder finds the repo and records it.
 
 ## v1.14.0 (2026-12-10)
 

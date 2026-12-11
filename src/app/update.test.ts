@@ -157,6 +157,7 @@ describe("executeUpdate", () => {
     // Assert
     expect(lines).toEqual([
       `  Latest release: ${RELEASE_TAG} (0.3s)`,
+      `  Downloading ${releaseAsset()}...`,
       `  Downloaded ${releaseAsset()}, 0.0 MB (0.3s)`,
       "  Checksum OK (0.3s)",
       `  Replaced ${fixture.execPath} (0.3s)`,

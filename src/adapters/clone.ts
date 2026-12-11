@@ -16,11 +16,11 @@ export const CLONE_FILE = "clone";
 const CLONE_FILE_MODE = 0o644;
 
 export const UNKNOWN_CLONE =
-  "ERROR: mksync doesn't know where your SyncSettings clone is yet. Run mksync from the clone once (cd <folder>), or install again.";
+  "ERROR: mksync can't find your SyncSettings clone. Go to the clone's folder and run mksync pull once there; mksync remembers it.";
 
 /** The contract's line for a recorded clone whose folder holds no config. */
 export function goneClone(path: string): string {
-  return `ERROR: the SyncSettings clone at ${path} is gone. Run mksync from the clone's new folder once, or install again.`;
+  return `ERROR: your SyncSettings clone is no longer at ${path}. Go to its new folder and run mksync pull once there; mksync remembers it.`;
 }
 
 /** Where the repo came from, or the line the command stops with. */

@@ -1,9 +1,9 @@
-Changed on this machine, not in the repo yet (1)   + is this machine's
+Changed on this machine, not in the repo yet (1)   (+ this machine, - the repo)
 ~/.config/parity/a.conf
 @@ -1 +1 @@
 -repo-version
 +home-version
 What you can do
-mksync push                                  send this machine's changes to the repo (opens a PR)
+mksync push ~/.config/parity/a.conf          send this file to the repo (opens a PR)
 mksync pull --force ~/.config/parity/a.conf  put the repo's version back here (keeps a .bak)
 ! mksync pull  

@@ -956,8 +956,8 @@ file, no sync point and no `.user-values.json`.
 
 `mksync diff` prints the same verdicts as `mksync export --diff`, in a form a person reads without knowing the labels.
 `export --diff`, which `pull`, `push`, `setup` and `status` read, keeps the form above. The title, the `Offline:` line,
-the header lines, the `SKIPPED … needs` lines and the exit code are the same; the label lines and the two summary
-lines are replaced by groups and a list of next commands:
+the header lines, the `SKIPPED … needs` lines and the exit code are the same; the label lines and the summary lines
+are replaced by groups and a list of next commands:
 
 ```text
 
@@ -966,7 +966,7 @@ lines are replaced by groups and a list of next commands:
   Last sync  : a410994 (2026-11-29)
   Repo       : origin/master 8eb91fe
 
-  Changed on this machine, not in the repo yet (1)   + is this machine's
+  Changed on this machine, not in the repo yet (1)   (+ this machine, - the repo)
 
     ~/.gitconfig
       @@ -90,3 +90,5 @@
@@ -977,45 +977,55 @@ lines are replaced by groups and a list of next commands:
   --------------------------------------------------
 
   What you can do
-    mksync push                       send this machine's changes to the repo (opens a PR)
+    mksync push ~/.gitconfig          send this file to the repo (opens a PR)
     mksync pull --force ~/.gitconfig  put the repo's version back here (keeps a .bak)
 ```
 
 - **Groups**, in this order, each left out when it has no file. The count is the group's labels; the note after three
-  spaces says which side `+` lines come from.
+  spaces says which side each line sign stands for.
 
-  | Label  | Heading                                                      | Note                   |
-  | ------ | ------------------------------------------------------------ | ---------------------- |
-  | `IN`   | `Changed in the repo, not on this machine yet (<n>)`          | `+ is the repo's`      |
-  | `OUT`  | `Changed on this machine, not in the repo yet (<n>)`          | `+ is this machine's`  |
-  | `BOTH` | `Changed on both sides; you decide (<n>)`                     | `+ is this machine's`  |
-  | `?`    | `Different from the repo; no sync recorded here yet (<n>)`    | `+ is this machine's`  |
+  | Label  | Heading                                                    | Note                           |
+  | ------ | ---------------------------------------------------------- | ------------------------------ |
+  | `IN`   | `Changed in the repo, not on this machine yet (<n>)`       | `(+ the repo, - this machine)` |
+  | `OUT`  | `Changed on this machine, not in the repo yet (<n>)`       | `(+ this machine, - the repo)` |
+  | `BOTH` | `Changed on both sides; you decide (<n>)`                  | `(+ this machine, - the repo)` |
+  | `?`    | `Different from the repo; no sync recorded here yet (<n>)` | `(+ this machine, - the repo)` |
 
 - **Files.** Each label, sorted as the labels are, prints its local path as the entry's `localPath` (or this OS's
   `localPaths`) spells it, four spaces in; a `dir` entry's label prints the folder's local path with the file's path
-  under the entry after it. A dconf entry prints its `localPath` (the dconf path). Then a body for each of the label's
-  `dotfiles/` files where the two sides differ, in path order. When the label's entry is layered (`json` or `gitconfig`),
-  each body follows a line naming its layer, six spaces in: `all machines` for a `dotfiles/common/` file,
-  `<OS> machines` for an OS one (as preview's group titles). Private layers live in local state and never print.
+  under the entry after it. An entry with no local path (dconf) prints its `dotfiles/` path, which `pull` and `push`
+  accept. Then a body for each of the label's `dotfiles/` files where the two sides differ, in path order. When the
+  label's entry is layered (`json` or `gitconfig`), each body follows a line naming its layer, six spaces in: `all
+  machines` for a `dotfiles/common/` file, `<OS> machines` for an OS one (as preview's group titles). A label with no
+  such body (its change is only in a profile or machine layer) prints
+  `      the change is in a profile or machine layer; not shown` instead.
 - **Bodies** follow the [conflict block](#conflict-block)'s rules (git's unified diff of the sanitized forms without
   git's header, escapes, 200 characters, 40 lines, binary, a missing side) but print six spaces in, with no `---`/`+++`
   lines. An `IN` body runs from this machine's form to the repo's; every other body from the repo's form to this
-  machine's. A label with no body to print (its change is only in a private layer, or its local content is a private
-  layer's) prints `      the change is in a layer kept on this machine; not shown` instead.
-- **What you can do** follows the dashes, one line per command that applies, in this order, the command padded to the
-  longest one plus two spaces:
+  machine's.
+- **What you can do** follows the dashes: the rows that apply, in this order, the commands padded to the longest one
+  plus two spaces, then the notes that apply.
 
-  | When                                   | Command                         | Text                                                   |
-  | -------------------------------------- | ------------------------------- | ------------------------------------------------------ |
-  | any `IN`                               | `mksync pull`                   | `take the repo's changes`                              |
-  | any `OUT` or `?`, not pull-only        | `mksync push`                   | `send this machine's changes to the repo (opens a PR)` |
-  | any `BOTH`, not pull-only              | `mksync push --force <file>`    | `send this machine's version over the repo's`          |
-  | any `OUT`, `BOTH` or `?`               | `mksync pull --force <file>`    | `put the repo's version back here (keeps a .bak)`      |
+  | When                                  | Command                                                       | Text                                                          |
+  | ------------------------------------- | ------------------------------------------------------------- | ------------------------------------------------------------- |
+  | any `IN`                              | `mksync pull`                                                 | `take the repo's changes`                                     |
+  | any `OUT` or `?`, not pull-only       | `mksync push <file>` with one such file, else `mksync push`   | `send this file to the repo (opens a PR)`, else `send this machine's changes to the repo (opens a PR)` |
+  | each `OUT`, `BOTH` or `?` file        | `mksync pull --force <file>`                                  | `put the repo's version back here (keeps a .bak)`             |
+  | each `BOTH` file, not pull-only       | `mksync push --force <file>`                                  | `replace the repo's version with this machine's (opens a PR)` |
 
-  `<file>` is the local path when one label in the groups the row covers holds it, else `<file>` itself. A pull-only
-  machine is one whose record says so ([Machines](#machines)).
-- **Nothing differs**: `This machine and the repo agree.` as today, with no groups and no `What you can do`. A diff
-  with only `SKIPPED` lines keeps their summary line, `<n> file(s) need a value first; mksync push or pull asks for it.`
+  `<file>` is the file's local path, in double quotes when it holds a space or a character a shell would act on (`"`,
+  `\`, `$` and backquote escaped with `\`; mksync expands a quoted `~` itself). A row kind that would name more than
+  five files prints one row with `PATH` instead. The notes, four spaces in: `(PATH is one of the files listed above)`
+  when a row prints `PATH`; `To keep parts of both: edit the file by hand, then mksync push --force on it.` with a
+  `BOTH` file, not pull-only; and on a pull-only machine with any file but `IN`,
+  `(this machine only takes changes from the repo; changes made here are not sent)`. A pull-only machine is one whose
+  record says so ([Machines](#machines)).
+- **No sync point**: after the commands, a blank line and the two lines `export --diff` prints there (`No sync is
+  recorded on this machine, so these were compared with the repo's history.` and `Run mksync pull or mksync push once
+  to record one.`).
+- **Nothing differs**: `This machine and the repo agree.`, with no groups and no commands; with picked paths, `The
+  picked file(s) match the repo.` instead of that line and of `--only`'s warning. A diff with only `SKIPPED` lines
+  keeps their summary line, `<n> file(s) need a value first; mksync push or pull asks for it.`
 - Picked paths narrow the groups and the commands as `--only` narrows the labels.
 
 ### Conflict block
@@ -1064,12 +1074,13 @@ file is never synced, and writing it can't fail a run: a failed write is skipped
 clone the command stops, exit 1, before anything else:
 
 ```text
-ERROR: mksync doesn't know where your SyncSettings clone is yet. Run mksync from the clone once (cd <folder>), or install again.
-ERROR: the SyncSettings clone at <path> is gone. Run mksync from the clone's new folder once, or install again.
+ERROR: mksync can't find your SyncSettings clone. Go to the clone's folder and run mksync pull once there; mksync remembers it.
+ERROR: your SyncSettings clone is no longer at <path>. Go to its new folder and run mksync pull once there; mksync remembers it.
 ```
 
-The second line is for a `<state>/clone` whose folder no longer holds a config. `status` marks a working-folder clone
-that isn't the recorded one: `Repo      : <path>  (this folder; mksync's clone is <recorded>)`.
+The second line is for a `<state>/clone` whose folder no longer holds a config. The installers run setup inside the
+clone ([Install](#install)), so a fresh install records it. `status` marks a working-folder clone
+that isn't the recorded one: `Repo      : <path>  (using this folder's clone; your usual one is <recorded>)`.
 
 | Command                                            | Does                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              | Exit                                                                    |
 | -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
@@ -1576,7 +1587,7 @@ works too):
   `--runtime bun|node` links the clone's `mksync` launcher there. An existing `mksync` that is neither a link into the
   clone nor the same bytes stops it with `ERROR: <bin>/mksync already exists; remove it and run this again.`, exit 1;
   the same bytes are left as they are. Prints the `PATH` line if needed, then runs `mksync setup` (`--yes` passed on)
-  unless `--no-setup`, and ends with `  Installed. Run mksync any time.`
+  in the clone's folder unless `--no-setup`, and ends with `  Installed. Run mksync any time.`
 - Removes `~/.local/bin/sync` when it is a symlink into the clone, a left-over of installers from before v1.0.0, and
   prints `removed the old sync link`; anything else at that path is left alone
   ([cut-over decision 9](archive/plan-single-engine-9-cutover.md)).
@@ -1614,7 +1625,7 @@ too):
   `ERROR: <path> already exists; remove it and run this again.`; installing the program removes its own `mksync.cmd`
   and `mksync`. It also removes the old default launcher, `%LOCALAPPDATA%\SyncSettings\bin\mksync.cmd`, when it is
   ours.
-- Adds the bin folder to the user `Path` if missing (new windows pick it up), then runs `mksync setup` unless
+- Adds the bin folder to the user `Path` if missing (new windows pick it up), then runs `mksync setup` in the clone's folder unless
   `SYNCSETTINGS_NO_SETUP=1`, on the console itself (`Start-Process -NoNewWindow -Wait`, no pipe, UTF-8 output), so
   setup sees a terminal and asks with its terminal layout; a failed setup stops it with
   `ERROR: setup failed; run mksync setup to see why.`
@@ -1660,7 +1671,8 @@ failing `gh` call gives the same error line, with `gh`'s first stderr line as th
   ```
 
 - **Progress.** When stderr is a terminal, each step prints one line on stderr as it ends, with its time in seconds
-  to one decimal: `  Latest release: <tag> (<t>s)`, then, when newer, `  Downloaded <asset>, <MB> MB (<t>s)` (MB is
+  to one decimal: `  Latest release: <tag> (<t>s)`, then, when newer, `  Downloading <asset>...` as the download
+  starts and `  Downloaded <asset>, <MB> MB (<t>s)` (MB is
   bytes / 1,000,000 to one decimal), `  Checksum OK (<t>s)` and `  Replaced <program> (<t>s)`. A failing step prints no
   line of its own, only its error. Not at a terminal nothing extra prints.
 - Run through the clone's launcher, or by any runtime running the source (a program not named `mksync` or
@@ -1871,11 +1883,13 @@ Exits 0 when done or declined, 1 on an error, 2 on a usage error.
 ```text
 usage: mksync diff [<path>...]
 
-Says which side changed each file since the last sync: IN (the repo), OUT
-(this machine), BOTH, or ? with no sync point. Writes nothing.
+Shows what differs between this machine and the repo, grouped by which side
+changed it, with the changed lines and the commands that apply. Writes
+nothing.
 
 Arguments:
-  <path>...     only these repo paths
+  <path>...     only these files: a path on this machine (~/.gitconfig) or a
+                dotfiles/ path
 
 Exits 0 when nothing differs, 3 when something does, 1 on an error, 2 on a
 usage error.
