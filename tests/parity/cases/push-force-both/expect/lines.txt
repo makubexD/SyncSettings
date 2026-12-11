@@ -14,7 +14,7 @@ Changed on this machine, not in the repo yet (1)   (+ this machine, - the repo)
 Changed on both sides; you decide (1)   (+ this machine, - the repo)
 ~/.config/parity/b.conf
 What you can do
-mksync pull                                  take the repo's changes
+mksync pull ~/.config/parity/c.conf          take this file from the repo
 mksync push ~/.config/parity/a.conf          send this file to the repo (opens a PR)
 mksync pull --force ~/.config/parity/a.conf  put the repo's version back here (keeps a .bak)
 mksync pull --force ~/.config/parity/b.conf  put the repo's version back here (keeps a .bak)

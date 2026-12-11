@@ -11,6 +11,13 @@ Newest first. Each release is a `v<x.y.z>` tag on `master`; update a machine wit
 - `mksync` (status) asks you to review with `mksync diff` before it suggests a push or a `pull --force`; with files changed on both sides it says `mksync diff to review; it lists the command for each file.`
 - `mksync update` prints each step with its time at a terminal (release found, download and size, checksum, replace), and a `What's new:` link after an update.
 - The installers run `mksync setup` inside the clone, so a fresh install started from any folder finds the repo and records it.
+- From a rehearsal on a copy of a work machine:
+  - `mksync` (status) no longer suggests `mksync pull` when a pull would refuse (origin has updates and this machine changed a file the pull would overwrite); it says `mksync diff to review; it lists the command for each file.`
+  - pull's and push's refusals end with that same line, instead of advice that could fail (`Run mksync push first, …`) or a literal `<path>`.
+  - `mksync diff` names each repo-side file to pull when another file blocks a plain pull (`mksync pull ~/.gitconfig`).
+  - A pull of picked files that leaves the whole machine matching the repo records the sync point, so a later edit of that file isn't counted as changed on both sides.
+  - `mksync setup` outside a clone says to run `mksync setup` in the clone's folder.
+  - `mksync diff` says when lines differ only in their line endings (CRLF and LF).
 
 ## v1.14.0 (2026-12-10)
 

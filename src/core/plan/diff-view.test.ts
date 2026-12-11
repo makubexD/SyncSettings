@@ -14,7 +14,7 @@ function file(overrides: Partial<ViewFile>): ViewFile {
     label: "OUT",
     path: "dotfiles/common/git/.gitconfig",
     local: "~/.gitconfig",
-    bodies: [{ layer: undefined, lines: BODY }],
+    bodies: [{ layer: undefined, lines: BODY, endingsDiffer: false }],
     ...overrides,
   };
 }
@@ -99,6 +99,40 @@ describe("diffView", () => {
     expect(view.lines.some((line) => line.includes("PATH"))).toBe(false);
   });
 
+  test("names the repo's files to pull when another file blocks a plain pull", () => {
+    const view = diffView(
+      input({
+        files: [
+          file({ label: "IN", path: "dotfiles/common/a", local: "~/a" }),
+          file({ label: "BOTH", path: "dotfiles/common/b", local: "~/b" }),
+        ],
+      }),
+    );
+
+    expect(view.lines).toContain(
+      "    mksync pull ~/a          take this file from the repo",
+    );
+    expect(
+      view.lines.some((line) => line.includes("take the repo's changes")),
+    ).toBe(false);
+  });
+
+  test("says when lines differ only in their line endings", () => {
+    const view = diffView(
+      input({
+        files: [
+          file({
+            bodies: [{ layer: undefined, lines: BODY, endingsDiffer: true }],
+          }),
+        ],
+      }),
+    );
+
+    expect(view.lines).toContain(
+      "      (some lines differ only in their line endings: Windows CRLF on one side, LF on the other)",
+    );
+  });
+
   test("uses PATH and explains it past the row limit", () => {
     const files = ["1", "2", "3", "4", "5", "6"].map((n) =>
       file({ path: `d/${n}`, local: `~/${n}` }),
@@ -181,8 +215,8 @@ describe("diffView", () => {
         files: [
           file({
             bodies: [
-              { layer: "all machines", lines: BODY },
-              { layer: "Windows machines", lines: BODY },
+              { layer: "all machines", lines: BODY, endingsDiffer: false },
+              { layer: "Windows machines", lines: BODY, endingsDiffer: false },
             ],
           }),
         ],

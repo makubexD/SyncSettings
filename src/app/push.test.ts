@@ -634,7 +634,7 @@ describe("executePush guard", () => {
       stdout: `  BOTH       ${B}\n${BLOCK.join("\n")}\n`,
       stderr:
         "  ERROR: 1 file(s) changed on both sides since the last sync.\n" +
-        "  Merge by hand, then run mksync push --force <path>; or mksync pull --force <path> takes the repo's version (keeps a .bak).\n",
+        "  Run mksync diff to review; it lists the command for each file.\n",
     });
     expect(run.printed).toBe("");
     expect(run.exports).toEqual([]);

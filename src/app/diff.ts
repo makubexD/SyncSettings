@@ -419,6 +419,19 @@ function labelLocal(
   return { local: label, layered: false };
 }
 
+const CR = 0x0d;
+const LF = 0x0a;
+
+/** Whether any line of `bytes` ends in CRLF. */
+function hasCrlf(bytes: Uint8Array): boolean {
+  for (let index = 1; index < bytes.length; index += 1) {
+    if (bytes[index] === LF && bytes[index - 1] === CR) {
+      return true;
+    }
+  }
+  return false;
+}
+
 /** The layer a `dotfiles/` file belongs to, as preview's group titles name it. */
 function layerTitle(repoPath: string, os: Os): string {
   return repoPath.startsWith(COMMON_PREFIX)
@@ -462,6 +475,10 @@ async function viewFiles(
       bodies.push({
         layer: layered ? layerTitle(file, os) : undefined,
         lines: conflictBody(diff ?? ""),
+        endingsDiffer:
+          repoSide !== undefined &&
+          machineSide !== undefined &&
+          hasCrlf(repoSide) !== hasCrlf(machineSide),
       });
     }
     files.push({ label, path, local, bodies });

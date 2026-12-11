@@ -224,7 +224,7 @@ function leftAloneLine(count: number): string {
 function bothError(count: number): string {
   return (
     `  ERROR: ${count} file(s) changed on both sides since the last sync.\n` +
-    "  Merge by hand, then run mksync push --force <path>; or mksync pull --force <path> takes the repo's version (keeps a .bak).\n"
+    "  Run mksync diff to review; it lists the command for each file.\n"
   );
 }
 

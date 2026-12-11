@@ -11,6 +11,7 @@
  */
 
 import { DEFAULT_NO } from "../core/answer.ts";
+import type { SyncPointWrite } from "./commit.ts";
 import type { AnswerDefaults } from "../core/answer.ts";
 import { writeLines } from "./export.ts";
 import type { Result } from "./export.ts";
@@ -45,6 +46,11 @@ export interface PullDeps {
   /** `git fetch -q origin master`, then the fast-forward. */
   readonly fetchAndFastForward: () => Promise<FetchResult>;
   readonly hasSyncPoint: () => Promise<boolean>;
+  /** The clone's `HEAD` when it is clean and at origin, as push reads it. */
+  readonly cleanHead: () => Promise<string | undefined>;
+  /** Record `sha` as the sync point: the warning a failed write prints, or
+   * the line a refused one stops with. */
+  readonly recordSyncPoint: (sha: string) => SyncPointWrite;
   /** Print `question` and read one yes/no answer; `answers` says what an
    * empty answer and end of input mean. */
   readonly ask: (question: string, answers: AnswerDefaults) => Promise<boolean>;
@@ -112,7 +118,7 @@ function overwriteError(count: number, hasSyncPoint: boolean): string {
     : "hold changes no repo version has";
   return (
     `  ERROR: ${count} file(s) ${reason}, and a pull would overwrite them.\n` +
-    "  Run mksync push first, or mksync pull --force to overwrite them (each keeps a .bak).\n"
+    "  Run mksync diff to review; it lists the command for each file.\n"
   );
 }
 
@@ -244,7 +250,48 @@ export async function executePull(
     if (!(await asked)) {
       return { code: 0, stdout: NOTHING_APPLIED, stderr: "" };
     }
-    return append(NOTHING_LEFT, await deps.runImport(only, machineChanges));
+    return recordWhenWhole(
+      only,
+      append(NOTHING_LEFT, await deps.runImport(only, machineChanges)),
+      deps,
+    );
   }
-  return append(check, await deps.runImport(only, machineChanges));
+  return recordWhenWhole(
+    only,
+    append(check, await deps.runImport(only, machineChanges)),
+    deps,
+  );
+}
+
+/**
+ * Contract "Front door", pull: a pull of picked paths records no sync point,
+ * unless its import left the whole machine matching the repo; then it records
+ * one as a full pull would, with no line of its own, as push does when there
+ * is nothing to send.
+ */
+async function recordWhenWhole(
+  only: readonly string[],
+  imported: Result,
+  deps: PullDeps,
+): Promise<Result> {
+  if (only.length === 0 || imported.code !== 0) {
+    return imported;
+  }
+  const whole = await deps.runCheck([]);
+  if (whole.code !== 0) {
+    return imported;
+  }
+  const head = await deps.cleanHead();
+  if (head === undefined) {
+    return imported;
+  }
+  const written = deps.recordSyncPoint(head);
+  if (written.refused !== undefined) {
+    return {
+      ...imported,
+      code: 1,
+      stderr: `${imported.stderr}${written.refused}\n`,
+    };
+  }
+  return { ...imported, stdout: imported.stdout + written.warning };
 }

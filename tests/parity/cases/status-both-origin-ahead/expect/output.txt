@@ -1,0 +1,1 @@
+Next: mksync diff to review; it lists the command for each file.

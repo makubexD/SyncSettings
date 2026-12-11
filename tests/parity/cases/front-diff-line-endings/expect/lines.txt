@@ -1,0 +1,3 @@
+~/.config/parity/a.conf
+(some lines differ only in their line endings: Windows CRLF on one side, LF on the other)
+What you can do

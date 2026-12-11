@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { DEFAULT_NO, yesNoAnswer } from "../core/answer.ts";
+import type { SyncPointWrite } from "./commit.ts";
 import type { AnswerDefaults } from "../core/answer.ts";
 import type { MachineChanges } from "../core/plan/types.ts";
 import type { Result } from "./export.ts";
@@ -51,7 +52,7 @@ const BLOCK = CONFLICT_LINES.map((line) => `${line}\n`).join("");
 /** Contract "Front door", pull: the stop when no repo version has a file. */
 const NO_VERSION_ERROR =
   "  ERROR: 1 file(s) hold changes no repo version has, and a pull would overwrite them.\n" +
-  "  Run mksync push first, or mksync pull --force to overwrite them (each keeps a .bak).\n";
+  "  Run mksync diff to review; it lists the command for each file.\n";
 
 /** A no-sync-point diff with one `?` file and its conflict block. */
 function unknownDiff(): Result {
@@ -73,6 +74,8 @@ const CLONE_ERROR =
 const UNSENT_ERROR =
   "ERROR: the repo has changes not sent yet; run mksync push first, or git restore them.\n";
 
+const CLEAN_HEAD = "0123456789abcdef0123456789abcdef01234567";
+
 const CHANGED: Result = { code: 3, stdout: CHECK_OUTPUT, stderr: "" };
 
 /** What the flow asked its children and its questions. */
@@ -91,6 +94,8 @@ interface Calls {
   readonly printed: Result[];
   /** The value questions and the check, in the order they ran. */
   readonly steps: string[];
+  /** The SHAs recorded as the sync point. */
+  readonly synced: string[];
 }
 
 /** The answers a scenario gives to its questions, in order. */
@@ -102,6 +107,10 @@ interface Scenario {
   readonly diff?: Result;
   readonly importResult?: Result;
   readonly hasSyncPoint?: boolean;
+  /** What a check after the import finds; absent, `check`'s answer. */
+  readonly wholeCheck?: Result;
+  readonly cleanHead?: string;
+  readonly syncWrite?: SyncPointWrite;
   /** Typed answers; once they run out, every question meets end of input. */
   readonly answers?: readonly string[];
   readonly valuesStop?: Result;
@@ -123,6 +132,7 @@ function deps(given: Scenario = {}): {
     questions: { question: string; answers: AnswerDefaults }[];
     printed: Result[];
     steps: string[];
+    synced: string[];
   } = {
     checks: [],
     diffs: [],
@@ -132,6 +142,7 @@ function deps(given: Scenario = {}): {
     questions: [],
     printed: [],
     steps: [],
+    synced: [],
   };
   const answers = [...(given.answers ?? [])];
   const built: PullDeps = {
@@ -142,7 +153,8 @@ function deps(given: Scenario = {}): {
     runCheck: async (only) => {
       calls.steps.push("check");
       calls.checks.push(only);
-      return given.check ?? OK;
+      const first = calls.checks.length === 1;
+      return (first ? given.check : (given.wholeCheck ?? given.check)) ?? OK;
     },
     runDiff: async (only) => {
       calls.diffs.push(only);
@@ -159,6 +171,11 @@ function deps(given: Scenario = {}): {
       return given.fetch ?? { ok: true };
     },
     hasSyncPoint: async () => given.hasSyncPoint ?? true,
+    cleanHead: async () => given.cleanHead ?? CLEAN_HEAD,
+    recordSyncPoint: (sha) => {
+      calls.synced.push(sha);
+      return given.syncWrite ?? { warning: "", refused: undefined };
+    },
     ask: async (question, means) => {
       calls.questions.push({ question, answers: means });
       return yesNoAnswer(answers.shift(), means);
@@ -428,7 +445,7 @@ describe("executePull", () => {
       stdout: `${CHECK_OUTPUT}${OUT_LINE}\n`,
       stderr:
         "  ERROR: 1 file(s) changed on this machine since the last sync, and a pull would overwrite them.\n" +
-        "  Run mksync push first, or mksync pull --force to overwrite them (each keeps a .bak).\n",
+        "  Run mksync diff to review; it lists the command for each file.\n",
     });
     expect(calls.imports).toEqual([]);
   });
@@ -494,7 +511,7 @@ describe("executePull", () => {
       stdout: `${CHECK_OUTPUT}${BOTH_LINE}\n${BLOCK}`,
       stderr:
         "  ERROR: 1 file(s) changed on this machine since the last sync, and a pull would overwrite them.\n" +
-        "  Run mksync push first, or mksync pull --force to overwrite them (each keeps a .bak).\n",
+        "  Run mksync diff to review; it lists the command for each file.\n",
     });
     expect(calls.imports).toEqual([]);
   });
@@ -834,9 +851,84 @@ describe("executePull", () => {
     await executePull(pullInput({ yes: true, paths }), fake);
 
     // Assert
-    expect(calls.checks).toEqual([paths]);
+    // Then the whole machine, to see whether the sync point can move.
+    expect(calls.checks).toEqual([paths, []]);
     expect(calls.diffs).toEqual([paths]);
     expect(calls.imports).toEqual([paths]);
+  });
+});
+
+describe("executePull sync point after picked paths", () => {
+  test("should record the sync point when the whole machine matches after a picked pull", async () => {
+    // Arrange
+    const { deps: fake, calls } = deps({ check: CHANGED, wholeCheck: OK });
+
+    // Act
+    const result = await executePull(
+      pullInput({ yes: true, paths: ["a.conf"] }),
+      fake,
+    );
+
+    // Assert
+    expect(result.code).toBe(0);
+    expect(calls.synced).toEqual([CLEAN_HEAD]);
+  });
+
+  test("should record nothing when other files still differ after a picked pull", async () => {
+    // Arrange
+    const { deps: fake, calls } = deps({ check: CHANGED, wholeCheck: CHANGED });
+
+    // Act
+    await executePull(pullInput({ yes: true, paths: ["a.conf"] }), fake);
+
+    // Assert
+    expect(calls.synced).toEqual([]);
+  });
+
+  test("should record nothing when the clone isn't clean at origin", async () => {
+    // Arrange
+    const { deps: fake, calls } = deps({
+      check: CHANGED,
+      wholeCheck: OK,
+    });
+    const unclean: PullDeps = { ...fake, cleanHead: async () => undefined };
+
+    // Act
+    await executePull(pullInput({ yes: true, paths: ["a.conf"] }), unclean);
+
+    // Assert
+    expect(calls.synced).toEqual([]);
+  });
+
+  test("should leave a full pull to its own import, with no second check", async () => {
+    // Arrange
+    const { deps: fake, calls } = deps({ check: CHANGED });
+
+    // Act
+    await executePull(pullInput({ yes: true }), fake);
+
+    // Assert
+    expect(calls.checks).toEqual([[]]);
+    expect(calls.synced).toEqual([]);
+  });
+
+  test("should stop with exit 1 when the sync point write is refused", async () => {
+    // Arrange
+    const { deps: fake } = deps({
+      check: CHANGED,
+      wholeCheck: OK,
+      syncWrite: { warning: "", refused: "ERROR: refused to write last-sync." },
+    });
+
+    // Act
+    const result = await executePull(
+      pullInput({ yes: true, paths: ["a.conf"] }),
+      fake,
+    );
+
+    // Assert
+    expect(result.code).toBe(1);
+    expect(result.stderr).toContain("ERROR: refused to write last-sync.\n");
   });
 });
 
