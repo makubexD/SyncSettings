@@ -375,7 +375,7 @@ async function execute(
     // Contract "Front door": fetch first so the repo side is current; offline
     // still compares with the last fetch. Then exactly `export --diff --only`.
     const fetched = await fetchOriginForDiff(repoRoot);
-    const result = await execute(diffCommand(command.paths));
+    const result = await execute(diffCommand(command.paths, false, true));
     return fetched === false
       ? { ...result, stdout: OFFLINE_LINE + result.stdout }
       : result;
@@ -706,6 +706,7 @@ async function execute(
           state,
           snapshot,
           command.conflicts === true,
+          command.view === true,
         );
       }
       if (

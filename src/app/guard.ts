@@ -118,6 +118,7 @@ export function pullImportCommand(
 export function diffCommand(
   only: readonly string[],
   conflicts = false,
+  view = false,
 ): RunCommand {
   return {
     kind: "run",
@@ -129,6 +130,7 @@ export function diffCommand(
     yes: false,
     diff: true,
     ...(conflicts ? { conflicts: true } : {}),
+    ...(view ? { view: true } : {}),
     only,
   };
 }

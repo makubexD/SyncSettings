@@ -46,6 +46,9 @@ export interface RunCommand {
   readonly diff?: boolean;
   /** With `diff`: carry the conflict blocks; set by the program, no flag sets it. */
   readonly conflicts?: boolean;
+  /** With `diff`: print the form for people (`mksync diff`); set by the
+   * program, no flag sets it. */
+  readonly view?: boolean;
   /** Repo paths a push leaves alone; set by the program, no flag sets it. */
   readonly skip?: readonly string[];
   /** Repo paths a first-sync push keeps in the profile (`p`); set by the

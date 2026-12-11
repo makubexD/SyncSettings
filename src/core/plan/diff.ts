@@ -6,7 +6,8 @@ import type { ValueGap } from "./export.ts";
 import { ONLY_WARNING } from "./run.ts";
 import type { RepoFiles } from "./types.ts";
 
-const DASHES = "  --------------------------------------------------";
+export const DIFF_DASHES =
+  "  --------------------------------------------------";
 
 const NONE_RECORDED = "none recorded on this machine";
 
@@ -16,10 +17,10 @@ const NO_SYNC_NOTE =
 
 const NO_SYNC_HINT = "Run mksync pull or mksync push once to record one.";
 
-const AGREE = "This machine and the repo agree.";
+export const DIFF_AGREE = "This machine and the repo agree.";
 
 /** Contract "Diff": the summary line when files were skipped for a value. */
-function needValueLine(count: number): string {
+export function needValueLine(count: number): string {
   return `  ${count} file(s) need a value first; mksync push or pull asks for it.`;
 }
 
@@ -321,6 +322,16 @@ interface SortedLine {
   readonly text: string;
 }
 
+/** Contract "Diff": the header's two lines, the sync point and the ref. */
+export function diffHeaderLines(header: DiffHeader): readonly string[] {
+  return [
+    header.lastSync === undefined
+      ? `  Last sync  : ${NONE_RECORDED}`
+      : `  Last sync  : ${header.lastSync.short} (${header.lastSync.date})`,
+    `  Repo       : ${header.repo.ref} ${header.repo.short}`,
+  ];
+}
+
 /**
  * Contract "Diff": the lines after the title and the exit code (0 when nothing
  * differs and no file was skipped, 3 otherwise). The caller prints the title
@@ -336,14 +347,7 @@ export function diffText(
   onlyGiven: boolean,
   skipped: readonly ValueGap[] = [],
 ): DiffText {
-  const lines: string[] = [];
-  lines.push(
-    header.lastSync === undefined
-      ? `  Last sync  : ${NONE_RECORDED}`
-      : `  Last sync  : ${header.lastSync.short} (${header.lastSync.date})`,
-  );
-  lines.push(`  Repo       : ${header.repo.ref} ${header.repo.short}`);
-  lines.push("");
+  const lines: string[] = [...diffHeaderLines(header), ""];
   const statusLines: SortedLine[] = [
     ...labels.map((line) => ({
       path: line.path,
@@ -363,9 +367,9 @@ export function diffText(
   if (onlyGiven && statusLines.length === 0) {
     lines.push(ONLY_WARNING);
   }
-  lines.push(DASHES, "");
+  lines.push(DIFF_DASHES, "");
   if (statusLines.length === 0) {
-    lines.push(`  ${AGREE}`, "");
+    lines.push(`  ${DIFF_AGREE}`, "");
     return { lines, exit: 0 };
   }
   lines.push(...differLines(labels, header));

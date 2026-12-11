@@ -88,10 +88,16 @@ export function conflictBlock(
     headerLine("---", REPO_LABEL, path, sides.theirs),
     headerLine("+++", MINE_LABEL, path, sides.mine),
   ];
+  return [...headers, ...conflictBody(diff)];
+}
+
+/**
+ * Contract "Conflict block": a block's body without its two header lines,
+ * each line two spaces in: what `mksync diff` prints under a file.
+ */
+export function conflictBody(diff: string): readonly string[] {
   const body = bodyLines(diff);
   const shown = body.slice(0, MAX_BODY_LINES).map(shownLine);
   const leftOut = body.length - shown.length;
-  return leftOut > 0
-    ? [...headers, ...shown, `${INDENT}… ${leftOut} more line(s)`]
-    : [...headers, ...shown];
+  return leftOut > 0 ? [...shown, `${INDENT}… ${leftOut} more line(s)`] : shown;
 }

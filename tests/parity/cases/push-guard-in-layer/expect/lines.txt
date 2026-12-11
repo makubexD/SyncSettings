@@ -4,3 +4,9 @@ IN dotfiles/common/parity/b.conf
 M dotfiles/common/parity/a.conf
 ! M dotfiles/common/parity/b.conf
 ! M dotfiles/linux/parity/b.conf
+# 3
+Changed in the repo, not on this machine yet (1)   + is the repo's
+~/.config/parity/b.conf
+Changed on this machine, not in the repo yet (1)   + is this machine's
+~/.config/parity/a.conf
+What you can do

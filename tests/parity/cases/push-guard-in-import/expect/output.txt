@@ -2,5 +2,3 @@ UPDATE dotfiles/common/parity/a.conf
 OUT dotfiles/common/parity/a.conf
 IN dotfiles/linux/parity/b.md
 MODIFIED dotfiles/common/parity/a.conf
-OUT dotfiles/common/parity/a.conf
-IN dotfiles/linux/parity/b.md

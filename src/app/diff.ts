@@ -15,7 +15,10 @@ import { onlyRemoves } from "../core/json/removal.ts";
 import { jsonEqual } from "../core/json/value.ts";
 import { gitConfigJson } from "../core/merge/gitconfig.ts";
 import { parseJsonBytes } from "../core/merge/json.ts";
-import { conflictBlock } from "../core/plan/conflict.ts";
+import { conflictBlock, conflictBody } from "../core/plan/conflict.ts";
+import { diffView } from "../core/plan/diff-view.ts";
+import type { ViewBody, ViewFile } from "../core/plan/diff-view.ts";
+import { OS_TITLES } from "../core/plan/groups.ts";
 import { changedLines } from "../core/plan/changes.ts";
 import {
   diffText,
@@ -37,8 +40,10 @@ import {
   suggestionAnswers,
 } from "../core/plan/newsettings.ts";
 import {
+  configuredLocal,
   onlySelected,
   primaryRepoPath,
+  printedLabel,
   resolveOnly,
   scopeFor,
 } from "../core/plan/pick.ts";
@@ -378,6 +383,92 @@ export async function conflictLines(
   return lines;
 }
 
+/** The `dotfiles/` prefix of the base layer, every machine's. */
+const COMMON_PREFIX = "dotfiles/common/";
+
+/**
+ * Contract "`mksync diff` for people": the local path a label is named by,
+ * as `sync-config.json` spells it; a `dir` entry's file under its folder. A
+ * label no entry of this run reads (an older tree's path) keeps its repo path.
+ */
+function labelLocal(
+  label: string,
+  selected: readonly SelectedEntry[],
+  os: Os,
+): { readonly local: string; readonly layered: boolean } {
+  for (const entry of selected) {
+    const primary = primaryRepoPath(entry);
+    const local = configuredLocal(entry.entry, os);
+    if (entry.entry.merge === "dir" && label.startsWith(`${primary}/`)) {
+      const separator = local.endsWith("/") ? "" : "/";
+      return {
+        local: `${local}${separator}${label.slice(primary.length + 1)}`,
+        layered: false,
+      };
+    }
+    if (
+      label === primary ||
+      label === printedLabel(entry) ||
+      entry.slots.some((slot) => slot.repoPath === label)
+    ) {
+      const layered =
+        entry.entry.merge === "json" || entry.entry.merge === "gitconfig";
+      return { local: local === "" ? label : local, layered };
+    }
+  }
+  return { local: label, layered: false };
+}
+
+/** The layer a `dotfiles/` file belongs to, as preview's group titles name it. */
+function layerTitle(repoPath: string, os: Os): string {
+  return repoPath.startsWith(COMMON_PREFIX)
+    ? "all machines"
+    : `${OS_TITLES[os]} machines`;
+}
+
+/**
+ * Contract "`mksync diff` for people": every label with its local path and a
+ * body per `dotfiles/` file where the two sides differ, as the conflict blocks
+ * read them. `IN` runs from this machine to the repo, every other label from
+ * the repo to this machine.
+ */
+async function viewFiles(
+  input: ConflictInput,
+  selected: readonly SelectedEntry[],
+  os: Os,
+): Promise<readonly ViewFile[]> {
+  const { owned, theirs, mine } = input;
+  const changed = [...new Set([...theirs.keys(), ...mine.keys()])]
+    .filter(
+      (path) =>
+        path.startsWith(DOTFILES_PREFIX) &&
+        !input.privatePaths.has(path) &&
+        owned.owns(path) &&
+        !sameFile(theirs.get(path), mine.get(path)),
+    )
+    .sort();
+  const files: ViewFile[] = [];
+  // One git at a time, as `conflictLines`: the list is short.
+  for (const { label, path } of input.labels) {
+    const { local, layered } = labelLocal(path, selected, os);
+    const bodies: ViewBody[] = [];
+    for (const file of changed.filter((p) => owned.labelOf(p) === path)) {
+      const repoSide = theirs.get(file);
+      const machineSide = mine.get(file);
+      const diff =
+        label === "IN"
+          ? await textDiff(machineSide, repoSide)
+          : await textDiff(repoSide, machineSide);
+      bodies.push({
+        layer: layered ? layerTitle(file, os) : undefined,
+        lines: conflictBody(diff ?? ""),
+      });
+    }
+    files.push({ label, path, local, bodies });
+  }
+  return files;
+}
+
 /** `mine` as an export planned against one `base` would leave it, or the plan that failed. */
 type PlannedMine =
   | { readonly ok: true; readonly mine: RepoFiles }
@@ -468,9 +559,7 @@ function unknownGroups(input: HistoryInput): ReadonlyMap<string, string[]> {
  * (`labelFromHistory`); none keeps `?`. When git can't tell, every label
  * stays as it was: a `?` is the safe side.
  */
-async function withHistory(
-  input: HistoryInput,
-): Promise<readonly DiffLine[]> {
+async function withHistory(input: HistoryInput): Promise<readonly DiffLine[]> {
   const groups = unknownGroups(input);
   const gitPaths = [
     ...new Set(
@@ -552,6 +641,7 @@ export async function diffExport(
   stateFolder: string,
   snapshot: Snapshot,
   conflicts = false,
+  view = false,
 ): Promise<Result> {
   const [headStamp, syncPoint, hasOrigin] = await Promise.all([
     readCommitStamp(repoRoot, HEAD),
@@ -697,12 +787,6 @@ export async function diffExport(
           selected: selected.value,
         })
       : tableLabels;
-  const text = diffText(
-    labels,
-    headerOf(repoRef, repoStamp.short, lastSync),
-    snapshot.only.length > 0,
-    gaps,
-  );
   // Outside `json` and `gitconfig`, the local file can hold a private layer's
   // content.
   const privatePaths = new Set(
@@ -718,6 +802,20 @@ export async function diffExport(
         .map(({ repoPath }) => repoPath);
     }),
   );
+  const header = headerOf(repoRef, repoStamp.short, lastSync);
+  const text = view
+    ? diffView({
+        header,
+        files: await viewFiles(
+          { labels, owned, theirs: theirsTree, mine, privatePaths },
+          selected.value,
+          snapshot.os,
+        ),
+        skipped: gaps,
+        onlyGiven: snapshot.only.length > 0,
+        pullOnly: snapshot.record?.pullOnly === true,
+      })
+    : diffText(labels, header, snapshot.only.length > 0, gaps);
   return {
     code: text.exit,
     stdout: `${title(snapshot.os)}${writeLines(text.lines)}`,

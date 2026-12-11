@@ -1,0 +1,5 @@
+Changed on this machine, not in the repo yet (1)   + is this machine's
+~/.config/parity/a.conf
+What you can do
+mksync pull --force ~/.config/parity/a.conf  put the repo's version back here (keeps a .bak)
+! mksync push

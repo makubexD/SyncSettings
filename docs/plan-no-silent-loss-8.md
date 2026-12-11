@@ -20,47 +20,15 @@ Its output says in plain words what changed, where, and what each next command d
    mksync from the clone's new folder once, or install again.` Both exit 1. `update` and `statusline` are unchanged.
    `status` shows `Repo : <path>  (this folder, not mksync's clone <recorded>)` when the two differ. A fixed default
    folder (`~/SyncSettings`) is left out: work #1's clone lives elsewhere.
-2. **`mksync diff` is written for people (O).** Only the `mksync diff` command changes. The internal `export --diff`
-   that pull, push, setup and status read keeps its format, so their output doesn't change. The new form:
-
-   ```text
-
-     SyncSettings -- DIFF (windows)
-
-     Repo       : origin/master 8eb91fe1
-     Last sync  : a410994e (2026-11-29)
-
-     Changed on this machine, not in the repo yet (1)
-
-       ~/.gitconfig
-         @@ -90,3 +90,9 @@
-            path = ~/.gitconfig.machine
-         +[includeIf "hasconfig:remote.*.url:https://github.com/<you>/**"]
-         +	path = ~/.gitconfig-<you>
-
-     --------------------------------------------------
-
-     What you can do
-       mksync push                     send this machine's changes to the repo (opens a PR)
-       mksync pull --force <file>      put the repo's version back on this machine (keeps a .bak)
-   ```
-
-   - Groups, in this order, each left out when empty: `Changed in the repo, not on this machine yet (<n>)` (`IN`),
-     `Changed on this machine, not in the repo yet (<n>)` (`OUT`), `Changed on both sides; you decide (<n>)` (`BOTH`),
-     `Different from the repo; no sync recorded on this machine yet (<n>)` (`?`).
-   - Each file is named by its local path as `localPath` spells it (`~/.gitconfig`), a `dir` entry's file under its
-     folder. A layered file (`json`, `gitconfig`) gets one body per layer file that differs, under a line naming the
-     layer as preview does: `all machines`, `<OS> machines`, `profile <p>`, `this machine only`.
-   - The body is git's unified diff with the [conflict block](sync-contract.md#conflict-block)'s rules (sanitized
-     form, 40 lines, 200 characters, escapes, binary, private layers never printed), indented six spaces. `IN` bodies
-     run from this machine to the repo (`+` is what a pull brings); every other body runs from the repo to this
-     machine (`+` is what a push sends). A group's title line says which: `(+ is the repo's)` or `(+ is this
-     machine's)`.
-   - `What you can do` lists only the commands that apply: `mksync pull` (any `IN`), `mksync push` (any `OUT` or `?`,
-     not on a pull-only machine), `mksync push --force <file>` (any `BOTH`, not pull-only), `mksync pull --force
-     <file>` (any `OUT`, `BOTH` or `?`). With one file in the group, `<file>` is its local path.
-   - When the two sides agree: `This machine and the repo agree.` and no `What you can do`. Exit codes, the
-     `Offline:` line and the `SKIPPED … needs` lines are unchanged.
+2. **`mksync diff` is written for people (O).** Only the `mksync diff` command changes; the internal `export --diff`
+   that pull, push, setup and status read keeps its form, so their output doesn't change. Each changed file prints
+   under a plain heading by label (`Changed in the repo, not on this machine yet`, `Changed on this machine, not in
+   the repo yet`, `Changed on both sides; you decide`, `Different from the repo; no sync recorded here yet`), named by
+   its local path (`~/.gitconfig`), with its changed lines in the sanitized form (the conflict block's rules) and, for
+   a layered file, the layer above each body. `What you can do` lists only the commands that apply, with the file's
+   local path when one file is covered; a pull-only machine is never told to push. The wording is the contract's
+   ([`mksync diff` for people](sync-contract.md#mksync-diff-for-people)). Showing a JSON change as `key: old → new`
+   instead of lines is left for later: the unified diff of the sanitized file already names the key.
 3. **Status reviews before it pushes (Q).** When this machine changed files (`OUT`), `Next:` reads `mksync diff to
    review, then mksync push.`; on a pull-only machine `mksync diff to review, then mksync pull --force to take the
    repo's version (each keeps a .bak).` Every other `Next:` is unchanged.
@@ -76,11 +44,13 @@ Its output says in plain words what changed, where, and what each next command d
 "Diff" (the human form, beside the internal one), "Update" (the progress lines and `What's new:`). Shared cases,
 `expect/` written from the contract:
 
-- `front-clone-recorded`: a pull records `<state>/clone`; `status` from another folder finds it.
+- `front-clone-recorded`: a pull records `<state>/clone`; `status` from the home folder finds it (the runners'
+  new `"cwd": "home"`).
 - `front-clone-unknown` and `front-clone-gone`: the two errors.
-- `front-diff-out` and `diff-front-in` updated to the new form; new `front-diff-both`, `front-diff-layers`,
+- `front-diff-out` and `diff-front-in` in the new form, and the `mksync diff` run in `push-guard-in`,
+  `push-guard-in-import`, `push-guard-in-layer` and `push-force-both`; new `front-diff-layers-both` and
   `front-diff-pull-only`.
-- `status-next-out` and `status-next-out-pull-only`.
+- `status-differs-out` changed, `status-differs-out-pull-only` new.
 
 ## Step 2: mksync knows its clone (Decided 1)
 
