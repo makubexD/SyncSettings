@@ -804,7 +804,13 @@ export async function main(argv: readonly string[]): Promise<number> {
     return 0;
   }
   if (isUpdateCommand(resolved)) {
-    const result = await executeUpdate(defaultUpdateDeps(pkg.version));
+    const result = await executeUpdate({
+      ...defaultUpdateDeps(pkg.version),
+      // Contract "Update", progress: only a person at a terminal sees it.
+      ...(process.stderr.isTTY === true
+        ? { progress: (line: string) => process.stderr.write(`${line}\n`) }
+        : {}),
+    });
     process.stdout.write(result.stdout);
     process.stderr.write(result.stderr);
     return result.code;

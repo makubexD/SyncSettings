@@ -12,7 +12,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { assetName } from "../core/update/update.ts";
-import { executeUpdate } from "./update.ts";
+import { executeUpdate, progressLine, whatsNewLine } from "./update.ts";
 import type { UpdateDeps } from "./update.ts";
 
 const RELEASE_TAG = "v9.9.9";
@@ -133,13 +133,73 @@ describe("executeUpdate", () => {
     // Assert
     expect(result).toEqual({
       code: 0,
-      stdout: `mksync updated: ${CURRENT_OLDER} -> ${RELEASE_VERSION}.\n`,
+      stdout: `mksync updated: ${CURRENT_OLDER} -> ${RELEASE_VERSION}.\n${whatsNewLine(fixture.deps.env.MKSYNC_RELEASE_URL ?? "", RELEASE_TAG)}\n`,
       stderr: "",
     });
     expect(readFileSync(fixture.execPath, "utf8")).toBe(NEW_PROGRAM);
     expect(existsSync(`${fixture.execPath}.new`)).toBe(false);
   });
 
+  test("should report each step with its time when progress is asked", async () => {
+    // Arrange
+    const fixture = makeFixture({ current: CURRENT_OLDER });
+    const lines: string[] = [];
+    let tick = 0;
+    const deps: UpdateDeps = {
+      ...fixture.deps,
+      progress: (line) => lines.push(line),
+      now: () => (tick += 250),
+    };
+
+    // Act
+    await executeUpdate(deps);
+
+    // Assert
+    expect(lines).toEqual([
+      `  Latest release: ${RELEASE_TAG} (0.3s)`,
+      `  Downloaded ${releaseAsset()}, 0.0 MB (0.3s)`,
+      "  Checksum OK (0.3s)",
+      `  Replaced ${fixture.execPath} (0.3s)`,
+    ]);
+  });
+
+  test("should report only the release lookup when the release is not newer", async () => {
+    // Arrange
+    const fixture = makeFixture({ current: RELEASE_VERSION });
+    const lines: string[] = [];
+
+    // Act
+    await executeUpdate({
+      ...fixture.deps,
+      progress: (line) => lines.push(line),
+    });
+
+    // Assert
+    expect(lines).toHaveLength(1);
+    expect(lines[0]).toStartWith(`  Latest release: ${RELEASE_TAG} (`);
+  });
+});
+
+describe("progressLine", () => {
+  test("should print megabytes and seconds to one decimal", () => {
+    expect(
+      progressLine(
+        { kind: "downloaded", asset: "mksync-linux-x64", bytes: 112_752_816 },
+        12_049,
+      ),
+    ).toBe("  Downloaded mksync-linux-x64, 112.8 MB (12.0s)");
+  });
+});
+
+describe("whatsNewLine", () => {
+  test("should name the release's tag page without a doubled slash", () => {
+    expect(whatsNewLine("https://github.com/o/r/releases/", "v1.14.0")).toBe(
+      "What's new: https://github.com/o/r/releases/tag/v1.14.0",
+    );
+  });
+});
+
+describe("executeUpdate refusals", () => {
   test("should refuse a checksum mismatch and leave the program alone", async () => {
     // Arrange
     const asset = releaseAsset();

@@ -81,7 +81,6 @@ Its output says in plain words what changed, where, and what each next command d
 - `front-diff-out` and `diff-front-in` updated to the new form; new `front-diff-both`, `front-diff-layers`,
   `front-diff-pull-only`.
 - `status-next-out` and `status-next-out-pull-only`.
-- `update-whats-new` (a `file://` release; the extra stdout line).
 
 ## Step 2: mksync knows its clone (Decided 1)
 
@@ -96,7 +95,8 @@ Unit tests, then the step 1 cases.
 ## Step 4: `update` says what it is doing (Decided 4)
 
 `src/app/update.ts`: a progress callback timed by the caller, printed by `src/main.ts` only when stderr is a
-terminal; the `What's new:` line. Unit tests, then the step 1 case.
+terminal; the `What's new:` line. Unit tests only: a shared case would replace the case's own program, and no case
+runs `update` today.
 
 ## Step 5: `mksync diff` for people (Decided 2)
 
