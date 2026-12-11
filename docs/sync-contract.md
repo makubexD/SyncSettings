@@ -1068,8 +1068,9 @@ system, except where this section says otherwise.
    inside another clone works on that one.
 2. The folder `<state>/clone` names ([Sync point](#sync-point)), when it still holds one of those files.
 
-`pull`, `push` and `setup`, run with a clone found in the working folder, write that clone's absolute path, one line,
-to `<state>/clone` (beside the [sync point](#sync-point)) before anything else, when it doesn't already hold it. The
+`pull` and `push`, run with a clone found in the working folder, write that clone's absolute path, one line, to
+`<state>/clone` (beside the [sync point](#sync-point)) before anything else, when it doesn't already hold it; `setup`
+writes it once it ends with exit 0, since a cancelled setup writes nothing. The
 file is never synced, and writing it can't fail a run: a failed write is skipped without a word. When neither step finds a
 clone the command stops, exit 1, before anything else:
 

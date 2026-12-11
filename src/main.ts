@@ -361,14 +361,15 @@ async function execute(
     return failure(located.message);
   }
   const repoRoot = located.repoRoot;
-  if (
-    located.fromWorkingFolder &&
-    located.state !== undefined &&
-    (command.kind === "pull" ||
-      command.kind === "push" ||
-      command.kind === "setup")
-  ) {
-    recordClone(located.state, repoRoot, located.recorded);
+  // Contract "Which clone": pull and push record the clone first; setup only
+  // once it finishes, since a cancelled setup writes nothing.
+  const recordHere = (): void => {
+    if (located.fromWorkingFolder && located.state !== undefined) {
+      recordClone(located.state, repoRoot, located.recorded);
+    }
+  };
+  if (command.kind === "pull" || command.kind === "push") {
+    recordHere();
   }
 
   if (command.kind === "diff") {
@@ -550,8 +551,8 @@ async function execute(
         terminal.close();
       }
     }
-    case "setup":
-      return executeSetup(
+    case "setup": {
+      const finished = await executeSetup(
         repoRoot,
         config.value,
         os.value,
@@ -573,6 +574,11 @@ async function execute(
           readConfig: () => loadConfig(repoRoot),
         },
       );
+      if (finished.code === 0) {
+        recordHere();
+      }
+      return finished;
+    }
     case "machine-retire":
     case "profile-retire":
       return executeRetire(repoRoot, config.value, state, command);

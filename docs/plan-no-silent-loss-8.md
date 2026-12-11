@@ -11,8 +11,8 @@ Its output says in plain words what changed, where, and what each next command d
 ## Decided (2026-12-11)
 
 1. **mksync knows its clone (N).** The clone is mksync's own data, as chezmoi's source folder is. `pull`, `push` and
-   `setup`, run inside a clone, write its absolute path to `<state>/clone` first (one place in `src/main.ts`, whatever
-   the run's outcome). That file is never synced. A command looks for the repo in the working
+   `setup`, run inside a clone, write its absolute path to `<state>/clone` (pull and push first, setup once it succeeds;
+   one place in `src/main.ts`). That file is never synced. A command looks for the repo in the working
    folder and its parents first, as today, so a developer inside another clone still uses that one. When none is found
    there, it uses the clone `<state>/clone` names, if that folder still holds a config. The two errors (no clone recorded, a recorded folder that is gone) say to run `mksync pull` once from the
    clone, and `status` notes when this folder's clone isn't the recorded one: the wording is the contract's ("Which
