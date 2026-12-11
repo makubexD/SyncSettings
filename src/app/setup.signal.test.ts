@@ -189,6 +189,11 @@ function spawnSetup(
     env: {
       PATH: `${sandbox.bin}:${process.env.PATH ?? ""}`,
       HOME: sandbox.home,
+      // Windows reads home and state from these, and passes the real ones
+      // through when they are left out: keep both inside the sandbox's home,
+      // so the "writes nothing" check sees any state file.
+      USERPROFILE: sandbox.home,
+      LOCALAPPDATA: join(sandbox.home, "AppData", "Local"),
       XDG_CACHE_HOME: join(sandbox.root, "xdg-cache"),
       GIT_CEILING_DIRECTORIES: sandbox.root,
       SYNC_HOSTNAME: "wk1-laptop",
