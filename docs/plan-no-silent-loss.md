@@ -81,6 +81,9 @@ ever committed: `git log --all -S draft-` finds nothing, and no PR carried it.
 | K   | Work #2's lost settings are still missing.                                                                                                                                                                                  | 5     |
 | L   | Work #1 and the personal machine were adopted the same way and were never checked.                                                                                                                                          | 6     |
 | M   | Private layers have one copy until the private switch.                                                                                                                                                                      | 7     |
+| N   | Every command but `update` needs to run inside the clone; elsewhere it stops with "no sync-config.json".                                                                                                                    | 8     |
+| O   | `diff` lists only the changed files; seeing the changed keys or lines takes `preview` or `git diff --no-index`.                                                                                                             | 8     |
+| P   | `update` prints nothing while it downloads the program (about 120 MB on Windows) and says nothing of where the time went.                                                                                                   | 8     |
 
 ## Phases
 
@@ -106,12 +109,16 @@ ever committed: `git log --all -S draft-` finds nothing, and no PR carried it.
 7. **Docs, the project rule, then the private switch** (M): `whole` only for files every machine shares byte for
    byte, in `CLAUDE.md` and `docs/configuration.md`; until the switch, copy `<state>` somewhere safe after a push
    that wrote a private layer (`docs/daily-workflow.md`); then `docs/plan-work-machines.md` step 13.
+8. **Day-to-day friction** (N, O, P), found on work #1 on 2026-12-11: setup records the clone's path and every
+   command uses it outside the clone; `diff` shows the changed keys or lines as `preview` does; `update` prints each
+   step and its time. Each goes through the `cli` skill and the contract first.
 
 Each phase's step plan is written when it starts, and ends with a docs step.
 
 ## Needs the user
 
-- Phase 3: `mksync update` to `v1.13.0` on work #2, and `mksync status` on work #1 and the personal machine.
+- Phase 3: `mksync update` on the personal machine (work #1 and work #2 run `v1.14.0`). Until it ships, work #1 keeps
+  its 6 `includeIf` lines in `~/.gitconfig` and isn't pushed.
 - Phase 2: the command names, once the `cli` skill proposes them.
 - Phases 5 and 6: runs on the work machines; work details shown before any commit.
 - Phase 7: the private switch.
