@@ -162,6 +162,36 @@ describe("nextCommand on a differing machine, not pull-only", () => {
     );
   });
 
+  test("origin updates and a BOTH file: diff, since a pull refuses", () => {
+    const f = facts({
+      origin: { kind: "fetched", updates: 1 },
+      machine: differ(split(1, 0, 1)),
+    });
+
+    expect(nextCommand(f)).toBe(FILE_BY_FILE);
+  });
+
+  test("origin updates and an OUT file on a pull-only machine: review, then pull --force", () => {
+    const f = facts({
+      origin: { kind: "fetched", updates: 1 },
+      machine: differ(split(0, 1, 0)),
+      pullOnly: true,
+    });
+
+    expect(nextCommand(f)).toBe(
+      "mksync diff to review, then mksync pull --force to take the repo's version (each keeps a .bak).",
+    );
+  });
+
+  test("origin updates and only IN files: pull", () => {
+    const f = facts({
+      origin: { kind: "fetched", updates: 1 },
+      machine: differ(split(2, 0, 0)),
+    });
+
+    expect(nextCommand(f)).toBe("mksync pull");
+  });
+
   test("OUT only: review with diff, then push", () => {
     expect(nextCommand(facts({ machine: differ(split(0, 2, 0)) }))).toBe(
       "mksync diff to review, then mksync push.",
@@ -320,7 +350,7 @@ describe("statusLines", () => {
       "  Machine   : 2 file(s) differ: 1 in, 1 out, 0 both",
       "  Linked folder not synced: ~/.config/app (mksync setup asks)",
       "",
-      "  Next: mksync pull",
+      "  Next: mksync diff to review; it lists the command for each file.",
     ]);
   });
 

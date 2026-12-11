@@ -18,7 +18,7 @@ import { readAllStdin } from "./adapters/process.ts";
 import { readIdentity } from "./adapters/scan.ts";
 import { buildSnapshot, loadConfig, loadLayers } from "./adapters/snapshot.ts";
 import { locateClone, recordClone, sameFolder } from "./adapters/clone.ts";
-import type { CloneLookup } from "./adapters/clone.ts";
+import type { CloneAdvice, CloneLookup } from "./adapters/clone.ts";
 import type { Layers } from "./adapters/snapshot.ts";
 import {
   renderStatusline,
@@ -26,6 +26,7 @@ import {
 } from "./adapters/statusline.ts";
 import { readVisibility } from "./adapters/visibility.ts";
 import { executeCommit, recordSyncPoint } from "./app/commit.ts";
+import type { SyncPointWrite } from "./app/commit.ts";
 import { diffExport } from "./app/diff.ts";
 import { executeDoctor } from "./app/doctor.ts";
 import { diffCommand, pullImportCommand } from "./app/guard.ts";
@@ -340,14 +341,38 @@ type LocatedRepo =
  * Without a home folder there is no state folder to read, so only the working
  * folder counts; the command's own home check reports that.
  */
-function locateRepo(): LocatedRepo {
+/** Record `sha` as the sync point, as pull and push both do. */
+function writeSyncPoint(
+  repoRoot: string,
+  state: string,
+  config: ConfigV2,
+  os: Os,
+  sha: string,
+): SyncPointWrite {
+  const layers = loadLayers(state, repoRoot, config);
+  return recordSyncPoint(
+    {
+      repoRoot,
+      os,
+      stateFolder: state,
+      location: layers.ok ? layers.value.location : stateLocation(state),
+      // The same stamp as `src/app/run.ts`: one backup folder per run.
+      now: () => new Date(performance.timeOrigin),
+      pid: process.pid,
+      env: process.env,
+    },
+    sha,
+  );
+}
+
+function locateRepo(advice: CloneAdvice): LocatedRepo {
   const os = pickOs(process.env.SYNC_OS, process.platform);
   const home = os.ok ? homeFolder(os.value, process.env) : undefined;
   const state =
     os.ok && home !== undefined
       ? stateFolder(os.value, home, process.env)
       : undefined;
-  const lookup = locateClone(process.cwd(), state);
+  const lookup = locateClone(process.cwd(), state, advice);
   return lookup.ok ? { ...lookup, state } : lookup;
 }
 
@@ -356,7 +381,7 @@ async function execute(
   command: ExecutableCommand,
   options?: ExecuteOptions,
 ): Promise<Result> {
-  const located = locateRepo();
+  const located = locateRepo(command.kind === "setup" ? "setup" : "pull");
   if (!located.ok) {
     return failure(located.message);
   }
@@ -428,6 +453,9 @@ async function execute(
             fetchAndFastForward: () => fetchAndFastForward(repoRoot),
             hasSyncPoint: async () =>
               (await readSyncPoint(repoRoot, state)) !== undefined,
+            cleanHead: () => cleanHeadAtOrigin(repoRoot, PUSH_STATUS_PATHS),
+            recordSyncPoint: (sha) =>
+              writeSyncPoint(repoRoot, state, config.value, os.value, sha),
             ask: (question, answers) =>
               askTerminalQuestion(terminal.io, question, answers),
             print: (shown) => {
@@ -527,24 +555,8 @@ async function execute(
             cloneReady: () => cloneReady(repoRoot),
             originState: () => readUpstreamFacts(repoRoot),
             cleanHead: () => cleanHeadAtOrigin(repoRoot, PUSH_STATUS_PATHS),
-            recordSyncPoint: (sha) => {
-              const layers = loadLayers(state, repoRoot, config.value);
-              return recordSyncPoint(
-                {
-                  repoRoot,
-                  os: os.value,
-                  stateFolder: state,
-                  location: layers.ok
-                    ? layers.value.location
-                    : stateLocation(state),
-                  // The same stamp as `src/app/run.ts`: one backup folder per run.
-                  now: () => new Date(performance.timeOrigin),
-                  pid: process.pid,
-                  env: process.env,
-                },
-                sha,
-              );
-            },
+            recordSyncPoint: (sha) =>
+              writeSyncPoint(repoRoot, state, config.value, os.value, sha),
           },
         );
       } finally {

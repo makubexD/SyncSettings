@@ -124,6 +124,16 @@ function machineText(machine: MachineFact): string {
   }
 }
 
+/** Whether the machine holds an `OUT` or `BOTH` file, which a pull refuses
+ * to overwrite. */
+function blocksPull(machine: MachineFact): boolean {
+  return (
+    machine.kind === "differ" &&
+    machine.diff !== null &&
+    (machine.diff.out > 0 || machine.diff.both > 0)
+  );
+}
+
 /** Contract "Front door": what to do about a machine that differs. */
 function differNext(
   machine: Extract<MachineFact, { kind: "differ" }>,
@@ -163,6 +173,11 @@ export function nextCommand(f: StatusFacts): string {
     return "mksync setup";
   }
   if (f.origin.kind === "fetched" && f.origin.updates > 0) {
+    // A pull refuses while this machine changed a file it would overwrite:
+    // review first, as the diff lists what applies to each file.
+    if (blocksPull(f.machine)) {
+      return f.pullOnly ? REVIEW_THEN_FORCE : FILE_BY_FILE;
+    }
     return "mksync pull";
   }
   if (f.unsent !== null && f.unsent > 0 && !f.pullOnly) {

@@ -1,0 +1,5 @@
+What you can do
+mksync pull ~/.config/parity/a.conf          take this file from the repo
+mksync pull --force ~/.config/parity/b.conf  put the repo's version back here (keeps a .bak)
+mksync push --force ~/.config/parity/b.conf  replace the repo's version with this machine's (opens a PR)
+! take the repo's changes

@@ -22,6 +22,9 @@ import type { ValueGap } from "./export.ts";
 export interface ViewBody {
   readonly layer: string | undefined;
   readonly lines: readonly string[];
+  /** One side ends lines in CRLF and the other doesn't, so lines that read
+   * the same can still show as changed. */
+  readonly endingsDiffer: boolean;
 }
 
 /** One label as the view prints it. */
@@ -69,6 +72,8 @@ const ANY_FILE_NOTE = "    (PATH is one of the files listed above)";
 const PULL_ONLY_NOTE =
   "    (this machine only takes changes from the repo; changes made here are not sent)";
 
+const ENDINGS_NOTE = `${BODY_INDENT}(some lines differ only in their line endings: Windows CRLF on one side, LF on the other)`;
+
 const HAND_MERGE_NOTE =
   "    To keep parts of both: edit the file by hand, then mksync push --force on it.";
 
@@ -110,6 +115,9 @@ interface ActionRow {
   /** `each`: one row per file (up to `MAX_FILE_ROWS`); `one`: a single row,
    * naming the file when only one is covered. */
   readonly rows: "each" | "one";
+  /** `alone`: only when every changed file is an `IN` one; `mixed`: only
+   * when another file blocks a plain pull. Absent: always. */
+  readonly when?: "alone" | "mixed";
   readonly command: (file: string | undefined) => string;
   readonly text: (file: string | undefined) => string;
 }
@@ -121,8 +129,19 @@ const ACTIONS: readonly ActionRow[] = [
     labels: ["IN"],
     pushes: false,
     rows: "one",
+    when: "alone",
     command: () => "mksync pull",
     text: () => "take the repo's changes",
+  },
+  {
+    // A plain pull refuses while an OUT, BOTH or ? file is there: name the
+    // repo's files, which a pull of picked files takes.
+    labels: ["IN"],
+    pushes: false,
+    rows: "each",
+    when: "mixed",
+    command: (file) => `mksync pull ${file ?? ANY_FILE}`,
+    text: () => "take this file from the repo",
   },
   {
     labels: ["OUT", "?"],
@@ -171,6 +190,9 @@ function fileLines(file: ViewFile): readonly string[] {
       lines.push(`${BODY_INDENT}${body.layer}`);
     }
     lines.push(...body.lines.map((line) => `${FILE_INDENT}${line}`));
+    if (body.endingsDiffer) {
+      lines.push(ENDINGS_NOTE);
+    }
   }
   return lines;
 }
@@ -207,12 +229,15 @@ function actionLines(
   files: readonly ViewFile[],
   pullOnly: boolean,
 ): readonly string[] {
-  const rows = ACTIONS.filter((action) => !(pullOnly && action.pushes)).flatMap(
-    (action) =>
-      rowsOf(
-        action,
-        files.filter((file) => action.labels.includes(file.label)),
-      ),
+  const mixed = files.some((file) => file.label !== "IN");
+  const applies = (action: ActionRow): boolean =>
+    !(pullOnly && action.pushes) &&
+    (action.when === undefined || (action.when === "mixed") === mixed);
+  const rows = ACTIONS.filter(applies).flatMap((action) =>
+    rowsOf(
+      action,
+      files.filter((file) => action.labels.includes(file.label)),
+    ),
   );
   if (rows.length === 0) {
     return [];

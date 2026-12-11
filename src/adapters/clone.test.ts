@@ -16,6 +16,7 @@ import {
   recordClone,
   sameFolder,
   UNKNOWN_CLONE,
+  unknownClone,
 } from "./clone.ts";
 
 let root: string;
@@ -75,6 +76,15 @@ describe("locateClone", () => {
       ok: false,
       message: goneClone(resolve(moved)),
     });
+  });
+  test("should name setup as the step when setup asks", () => {
+    expect(locateClone(elsewhere, undefined, "setup")).toEqual({
+      ok: false,
+      message: unknownClone("setup"),
+    });
+    expect(unknownClone("setup")).toBe(
+      "ERROR: mksync can't find your SyncSettings clone. Go to the clone's folder and run mksync setup there; mksync remembers it.",
+    );
   });
 
   test("a recorded folder inside a clone (not the clone itself) is gone", () => {

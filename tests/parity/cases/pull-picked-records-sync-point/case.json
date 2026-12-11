@@ -1,0 +1,53 @@
+{
+  "description": "A pull of picked files that leaves the whole machine matching the repo records the sync point, as a full pull does: the diff after it names one (Front door, pull; Sync point).",
+  "os": [
+    "linux",
+    "windows"
+  ],
+  "git": "remote",
+  "env": {
+    "GIT_CONFIG_GLOBAL": "../home/gitconfig"
+  },
+  "configV2": {
+    "schemaVersion": 2,
+    "excludePatterns": [
+      "*.bak"
+    ],
+    "modules": {
+      "unsorted": {
+        "description": "Entries converted from v1, not sorted yet."
+      }
+    },
+    "entries": [
+      {
+        "file": "parity/a.conf",
+        "module": "unsorted",
+        "merge": "whole",
+        "localPath": "~/.config/parity/a.conf",
+        "description": "First parity case file"
+      },
+      {
+        "file": "parity/b.conf",
+        "module": "unsorted",
+        "merge": "whole",
+        "localPath": "~/.config/parity/b.conf",
+        "description": "Second parity case file"
+      }
+    ]
+  },
+  "commands": [
+    {
+      "command": "pull",
+      "options": {
+        "paths": [
+          "dotfiles/common/parity/b.conf"
+        ],
+        "force": true,
+        "yes": true
+      }
+    },
+    {
+      "command": "front-diff"
+    }
+  ]
+}

@@ -58,6 +58,6 @@ Run mksync setup --existing keep to push them first, or run it without --yes to 
 UPDATE dotfiles/common/git/.gitconfig
 ? dotfiles/common/git/.gitconfig
   ERROR: 1 file(s) hold changes no repo version has, and a pull would overwrite them.
-  Run mksync push first, or mksync pull --force to overwrite them (each keeps a .bak).
+  Run mksync diff to review; it lists the command for each file.
 UPDATE dotfiles/common/git/.gitconfig
 UPDATED dotfiles/common/git/.gitconfig

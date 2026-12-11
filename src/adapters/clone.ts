@@ -15,12 +15,26 @@ export const CLONE_FILE = "clone";
 /** A plain file anyone may read: it names a folder, nothing secret. */
 const CLONE_FILE_MODE = 0o644;
 
-export const UNKNOWN_CLONE =
-  "ERROR: mksync can't find your SyncSettings clone. Go to the clone's folder and run mksync pull once there; mksync remembers it.";
+/** What the clone errors tell the user to run there: setup for `mksync
+ * setup`, which a new machine needs before any pull; pull for the rest. */
+export type CloneAdvice = "pull" | "setup";
+
+/** The step each advice names, as the clone errors print it. */
+const ADVICE_STEP: Readonly<Record<CloneAdvice, string>> = {
+  pull: "run mksync pull once there",
+  setup: "run mksync setup there",
+};
+
+/** The contract's line when no clone is found or recorded. */
+export function unknownClone(advice: CloneAdvice = "pull"): string {
+  return `ERROR: mksync can't find your SyncSettings clone. Go to the clone's folder and ${ADVICE_STEP[advice]}; mksync remembers it.`;
+}
+
+export const UNKNOWN_CLONE = unknownClone("pull");
 
 /** The contract's line for a recorded clone whose folder holds no config. */
-export function goneClone(path: string): string {
-  return `ERROR: your SyncSettings clone is no longer at ${path}. Go to its new folder and run mksync pull once there; mksync remembers it.`;
+export function goneClone(path: string, advice: CloneAdvice = "pull"): string {
+  return `ERROR: your SyncSettings clone is no longer at ${path}. Go to its new folder and ${ADVICE_STEP[advice]}; mksync remembers it.`;
 }
 
 /** Where the repo came from, or the line the command stops with. */
@@ -65,11 +79,12 @@ export function sameFolder(
  * The repo for a command run in `cwd`: the working folder or its parents
  * first, else the recorded clone when it still holds a config. `stateFolder`
  * is `undefined` when the state folder can't be worked out (no home), which
- * leaves only the working folder.
+ * leaves only the working folder. `advice` picks the step the errors name.
  */
 export function locateClone(
   cwd: string,
   stateFolder: string | undefined,
+  advice: CloneAdvice = "pull",
 ): CloneLookup {
   const recorded =
     stateFolder === undefined ? undefined : readRecordedClone(stateFolder);
@@ -78,11 +93,11 @@ export function locateClone(
     return { ok: true, repoRoot: found, fromWorkingFolder: true, recorded };
   }
   if (recorded === undefined) {
-    return { ok: false, message: UNKNOWN_CLONE };
+    return { ok: false, message: unknownClone(advice) };
   }
   const repoRoot = findRepoRoot(recorded);
   if (repoRoot === undefined || !sameFolder(repoRoot, recorded)) {
-    return { ok: false, message: goneClone(recorded) };
+    return { ok: false, message: goneClone(recorded, advice) };
   }
   return { ok: true, repoRoot, fromWorkingFolder: false, recorded };
 }

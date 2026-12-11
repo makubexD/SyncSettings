@@ -2373,6 +2373,11 @@ the merged result`, `no value at <path>`) prints the key path without `escapeCon
     `mksync diff, then push or pull file by file.`, which dropped the program name before push and pull. It is now
     `mksync diff to review; it lists the command for each file.`, as git's status hints name the command to run, and
     the diff prints a runnable row per file (case `status-differs-both`).
+  - _A push with origin ahead, when no incoming change touches this machine's files._ Status and diff then say
+    `mksync push`; push stops with `origin has updates; run mksync pull first.`, and that pull refuses the machine's own
+    change but fast-forwards the clone, so the second push goes through. Found in the rehearsal on a copy of work #2
+    (2026-12-11). Options: push fast-forwards a clean clone itself when the update touches none of the files it sends,
+    or status names the order (`mksync pull`, then push).
   - _`pull` and `push` still print labels and repo paths_ (`IN dotfiles/common/…`) where `mksync diff` now prints
     local paths under plain headings. Bring their lists to the diff's form, or link the two in the docs.
   - _`SKIPPED` in the diff for people_ keeps the internal word and the repo path; a group like the others
