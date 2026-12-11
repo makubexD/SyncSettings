@@ -1,0 +1,1 @@
+ERROR: the SyncSettings clone at /nonexistent-mksync-clone is gone. Run mksync from the clone's new folder once, or install again.

@@ -205,6 +205,8 @@ validate_case() {
         || die 'stdin must be a string'
     jq -e 'all(.commands[]; if has("stderr") then (.stderr | type) == "boolean" else true end)' "$json" > /dev/null 2>&1 \
         || die 'stderr must be a boolean'
+    jq -e 'all(.commands[]; if has("cwd") then .cwd == "home" else true end)' "$json" > /dev/null 2>&1 \
+        || die 'cwd must be "home"'
     jq -e 'all(.commands[]; if has("output") then .output == "all" else true end)' "$json" > /dev/null 2>&1 \
         || die 'output must be "all"'
     jq -e 'if has("env") then
@@ -1088,6 +1090,12 @@ run_case() {
         # also keeps stderr apart, so only stdout reaches the output; otherwise
         # both streams are merged as before.
         stderr_mode=$(jq -r ".commands[$i].stderr // false" "$dir/case.json")
+        # "cwd": "home" runs the program from the case's home, outside the clone.
+        run_dir=$t/repo
+        if [[ $(jq -r ".commands[$i].cwd // empty" "$dir/case.json") == home ]]; then
+            run_dir=$t/home
+            args[0]=$t/repo/mksync
+        fi
         all_output=$(jq -r ".commands[$i] | has(\"output\")" "$dir/case.json")
         keep_ansi=false
         case $cmd in
@@ -1102,14 +1110,14 @@ run_case() {
         # Bun's transpile cache would otherwise land in the case's home; keep it
         # outside both compared trees.
         if [[ $stderr_mode == true || $all_output == true ]]; then
-            (cd "$t/repo" && HOME="$t/home" env -u XDG_STATE_HOME -u XDG_CONFIG_HOME -u GH -u DRIFT_ROOT \
+            (cd "$run_dir" && HOME="$t/home" env -u XDG_STATE_HOME -u XDG_CONFIG_HOME -u GH -u DRIFT_ROOT \
                 -u VIRTUAL_ENV -u CONDA_DEFAULT_ENV -u DBUS_SESSION_BUS_ADDRESS \
                 -u GIT_DIR -u GIT_WORK_TREE -u GIT_INDEX_FILE -u GH_TOKEN -u GITHUB_TOKEN \
                 "${case_env_unset[@]}" "${path_env[@]}" "${case_env_set[@]}" \
                 XDG_CACHE_HOME="$t/xdg-cache" GIT_CEILING_DIRECTORIES="$t" \
                 "${args[@]}" < "$stdin_file") > "$t/raw" 2> "$t/raw-err" || rc=$?
         else
-            (cd "$t/repo" && HOME="$t/home" env -u XDG_STATE_HOME -u XDG_CONFIG_HOME -u GH -u DRIFT_ROOT \
+            (cd "$run_dir" && HOME="$t/home" env -u XDG_STATE_HOME -u XDG_CONFIG_HOME -u GH -u DRIFT_ROOT \
                 -u VIRTUAL_ENV -u CONDA_DEFAULT_ENV -u DBUS_SESSION_BUS_ADDRESS \
                 -u GIT_DIR -u GIT_WORK_TREE -u GIT_INDEX_FILE -u GH_TOKEN -u GITHUB_TOKEN \
                 "${case_env_unset[@]}" "${path_env[@]}" "${case_env_set[@]}" \

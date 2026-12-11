@@ -1,0 +1,114 @@
+/**
+ * Contract "Front door", "Which clone": mksync finds its repo in the working
+ * folder first, then in the clone `<state>/clone` names, so an installed
+ * program works from any folder.
+ */
+
+import { mkdirSync, readFileSync } from "node:fs";
+import { join, resolve } from "node:path";
+import { writeAtomic } from "./atomic.ts";
+import { findRepoRoot } from "./snapshot.ts";
+
+/** The state file naming the clone mksync uses outside one. */
+export const CLONE_FILE = "clone";
+
+/** A plain file anyone may read: it names a folder, nothing secret. */
+const CLONE_FILE_MODE = 0o644;
+
+export const UNKNOWN_CLONE =
+  "ERROR: mksync doesn't know where your SyncSettings clone is yet. Run mksync from the clone once (cd <folder>), or install again.";
+
+/** The contract's line for a recorded clone whose folder holds no config. */
+export function goneClone(path: string): string {
+  return `ERROR: the SyncSettings clone at ${path} is gone. Run mksync from the clone's new folder once, or install again.`;
+}
+
+/** Where the repo came from, or the line the command stops with. */
+export type CloneLookup =
+  | {
+      readonly ok: true;
+      readonly repoRoot: string;
+      /** True when the working folder (or a parent) held it. */
+      readonly fromWorkingFolder: boolean;
+      /** The clone `<state>/clone` names, when it holds a path. */
+      readonly recorded: string | undefined;
+    }
+  | { readonly ok: false; readonly message: string };
+
+/** The path `<state>/clone` holds, or `undefined` when it holds none. */
+export function readRecordedClone(stateFolder: string): string | undefined {
+  let text: string;
+  try {
+    text = readFileSync(join(stateFolder, CLONE_FILE), "utf8");
+  } catch {
+    // No file (or an unreadable one) means no clone is recorded.
+    return undefined;
+  }
+  const path = text.split(/\r?\n/)[0]?.trim() ?? "";
+  return path === "" ? undefined : path;
+}
+
+/** Two folder paths name the same folder; Windows paths ignore case. */
+export function sameFolder(
+  a: string,
+  b: string,
+  platform: string = process.platform,
+): boolean {
+  const left = resolve(a);
+  const right = resolve(b);
+  return platform === "win32"
+    ? left.toLowerCase() === right.toLowerCase()
+    : left === right;
+}
+
+/**
+ * The repo for a command run in `cwd`: the working folder or its parents
+ * first, else the recorded clone when it still holds a config. `stateFolder`
+ * is `undefined` when the state folder can't be worked out (no home), which
+ * leaves only the working folder.
+ */
+export function locateClone(
+  cwd: string,
+  stateFolder: string | undefined,
+): CloneLookup {
+  const recorded =
+    stateFolder === undefined ? undefined : readRecordedClone(stateFolder);
+  const found = findRepoRoot(cwd);
+  if (found !== undefined) {
+    return { ok: true, repoRoot: found, fromWorkingFolder: true, recorded };
+  }
+  if (recorded === undefined) {
+    return { ok: false, message: UNKNOWN_CLONE };
+  }
+  const repoRoot = findRepoRoot(recorded);
+  if (repoRoot === undefined || !sameFolder(repoRoot, recorded)) {
+    return { ok: false, message: goneClone(recorded) };
+  }
+  return { ok: true, repoRoot, fromWorkingFolder: false, recorded };
+}
+
+/**
+ * Write `repoRoot` to `<state>/clone` unless it already names that folder.
+ * The contract lets no run fail on it, so a failed write is dropped.
+ */
+export function recordClone(
+  stateFolder: string,
+  repoRoot: string,
+  recorded: string | undefined,
+): void {
+  if (recorded !== undefined && sameFolder(recorded, repoRoot)) {
+    return;
+  }
+  try {
+    mkdirSync(stateFolder, { recursive: true });
+    writeAtomic(
+      join(stateFolder, CLONE_FILE),
+      `${resolve(repoRoot)}\n`,
+      CLONE_FILE_MODE,
+    );
+  } catch {
+    // Contract "Which clone": a failed write is skipped without a word; the
+    // next pull, push or setup tries again.
+    return;
+  }
+}

@@ -16,14 +16,9 @@ import { homeFolder, stateFolder } from "./adapters/paths.ts";
 import { layerStateStamp, stateLocation } from "./adapters/store.ts";
 import { readAllStdin } from "./adapters/process.ts";
 import { readIdentity } from "./adapters/scan.ts";
-import {
-  buildSnapshot,
-  findRepoRoot,
-  loadConfig,
-  loadLayers,
-  V1_CONFIG,
-  V2_CONFIG,
-} from "./adapters/snapshot.ts";
+import { buildSnapshot, loadConfig, loadLayers } from "./adapters/snapshot.ts";
+import { locateClone, recordClone, sameFolder } from "./adapters/clone.ts";
+import type { CloneLookup } from "./adapters/clone.ts";
 import type { Layers } from "./adapters/snapshot.ts";
 import {
   renderStatusline,
@@ -333,16 +328,47 @@ async function statuslineOutput(): Promise<string> {
 /** The contract's no-record line, and exit 1. */
 const NO_RECORD = "ERROR: no machine record here; run mksync setup.";
 
-/** Run the command against the repo found from the working folder. */
+/** The repo a command works on, with the state folder that named it. */
+type LocatedRepo =
+  | (Extract<CloneLookup, { ok: true }> & {
+      readonly state: string | undefined;
+    })
+  | Extract<CloneLookup, { ok: false }>;
+
+/**
+ * Contract "Which clone": the working folder first, then `<state>/clone`.
+ * Without a home folder there is no state folder to read, so only the working
+ * folder counts; the command's own home check reports that.
+ */
+function locateRepo(): LocatedRepo {
+  const os = pickOs(process.env.SYNC_OS, process.platform);
+  const home = os.ok ? homeFolder(os.value, process.env) : undefined;
+  const state =
+    os.ok && home !== undefined
+      ? stateFolder(os.value, home, process.env)
+      : undefined;
+  const lookup = locateClone(process.cwd(), state);
+  return lookup.ok ? { ...lookup, state } : lookup;
+}
+
+/** Run the command against the repo `locateRepo` finds. */
 async function execute(
   command: ExecutableCommand,
   options?: ExecuteOptions,
 ): Promise<Result> {
-  const repoRoot = findRepoRoot(process.cwd());
-  if (repoRoot === undefined) {
-    return failure(
-      `ERROR: no ${V1_CONFIG} or ${V2_CONFIG} in this folder or its parents.`,
-    );
+  const located = locateRepo();
+  if (!located.ok) {
+    return failure(located.message);
+  }
+  const repoRoot = located.repoRoot;
+  if (
+    located.fromWorkingFolder &&
+    located.state !== undefined &&
+    (command.kind === "pull" ||
+      command.kind === "push" ||
+      command.kind === "setup")
+  ) {
+    recordClone(located.state, repoRoot, located.recorded);
   }
 
   if (command.kind === "diff") {
@@ -602,6 +628,11 @@ async function execute(
         home,
         state,
         layers: layers.value,
+        ...(located.recorded !== undefined &&
+        located.fromWorkingFolder &&
+        !sameFolder(located.recorded, repoRoot)
+          ? { otherClone: located.recorded }
+          : {}),
       });
     case "profile-show":
       return runProfileShow(command, {

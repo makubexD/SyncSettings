@@ -113,6 +113,8 @@ as it is: cases use it as a placeholder name). The PowerShell runner doesn't yet
 command), and runs `./mksync` (`mksync.exe` in `run.ps1`) with exactly those arguments, no options added; an
 `options` key on it is a runner error. For example `{"command": "args", "argv": ["setting", "--help"],
 "stderr": true}` runs `./mksync setting --help`.
+`"cwd": "home"` on a command runs it from the case's temp home instead of the clone, with the clone's program by its
+full path, as a command run outside the clone.
 `options` uses neutral names that the runner spells for the program: `force: true` is `--force`, `only: [paths]` is
 `--only`, and `resetValues`, a boolean, is `--reset-values`, allowed on `import` and `check` only. `name`, `profile`,
 `replace`, `claude`, `mode`, `existing`, `alias` and `label` are strings spelled `--<key> <value>` and allowed on `setup` only, except

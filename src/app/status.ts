@@ -36,6 +36,9 @@ export interface StatusInput {
   readonly home: string;
   readonly state: string;
   readonly layers: Layers;
+  /** The clone `<state>/clone` names, when this run's repo is another one
+   * (contract "Which clone"); `undefined` otherwise. */
+  readonly otherClone?: string;
 }
 
 /** Every git call in the status runs as `front_git` does: no prompt. */
@@ -357,6 +360,7 @@ export async function executeStatus(input: StatusInput): Promise<Result> {
     os: input.os,
     osName: await osNamePending,
     repo: input.repoRoot,
+    ...(input.otherClone !== undefined ? { otherClone: input.otherClone } : {}),
     origin: git.origin,
     unsent: git.unsent,
     machine,

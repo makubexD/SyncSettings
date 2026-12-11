@@ -1,5 +1,5 @@
 {
-  "description": "status with a sync point and only this machine changed the file: the diff summary on the machine line and Next: mksync push (Front door, status row).",
+  "description": "status with a sync point and only this machine changed the file: the diff summary on the machine line and Next: mksync diff to review, then mksync push. (Front door, status row).",
   "os": [
     "linux",
     "windows"
