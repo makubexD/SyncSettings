@@ -1678,11 +1678,10 @@ install").
   or a different case leaves the real value in the file, and only `leak-scan`'s generic patterns stand between it and
   the repo. The same holds for a value saved by hand or asked by setup. Push could require the answer to appear in an
   exported local file of an entry that has the rule, but a file that simply doesn't hold the value would then stop.
-- **The working folder after install (work #2, 2026-11-26).** The installer ends with `Installed. Run mksync any time.`
-  and puts `mksync` on `PATH`, but every command except `statusline` finds the repo from the working folder, so run
-  from the home folder they stop with `no sync-config.json … in this folder or its parents.` Options: fall back to
-  `%USERPROFILE%\SyncSettings` (`~/SyncSettings`) when the working folder has no repo, or name the clone folder in the
-  error and in the install's last line.
+- **The working folder after install (work #2, 2026-11-26).** Settled by no-silent-loss phase 8 (2026-12-11): `pull`,
+  `push` and `setup` run in a clone record it in `<state>/clone`, and every command but `update` and `statusline`
+  uses that clone when the working folder holds none (contract "Front door", "Which clone"). The fixed fallback
+  folder was left out: work #1's clone isn't in `~/SyncSettings`.
 - **A private layer that isn't `json` reads `BOTH` (safe-push review).** A `whole` file overridden by a profile or
   machine layer reads `OUT`, or `BOTH` when the repo changes the shared file, because only `json` entries' private
   layers join the diff (decided in the diff-layers plan). Pull and push then stop on it, and the printed

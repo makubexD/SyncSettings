@@ -111,7 +111,8 @@ ever committed: `git log --all -S draft-` finds nothing, and no PR carried it.
    that wrote a private layer (`docs/daily-workflow.md`); then `docs/plan-work-machines.md` step 13.
 8. **Day-to-day friction** (N, O, P), found on work #1 on 2026-12-11: setup records the clone's path and every
    command uses it outside the clone; `diff` shows the changed keys or lines as `preview` does; `update` prints each
-   step and its time. Each goes through the `cli` skill and the contract first.
+   step and its time. Each goes through the `cli` skill and the contract first. **Done** 2026-12-11
+   ([`plan-no-silent-loss-8.md`](plan-no-silent-loss-8.md)); status also suggests `mksync diff` before a push (Q).
 
 Each phase's step plan is written when it starts, and ends with a docs step.
 

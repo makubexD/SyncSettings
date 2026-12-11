@@ -141,14 +141,16 @@ In `doctor`, `WARN` is worth fixing and `MISSING` stops `setup`; each line says 
 | `mksync`         | How many updates, unsent changes and differing files there are                                                              | both           |
 | `mksync check`   | Every file the clone would change on this machine. It doesn't fetch: if `mksync` shows updates waiting, a pull changes more | repo → machine |
 | `mksync preview` | Exactly what a push would send, as a diff                                                                                   | machine → repo |
-| `mksync diff`    | Which side changed each file since this machine last synced, after a fetch                                                  | both           |
+| `mksync diff`    | What changed, file by file and line by line, which side changed it, and what you can run next, after a fetch                | both           |
 
 All four write nothing. In the check, `CREATE` is a file this machine doesn't have yet, `UPDATE` one the pull would
 overwrite (keeping a `.bak`), and `EXTRA` a local file the repo doesn't have, which is kept. In the preview, `ADDED`,
 `MODIFIED` and `REMOVED` say what would change in the repo.
 
-The check can't tell which side is newer; `mksync diff` can. It marks each file `IN` (only the repo changed: pull
-takes it), `OUT` (only this machine changed: push sends it) or `BOTH` (merge by hand). `mksync pull` stops before it
+The check can't tell which side is newer; `mksync diff` can. It lists each changed file by its path on this machine
+(`~/.gitconfig`) under `Changed in the repo` (pull takes it), `Changed on this machine` (push sends it) or `Changed on
+both sides` (you decide), shows the changed lines, and ends with the commands that apply. Elsewhere these are the
+labels `IN`, `OUT` and `BOTH`. `mksync pull` stops before it
 overwrites an `OUT`, `BOTH` or `?` file unless you add `--force`. `mksync push` leaves `IN` files alone and stops on `BOTH`.
 Both ask first, and Enter is No; [Pull and push modes](docs/pull-push-modes.md) has every case. Until this machine's first pull or push, the diff
 compares with the repo's history: a file that equals an older repo version is `IN`, and one that equals none is `?`.

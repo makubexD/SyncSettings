@@ -11,7 +11,7 @@ conflict. The steps of a normal day are in [daily-workflow.md](daily-workflow.md
   sides changed stops it.
 - Both show what they will do and ask. At pull's question Enter is **Yes** once the check found nothing newer here;
   everywhere else (push, `pull --force`) Enter is **No**.
-- `mksync diff` says which side changed each file, and changes nothing.
+- `mksync diff` shows what changed in each file and which side changed it, and changes nothing.
 
 ## The four labels
 
