@@ -79,6 +79,8 @@ make_install_release() {
 #!/bin/sh
 printf 'mksync %s\n' "\$*" >> "$t/stub/log"
 if [ "\$1" = setup ]; then
+    printf 'setup ran in %s
+' "\$PWD" >> "$t/stub/log"
     mkdir -p "\$HOME/.config/fixture"
     cp "\$HOME/SyncSettings/dotfiles/linux/plain.txt" "\$HOME/.config/fixture/plain.txt"
     cp "\$HOME/SyncSettings/dotfiles/common/shared.conf" "\$HOME/.config/fixture/shared.conf"
@@ -536,6 +538,8 @@ case_install_runs_setup() {
     [[ -f $t/home/.config/fixture/plain.txt ]] || fail "setup did not import plain.txt"
     grep -Fq 'Setup done.' "$out" || fail "missing the Setup done line"
     grep -Fq 'Installed. Run mksync any time.' "$out" || fail "missing the Installed line"
+    # Setup runs inside the clone, so it finds the repo and records it.
+    grep -Fxq "setup ran in $t/home/SyncSettings" "$t/stub/log"         || fail "setup did not run in the clone: $(grep 'setup ran in' "$t/stub/log")"
 }
 
 case_install_partial() {

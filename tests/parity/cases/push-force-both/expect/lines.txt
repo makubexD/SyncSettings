@@ -6,3 +6,16 @@ M dotfiles/common/parity/b.conf
 ! M dotfiles/common/parity/c.conf
 ! BOTH
 ! --- repo
+# 3
+Changed in the repo, not on this machine yet (1)   (+ the repo, - this machine)
+~/.config/parity/c.conf
+Changed on this machine, not in the repo yet (1)   (+ this machine, - the repo)
+~/.config/parity/a.conf
+Changed on both sides; you decide (1)   (+ this machine, - the repo)
+~/.config/parity/b.conf
+What you can do
+mksync pull                                  take the repo's changes
+mksync push ~/.config/parity/a.conf          send this file to the repo (opens a PR)
+mksync pull --force ~/.config/parity/a.conf  put the repo's version back here (keeps a .bak)
+mksync pull --force ~/.config/parity/b.conf  put the repo's version back here (keeps a .bak)
+mksync push --force ~/.config/parity/b.conf  replace the repo's version with this machine's (opens a PR)

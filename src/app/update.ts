@@ -148,6 +148,65 @@ export interface UpdateDeps {
   /** The environment `MKSYNC_RELEASE_URL` and `MKSYNC_LAUNCHER` are read
    * from. */
   readonly env: Readonly<Record<string, string | undefined>>;
+  /** Contract "Update", progress: told each step's line as the step ends.
+   * Left out when stderr isn't a terminal, so nothing extra prints. */
+  readonly progress?: (line: string) => void;
+  /** Milliseconds for the progress times; `performance.now` by default. */
+  readonly now?: () => number;
+}
+
+const MS_PER_SECOND = 1000;
+const BYTES_PER_MB = 1_000_000;
+
+/** Seconds to one decimal, as the progress lines print them. */
+function seconds(ms: number): string {
+  return `${(ms / MS_PER_SECOND).toFixed(1)}s`;
+}
+
+/** Contract "Update": the release notes' page for `tag`. */
+export function whatsNewLine(base: string, tag: string): string {
+  return `What's new: ${base.replace(/\/+$/, "")}/tag/${tag}`;
+}
+
+/** Contract "Update", progress: one step's line, two spaces in. */
+export function progressLine(
+  step:
+    | { readonly kind: "latest"; readonly tag: string }
+    | {
+        readonly kind: "downloaded";
+        readonly asset: string;
+        readonly bytes: number;
+      }
+    | { readonly kind: "checksum" }
+    | { readonly kind: "replaced"; readonly program: string },
+  elapsedMs: number,
+): string {
+  const time = seconds(elapsedMs);
+  switch (step.kind) {
+    case "latest":
+      return `  Latest release: ${step.tag} (${time})`;
+    case "downloaded":
+      return `  Downloaded ${step.asset}, ${(step.bytes / BYTES_PER_MB).toFixed(1)} MB (${time})`;
+    case "checksum":
+      return `  Checksum OK (${time})`;
+    case "replaced":
+      return `  Replaced ${step.program} (${time})`;
+  }
+}
+
+/** Times the steps and reports each one's line; silent without `progress`. */
+function stepClock(deps: UpdateDeps): {
+  readonly done: (step: Parameters<typeof progressLine>[0]) => void;
+} {
+  const now = deps.now ?? (() => performance.now());
+  let started = now();
+  return {
+    done: (step) => {
+      const ended = now();
+      deps.progress?.(progressLine(step, ended - started));
+      started = ended;
+    },
+  };
 }
 
 /** The dependencies of a real run: the process facts. */
@@ -175,15 +234,19 @@ export async function executeUpdate(deps: UpdateDeps): Promise<Result> {
     return failure(noAssetError(deps.platform, deps.arch), 1);
   }
   const base = releaseBase(deps.env);
+  const clock = stepClock(deps);
   // Decided once, so the tag and both files come from the same source.
   const viaGh = await useGh(deps.env);
   const latest = await latestTag(base, viaGh);
   if (!latest.ok) {
     return cannotGet(latest.error);
   }
+  clock.done({ kind: "latest", tag: latest.value });
   if (!isNewer(deps.current, latest.value)) {
     return upToDate(deps.current);
   }
+  // The download is the slow step: say it started, not only when it ends.
+  deps.progress?.(`  Downloading ${asset}...`);
   const sumsText = await download(base, latest.value, SUMS_NAME, viaGh);
   if (!sumsText.ok) {
     return cannotGet(sumsText.error);
@@ -196,6 +259,7 @@ export async function executeUpdate(deps: UpdateDeps): Promise<Result> {
   if (!program.ok) {
     return cannotGet(program.error);
   }
+  clock.done({ kind: "downloaded", asset, bytes: program.value.byteLength });
   const downloadedSha = createHash("sha256")
     .update(program.value)
     .digest("hex");
@@ -214,6 +278,7 @@ export async function executeUpdate(deps: UpdateDeps): Promise<Result> {
   if (plan.kind === "up-to-date") {
     return upToDate(deps.current);
   }
+  clock.done({ kind: "checksum" });
   const newPath = `${deps.execPath}${NEW_SUFFIX}`;
   try {
     writeFileSync(newPath, program.value);
@@ -228,9 +293,10 @@ export async function executeUpdate(deps: UpdateDeps): Promise<Result> {
   if (replaced !== undefined) {
     return replaced;
   }
+  clock.done({ kind: "replaced", program: deps.execPath });
   return {
     code: 0,
-    stdout: `mksync updated: ${plan.from} -> ${plan.to}.\n`,
+    stdout: `mksync updated: ${plan.from} -> ${plan.to}.\n${whatsNewLine(base, latest.value)}\n`,
     stderr: "",
   };
 }

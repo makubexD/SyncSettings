@@ -6,20 +6,22 @@ import type { ValueGap } from "./export.ts";
 import { ONLY_WARNING } from "./run.ts";
 import type { RepoFiles } from "./types.ts";
 
-const DASHES = "  --------------------------------------------------";
+export const DIFF_DASHES =
+  "  --------------------------------------------------";
 
 const NONE_RECORDED = "none recorded on this machine";
 
 /** Contract "Diff": what the labels were read against when no sync point is recorded. */
-const NO_SYNC_NOTE =
+export const DIFF_NO_SYNC_NOTE =
   "No sync is recorded on this machine, so these were compared with the repo's history.";
 
-const NO_SYNC_HINT = "Run mksync pull or mksync push once to record one.";
+export const DIFF_NO_SYNC_HINT =
+  "Run mksync pull or mksync push once to record one.";
 
-const AGREE = "This machine and the repo agree.";
+export const DIFF_AGREE = "This machine and the repo agree.";
 
 /** Contract "Diff": the summary line when files were skipped for a value. */
-function needValueLine(count: number): string {
+export function needValueLine(count: number): string {
   return `  ${count} file(s) need a value first; mksync push or pull asks for it.`;
 }
 
@@ -321,6 +323,16 @@ interface SortedLine {
   readonly text: string;
 }
 
+/** Contract "Diff": the header's two lines, the sync point and the ref. */
+export function diffHeaderLines(header: DiffHeader): readonly string[] {
+  return [
+    header.lastSync === undefined
+      ? `  Last sync  : ${NONE_RECORDED}`
+      : `  Last sync  : ${header.lastSync.short} (${header.lastSync.date})`,
+    `  Repo       : ${header.repo.ref} ${header.repo.short}`,
+  ];
+}
+
 /**
  * Contract "Diff": the lines after the title and the exit code (0 when nothing
  * differs and no file was skipped, 3 otherwise). The caller prints the title
@@ -336,14 +348,7 @@ export function diffText(
   onlyGiven: boolean,
   skipped: readonly ValueGap[] = [],
 ): DiffText {
-  const lines: string[] = [];
-  lines.push(
-    header.lastSync === undefined
-      ? `  Last sync  : ${NONE_RECORDED}`
-      : `  Last sync  : ${header.lastSync.short} (${header.lastSync.date})`,
-  );
-  lines.push(`  Repo       : ${header.repo.ref} ${header.repo.short}`);
-  lines.push("");
+  const lines: string[] = [...diffHeaderLines(header), ""];
   const statusLines: SortedLine[] = [
     ...labels.map((line) => ({
       path: line.path,
@@ -363,9 +368,9 @@ export function diffText(
   if (onlyGiven && statusLines.length === 0) {
     lines.push(ONLY_WARNING);
   }
-  lines.push(DASHES, "");
+  lines.push(DIFF_DASHES, "");
   if (statusLines.length === 0) {
-    lines.push(`  ${AGREE}`, "");
+    lines.push(`  ${DIFF_AGREE}`, "");
     return { lines, exit: 0 };
   }
   lines.push(...differLines(labels, header));
@@ -392,8 +397,8 @@ function differLines(
     return [
       `  ${labels.length} file(s) differ: ${counts.IN} in, ${counts["?"]} unknown.`,
       hintLine(labels),
-      `  ${NO_SYNC_NOTE}`,
-      `  ${NO_SYNC_HINT}`,
+      `  ${DIFF_NO_SYNC_NOTE}`,
+      `  ${DIFF_NO_SYNC_HINT}`,
     ];
   }
   return [summaryLine(counts), hintLine(labels)];

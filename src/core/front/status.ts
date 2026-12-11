@@ -47,6 +47,9 @@ export interface StatusFacts {
   readonly osName: string;
   /** The repo root. */
   readonly repo: string;
+  /** mksync's recorded clone, when the repo is another clone (contract
+   * "Which clone"). */
+  readonly otherClone?: string;
   readonly origin: OriginFact;
   /** Changed files under the sync paths; null when not a git clone. */
   readonly unsent: number | null;
@@ -67,6 +70,12 @@ const TAKE_REPO_OR_SEND =
   "mksync pull to take the repo's version, or mksync push to send this machine's.";
 
 const FILE_BY_FILE = "mksync diff, then push or pull file by file.";
+
+/** This machine changed files: review them before they go anywhere. */
+const REVIEW_THEN_PUSH = "mksync diff to review, then mksync push.";
+
+const REVIEW_THEN_FORCE =
+  "mksync diff to review, then mksync pull --force to take the repo's version (each keeps a .bak).";
 
 const MACHINE_UNKNOWN =
   "the machine check failed; run mksync check to see why.";
@@ -122,7 +131,7 @@ function differNext(
   const diff = machine.diff;
   if (pullOnly) {
     if (diff !== null && (diff.out > 0 || diff.both > 0)) {
-      return "mksync pull --force to take the repo's version (each keeps a .bak).";
+      return REVIEW_THEN_FORCE;
     }
     return "mksync pull";
   }
@@ -133,7 +142,7 @@ function differNext(
     return FILE_BY_FILE;
   }
   if (diff.out > 0) {
-    return "mksync push";
+    return REVIEW_THEN_PUSH;
   }
   if (diff.in > 0) {
     return "mksync pull";
@@ -177,7 +186,12 @@ export function statusLines(f: StatusFacts): string[] {
   return [
     "",
     `  SyncSettings  ${f.os} (${f.osName})`,
-    labelled("Repo", f.repo),
+    labelled(
+      "Repo",
+      f.otherClone === undefined
+        ? f.repo
+        : `${f.repo}  (using this folder's clone; your usual one is ${f.otherClone})`,
+    ),
     labelled("Origin", originText(f.origin)),
     labelled("Unsent", unsentText(f.unsent)),
     labelled("Machine", machineText(f.machine)),

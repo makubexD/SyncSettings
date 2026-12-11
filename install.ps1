@@ -576,7 +576,8 @@ function Install-SyncSettings {
                 } catch {
                     Write-Verbose "console encoding left as it was: $_"
                 }
-                $setupRun = Start-Process -FilePath $program -ArgumentList $setupArgs -NoNewWindow -PassThru
+                # In the clone, so setup finds the repo and records it.
+                $setupRun = Start-Process -FilePath $program -ArgumentList $setupArgs -WorkingDirectory $dir -NoNewWindow -PassThru
                 $null = $setupRun.Handle
                 try {
                     $setupRun.WaitForExit()

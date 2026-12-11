@@ -19,7 +19,7 @@ const TAKE_REPO_OR_SEND =
 const FILE_BY_FILE = "mksync diff, then push or pull file by file.";
 
 const FORCE_PULL =
-  "mksync pull --force to take the repo's version (each keeps a .bak).";
+  "mksync diff to review, then mksync pull --force to take the repo's version (each keeps a .bak).";
 
 const MACHINE_UNKNOWN =
   "the machine check failed; run mksync check to see why.";
@@ -161,9 +161,9 @@ describe("nextCommand on a differing machine, not pull-only", () => {
     );
   });
 
-  test("OUT only: push", () => {
+  test("OUT only: review with diff, then push", () => {
     expect(nextCommand(facts({ machine: differ(split(0, 2, 0)) }))).toBe(
-      "mksync push",
+      "mksync diff to review, then mksync push.",
     );
   });
 
@@ -321,6 +321,14 @@ describe("statusLines", () => {
       "",
       "  Next: mksync pull",
     ]);
+  });
+
+  test("the Repo line names mksync's clone when this folder is another one", () => {
+    const f = facts({ otherClone: "/home/me/SyncSettings" });
+
+    expect(labelledLine({ ...f, repo: "/work/dev" }, "Repo")).toBe(
+      "  Repo      : /work/dev  (using this folder's clone; your usual one is /home/me/SyncSettings)",
+    );
   });
 
   test("a linked line follows Machine and precedes the blank line", () => {

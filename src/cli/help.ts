@@ -104,11 +104,13 @@ Exits 0 when done or declined, 1 on an error, 2 on a usage error.
 `,
   diff: `usage: mksync diff [<path>...]
 
-Says which side changed each file since the last sync: IN (the repo), OUT
-(this machine), BOTH, or ? with no sync point. Writes nothing.
+Shows what differs between this machine and the repo, grouped by which side
+changed it, with the changed lines and the commands that apply. Writes
+nothing.
 
 Arguments:
-  <path>...     only these repo paths
+  <path>...     only these files: a path on this machine (~/.gitconfig) or a
+                dotfiles/ path
 
 Exits 0 when nothing differs, 3 when something does, 1 on an error, 2 on a
 usage error.

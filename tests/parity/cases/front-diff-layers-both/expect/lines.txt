@@ -1,0 +1,9 @@
+Changed on both sides; you decide (1)   (+ this machine, - the repo)
+~/.config/parity/settings.json
+all machines
+-  "theme": "light"
++  "theme": "dark",
+What you can do
+mksync pull --force ~/.config/parity/settings.json  put the repo's version back here (keeps a .bak)
+mksync push --force ~/.config/parity/settings.json  replace the repo's version with this machine's (opens a PR)
+To keep parts of both: edit the file by hand, then mksync push --force on it.

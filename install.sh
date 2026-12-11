@@ -482,13 +482,16 @@ install_program() {
     path_hint "$bin" "$os"
 }
 
-# Run `mksync setup`, with stdin from the answers source and --yes when given.
+# Run `mksync setup` inside the clone, so it finds the repo and records it, with
+# stdin from the answers source and --yes when given.
 run_setup() {
-    local bin=$1 yes=$2 tty=$3 rc=0
+    local bin=$1 yes=$2 tty=$3 dir=$4 rc=0
+    [[ $bin == /* ]] || bin=$PWD/$bin
+    [[ $tty == /* ]] || tty=$PWD/$tty
     if (( yes )); then
-        "$bin/mksync" setup --yes < "$tty" || rc=$?
+        (cd "$dir" && "$bin/mksync" setup --yes < "$tty") || rc=$?
     else
-        "$bin/mksync" setup < "$tty" || rc=$?
+        (cd "$dir" && "$bin/mksync" setup < "$tty") || rc=$?
     fi
     if (( rc != 0 )); then
         exit "$rc"
@@ -550,7 +553,7 @@ main() {
     install_program "$dir" "$bin" "$os" "$runtime"
 
     if (( ! no_setup )); then
-        run_setup "$bin" "$yes" "$tty"
+        run_setup "$bin" "$yes" "$tty" "$dir"
     fi
 
     printf '  Installed. Run mksync any time.\n'

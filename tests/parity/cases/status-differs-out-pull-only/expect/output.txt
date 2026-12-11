@@ -1,0 +1,1 @@
+Next: mksync diff to review, then mksync pull --force to take the repo's version (each keeps a .bak).

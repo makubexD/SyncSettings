@@ -112,7 +112,7 @@ locale).
 Three dry runs show what would happen, and none of them writes anything:
 
 ```bash
-mksync diff      # both ways: which side changed each file since this machine last synced
+mksync diff      # both ways: what changed, line by line, which side changed it, and what to run next
 mksync check     # repo → this machine: every file an import would create or overwrite
 mksync preview   # this machine → repo: the diff a push would send
 ```
@@ -163,12 +163,45 @@ When a forced pull, setup's `backup` or the push picker's `r` replaces such a fi
 `dropped <n> line(s) only this machine had; <file>.bak keeps them`, and that run's dated copies are kept for good (see
 [Getting an old version back](#getting-an-old-version-back)).
 
+## Read the diff
+
+`mksync diff` groups the files by who changed them and names each by its path on this machine. Under each file it
+prints the changed lines, in the repo's form (values show as `<PLACEHOLDERS>`), then lists the commands that apply:
+
+```text
+  Changed on this machine, not in the repo yet (1)   (+ this machine, - the repo)
+
+    ~/.gitconfig
+      @@ -90,3 +90,5 @@
+      +[includeIf "hasconfig:remote.*.url:https://github.com/<you>/**"]
+      +	path = ~/.gitconfig-<you>
+
+  --------------------------------------------------
+
+  What you can do
+    mksync push ~/.gitconfig          send this file to the repo (opens a PR)
+    mksync pull --force ~/.gitconfig  put the repo's version back here (keeps a .bak)
+```
+
+The note after each heading says which side `+` and `-` lines come from: under `Changed in the repo`, `+` is what a
+pull brings. A line that only
+makes sense on this machine (a personal git identity, a local tool path) belongs in a file the repo doesn't sync:
+`~/.gitconfig.machine` for git, `~/.bashrc.local` for the shell. When `mksync` (status) finds files changed here, its
+`Next:` says to read the diff before you push.
+
+## Run it from any folder
+
+`mksync` works from any folder once it has run `pull`, `push` or `setup` inside the clone: it records the clone's
+folder on this machine and uses it whenever the folder you're in isn't a clone. Inside another clone, that clone is
+used, and `mksync` (status) names the recorded one on its `Repo` line. If the clone moves, run `mksync pull` once from
+its new folder.
+
 ## Take or send only some files
 
 `mksync pull`, `mksync push` and `mksync diff` take paths, so you can move one file and leave the rest:
 
 ```bash
-mksync diff                          # see which files differ, and which side changed them
+mksync diff                          # see what differs, line by line, and which side changed it
 mksync pull ~/.bashrc                # take the repo's version of this file only
 mksync push dotfiles/common/git/.gitconfig   # send this file only
 ```
@@ -590,6 +623,8 @@ the command. A word that is no command says `ERROR: unknown command <word>` and 
 | `ERROR: sync-config.json: this config needs a newer mksync: run mksync update.`                                                                                                                | The repo moved to a config this program doesn't know yet. Run `mksync update`, then the command again                                                                                                                                                                             |
 | `ERROR: <file>: checksum does not match SHA256SUMS…`                                                                                                                                           | The installer or `mksync update` downloaded a file that isn't the one the release published, and installed nothing. Run it again later; if it keeps failing, the release itself is wrong: don't install around the check                                                          |
 | `ERROR: mksync runs from the clone here; update it with git pull.`                                                                                                                             | This machine runs `mksync` from the clone (installed with `--runtime`), so there is no program to replace: `git pull` in the clone updates it                                                                                                                                     |
+| `ERROR: mksync can't find your SyncSettings clone. …`                                                                                                                                          | `mksync` ran outside a clone before it ever ran `pull`, `push` or `setup` in one. Run `mksync pull` once from the clone ([Run it from any folder](#run-it-from-any-folder))                                                                                                       |
+| `ERROR: your SyncSettings clone is no longer at <path>. …`                                                                                                                                     | The clone `mksync` recorded moved or was deleted. Run `mksync pull` once from the clone's new folder                                                                                                                                                                              |
 
 ## Cleaning up
 

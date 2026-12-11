@@ -312,6 +312,11 @@ function Validate-Case {
             Die 'stderr must be a boolean'
         }
 
+        $cwdProp = $cmd.PSObject.Properties['cwd']
+        if ($null -ne $cwdProp -and $cwdProp.Value -cne 'home') {
+            Die 'cwd must be "home"'
+        }
+
         $outputProp = $cmd.PSObject.Properties['output']
         if ($null -ne $outputProp -and -not ($outputProp.Value -is [string] -and $outputProp.Value -ceq 'all')) {
             Die 'output must be "all"'
@@ -1594,7 +1599,13 @@ function Run-Case {
             # A name and its value before the command, restored after it: $null
             # marks a variable that was not set.
             $savedEnv = New-Object System.Collections.Generic.List[object]
-            Push-Location $repoDir
+            # "cwd": "home" runs the program from the case's home, outside the clone.
+            $runDir = $repoDir
+            $cwdProp = $cmdObj.PSObject.Properties['cwd']
+            if ($null -ne $cwdProp -and $cwdProp.Value -ceq 'home') {
+                $runDir = $homeDir
+            }
+            Push-Location $runDir
             try {
                 $env:USERPROFILE = $homeDir
                 $env:HOME = $homeDir

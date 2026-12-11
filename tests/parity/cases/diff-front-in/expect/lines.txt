@@ -1,0 +1,8 @@
+Changed in the repo, not on this machine yet (1)   (+ the repo, - this machine)
+~/.config/parity/plain.txt
+@@ -1 +1 @@
+-base
++new text
+What you can do
+mksync pull  take the repo's changes
+! mksync push

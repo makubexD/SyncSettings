@@ -813,6 +813,7 @@ overwrites them (each keeps a .bak).` then `If you changed them on this machine,
 A per-machine file remembers the repo commit the machine last agreed with: on Linux and macOS,
 `${XDG_STATE_HOME:-$HOME/.local/state}/sync-settings/last-sync`; on Windows,
 `%LOCALAPPDATA%\SyncSettings\last-sync`. It holds one line, the full SHA.
+A file `clone` beside it names the clone mksync uses outside one ([Which clone](#front-door)).
 
 It is read only when that line is 40 hex characters and the commit exists in the clone; anything else counts as no
 sync point. With no sync point the diff compares with the repo's history instead ([Diff](#diff)); a commit found
@@ -951,11 +952,87 @@ one of them); a tree git can't read stops it with
 `--diff` cannot be combined with `--preview` or `--yes` (usage error, exit 2). The diff writes no repo
 file, no sync point and no `.user-values.json`.
 
+### `mksync diff` for people
+
+`mksync diff` prints the same verdicts as `mksync export --diff`, in a form a person reads without knowing the labels.
+`export --diff`, which `pull`, `push`, `setup` and `status` read, keeps the form above. The title, the `Offline:` line,
+the header lines, the `SKIPPED … needs` lines and the exit code are the same; the label lines and the summary lines
+are replaced by groups and a list of next commands:
+
+```text
+
+  SyncSettings -- DIFF (windows)
+
+  Last sync  : a410994 (2026-11-29)
+  Repo       : origin/master 8eb91fe
+
+  Changed on this machine, not in the repo yet (1)   (+ this machine, - the repo)
+
+    ~/.gitconfig
+      @@ -90,3 +90,5 @@
+         path = ~/.gitconfig.machine
+      +[includeIf "hasconfig:remote.*.url:https://github.com/<you>/**"]
+      +	path = ~/.gitconfig-<you>
+
+  --------------------------------------------------
+
+  What you can do
+    mksync push ~/.gitconfig          send this file to the repo (opens a PR)
+    mksync pull --force ~/.gitconfig  put the repo's version back here (keeps a .bak)
+```
+
+- **Groups**, in this order, each left out when it has no file. The count is the group's labels; the note after three
+  spaces says which side each line sign stands for.
+
+  | Label  | Heading                                                    | Note                           |
+  | ------ | ---------------------------------------------------------- | ------------------------------ |
+  | `IN`   | `Changed in the repo, not on this machine yet (<n>)`       | `(+ the repo, - this machine)` |
+  | `OUT`  | `Changed on this machine, not in the repo yet (<n>)`       | `(+ this machine, - the repo)` |
+  | `BOTH` | `Changed on both sides; you decide (<n>)`                  | `(+ this machine, - the repo)` |
+  | `?`    | `Different from the repo; no sync recorded here yet (<n>)` | `(+ this machine, - the repo)` |
+
+- **Files.** Each label, sorted as the labels are, prints its local path as the entry's `localPath` (or this OS's
+  `localPaths`) spells it, four spaces in; a `dir` entry's label prints the folder's local path with the file's path
+  under the entry after it. An entry with no local path (dconf) prints its `dotfiles/` path, which `pull` and `push`
+  accept. Then a body for each of the label's `dotfiles/` files where the two sides differ, in path order. When the
+  label's entry is layered (`json` or `gitconfig`), each body follows a line naming its layer, six spaces in: `all
+  machines` for a `dotfiles/common/` file, `<OS> machines` for an OS one (as preview's group titles). A label with no
+  such body (its change is only in a profile or machine layer) prints
+  `      the change is in a profile or machine layer; not shown` instead.
+- **Bodies** follow the [conflict block](#conflict-block)'s rules (git's unified diff of the sanitized forms without
+  git's header, escapes, 200 characters, 40 lines, binary, a missing side) but print six spaces in, with no `---`/`+++`
+  lines. An `IN` body runs from this machine's form to the repo's; every other body from the repo's form to this
+  machine's.
+- **What you can do** follows the dashes: the rows that apply, in this order, the commands padded to the longest one
+  plus two spaces, then the notes that apply.
+
+  | When                                  | Command                                                       | Text                                                          |
+  | ------------------------------------- | ------------------------------------------------------------- | ------------------------------------------------------------- |
+  | any `IN`                              | `mksync pull`                                                 | `take the repo's changes`                                     |
+  | any `OUT` or `?`, not pull-only       | `mksync push <file>` with one such file, else `mksync push`   | `send this file to the repo (opens a PR)`, else `send this machine's changes to the repo (opens a PR)` |
+  | each `OUT`, `BOTH` or `?` file        | `mksync pull --force <file>`                                  | `put the repo's version back here (keeps a .bak)`             |
+  | each `BOTH` file, not pull-only       | `mksync push --force <file>`                                  | `replace the repo's version with this machine's (opens a PR)` |
+
+  `<file>` is the file's local path, in double quotes when it holds a space or a character a shell would act on (`"`,
+  `\`, `$` and backquote escaped with `\`; mksync expands a quoted `~` itself). A row kind that would name more than
+  five files prints one row with `PATH` instead. The notes, four spaces in: `(PATH is one of the files listed above)`
+  when a row prints `PATH`; `To keep parts of both: edit the file by hand, then mksync push --force on it.` with a
+  `BOTH` file, not pull-only; and on a pull-only machine with any file but `IN`,
+  `(this machine only takes changes from the repo; changes made here are not sent)`. A pull-only machine is one whose
+  record says so ([Machines](#machines)).
+- **No sync point**: after the commands, a blank line and the two lines `export --diff` prints there (`No sync is
+  recorded on this machine, so these were compared with the repo's history.` and `Run mksync pull or mksync push once
+  to record one.`).
+- **Nothing differs**: `This machine and the repo agree.`, with no groups and no commands; with picked paths, `The
+  picked file(s) match the repo.` instead of that line and of `--only`'s warning. A diff with only `SKIPPED` lines
+  keeps their summary line, `<n> file(s) need a value first; mksync push or pull asks for it.`
+- Picked paths narrow the groups and the commands as `--only` narrows the labels.
+
 ### Conflict block
 
 When a `BOTH` file stops `mksync pull` or `mksync push`, or a `?` file stops `mksync pull`, they show the lines of both
-sides. `mksync diff` itself prints
-no block. One block per `BOTH` or `?` file, in the order of the label lines, after the last of them:
+sides. `mksync diff` prints its own bodies
+([`mksync diff` for people](#mksync-diff-for-people)). One block per `BOTH` or `?` file, in the order of the label lines, after the last of them:
 
 ```text
   --- repo           dotfiles/common/parity/b.conf
@@ -985,13 +1062,34 @@ empty answer or end of input as yes, every `[y/N]` prompt as no, except `mksync 
 ([`mksync setup`](#mksync-setup)) and pull's `Apply these changes? [Y/n]`, where end of input is no and an empty answer is yes only at a terminal. Commands, wording and exit codes are the same on every
 system, except where this section says otherwise.
 
+**Which clone.** Every command but `update` and `statusline` works on a clone of the repo, found in this order:
+
+1. The working folder or its parents, the first holding `sync-config.json` or `sync-config.v2.json`. A developer
+   inside another clone works on that one.
+2. The folder `<state>/clone` names ([Sync point](#sync-point)), when it still holds one of those files.
+
+`pull` and `push`, run with a clone found in the working folder, write that clone's absolute path, one line, to
+`<state>/clone` (beside the [sync point](#sync-point)) before anything else, when it doesn't already hold it; `setup`
+writes it once it ends with exit 0, since a cancelled setup writes nothing. The
+file is never synced, and writing it can't fail a run: a failed write is skipped without a word. When neither step finds a
+clone the command stops, exit 1, before anything else:
+
+```text
+ERROR: mksync can't find your SyncSettings clone. Go to the clone's folder and run mksync pull once there; mksync remembers it.
+ERROR: your SyncSettings clone is no longer at <path>. Go to its new folder and run mksync pull once there; mksync remembers it.
+```
+
+The second line is for a `<state>/clone` whose folder no longer holds a config. The installers run setup inside the
+clone ([Install](#install)), so a fresh install records it. `status` marks a working-folder clone
+that isn't the recorded one: `Repo      : <path>  (using this folder's clone; your usual one is <recorded>)`.
+
 | Command                                            | Does                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              | Exit                                                                    |
 | -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
-| `mksync`, `mksync status`                          | `mksync` with no command is `mksync status`: the same output and exit. Prints OS, repo, origin, unsent, machine, and the next command. When the check finds changes and a sync point exists, it runs the diff: the machine line gives its summary (`N file(s) differ: I in, O out, B both`) and the next command is `mksync pull` (in only), `mksync push` (out only), or `mksync diff, then push or pull file by file.` (both, or in and out). No sync point, a failed diff or a diff that agrees keeps the plain machine line and next command. Writes nothing in the repo or home; it fetches `origin master`. The fetch runs alongside the import check; the diff split waits for it.                                                                                                                                                                                                                                                                                                                                                         | 0                                                                       |
+| `mksync`, `mksync status`                          | `mksync` with no command is `mksync status`: the same output and exit. Prints OS, repo, origin, unsent, machine, and the next command. When the check finds changes and a sync point exists, it runs the diff: the machine line gives its summary (`N file(s) differ: I in, O out, B both`) and the next command is `mksync pull` (in only), `mksync diff to review, then mksync push.` (out only), or `mksync diff, then push or pull file by file.` (both, or in and out). No sync point, a failed diff or a diff that agrees keeps the plain machine line and next command. Writes nothing in the repo or home; it fetches `origin master`. The fetch runs alongside the import check; the diff split waits for it.                                                                                                                                                                                                                                                                                                                                                         | 0                                                                       |
 | `mksync doctor`                                    | One `OK`, `WARN` or `MISSING` line per check, below                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               | 0, or 1 with a `MISSING` line                                           |
 | `mksync pull [--yes] [--force] [path…]`            | Refuses with exported changes not sent. Fetches, fast-forwards, then (without `--yes`) asks for every value of this machine's entries that nothing fills, with push's questions, suggestions and saving (an empty answer or end of input goes on, and the guard stops as before), then the import check. Nothing to change: a pull without paths still runs the import to record the sync point. With `--force` it asks `Apply these changes? [y/N]`. Otherwise the diff, which reads the repo's history when there is no sync point, stops it on an `OUT`, `BOTH` or `?` file, then it asks `Apply these changes? [Y/n]`. A yes runs `mksync import --force`. Picked paths go to the check, the diff and the import as `--only`, so a partial pull records no sync point                                                                                                                                                                                                                                     | 0, or 1 on an error                                                     |
 | `mksync push [--yes] [--force] [-m <msg>] [path…]` | First runs `git fetch -q origin master`: any commit in `HEAD..origin/master` stops it with `ERROR: origin has updates; run mksync pull first.`, nothing exported (a failed fetch skips this check). Then asks for every value of this machine's entries that nothing fills, picked paths or not (with `--yes`, an unknown one stops it), then the diff guards it (with no sync point it reads the repo's history, and without `--yes` it asks about each `?` file instead): an `IN` file is left alone, a `BOTH` file stops it unless `--force`. Then runs the export without the `IN` files. Picked paths go to the diff and the export as `--only`. Any path, an `IN` file left alone, an `r` or `k` answer to the first-sync question, or a failed diff passed with `--force` makes `mksync commit` run with `--partial`, so that push records no sync point. Nothing changed: `Nothing to send`. Otherwise shows `git status --short` (over `dotfiles`, `packages`, `sync-config.json`, `profiles` and `machines`), asks `Open a PR with these changes? [y/N]`, then runs `mksync commit` | 0, or the failing step's code                                           |
-| `mksync diff [path…]`                              | Fetches `origin master` with the status's 15-second timeout; offline prints `Offline: comparing with the last fetch.` and carries on. Then runs `mksync export --diff` ([Diff](#diff)): one line per changed file saying which side changed it. Picked paths go through as `--only`, so only those are labeled and counted. Writes nothing                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        | 0 when nothing differs, 3 when something does, or 1 on an error         |
+| `mksync diff [path…]`                              | Fetches `origin master` with the status's 15-second timeout; offline prints `Offline: comparing with the last fetch.` and carries on. Then runs `mksync export --diff` ([Diff](#diff)) and prints it [for people](#mksync-diff-for-people): each changed file under a plain heading, with its changed lines and what to do next. Picked paths go through as `--only`, so only those are labeled and counted. Writes nothing                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        | 0 when nothing differs, 3 when something does, or 1 on an error         |
 | `mksync check`, `mksync preview`                   | The [import check](#import-check) and the [export preview](#export-preview); neither writes anything                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              | 0, 3 from a check that found changes, or 1 on an error                  |
 | `mksync setup [--yes] [--bootstrap] …`             | Doctor first: a `MISSING` line stops setup with exit 1, before the import check or any question. Then the scan, the profiles, the machine record's questions with the import check's and diff's summary above question 4, and on Ubuntu with an executable `bootstrap/linux.sh` `Also restore apps and packages … [y/N]` (`--bootstrap` chooses it). Then the summary, the guard block and `Save these choices and copy the settings?` ([`mksync setup`](#mksync-setup)); only a yes writes anything. The bootstrap runs question 4's choice as its import step; without it, setup acts on question 4. macOS and Windows never ask, and `--bootstrap` there is `ERROR: --bootstrap is Ubuntu only.`, exit 1, before the doctor. Ctrl-C at a question or the review cancels (exit 130); during the run it starts nothing more (exit 130).                                                                                                                                                                                                          | 0, 1 on an error, 2 on a usage error, 130 when cancelled or interrupted |
 | `mksync update`                                    | Replaces the installed program with a newer release, checked as the installers check ([Update](#update))                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          | 0, 1 on a failed download or check, 2 run from the clone                |
@@ -1171,8 +1269,8 @@ More rules per command:
   and takes the repo's files. A machine that runs on `.user-values.json` without a record loses its push or pull hint
   here; `mksync doctor` tells it `WARN no machine record` too.
 - **`status`** never suggests `mksync push` on a pull-only machine: it skips the unsent row, and a machine that differs
-  gets `mksync pull`, or `mksync pull --force to take the repo's version (each keeps a .bak).` when the diff finds an
-  `OUT` or `BOTH` file. It adds the [linked folder](#linked-folders) lines after the machine line. When the import
+  gets `mksync pull`, or `mksync diff to review, then mksync pull --force to take the repo's version (each keeps a
+  .bak).` when the diff finds an `OUT` or `BOTH` file. It adds the [linked folder](#linked-folders) lines after the machine line. When the import
   check itself fails, the machine line is `not checked: run mksync check to see why` and the next command is
   `the machine check failed; run mksync check to see why.`
 - **`doctor`** checks what the program needs, in this order: `git`; on macOS `brew` (`MISSING brew: install from
@@ -1490,7 +1588,7 @@ works too):
   `--runtime bun|node` links the clone's `mksync` launcher there. An existing `mksync` that is neither a link into the
   clone nor the same bytes stops it with `ERROR: <bin>/mksync already exists; remove it and run this again.`, exit 1;
   the same bytes are left as they are. Prints the `PATH` line if needed, then runs `mksync setup` (`--yes` passed on)
-  unless `--no-setup`, and ends with `  Installed. Run mksync any time.`
+  in the clone's folder unless `--no-setup`, and ends with `  Installed. Run mksync any time.`
 - Removes `~/.local/bin/sync` when it is a symlink into the clone, a left-over of installers from before v1.0.0, and
   prints `removed the old sync link`; anything else at that path is left alone
   ([cut-over decision 9](archive/plan-single-engine-9-cutover.md)).
@@ -1528,7 +1626,7 @@ too):
   `ERROR: <path> already exists; remove it and run this again.`; installing the program removes its own `mksync.cmd`
   and `mksync`. It also removes the old default launcher, `%LOCALAPPDATA%\SyncSettings\bin\mksync.cmd`, when it is
   ours.
-- Adds the bin folder to the user `Path` if missing (new windows pick it up), then runs `mksync setup` unless
+- Adds the bin folder to the user `Path` if missing (new windows pick it up), then runs `mksync setup` in the clone's folder unless
   `SYNCSETTINGS_NO_SETUP=1`, on the console itself (`Start-Process -NoNewWindow -Wait`, no pipe, UTF-8 output), so
   setup sees a terminal and asks with its terminal layout; a failed setup stops it with
   `ERROR: setup failed; run mksync setup to see why.`
@@ -1559,7 +1657,9 @@ failing `gh` call gives the same error line, with `gh`'s first stderr line as th
 
 - Not newer: `mksync <version> is up to date.`, exit 0, nothing downloaded but the tag.
 - Newer: it downloads `SHA256SUMS` and the program for this OS and CPU, checks the SHA256, writes it next to itself
-  as `<program>.new`, and renames it over itself: `mksync updated: <old> -> <new>.`, exit 0. On Windows the running program first moves to
+  as `<program>.new`, and renames it over itself: `mksync updated: <old> -> <new>.` and
+  `What's new: <release page>/tag/<new>`, exit 0. The release page is `MKSYNC_RELEASE_URL` (or its default) without
+  a trailing `/`. On Windows the running program first moves to
   `mksync.old.exe`, and every start of the program deletes a leftover `mksync.old.exe` next to it.
 - Any failure changes nothing, exit 1:
 
@@ -1571,6 +1671,11 @@ failing `gh` call gives the same error line, with `gh`'s first stderr line as th
   ERROR: cannot replace <program>: <reason>; nothing changed.
   ```
 
+- **Progress.** When stderr is a terminal, each step prints one line on stderr as it ends, with its time in seconds
+  to one decimal: `  Latest release: <tag> (<t>s)`, then, when newer, `  Downloading <asset>...` as the download
+  starts and `  Downloaded <asset>, <MB> MB (<t>s)` (MB is
+  bytes / 1,000,000 to one decimal), `  Checksum OK (<t>s)` and `  Replaced <program> (<t>s)`. A failing step prints no
+  line of its own, only its error. Not at a terminal nothing extra prints.
 - Run through the clone's launcher, or by any runtime running the source (a program not named `mksync` or
   `mksync.exe`, so `bun src/main.ts update` never overwrites `bun`), it refuses with
   `ERROR: mksync runs from the clone here; update it with git pull.`, exit 2.
@@ -1779,11 +1884,13 @@ Exits 0 when done or declined, 1 on an error, 2 on a usage error.
 ```text
 usage: mksync diff [<path>...]
 
-Says which side changed each file since the last sync: IN (the repo), OUT
-(this machine), BOTH, or ? with no sync point. Writes nothing.
+Shows what differs between this machine and the repo, grouped by which side
+changed it, with the changed lines and the commands that apply. Writes
+nothing.
 
 Arguments:
-  <path>...     only these repo paths
+  <path>...     only these files: a path on this machine (~/.gitconfig) or a
+                dotfiles/ path
 
 Exits 0 when nothing differs, 3 when something does, 1 on an error, 2 on a
 usage error.
