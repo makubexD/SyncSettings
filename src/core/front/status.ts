@@ -69,7 +69,8 @@ const DOCTOR = "run mksync doctor.";
 const TAKE_REPO_OR_SEND =
   "mksync pull to take the repo's version, or mksync push to send this machine's.";
 
-const FILE_BY_FILE = "mksync diff to review; it lists the command for each file.";
+const FILE_BY_FILE =
+  "mksync diff to review; it lists the command for each file.";
 
 /** This machine changed files: review them before they go anywhere. */
 const REVIEW_THEN_PUSH = "mksync diff to review, then mksync push.";
