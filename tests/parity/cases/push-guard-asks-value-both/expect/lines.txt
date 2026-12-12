@@ -1,6 +1,7 @@
 # 2
 Enter values to fill the placeholders in the config files:
 Full name (~/.config/parity/b.conf):
-BOTH dotfiles/common/parity/b.conf
+Changed on both sides (1)
+~/.config/parity/b.conf
 ! MODIFIED
 ! Ana Lopez

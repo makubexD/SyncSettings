@@ -1,5 +1,6 @@
-IN dotfiles/common/parity/a.conf
-1 file(s) are newer in the repo and were left alone; run mksync pull to take them.
+Changed in the repo, left alone (1)
+~/.config/parity/a.conf
+Run mksync pull to take them.
 No sync is recorded on this machine, so the newer side of each file is unknown. mksync preview shows each change.
 dotfiles/common/parity/b.conf  1 line(s) changed
 Send this machine's version (s), take the repo's (r) or skip (k)? [s/r/k]

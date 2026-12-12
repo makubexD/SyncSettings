@@ -56,7 +56,6 @@ These files on this machine will be replaced (each keeps a .bak):
 ERROR: 1 file(s) hold changes no repo version has, and setup would overwrite them.
 Run mksync setup --existing keep to push them first, or run it without --yes to confirm.
 UPDATE dotfiles/common/git/.gitconfig
-? dotfiles/common/git/.gitconfig
   ERROR: 1 file(s) hold changes no repo version has, and a pull would overwrite them.
   Run mksync diff to review; it lists the command for each file.
 UPDATE dotfiles/common/git/.gitconfig

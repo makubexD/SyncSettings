@@ -4,6 +4,7 @@ import {
   blockedLines,
   blockedPaths,
   diffCounts,
+  groupLines,
   machineChangesOf,
 } from "./guard.ts";
 
@@ -154,7 +155,10 @@ describe("machineChangesOf", () => {
       diff: {
         labels: [],
         skipped: [
-          { label: "dotfiles/common/parity/e.conf", placeholder: "<YOUR_NAME>" },
+          {
+            label: "dotfiles/common/parity/e.conf",
+            placeholder: "<YOUR_NAME>",
+          },
         ],
         conflictLines: [],
       },
@@ -165,5 +169,39 @@ describe("machineChangesOf", () => {
 
     // Assert
     expect(changes).toBe("all");
+  });
+});
+
+describe("groupLines", () => {
+  const report = {
+    labels: [
+      { label: "BOTH" as const, path: "dotfiles/common/parity/b.conf" },
+      { label: "OUT" as const, path: "dotfiles/common/parity/a.conf" },
+      { label: "IN" as const, path: "dotfiles/common/parity/c.conf" },
+    ],
+    skipped: [],
+    conflictLines: [],
+    locals: new Map([["dotfiles/common/parity/a.conf", "~/.config/a.conf"]]),
+  };
+
+  test("should print a heading per label in the given order, each file by its local path", () => {
+    // Act
+    const lines = groupLines(report, ["OUT", "BOTH", "?"]);
+
+    // Assert
+    expect(lines).toEqual([
+      "  Changed on this machine (1)",
+      "    ~/.config/a.conf",
+      "  Changed on both sides (1)",
+      "    dotfiles/common/parity/b.conf",
+    ]);
+  });
+
+  test("should print nothing when no file has one of the labels", () => {
+    // Act
+    const lines = groupLines(report, ["?"]);
+
+    // Assert
+    expect(lines).toEqual([]);
   });
 });

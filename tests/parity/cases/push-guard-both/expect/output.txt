@@ -1,5 +1,3 @@
 UPDATE dotfiles/common/parity/a.conf
-OUT dotfiles/common/parity/a.conf
-BOTH dotfiles/common/parity/b.conf
   ERROR: 1 file(s) changed on both sides since the last sync.
   Run mksync diff to review; it lists the command for each file.

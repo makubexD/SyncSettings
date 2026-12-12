@@ -6,7 +6,40 @@
 
 import type { RunCommand } from "../cli/parse.ts";
 import type { MachineChanges } from "../core/plan/types.ts";
-import type { Result } from "./export.ts";
+import type { DiffLabel } from "../core/plan/diff.ts";
+import type { DiffReport, Result } from "./export.ts";
+
+/** Contract "Front door": the heading of each label's group in pull's and
+ * push's lists, as `mksync diff` words them. */
+const GROUP_HEADINGS: Readonly<Record<DiffLabel, string>> = {
+  IN: "Changed in the repo, left alone",
+  OUT: "Changed on this machine",
+  BOTH: "Changed on both sides",
+  "?": "Different from the repo; no sync recorded here yet",
+};
+
+/**
+ * Contract "Front door": the report's files with one of `labels`, in the
+ * diff's form: a heading per label with its count, in `labels` order, then
+ * each file by its local path, four spaces in, in the order the diff labelled
+ * them. Empty when no file has one of `labels`.
+ */
+export function groupLines(
+  report: DiffReport,
+  labels: readonly DiffLabel[],
+): readonly string[] {
+  return labels.flatMap((label) => {
+    const paths = report.labels
+      .filter((line) => line.label === label)
+      .map(({ path }) => report.locals?.get(path) ?? path);
+    return paths.length === 0
+      ? []
+      : [
+          `  ${GROUP_HEADINGS[label]} (${paths.length})`,
+          ...paths.map((path) => `    ${path}`),
+        ];
+  });
+}
 
 /** A diff label line the guard stops on: `formatLine` leaves two spaces, the
  * word and one more space. A `?` line comes only without a sync point: no repo

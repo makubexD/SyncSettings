@@ -1,4 +1,5 @@
-BOTH dotfiles/common/parity/settings.json
+Changed on both sides (1)
+~/.config/parity/settings.json
 --- repo           dotfiles/common/parity/settings.json
 +++ this machine   dotfiles/common/parity/settings.json
 @@ -4,8 +4,12 @@

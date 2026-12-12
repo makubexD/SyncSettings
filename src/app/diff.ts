@@ -870,6 +870,12 @@ export async function diffExport(
           })
         : [],
       lineCounts: unknownLineCounts(labels, owned, theirsTree, mine),
+      locals: new Map(
+        labels.map(({ path }) => [
+          path,
+          labelLocal(path, selected.value, snapshot.os).local,
+        ]),
+      ),
     },
   };
 }

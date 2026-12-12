@@ -2379,8 +2379,10 @@ the merged result`, `no value at <path>`) prints the key path without `escapeCon
     2026-12-11). Push now fast-forwards the clone itself when origin's commits change none of the files it compares
     (not the config, a profile or machine record, or any layer of a file its diff labels), and stops as before
     otherwise (cases `push-behind-origin-forwards`, `push-behind-origin-layer`).
-  - _`pull` and `push` still print labels and repo paths_ (`IN dotfiles/common/…`) where `mksync diff` now prints
-    local paths under plain headings. Bring their lists to the diff's form, or link the two in the docs.
+  - _`pull` and `push` still print labels and repo paths_ (settled 2026-12-12, the user's yes). They printed
+    `IN dotfiles/common/…` where `mksync diff` prints local paths under plain headings. Their guard lists now use the
+    diff's form: a heading per label with its count, then each file by its local path (contract "Guard lists"). The
+    import and export lines keep their repo paths, since they name the repo files written.
   - _`SKIPPED` in the diff for people_ (settled 2026-12-12, the user's yes). It kept the internal word and the repo
     path; the view now lists such files under `Needs a value before it can sync`, by local path, with the placeholder
     each needs (case `front-diff-needs-value`).

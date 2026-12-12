@@ -21,6 +21,7 @@ Newest first. Each release is a `v<x.y.z>` tag on `master`; update a machine wit
 - A write whose repo or state folder is not an absolute path now fails, instead of landing in the folder `mksync` runs from.
 - `mksync push` with new commits on GitHub takes them first when they change none of the files it sends (`Took 1 commit(s) from origin first; …`), instead of asking for a pull and a second push.
 - `mksync diff` lists a file that needs a value under `Needs a value before it can sync`, by its path on this machine, instead of a `SKIPPED` line with its repo path.
+- `mksync pull` and `mksync push` list the files they stop on or leave alone as `mksync diff` does: a heading such as `Changed on both sides (1)`, then each file by its path on this machine.
   - On a work machine, `mksync diff` no longer promises a PR for a push: its rows say `save this file's changes`, and a note says push keeps changes to shared settings in the work profile (on this machine while the repo is public).
   - A push that only saved files in this machine's private profile says `1 file(s) saved on this machine only, …` and `Nothing to send: the changes stay on this machine.`, instead of `copied to the repo` followed by `the repo matches this machine`.
 

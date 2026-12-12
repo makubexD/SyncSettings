@@ -23,6 +23,14 @@ const NOTHING_APPLIED = "  Nothing applied.\n";
 
 const UNKNOWN_LINE = "  ?          dotfiles/common/parity/a.conf";
 
+/** The blocking files as pull prints them from the diff's report. */
+const OUT_GROUP =
+  "  Changed on this machine (1)\n    dotfiles/common/parity/a.conf\n";
+const BOTH_GROUP =
+  "  Changed on both sides (1)\n    dotfiles/common/parity/a.conf\n";
+const UNKNOWN_GROUP =
+  "  Different from the repo; no sync recorded here yet (1)\n    dotfiles/common/parity/a.conf\n";
+
 const APPLY_QUESTION = "  Apply these changes? [Y/n] ";
 
 const FORCE_QUESTION = "  Apply these changes? [y/N] ";
@@ -346,7 +354,7 @@ describe("executePull", () => {
     // Assert
     expect(result).toEqual({
       code: 1,
-      stdout: `${CHECK_OUTPUT}${UNKNOWN_LINE}\n${BLOCK}`,
+      stdout: `${CHECK_OUTPUT}${UNKNOWN_GROUP}${BLOCK}`,
       stderr: NO_VERSION_ERROR,
     });
     expect(calls.diffs).toEqual([[]]);
@@ -508,7 +516,7 @@ describe("executePull", () => {
     // Assert
     expect(result).toEqual({
       code: 1,
-      stdout: `${CHECK_OUTPUT}${BOTH_LINE}\n${BLOCK}`,
+      stdout: `${CHECK_OUTPUT}${BOTH_GROUP}${BLOCK}`,
       stderr:
         "  ERROR: 1 file(s) changed on this machine since the last sync, and a pull would overwrite them.\n" +
         "  Run mksync diff to review; it lists the command for each file.\n",
@@ -537,7 +545,7 @@ describe("executePull", () => {
 
     // Assert
     expect(result.code).toBe(1);
-    expect(result.stdout).toBe(`${CHECK_OUTPUT}${OUT_LINE}\n`);
+    expect(result.stdout).toBe(`${CHECK_OUTPUT}${OUT_GROUP}`);
   });
 
   test("should print every blocking label before the block of a BOTH file", async () => {
@@ -565,7 +573,7 @@ describe("executePull", () => {
     // Assert
     expect(result.code).toBe(1);
     expect(result.stdout).toBe(
-      `${CHECK_OUTPUT}${OUT_LINE}\n${BOTH_LINE}\n${BLOCK}`,
+      `${CHECK_OUTPUT}${OUT_GROUP}${BOTH_GROUP}${BLOCK}`,
     );
   });
 
