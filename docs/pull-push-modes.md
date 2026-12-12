@@ -85,9 +85,10 @@ as a change back to your old version. A push leaves that file alone.
 A `BOTH` file stops pull and push, and both print its lines. `-` is the repo's version and `+` is this machine's:
 
 ```text
-  BOTH       dotfiles/common/parity/b.conf
+  Changed on both sides (1)
+    ~/.config/parity/b.conf
   --- repo           dotfiles/common/parity/b.conf
-  +++ this machine   dotfiles/common/parity/b.conf
+  +++ this machine   ~/.config/parity/b.conf
   @@ -1 +1 @@
   -repo line
   +machine line

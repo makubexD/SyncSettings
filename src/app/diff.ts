@@ -347,6 +347,8 @@ export interface ConflictInput {
   readonly mine: RepoFiles;
   /** The paths of layers kept in local state, never printed. */
   readonly privatePaths: ReadonlySet<string>;
+  /** A repo file's path on this machine, as `sync-config.json` spells it. */
+  readonly localOf: (path: string) => string;
 }
 
 /**
@@ -379,7 +381,8 @@ export async function conflictLines(
     const after = mine.get(path);
     const diff = await textDiff(before, after);
     const sides = { theirs: before !== undefined, mine: after !== undefined };
-    lines.push(...conflictBlock(path, sides, diff ?? ""));
+    const paths = { repo: path, local: input.localOf(path) };
+    lines.push(...conflictBlock(paths, sides, diff ?? ""));
   }
   return lines;
 }
@@ -835,17 +838,19 @@ export async function diffExport(
     }),
   );
   const header = headerOf(repoRef, repoStamp.short, lastSync);
+  const localOf = (path: string): string =>
+    labelLocal(path, selected.value, snapshot.os).local;
   const text = view
     ? diffView({
         header,
         files: await viewFiles(
-          { labels, owned, theirs: theirsTree, mine, privatePaths },
+          { labels, owned, theirs: theirsTree, mine, privatePaths, localOf },
           selected.value,
           snapshot.os,
         ),
         skipped: gaps.map((gap) => ({
           path: gap.label,
-          local: labelLocal(gap.label, selected.value, snapshot.os).local,
+          local: localOf(gap.label),
           placeholder: gap.placeholder,
         })),
         onlyGiven: snapshot.only.length > 0,
@@ -867,15 +872,11 @@ export async function diffExport(
             theirs: theirsTree,
             mine,
             privatePaths,
+            localOf,
           })
         : [],
       lineCounts: unknownLineCounts(labels, owned, theirsTree, mine),
-      locals: new Map(
-        labels.map(({ path }) => [
-          path,
-          labelLocal(path, selected.value, snapshot.os).local,
-        ]),
-      ),
+      locals: new Map(labels.map(({ path }) => [path, localOf(path)])),
     },
   };
 }

@@ -1051,12 +1051,15 @@ sides. `mksync diff` prints its own bodies
 
 ```text
   --- repo           dotfiles/common/parity/b.conf
-  +++ this machine   dotfiles/common/parity/b.conf
+  +++ this machine   ~/.config/parity/b.conf
   @@ -1 +1 @@
   -repo line
   +machine line
 ```
 
+- The `repo` header names the file's path in the repo; the `this machine` header names its path on this machine, as
+  `sync-config.json` spells it (a `dir` entry's file under its folder). A `json` layer file keeps the entry's local
+  path on each block.
 - The body is git's unified diff from `theirs` to `mine`, with git's own header dropped and two spaces in front of each
   line. Both sides are the sanitized repo form. The user's git diff settings (external diff, color) don't apply. A `?`
   file the repo doesn't have prints its whole sanitized form as added lines, so a value no `sanitize` rule covers shows

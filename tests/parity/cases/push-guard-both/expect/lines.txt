@@ -2,7 +2,7 @@
 Changed on both sides (1)
 ~/.config/parity/b.conf
 --- repo           dotfiles/common/parity/b.conf
-+++ this machine   dotfiles/common/parity/b.conf
++++ this machine   ~/.config/parity/b.conf
 @@ -1 +1 @@
 -repo line
 +machine line
