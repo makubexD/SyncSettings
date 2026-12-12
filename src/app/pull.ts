@@ -16,7 +16,12 @@ import type { AnswerDefaults } from "../core/answer.ts";
 import { writeLines } from "./export.ts";
 import type { Result } from "./export.ts";
 import type { MachineChanges } from "../core/plan/types.ts";
-import { blockedLines, diffCanTell, machineChangesOf } from "./guard.ts";
+import {
+  blockedLines,
+  diffCanTell,
+  groupLines,
+  machineChangesOf,
+} from "./guard.ts";
 
 /** What the parsed command asks a pull to do. */
 export interface PullInput {
@@ -105,6 +110,10 @@ function applyAnswers(terminal: boolean): AnswerDefaults {
 /** The apply question under `--force`, which skips the guard: only a typed
  * yes applies. */
 const FORCE_QUESTION = "  Apply these changes? [y/N] ";
+
+/** The labels a plain pull stops on, in the order `mksync diff` groups them:
+ * each would lose this machine's version. */
+const BLOCKING_LABELS = ["OUT", "BOTH", "?"] as const;
 
 /** What a declined question prints, exit 0. */
 const NOTHING_APPLIED = "  Nothing applied.\n";
@@ -230,13 +239,18 @@ export async function executePull(
         stderr: check.stderr + COULD_NOT_TELL,
       };
     }
+    // The diff's lines decide; its report, when it has one, names the files.
     const blocked = blockedLines(diff);
     if (blocked.length > 0) {
+      const shown =
+        diff.diff === undefined
+          ? blocked
+          : groupLines(diff.diff, BLOCKING_LABELS);
       return {
         code: 1,
         stdout:
           check.stdout +
-          writeLines(blocked) +
+          writeLines(shown) +
           writeLines(diff.diff?.conflictLines ?? []),
         stderr: check.stderr + overwriteError(blocked.length, hasSyncPoint),
       };

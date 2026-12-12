@@ -1,5 +1,6 @@
 # 3
-? dotfiles/common/git/.gitconfig
+Different from the repo; no sync recorded here yet (1)
+~/.gitconfig
 --- repo           dotfiles/common/git/.gitconfig
 +++ this machine   dotfiles/common/git/.gitconfig
 +draft-new = !echo draft

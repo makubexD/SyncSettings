@@ -78,8 +78,9 @@ function pushInput(overrides: Partial<PushInput> = {}): PushInput {
 const A = "dotfiles/common/parity/a.conf";
 const B = "dotfiles/common/parity/b.conf";
 const IN_LINES =
-  `  IN         ${B}\n` +
-  "  1 file(s) are newer in the repo and were left alone; run mksync pull to take them.\n";
+  "  Changed in the repo, left alone (1)\n" +
+  `    ${B}\n` +
+  "  Run mksync pull to take them.\n";
 const BLOCK = ["  --- repo", "  +++ this machine", "  @@ -1 +1 @@"];
 const DIFF_FAILED = { code: 1, stdout: "reason\n", stderr: "bad\n" };
 const COULD_NOT_TELL =
@@ -756,7 +757,7 @@ describe("executePush guard", () => {
 
     expect(run.result).toEqual({
       code: 1,
-      stdout: `  BOTH       ${B}\n${BLOCK.join("\n")}\n`,
+      stdout: `  Changed on both sides (1)\n    ${B}\n${BLOCK.join("\n")}\n`,
       stderr:
         "  ERROR: 1 file(s) changed on both sides since the last sync.\n" +
         "  Run mksync diff to review; it lists the command for each file.\n",
@@ -899,8 +900,9 @@ describe("executePush guard", () => {
 
     // Assert
     expect(run.printed).toStartWith(
-      "  IN         dotfiles/common/parity/a.conf\n" +
-        "  1 file(s) are newer in the repo and were left alone; run mksync pull to take them.\n" +
+      "  Changed in the repo, left alone (1)\n" +
+        `    ${A}\n` +
+        "  Run mksync pull to take them.\n" +
         "  WARNING: no sync is recorded on this machine, so this sends every file no repo version matches.\n",
     );
     expect(run.diffs).toEqual([{ only: [], conflicts: false }]);
@@ -1159,8 +1161,9 @@ describe("executePush first-sync picker", () => {
     // Assert
     expect(run.questions).toHaveLength(1);
     expect(run.printed).toStartWith(
-      `  IN         ${A}\n` +
-        "  1 file(s) are newer in the repo and were left alone; run mksync pull to take them.\n",
+      "  Changed in the repo, left alone (1)\n" +
+        `    ${A}\n` +
+        "  Run mksync pull to take them.\n",
     );
     expect(run.printed).toContain(`\n  ${B}  1 line(s) changed\n`);
     expect(run.skips).toEqual([[A]]);

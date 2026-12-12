@@ -19,7 +19,7 @@ import {
 import type { AnswerDefaults } from "../core/answer.ts";
 import type { Result as CoreResult } from "../core/config/types.ts";
 import type { MachineChanges } from "../core/plan/types.ts";
-import { formatLine } from "../core/status.ts";
+import { groupLines } from "./guard.ts";
 import { layerEntryFile, writeLines } from "./export.ts";
 import type { SyncPointWrite } from "./commit.ts";
 import type { DiffReport, Result } from "./export.ts";
@@ -227,9 +227,8 @@ function keptWarning(count: number, profile: string): string {
 const NO_SYNC_POINT =
   "  WARNING: no sync is recorded on this machine, so this sends every file no repo version matches.\n";
 
-function leftAloneLine(count: number): string {
-  return `  ${count} file(s) are newer in the repo and were left alone; run mksync pull to take them.`;
-}
+/** Contract "Front door": what follows the files a push left alone. */
+const LEFT_ALONE_HINT = "  Run mksync pull to take them.";
 
 function bothError(count: number): string {
   return (
@@ -611,15 +610,11 @@ function inPaths(report: DiffReport): readonly string[] {
     .map(({ path }) => path);
 }
 
-/** Contract "Front door": the `IN` lines and the left-alone sentence, or
- * nothing when no file is `IN`. */
-function leftAloneText(paths: readonly string[]): string {
-  return paths.length === 0
-    ? ""
-    : writeLines([
-        ...paths.map((path) => formatLine("IN", path)),
-        leftAloneLine(paths.length),
-      ]);
+/** Contract "Front door": the `IN` files under their heading and the hint
+ * to pull them, or nothing when no file is `IN`. */
+function leftAloneText(report: DiffReport): string {
+  const lines = groupLines(report, ["IN"]);
+  return lines.length === 0 ? "" : writeLines([...lines, LEFT_ALONE_HINT]);
 }
 
 /**
@@ -664,7 +659,7 @@ async function yesFirstSync(
       : NO_SYNC_POINT;
   return {
     kind: "go",
-    shown: leftAloneText(left) + warning,
+    shown: leftAloneText(report) + warning,
     skip: left,
     take: [],
     keep,
@@ -717,7 +712,7 @@ async function guardPush(
     // An `IN` file needs no question: its lines print before the first one.
     const left = inPaths(report);
     if (left.length > 0) {
-      deps.print({ code: 0, stdout: leftAloneText(left), stderr: "" });
+      deps.print({ code: 0, stdout: leftAloneText(report), stderr: "" });
     }
     const picked = await pickFirstSync(report, deps);
     if (picked.kind !== "go" || left.length === 0) {
@@ -725,15 +720,15 @@ async function guardPush(
     }
     return { ...picked, skip: [...left, ...picked.skip], partial: true };
   }
-  const both = report.labels
-    .filter(({ label }) => label === "BOTH")
-    .map(({ path }) => formatLine("BOTH", path));
+  const both = report.labels.filter(({ label }) => label === "BOTH");
   if (both.length > 0 && !input.force) {
     return {
       kind: "stop",
       result: {
         code: 1,
-        stdout: writeLines(both) + writeLines(report.conflictLines),
+        stdout:
+          writeLines(groupLines(report, ["BOTH"])) +
+          writeLines(report.conflictLines),
         stderr: bothError(both.length),
       },
     };
@@ -741,7 +736,7 @@ async function guardPush(
   const left = inPaths(report);
   return {
     kind: "go",
-    shown: leftAloneText(left),
+    shown: leftAloneText(report),
     skip: left,
     take: [],
     keep: [],

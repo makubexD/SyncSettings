@@ -1,4 +1,5 @@
 # 2
-IN dotfiles/common/parity/b.conf
-1 file(s) are newer in the repo and were left alone; run mksync pull to take them.
+Changed in the repo, left alone (1)
+~/.config/parity/b.conf
+Run mksync pull to take them.
 Nothing to send.

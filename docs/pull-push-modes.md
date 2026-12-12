@@ -29,8 +29,9 @@ older repo version is `IN`, and one that equals none is `?`.
 With some files `IN` and others `OUT`, push first. It sends the `OUT` files and leaves the `IN` ones:
 
 ```text
-  IN         dotfiles/common/parity/b.conf
-  1 file(s) are newer in the repo and were left alone; run mksync pull to take them.
+  Changed in the repo, left alone (1)
+    ~/.config/parity/b.conf
+  Run mksync pull to take them.
 ```
 
 Once that PR is merged, `mksync pull` takes the rest. To take an `IN` file sooner, name it: `mksync pull <path>`.

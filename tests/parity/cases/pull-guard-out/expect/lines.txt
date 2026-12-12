@@ -1,0 +1,2 @@
+Changed on this machine (1)
+~/.config/parity/a.conf

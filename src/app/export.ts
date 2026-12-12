@@ -125,6 +125,9 @@ export interface DiffReport {
   /** Each `?` label's changed line count, summed over its files (contract
    * "Front door", no sync point, interactive). */
   readonly lineCounts?: ReadonlyMap<string, number>;
+  /** Each label's local path, as `mksync diff` names the file (contract
+   * "`mksync diff` for people"); a label missing here prints its repo path. */
+  readonly locals?: ReadonlyMap<string, string>;
 }
 
 /** What the front prints and the code it exits with. */

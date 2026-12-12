@@ -1113,8 +1113,8 @@ that isn't the recorded one: `Repo      : <path>  (using this folder's clone; yo
 | `mksync setting list`, `mksync setting move …`     | Lists the settings the layers above the base set, and moves one setting into another layer ([`mksync setting`](#mksync-setting))                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  | as there                                                                |
 
 `mksync pull` protects this machine's own changes: when the import check finds changes and `--force` isn't given, it
-runs the diff ([Diff](#diff)) first, which reads the repo's history when there is no sync point. Any `OUT`, `BOTH` or
-`?` line prints, then a [conflict block](#conflict-block) per `BOTH` or `?` file, then `ERROR: <n> file(s) changed on
+runs the diff ([Diff](#diff)) first, which reads the repo's history when there is no sync point. The files it stops on print
+in the diff's form ([Guard lists](#guard-lists)), then a [conflict block](#conflict-block) per `BOTH` or `?` file, then `ERROR: <n> file(s) changed on
 this machine since the last sync, and a pull would overwrite them.` (with a sync point) or `ERROR: <n> file(s) hold
 changes no repo version has, and a pull would overwrite them.` (without one), and `Run mksync diff to review; it lists
 the command for each file.`, and the pull stops with exit 1 before anything is applied. `IN`
@@ -1139,15 +1139,16 @@ answer says (`MKSYNC_SETUP_EXISTING`), so only that answer changes files.
 diff after the value questions and before the export; a failed fetch leaves it comparing with the last one. Picked paths narrow it.
 
 - **`OUT`** files are sent.
-- **`IN`** files are left alone: the export skips them, writing, removing and counting nothing for them. Their lines
-  print, then a sentence, on stdout, and the push goes on:
+- **`IN`** files are left alone: the export skips them, writing, removing and counting nothing for them. They print
+  in the diff's form ([Guard lists](#guard-lists)), then a hint, on stdout, and the push goes on:
 
   ```text
-    IN         dotfiles/common/parity/b.conf
-    1 file(s) are newer in the repo and were left alone; run mksync pull to take them.
+    Changed in the repo, left alone (1)
+      ~/.config/parity/b.conf
+    Run mksync pull to take them.
   ```
 
-- **`BOTH`**: the `BOTH` lines and their [conflict blocks](#conflict-block) print on stdout, then the two lines below on
+- **`BOTH`**: the `BOTH` files ([Guard lists](#guard-lists)) and their [conflict blocks](#conflict-block) print on stdout, then the two lines below on
   stderr, and the push stops with exit 1 before the export writes anything. `IN` files get no line in that run.
 
   ```text
@@ -1155,6 +1156,12 @@ diff after the value questions and before the export; a failed fetch leaves it c
     Run mksync diff to review; it lists the command for each file.
   ```
 
+- <a id="guard-lists"></a>**Guard lists.** Pull and push name the files they stop on or leave alone as `mksync diff`
+  does: a heading per label with its count, two spaces in (`Changed in the repo, left alone (<n>)` for `IN`,
+  `Changed on this machine (<n>)` for `OUT`, `Changed on both sides (<n>)` for `BOTH`,
+  `Different from the repo; no sync recorded here yet (<n>)` for `?`), in that order, then each file by its local
+  path ([`mksync diff` for people](#mksync-diff-for-people)), four spaces in, in the order the diff labels them. The
+  import and export lines (`UPDATE`, `MODIFIED`, …) keep their repo paths: they name the repo files written.
 - **`--force`** sends the `BOTH` files too, as this machine has them, through the PR, with no `BOTH` line or block. It
   still leaves `IN` files alone and still asks; `--yes` answers.
 - **A failed diff** (exit 1) stops the push with this line on stderr, exit 1. With picked paths the diff's own stdout
