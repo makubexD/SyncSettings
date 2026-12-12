@@ -13,9 +13,7 @@ This machine only
 
   --------------------------------------------------
 
-  1 file(s) copied to the repo.
-
-  Review the changes, then run  mksync push
+  1 file(s) saved on this machine only, in its private profile and machine layers.
 
   --------------------------------------------------
 

@@ -16,7 +16,9 @@ New settings
 
   --------------------------------------------------
 
-  2 file(s) copied to the repo.
+  1 file(s) copied to the repo.
+
+  1 file(s) saved on this machine only, in its private profile and machine layers.
 
   Review the changes, then run  mksync push
 
