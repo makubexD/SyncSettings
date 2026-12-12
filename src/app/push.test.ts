@@ -9,7 +9,13 @@ import type {
   PushInput,
   RemovalQuestion,
 } from "./push.ts";
-import { askMoves, askRemovals, executePush, pickChoice } from "./push.ts";
+import {
+  askMoves,
+  askRemovals,
+  executePush,
+  incomingSpares,
+  pickChoice,
+} from "./push.ts";
 
 const MOVE_QUESTION =
   "Move a change? Type its number, or press Enter to go on: ";
@@ -21,6 +27,9 @@ const NOTHING_TO_SEND = "  Nothing to send: the repo matches this machine.\n";
 const BEHIND_ORIGIN = "ERROR: origin has updates; run mksync pull first.\n";
 const UP_TO_DATE = { fetchOk: true, behind: 0 };
 const BEHIND = { fetchOk: true, behind: 1 };
+const OTHER_OS_FILE = "dotfiles/windows/other.txt";
+const TOOK_ONE =
+  "  Took 1 commit(s) from origin first; none of them change a file this push sends.\n";
 
 /** A session with three changes, all in group 1 unless overridden. */
 function fakeSession(overrides: Partial<MoveSession> = {}): MoveSession {
@@ -152,6 +161,8 @@ function baseDeps(overrides: Partial<PushDeps> = {}): PushDeps {
     runCommit: async () => ({ code: 0, stdout: "committed\n", stderr: "" }),
     cloneReady: async () => true,
     originState: async () => UP_TO_DATE,
+    incomingPaths: async () => undefined,
+    fastForward: async () => false,
     cleanHead: async () => undefined,
     recordSyncPoint: () => ({ warning: "", refused: undefined }),
     ...overrides,
@@ -501,6 +512,103 @@ describe("executePush", () => {
     expect(result).toEqual({ code: 1, stdout: "", stderr: BEHIND_ORIGIN });
     expect(exported).toBe(false);
     expect(committed).toBe(false);
+  });
+
+  test("should take origin's commits first when they change none of the files this push compares", async () => {
+    // Arrange
+    let forwarded = false;
+
+    // Act
+    const run = await runGuarded(diffOf(["OUT", A]), pushInput({ yes: true }), {
+      originState: async () => BEHIND,
+      incomingPaths: async () => [OTHER_OS_FILE],
+      fastForward: async () => {
+        forwarded = true;
+        return true;
+      },
+    });
+
+    // Assert
+    expect(forwarded).toBe(true);
+    expect(run.result.code).toBe(0);
+    expect(run.printed.startsWith(TOOK_ONE)).toBe(true);
+    expect(run.exports).toHaveLength(1);
+  });
+
+  test.each([
+    ["another layer of a compared file", "dotfiles/linux/parity/a.conf"],
+    ["the config", "sync-config.json"],
+    ["a profile definition", "profiles/work-1.json"],
+    ["a machine record", "machines/wk1-laptop.json"],
+  ])(
+    "should stop as before when origin's commits change %s",
+    async (_what, incoming) => {
+      // Arrange
+      let forwarded = false;
+
+      // Act
+      const run = await runGuarded(
+        diffOf(["OUT", A]),
+        pushInput({ yes: true }),
+        {
+          originState: async () => BEHIND,
+          incomingPaths: async () => [OTHER_OS_FILE, incoming],
+          fastForward: async () => {
+            forwarded = true;
+            return true;
+          },
+        },
+      );
+
+      // Assert
+      expect(run.result).toEqual({
+        code: 1,
+        stdout: "",
+        stderr: BEHIND_ORIGIN,
+      });
+      expect(forwarded).toBe(false);
+      expect(run.exports).toEqual([]);
+    },
+  );
+
+  test("should count a file left out for a missing value as compared", () => {
+    // Arrange
+    const report = {
+      labels: [],
+      skipped: [{ label: A, placeholder: "<EMAIL>" }],
+      conflictLines: [],
+    };
+
+    // Act
+    const spares = incomingSpares(["dotfiles/linux/parity/a.conf"], report);
+
+    // Assert
+    expect(spares).toBe(false);
+  });
+
+  test("should stop as before when the fast-forward fails", async () => {
+    // Act
+    const run = await runGuarded(diffOf(["OUT", A]), pushInput({ yes: true }), {
+      originState: async () => BEHIND,
+      incomingPaths: async () => [OTHER_OS_FILE],
+      fastForward: async () => false,
+    });
+
+    // Assert
+    expect(run.result).toEqual({ code: 1, stdout: "", stderr: BEHIND_ORIGIN });
+    expect(run.exports).toEqual([]);
+  });
+
+  test("should stop as before when the diff fails", async () => {
+    // Act
+    const run = await runGuarded(DIFF_FAILED, pushInput({ yes: true }), {
+      originState: async () => BEHIND,
+      incomingPaths: async () => [OTHER_OS_FILE],
+      fastForward: async () => true,
+    });
+
+    // Assert
+    expect(run.result).toEqual({ code: 1, stdout: "", stderr: BEHIND_ORIGIN });
   });
 
   test("a failed fetch skips the behind check and the export runs", async () => {

@@ -38,9 +38,10 @@ Once that PR is merged, `mksync pull` takes the rest. To take an `IN` file soone
 A push that would leave an `IN` file stops when the repo folder has changes not sent yet, since they can hold its older
 version. Run `git stash -u` in the clone, then push again; the export writes your settings anew.
 
-A push also stops while the repo on GitHub has commits this clone lacks (`origin has updates; run mksync pull first.`).
-That pull brings the clone up to date before it checks any file, so run it even if it then stops on your own edits:
-the next push gets past that line.
+When the repo on GitHub has commits this clone lacks, a push takes them first if they change none of the files it
+sends (`Took 1 commit(s) from origin first; …`). If they do change one, the push stops
+(`origin has updates; run mksync pull first.`): that pull brings the clone up to date before it checks any file, so run
+it even if it then stops on your own edits, and the next push gets past that line.
 
 ## The options
 

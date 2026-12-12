@@ -20,7 +20,7 @@ import type { AnswerDefaults } from "../core/answer.ts";
 import type { Result as CoreResult } from "../core/config/types.ts";
 import type { MachineChanges } from "../core/plan/types.ts";
 import { formatLine } from "../core/status.ts";
-import { writeLines } from "./export.ts";
+import { layerEntryFile, writeLines } from "./export.ts";
 import type { SyncPointWrite } from "./commit.ts";
 import type { DiffReport, Result } from "./export.ts";
 
@@ -140,6 +140,11 @@ export interface PushDeps {
   readonly cloneReady: () => Promise<boolean>;
   /** `git fetch -q origin master` and the commits `HEAD` lacks. */
   readonly originState: () => Promise<OriginState>;
+  /** The repo paths the commits `HEAD` lacks from `origin/master` change;
+   * `undefined` when git can't tell. */
+  readonly incomingPaths: () => Promise<readonly string[] | undefined>;
+  /** `git merge --ff-only origin/master`: whether the clone took it. */
+  readonly fastForward: () => Promise<boolean>;
   /** The clone's `HEAD` when the clone is clean and `HEAD` is
    * `origin/master`; `undefined` otherwise. */
   readonly cleanHead: () => Promise<string | undefined>;
@@ -825,6 +830,64 @@ async function nothingSent(
   return { ...sent, stdout: sent.stdout + written.warning };
 }
 
+/** Contract "Front door": the line a push prints after taking origin's
+ * commits. */
+function tookLine(commits: number): string {
+  return `  Took ${commits} commit(s) from origin first; none of them change a file this push sends.\n`;
+}
+
+/** The config file: a change to it can change which files this machine
+ * syncs. */
+const CONFIG_FILE = "sync-config.json";
+
+/** A profile definition or machine record (`profiles/<name>.json`,
+ * `machines/<name>.json`): a change to one can change this machine's layers. */
+const RECORD_FILE = /^(?:profiles|machines)\/[^/]+\.json$/;
+
+/**
+ * Contract "Front door": whether origin's incoming commits spare the files
+ * this push compares. They don't when one changes the config, a profile or
+ * machine record, or any layer of a file the diff labelled or left out for a
+ * missing value.
+ */
+export function incomingSpares(
+  incoming: readonly string[],
+  report: DiffReport,
+): boolean {
+  const compared = new Set(
+    [
+      ...report.labels.map(({ path }) => path),
+      ...report.skipped.map(({ label }) => label),
+    ].map(layerEntryFile),
+  );
+  return incoming.every(
+    (path) =>
+      path !== CONFIG_FILE &&
+      !RECORD_FILE.test(path) &&
+      !compared.has(layerEntryFile(path)),
+  );
+}
+
+/**
+ * Fast-forward the clone to `origin/master` when the incoming commits spare
+ * every file this push compares; false, with the clone unchanged, when they
+ * don't or git can't tell.
+ */
+async function takeOriginFirst(
+  input: PushInput,
+  deps: PushDeps,
+): Promise<boolean> {
+  const incoming = await deps.incomingPaths();
+  if (incoming === undefined) {
+    return false;
+  }
+  const report = reportOf(await deps.runDiff(input.paths, false));
+  if (report === undefined || !incomingSpares(incoming, report)) {
+    return false;
+  }
+  return deps.fastForward();
+}
+
 /**
  * Run `mksync push` end to end, stopping at the export's first failure. The
  * export's output prints before the repo's changes, and the commit's output
@@ -844,11 +907,15 @@ export async function executePush(
     return refused;
   }
 
-  // Contract "Front door": a repo behind origin would make the export offer
-  // its own pull and stop, so stop first. A failed fetch skips the check.
+  // Contract "Front door": a repo behind origin takes origin's commits first
+  // when they change none of the files this push sends; otherwise it stops
+  // before the export would offer its own pull. A failed fetch skips the check.
   const origin = await deps.originState();
   if (origin.fetchOk && origin.behind > 0) {
-    return { code: 1, stdout: "", stderr: BEHIND_ORIGIN };
+    if (!(await takeOriginFirst(input, deps))) {
+      return { code: 1, stdout: "", stderr: BEHIND_ORIGIN };
+    }
+    deps.print({ code: 0, stdout: tookLine(origin.behind), stderr: "" });
   }
 
   // Taken before the value questions: with the store in the repo folder,

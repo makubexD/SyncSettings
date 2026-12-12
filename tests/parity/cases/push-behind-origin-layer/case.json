@@ -1,0 +1,46 @@
+{
+  "description": "Push with origin one commit ahead that changes another layer of the file this machine changed stops before the export with the pull-first error, leaves the trees unchanged and opens no PR, exit 1 (Front door, push row).",
+  "os": [
+    "linux"
+  ],
+  "git": "remote",
+  "stubs": [
+    "gh"
+  ],
+  "env": {
+    "GIT_CONFIG_GLOBAL": "../home/gitconfig"
+  },
+  "configV2": {
+    "schemaVersion": 2,
+    "excludePatterns": [
+      "*.bak"
+    ],
+    "modules": {
+      "unsorted": {
+        "description": "Entries converted from v1, not sorted yet."
+      }
+    },
+    "entries": [
+      {
+        "file": "plain.txt",
+        "module": "unsorted",
+        "merge": "whole",
+        "localPath": "~/.config/fixture/plain.txt",
+        "os": [
+          "linux"
+        ],
+        "description": "Parity case file"
+      }
+    ]
+  },
+  "commands": [
+    {
+      "command": "push",
+      "options": {
+        "yes": true
+      },
+      "stderr": true,
+      "output": "all"
+    }
+  ]
+}

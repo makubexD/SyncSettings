@@ -843,7 +843,11 @@ export async function diffExport(
           selected.value,
           snapshot.os,
         ),
-        skipped: gaps,
+        skipped: gaps.map((gap) => ({
+          path: gap.label,
+          local: labelLocal(gap.label, selected.value, snapshot.os).local,
+          placeholder: gap.placeholder,
+        })),
         onlyGiven: snapshot.only.length > 0,
         pullOnly: snapshot.record?.pullOnly === true,
         keptIn: keptIn(snapshot, privateLayers),

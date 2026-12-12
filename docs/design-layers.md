@@ -2373,15 +2373,17 @@ the merged result`, `no value at <path>`) prints the key path without `escapeCon
     `mksync diff, then push or pull file by file.`, which dropped the program name before push and pull. It is now
     `mksync diff to review; it lists the command for each file.`, as git's status hints name the command to run, and
     the diff prints a runnable row per file (case `status-differs-both`).
-  - _A push with origin ahead, when no incoming change touches this machine's files._ Status and diff then say
-    `mksync push`; push stops with `origin has updates; run mksync pull first.`, and that pull refuses the machine's own
-    change but fast-forwards the clone, so the second push goes through. Found in the rehearsal on a copy of work #2
-    (2026-12-11). Options: push fast-forwards a clean clone itself when the update touches none of the files it sends,
-    or status names the order (`mksync pull`, then push).
+  - _A push with origin ahead, when no incoming change touches this machine's files_ (settled 2026-12-12, the user's
+    yes). Push stopped with `origin has updates; run mksync pull first.`, and that pull refused the machine's own
+    change but fast-forwarded the clone, so only a second push went through (rehearsal on a copy of work #2,
+    2026-12-11). Push now fast-forwards the clone itself when origin's commits change none of the files it compares
+    (not the config, a profile or machine record, or any layer of a file its diff labels), and stops as before
+    otherwise (cases `push-behind-origin-forwards`, `push-behind-origin-layer`).
   - _`pull` and `push` still print labels and repo paths_ (`IN dotfiles/common/…`) where `mksync diff` now prints
     local paths under plain headings. Bring their lists to the diff's form, or link the two in the docs.
-  - _`SKIPPED` in the diff for people_ keeps the internal word and the repo path; a group like the others
-    (`Needs a value before it can sync`) would read better.
+  - _`SKIPPED` in the diff for people_ (settled 2026-12-12, the user's yes). It kept the internal word and the repo
+    path; the view now lists such files under `Needs a value before it can sync`, by local path, with the placeholder
+    each needs (case `front-diff-needs-value`).
   - _A JSON change as `key: old → new`_ instead of lines, as preview's change block prints it.
   - _A reason for an unreadable `<state>/clone`._ Any read error counts as no clone recorded; EACCES or EISDIR could
     name the file instead. Likewise an invalid `SYNC_OS` or a missing home outside a clone reports the unknown-clone

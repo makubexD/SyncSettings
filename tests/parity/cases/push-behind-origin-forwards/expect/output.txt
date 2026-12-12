@@ -1,0 +1,31 @@
+  Took 1 commit(s) from origin first; none of them change a file this push sends.
+  WARNING: no sync is recorded on this machine, so this sends every file no repo version matches.
+Changes on this machine:
+
+All machines
+     (none)
+Linux machines
+  1  M  unsorted  plain.txt  1 line(s) changed
+
+  MODIFIED   dotfiles/linux/plain.txt
+
+  --------------------------------------------------
+
+  1 file(s) copied to the repo.
+
+  --------------------------------------------------
+
+ M dotfiles/linux/plain.txt
+
+  +==========================================+
+  |        SyncSettings -- COMMIT            |
+  +==========================================+
+
+  Changed files:
+     M dotfiles/linux/plain.txt
+
+  Commit message: sync: update plain.txt
+
+  PR opened: 
+  Review it, add the 'reviewed' label, merge, then: git pull
+
