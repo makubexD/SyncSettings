@@ -8,6 +8,8 @@ import {
   readAheadBehind,
   readSyncPoint,
   readUpstreamFacts,
+  originIncomingPaths,
+  fastForwardOrigin,
   restoreFiles,
   runGitResult,
   statusPorcelain,
@@ -554,6 +556,8 @@ async function execute(
               execute(pushCommitCommand(partial, message, command.yes)),
             cloneReady: () => cloneReady(repoRoot),
             originState: () => readUpstreamFacts(repoRoot),
+            incomingPaths: () => originIncomingPaths(repoRoot),
+            fastForward: () => fastForwardOrigin(repoRoot),
             cleanHead: () => cleanHeadAtOrigin(repoRoot, PUSH_STATUS_PATHS),
             recordSyncPoint: (sha) =>
               writeSyncPoint(repoRoot, state, config.value, os.value, sha),

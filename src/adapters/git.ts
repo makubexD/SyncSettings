@@ -732,6 +732,32 @@ export function pullFastForward(repoRoot: string): Promise<GitResult> {
   return runGitResult(repoRoot, ["pull", "--ff-only", "-q"], GIT_NO_PROMPT);
 }
 
+/** The repo paths `origin/master` changes over `HEAD`, from the last fetch;
+ * `undefined` when git can't tell. */
+export async function originIncomingPaths(
+  repoRoot: string,
+): Promise<readonly string[] | undefined> {
+  const diff = await runGitResult(
+    repoRoot,
+    ["diff", "--name-only", "-z", "HEAD", "origin/master"],
+    GIT_NO_PROMPT,
+  );
+  return diff.ok
+    ? diff.stdout.split("\0").filter((path) => path !== "")
+    : undefined;
+}
+
+/** `git merge --ff-only -q origin/master`: whether the clone took it. */
+export async function fastForwardOrigin(repoRoot: string): Promise<boolean> {
+  return (
+    await runGitResult(
+      repoRoot,
+      ["merge", "--ff-only", "-q", "origin/master"],
+      GIT_NO_PROMPT,
+    )
+  ).ok;
+}
+
 /** The git config key `commit.sh` reads the machine alias from. */
 const MACHINE_ALIAS_KEY = "syncsettings.machine";
 
