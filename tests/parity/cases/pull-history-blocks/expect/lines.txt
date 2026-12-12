@@ -1,7 +1,7 @@
 Different from the repo; no sync recorded here yet (1)
 ~/.config/parity/a.conf
 --- repo           dotfiles/common/parity/a.conf
-+++ this machine   dotfiles/common/parity/a.conf
++++ this machine   ~/.config/parity/a.conf
 @@ -1 +1 @@
 -v2
 +mine

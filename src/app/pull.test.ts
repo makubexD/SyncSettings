@@ -49,7 +49,7 @@ const EMPTY = "";
 
 const CONFLICT_LINES = [
   "  --- repo           dotfiles/common/parity/a.conf",
-  "  +++ this machine   dotfiles/common/parity/a.conf",
+  "  +++ this machine   ~/.config/parity/a.conf",
   "  @@ -1 +1 @@",
   "  -repo line",
   "  +machine line",

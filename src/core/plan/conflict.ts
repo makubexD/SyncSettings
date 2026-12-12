@@ -75,18 +75,24 @@ function bodyLines(diff: string): readonly string[] {
   return binary ? [BINARY_BODY] : [];
 }
 
+/** Contract "Conflict block": a file's path in the repo and on this machine. */
+export interface ConflictPaths {
+  readonly repo: string;
+  readonly local: string;
+}
+
 /**
  * Contract "Conflict block": the lines shown for one `BOTH` file. `diff` is
  * `git diff --no-index`'s stdout from `theirs` to `mine`, header included.
  */
 export function conflictBlock(
-  path: string,
+  paths: ConflictPaths,
   sides: ConflictSides,
   diff: string,
 ): readonly string[] {
   const headers = [
-    headerLine("---", REPO_LABEL, path, sides.theirs),
-    headerLine("+++", MINE_LABEL, path, sides.mine),
+    headerLine("---", REPO_LABEL, paths.repo, sides.theirs),
+    headerLine("+++", MINE_LABEL, paths.local, sides.mine),
   ];
   return [...headers, ...conflictBody(diff)];
 }

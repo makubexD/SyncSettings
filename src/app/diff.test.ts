@@ -26,6 +26,13 @@ function tree(files: Readonly<Record<string, string>>): RepoFiles {
   );
 }
 
+const B_LOCAL = "~/.config/parity/b.conf";
+
+/** This machine's path of `B`; every other file keeps its repo path. */
+function localOf(path: string): string {
+  return path === B ? B_LOCAL : path;
+}
+
 describe("conflictLines", () => {
   test("should give a block to a BOTH label only", async () => {
     const lines = await conflictLines({
@@ -37,11 +44,12 @@ describe("conflictLines", () => {
       theirs: tree({ [A]: "x\n", [B]: "repo line\n" }),
       mine: tree({ [A]: "y\n", [B]: "machine line\n" }),
       privatePaths: new Set(),
+      localOf,
     });
 
     expect(lines).toEqual([
       `  --- repo           ${B}`,
-      `  +++ this machine   ${B}`,
+      `  +++ this machine   ${B_LOCAL}`,
       "  @@ -1 +1 @@",
       "  -repo line",
       "  +machine line",
@@ -55,6 +63,7 @@ describe("conflictLines", () => {
       theirs: tree({}),
       mine: tree({ [B]: "new\n" }),
       privatePaths: new Set(),
+      localOf,
     });
 
     expect(lines[0]).toBe(`  --- repo           ${B} (missing)`);
@@ -78,6 +87,7 @@ describe("conflictLines", () => {
         [JSON_PRIVATE]: "2\n",
       }),
       privatePaths: new Set([JSON_MACHINE, JSON_PRIVATE]),
+      localOf,
     });
 
     expect(lines.filter((line) => line.startsWith("  --- "))).toEqual([
@@ -93,6 +103,7 @@ describe("conflictLines", () => {
       theirs: tree({ [JSON_BASE]: "1\n", [JSON_OS]: "1\n" }),
       mine: tree({ [JSON_BASE]: "1\n", [JSON_OS]: "2\n" }),
       privatePaths: new Set(),
+      localOf,
     });
 
     expect(lines.filter((line) => line.startsWith("  --- "))).toEqual([

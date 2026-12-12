@@ -1,8 +1,12 @@
 import { describe, expect, test } from "bun:test";
-import type { ConflictSides } from "./conflict.ts";
+import type { ConflictPaths, ConflictSides } from "./conflict.ts";
 import { conflictBlock } from "./conflict.ts";
 
 const PATH = "dotfiles/common/parity/b.conf";
+
+const LOCAL_PATH = "~/.config/parity/b.conf";
+
+const PATHS: ConflictPaths = { repo: PATH, local: LOCAL_PATH };
 
 const BOTH_PRESENT: ConflictSides = { theirs: true, mine: true };
 
@@ -12,7 +16,7 @@ const MINE_MISSING: ConflictSides = { theirs: true, mine: false };
 
 const REPO_HEADER = `  --- repo           ${PATH}`;
 
-const MINE_HEADER = `  +++ this machine   ${PATH}`;
+const MINE_HEADER = `  +++ this machine   ${LOCAL_PATH}`;
 
 const REPO_HEADER_MISSING = `${REPO_HEADER} (missing)`;
 
@@ -69,7 +73,7 @@ describe("conflictBlock", () => {
     const diff = SHORT_DIFF;
 
     // Act
-    const lines = conflictBlock(PATH, BOTH_PRESENT, diff);
+    const lines = conflictBlock(PATHS, BOTH_PRESENT, diff);
 
     // Assert
     expect(lines).toEqual(SHORT_EXPECTED);
@@ -80,7 +84,7 @@ describe("conflictBlock", () => {
     const diff = rawDiff(bodyOf(BODY_LIMIT));
 
     // Act
-    const lines = conflictBlock(PATH, BOTH_PRESENT, diff);
+    const lines = conflictBlock(PATHS, BOTH_PRESENT, diff);
 
     // Assert
     expect(lines).toHaveLength(HEADER_COUNT + BODY_LIMIT);
@@ -92,7 +96,7 @@ describe("conflictBlock", () => {
     const diff = rawDiff(bodyOf(BODY_LIMIT + 1));
 
     // Act
-    const lines = conflictBlock(PATH, BOTH_PRESENT, diff);
+    const lines = conflictBlock(PATHS, BOTH_PRESENT, diff);
 
     // Assert
     expect(lines.at(-1)).toBe("  … 1 more line(s)");
@@ -103,7 +107,7 @@ describe("conflictBlock", () => {
     const diff = rawDiff(bodyOf(100));
 
     // Act
-    const lines = conflictBlock(PATH, BOTH_PRESENT, diff);
+    const lines = conflictBlock(PATHS, BOTH_PRESENT, diff);
 
     // Assert
     expect(lines.at(-1)).toBe("  … 60 more line(s)");
@@ -114,7 +118,7 @@ describe("conflictBlock", () => {
     const diff = binaryDiff();
 
     // Act
-    const lines = conflictBlock(PATH, BOTH_PRESENT, diff);
+    const lines = conflictBlock(PATHS, BOTH_PRESENT, diff);
 
     // Assert
     expect(lines).toEqual([
@@ -129,7 +133,7 @@ describe("conflictBlock", () => {
     const diff = rawDiff([HUNK, "+machine line"]);
 
     // Act
-    const lines = conflictBlock(PATH, REPO_MISSING, diff);
+    const lines = conflictBlock(PATHS, REPO_MISSING, diff);
 
     // Assert
     expect(lines.slice(0, HEADER_COUNT)).toEqual([
@@ -143,7 +147,7 @@ describe("conflictBlock", () => {
     const diff = rawDiff([HUNK, "-repo line"]);
 
     // Act
-    const lines = conflictBlock(PATH, MINE_MISSING, diff);
+    const lines = conflictBlock(PATHS, MINE_MISSING, diff);
 
     // Assert
     expect(lines.slice(0, HEADER_COUNT)).toEqual([
@@ -160,7 +164,7 @@ describe("conflictBlock", () => {
     );
 
     // Act
-    const lines = conflictBlock(PATH, BOTH_PRESENT, crlfDiff);
+    const lines = conflictBlock(PATHS, BOTH_PRESENT, crlfDiff);
 
     // Assert
     expect(lines).toEqual(SHORT_EXPECTED);
@@ -172,7 +176,7 @@ describe("conflictBlock", () => {
     const diff = rawDiff([HUNK, "--- x", "+++ y"]);
 
     // Act
-    const lines = conflictBlock(PATH, BOTH_PRESENT, diff);
+    const lines = conflictBlock(PATHS, BOTH_PRESENT, diff);
 
     // Assert
     expect(lines.slice(HEADER_COUNT, HEADER_COUNT + 3)).toEqual([
@@ -188,7 +192,7 @@ describe("conflictBlock", () => {
     const diff = rawDiff([HUNK, "-repo line", marker]);
 
     // Act
-    const lines = conflictBlock(PATH, BOTH_PRESENT, diff);
+    const lines = conflictBlock(PATHS, BOTH_PRESENT, diff);
 
     // Assert
     expect(lines.at(-1)).toBe(`  ${marker}`);
@@ -199,7 +203,7 @@ describe("conflictBlock", () => {
     const diff = "";
 
     // Act
-    const lines = conflictBlock(PATH, BOTH_PRESENT, diff);
+    const lines = conflictBlock(PATHS, BOTH_PRESENT, diff);
 
     // Assert
     expect(lines).toEqual([REPO_HEADER, MINE_HEADER]);
@@ -211,14 +215,14 @@ describe("conflictBlock on a terminal", () => {
 
   test("control and direction characters are shown, not sent", () => {
     const lines = conflictBlock(
-      "a\u001b.conf",
+      { repo: "a\u001b.conf", local: "~/b\u001b.conf" },
       SIDES,
       "@@ -1 +1 @@\n-x\u001b]52;c;Zg==\u0007\n+\ty\rz\u202e\u009b\r\n",
     );
 
     expect(lines).toEqual([
       "  --- repo           a\\u001b.conf",
-      "  +++ this machine   a\\u001b.conf",
+      "  +++ this machine   ~/b\\u001b.conf",
       "  @@ -1 +1 @@",
       "  -x\\u001b]52;c;Zg==\\u0007",
       "  +\ty\\u000dz\\u202e\\u009b",
@@ -227,7 +231,7 @@ describe("conflictBlock on a terminal", () => {
 
   test("a very long line is cut at 200 characters", () => {
     const lines = conflictBlock(
-      "a.conf",
+      { repo: "a.conf", local: "~/a.conf" },
       SIDES,
       `@@ -1 +1 @@\n-${"x".repeat(199)}\n+${"y".repeat(5000)}\n`,
     );
