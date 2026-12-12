@@ -551,6 +551,10 @@ function containedPath(
   context: RunContext,
 ): string {
   const p = pathFor(context.os);
+  // A relative root would resolve against the working folder and write there.
+  if (!p.isAbsolute(root)) {
+    throw new Error(`not an absolute folder: ${root}`);
+  }
   const base = p.resolve(root, ...path.split("/").slice(0, depth));
   return containedUnder(base, root, path, p);
 }

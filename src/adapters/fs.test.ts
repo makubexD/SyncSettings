@@ -896,6 +896,51 @@ describe("runPlan", () => {
     expect(existsSync(join(repo, "x"))).toBe(false);
   });
 
+  test("should fail a write whose root folder is not absolute, never writing into the working folder", () => {
+    // Arrange
+    const { home, repo } = fixture();
+    const relativeRoot = "mksync-relative-root-test";
+    const plan = planOf([
+      stepOf([
+        actionOf({ kind: "mkdir", path: "profiles/work-1" }),
+        actionOf({
+          kind: "writeRepo",
+          path: "profiles/work-1/x.json",
+          bytes: bytesOf("x\n"),
+        }),
+      ]),
+      stepOf([
+        actionOf({ kind: "mkdir", path: "dotfiles/common" }),
+        actionOf({
+          kind: "writeRepo",
+          path: "dotfiles/common/x",
+          bytes: bytesOf("x\n"),
+        }),
+      ]),
+    ]);
+    const context: RunContext = {
+      ...runContext(home, repo),
+      repoRoot: relativeRoot,
+      location: {
+        recordFile: join(relativeRoot, "machine.json"),
+        profilesFolder: join(relativeRoot, "profiles"),
+        privateFiles: true,
+      },
+    };
+
+    // Act
+    let outcome: ReturnType<typeof runPlan>;
+    try {
+      outcome = runPlan(plan, context);
+    } finally {
+      const leaked = existsSync(relativeRoot);
+      rmSync(relativeRoot, { recursive: true, force: true });
+      // Assert
+      expect(leaked).toBe(false);
+    }
+    expect(outcome.failed.size).toBe(2);
+  });
+
   test("should fail a state path that leaves its profile layer", () => {
     // Arrange
     const { home, repo } = fixture();
