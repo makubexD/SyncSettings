@@ -443,6 +443,23 @@ describe("executePush", () => {
     });
   });
 
+  test("says the changes stay here when the export only saved private layer files", async () => {
+    const deps = baseDeps({
+      runExport: async () => ({ ...EXPORTED, keptHere: 1 }),
+      statusShort: async () => ({ ok: true, stdout: "" }),
+    });
+
+    const result = await executePush(pushInput(), deps);
+
+    expect(result).toEqual({
+      code: 0,
+      stdout:
+        EXPORTED.stdout +
+        "  Nothing to send: the changes stay on this machine.\n",
+      stderr: "",
+    });
+  });
+
   test("a clone that is not ready stops before the export", async () => {
     let exported = false;
     const deps = baseDeps({

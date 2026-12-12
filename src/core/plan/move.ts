@@ -1094,6 +1094,17 @@ export function keptInProfileLines(
   ];
 }
 
+/** Contract "Move a change": the work profile a record's push narrows to, or
+ * undefined for `personal` or no record, whose push sends changes as they are. */
+export function narrowedProfile(
+  record: { readonly profile: string } | undefined,
+): string | undefined {
+  const profile = record?.profile;
+  return profile === undefined || profile === PERSONAL_PROFILE
+    ? undefined
+    : profile;
+}
+
 /** What `narrowToProfile` left: the plan and the changes it moved. */
 export interface Narrowed {
   readonly plan: RunPlan;

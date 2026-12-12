@@ -1,0 +1,22 @@
+Changes on wk1-laptop (profile work-1):
+
+All machines
+     (none)
+Linux machines
+     (none)
+Profile work-1
+  1  +  parity  a.conf  new file, 1 line(s)
+This machine only
+     (none)
+
+  Kept in profile work-1: 1 change(s) to shared settings; move one to send it wider.
+
+  ADDED      profiles/work-1/parity/a.conf
+
+  --------------------------------------------------
+
+  1 file(s) saved on this machine only, in its private profile and machine layers.
+
+  --------------------------------------------------
+
+  Nothing to send: the changes stay on this machine.

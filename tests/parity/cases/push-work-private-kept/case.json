@@ -1,0 +1,42 @@
+{
+  "description": "On a work profile kept in local state, push with --yes keeps a changed shared file in the profile on this machine: the summary says it was saved on this machine only, not copied to the repo, and the push ends with Nothing to send and opens no PR, exit 0 (Move a change (program only), a work machine narrows; Push).",
+  "os": [
+    "linux"
+  ],
+  "configV2": {
+    "schemaVersion": 2,
+    "modules": {
+      "parity": {
+        "description": "Parity case files"
+      }
+    },
+    "entries": [
+      {
+        "file": "parity/a.conf",
+        "module": "parity",
+        "merge": "whole",
+        "localPath": "~/.config/parity/a.conf",
+        "description": "Parity case file"
+      }
+    ]
+  },
+  "env": {
+    "SYNC_HOSTNAME": "wk1-laptop",
+    "SYNC_DOMAIN": "",
+    "MKSYNC_VISIBILITY": "public"
+  },
+  "git": "remote",
+  "syncPoint": true,
+  "stubs": [
+    "gh"
+  ],
+  "commands": [
+    {
+      "command": "push",
+      "options": {
+        "yes": true
+      },
+      "output": "all"
+    }
+  ]
+}

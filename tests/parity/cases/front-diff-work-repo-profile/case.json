@@ -1,0 +1,35 @@
+{
+  "description": "mksync diff on a work profile kept in the repo: the push row no longer promises a PR for the shared file, and a note says push keeps changes to shared settings in the profile, whose PR changes only that profile (Diff, mksync diff for people; Move a change (program only)).",
+  "git": "remote",
+  "syncPoint": true,
+  "env": {
+    "SYNC_HOSTNAME": "wk1-laptop",
+    "SYNC_DOMAIN": "",
+    "MKSYNC_VISIBILITY": "private"
+  },
+  "configV2": {
+    "schemaVersion": 2,
+    "excludePatterns": [
+      "*.bak"
+    ],
+    "modules": {
+      "parity": {
+        "description": "Parity case files"
+      }
+    },
+    "entries": [
+      {
+        "file": "parity/a.conf",
+        "module": "parity",
+        "merge": "whole",
+        "localPath": "~/.config/parity/a.conf",
+        "description": "Parity case file"
+      }
+    ]
+  },
+  "commands": [
+    {
+      "command": "front-diff"
+    }
+  ]
+}

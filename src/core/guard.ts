@@ -43,7 +43,7 @@ export interface GuardDecision {
  * treats `Profiles/` as `profiles/`, so the guard must too. The path itself is
  * kept as given, so what is reported keeps its original case.
  */
-function isStatePath(path: string): boolean {
+export function isStatePath(path: string): boolean {
   const folded = path.toLowerCase();
   return STATE_FOLDER_ROOTS.some((root) => folded.startsWith(root));
 }

@@ -1,0 +1,35 @@
+{
+  "description": "mksync diff on a work profile kept in local state: the push row no longer promises a PR, and a note says push keeps changes to shared settings in the profile on this machine (Diff, mksync diff for people; Move a change (program only)).",
+  "git": "remote",
+  "syncPoint": true,
+  "env": {
+    "SYNC_HOSTNAME": "wk1-laptop",
+    "SYNC_DOMAIN": "",
+    "MKSYNC_VISIBILITY": "public"
+  },
+  "configV2": {
+    "schemaVersion": 2,
+    "excludePatterns": [
+      "*.bak"
+    ],
+    "modules": {
+      "parity": {
+        "description": "Parity case files"
+      }
+    },
+    "entries": [
+      {
+        "file": "parity/a.conf",
+        "module": "parity",
+        "merge": "whole",
+        "localPath": "~/.config/parity/a.conf",
+        "description": "Parity case file"
+      }
+    ]
+  },
+  "commands": [
+    {
+      "command": "front-diff"
+    }
+  ]
+}

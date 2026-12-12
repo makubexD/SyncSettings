@@ -148,7 +148,7 @@ describe("renderRun", () => {
     const rendered = renderRun(plan, NO_FAILURES);
 
     // Assert
-    expect(rendered).toEqual({ lines: expected.lines, code: 0 });
+    expect(rendered).toEqual({ lines: expected.lines, code: 0, keptHere: 0 });
   });
 
   test("renders the export planner's changed-file output unchanged", () => {
@@ -185,7 +185,7 @@ describe("renderRun", () => {
     const rendered = renderRun(plan, NO_FAILURES);
 
     // Assert
-    expect(rendered).toEqual({ lines: expected.lines, code: 0 });
+    expect(rendered).toEqual({ lines: expected.lines, code: 0, keptHere: 0 });
   });
 
   test("renders the export planner's skipped-file note unchanged", () => {
@@ -206,7 +206,7 @@ describe("renderRun", () => {
     const rendered = renderRun(plan, NO_FAILURES);
 
     // Assert
-    expect(rendered).toEqual({ lines: expected.lines, code: 0 });
+    expect(rendered).toEqual({ lines: expected.lines, code: 0, keptHere: 0 });
   });
 
   test("suggests mksync setup after the skipped-file note when an export copies nothing", () => {
@@ -392,5 +392,72 @@ describe("renderRun inside push", () => {
       "",
       `  ${"-".repeat(50)}`,
     ]);
+  });
+});
+
+describe("renderRun with private layers", () => {
+  const PROFILE_FILE = "profiles/work-1/parity/a.conf";
+  const KEPT_LINE =
+    "  1 file(s) saved on this machine only, in its private profile and machine layers.";
+
+  function layerPlan(labels: readonly string[]): RunPlan {
+    return {
+      steps: labels.map((label, line) => ({
+        label,
+        line,
+        counted: true,
+        actions: [
+          {
+            action: { kind: "writeRepo", path: label, bytes: NEW_BYTES },
+            failure: "cannot copy to repo",
+          },
+        ],
+      })),
+      finish: [],
+      lines: labels.map((label) => formatLine("ADDED", label)),
+      summary: { kind: "export", onlyMatchedNothing: false, skipped: 0 },
+      code: 0,
+    };
+  }
+
+  test("should count a profile file kept in state apart from the repo's files", () => {
+    // Arrange
+    const plan = layerPlan([REPO_A, PROFILE_FILE]);
+
+    // Act
+    const rendered = renderRun(plan, NO_FAILURES, {
+      insidePush: true,
+      privateLayers: true,
+    });
+
+    // Assert
+    expect(rendered.keptHere).toBe(1);
+    expect(rendered.lines).toContain("  1 file(s) copied to the repo.");
+    expect(rendered.lines).toContain(KEPT_LINE);
+  });
+
+  test("should print only the kept line, with no push line, when every file stays here", () => {
+    // Arrange
+    const plan = layerPlan([PROFILE_FILE]);
+
+    // Act
+    const rendered = renderRun(plan, NO_FAILURES, { privateLayers: true });
+
+    // Assert
+    expect(rendered.lines.join("\n")).not.toContain("copied to the repo");
+    expect(rendered.lines.join("\n")).not.toContain("mksync push");
+    expect(rendered.lines).toContain(KEPT_LINE);
+  });
+
+  test("should count a profile file as copied when the layers are in the repo", () => {
+    // Arrange
+    const plan = layerPlan([PROFILE_FILE]);
+
+    // Act
+    const rendered = renderRun(plan, NO_FAILURES, { insidePush: true });
+
+    // Assert
+    expect(rendered.keptHere).toBe(0);
+    expect(rendered.lines).toContain("  1 file(s) copied to the repo.");
   });
 });

@@ -45,6 +45,16 @@ export interface DiffViewInput {
   readonly onlyGiven: boolean;
   /** A pull-only machine is never told to push. */
   readonly pullOnly: boolean;
+  /** A work machine, whose push keeps changes to shared settings in its
+   * profile: the profile's name, and whether that profile is kept in this
+   * machine's state folder rather than the repo. */
+  readonly keptIn?: KeptIn | undefined;
+}
+
+/** Where a work machine's push keeps changes to shared settings. */
+export interface KeptIn {
+  readonly profile: string;
+  readonly here: boolean;
 }
 
 const FILE_INDENT = "    ";
@@ -73,6 +83,14 @@ const PULL_ONLY_NOTE =
   "    (this machine only takes changes from the repo; changes made here are not sent)";
 
 const ENDINGS_NOTE = `${BODY_INDENT}(some lines differ only in their line endings: Windows CRLF on one side, LF on the other)`;
+
+/** Contract "Move a change": what a work machine's push does with a change
+ * to shared settings, under the push rows. */
+function keptInNote(keptIn: KeptIn): string {
+  return keptIn.here
+    ? `    (push keeps changes to shared settings in profile ${keptIn.profile}; while the repo is public, it stays on this machine and no PR opens)`
+    : `    (push keeps changes to shared settings in profile ${keptIn.profile}; its PR changes only that profile)`;
+}
 
 const HAND_MERGE_NOTE =
   "    To keep parts of both: edit the file by hand, then mksync push --force on it.";
@@ -120,6 +138,9 @@ interface ActionRow {
   readonly when?: "alone" | "mixed";
   readonly command: (file: string | undefined) => string;
   readonly text: (file: string | undefined) => string;
+  /** The text on a work machine, whose push may keep the change in its
+   * profile instead of sending it to everyone. */
+  readonly keptText?: (file: string | undefined) => string;
 }
 
 /** The rows in the order they print: taking before sending, and the safe
@@ -153,6 +174,10 @@ const ACTIONS: readonly ActionRow[] = [
       file === undefined
         ? "send this machine's changes to the repo (opens a PR)"
         : "send this file to the repo (opens a PR)",
+    keptText: (file) =>
+      file === undefined
+        ? "save this machine's changes"
+        : "save this file's changes",
   },
   {
     labels: ["OUT", "BOTH", "?"],
@@ -167,6 +192,7 @@ const ACTIONS: readonly ActionRow[] = [
     rows: "each",
     command: (file) => `mksync push --force ${file ?? ANY_FILE}`,
     text: () => "replace the repo's version with this machine's (opens a PR)",
+    keptText: () => "keep this machine's version over the repo's",
   },
 ];
 
@@ -207,19 +233,21 @@ interface Row {
 function rowsOf(
   action: ActionRow,
   covered: readonly ViewFile[],
+  kept: boolean,
 ): readonly Row[] {
   if (covered.length === 0) {
     return [];
   }
+  const text = (kept ? action.keptText : undefined) ?? action.text;
   const paths = covered.map((file) => shellPath(file.local));
   const single = paths.length === 1 ? paths[0] : undefined;
   if (action.rows === "one" || paths.length > MAX_FILE_ROWS) {
     const file = action.rows === "one" ? single : undefined;
-    return [{ command: action.command(file), text: action.text(file) }];
+    return [{ command: action.command(file), text: text(file) }];
   }
   return paths.map((path) => ({
     command: action.command(path),
-    text: action.text(path),
+    text: text(path),
   }));
 }
 
@@ -228,6 +256,7 @@ function rowsOf(
 function actionLines(
   files: readonly ViewFile[],
   pullOnly: boolean,
+  keptIn: KeptIn | undefined,
 ): readonly string[] {
   const mixed = files.some((file) => file.label !== "IN");
   const applies = (action: ActionRow): boolean =>
@@ -237,6 +266,7 @@ function actionLines(
     rowsOf(
       action,
       files.filter((file) => action.labels.includes(file.label)),
+      keptIn !== undefined,
     ),
   );
   if (rows.length === 0) {
@@ -252,6 +282,13 @@ function actionLines(
   }
   if (pullOnly && files.some((file) => file.label !== "IN")) {
     notes.push(PULL_ONLY_NOTE);
+  }
+  if (
+    !pullOnly &&
+    keptIn !== undefined &&
+    files.some((file) => file.label !== "IN")
+  ) {
+    notes.push(keptInNote(keptIn));
   }
   return [
     ACTIONS_TITLE,
@@ -303,7 +340,7 @@ export function diffView(input: DiffViewInput): DiffText {
     lines.push(input.onlyGiven ? PICKED_AGREE : `  ${DIFF_AGREE}`, "");
     return { lines, exit: 0 };
   }
-  const actions = actionLines(input.files, input.pullOnly);
+  const actions = actionLines(input.files, input.pullOnly, input.keptIn);
   lines.push(...actions);
   if (input.header.lastSync === undefined && input.files.length > 0) {
     lines.push("", `  ${DIFF_NO_SYNC_NOTE}`, `  ${DIFF_NO_SYNC_HINT}`);

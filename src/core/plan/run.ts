@@ -1,3 +1,4 @@
+import { isStatePath } from "../guard.ts";
 import { formatLine } from "../status.ts";
 import type {
   ExportSummary,
@@ -43,19 +44,42 @@ export interface RenderOptions {
   /** Inside `mksync push`, which sends the changes itself: the export
    * summary leaves out its "then run mksync push" line. */
   readonly insidePush?: boolean;
+  /** The profile and machine layers are in this machine's state folder, not
+   * the repo: the export summary counts their files apart. */
+  readonly privateLayers?: boolean;
+}
+
+/** What a run wrote, counted for its summary: `kept` are the export's
+ * profile and machine layer files that stay in this machine's state folder. */
+interface Counts {
+  readonly copied: number;
+  readonly kept: number;
+}
+
+/** Contract "Move a change": the export summary's line for the layer files
+ * kept on this machine, which are not sent. */
+function keptHereLine(kept: number): string {
+  return `  ${kept} file(s) saved on this machine only, in its private profile and machine layers.`;
 }
 
 /** The export summary, as `export.ts`'s `summaryLines` writes it. */
 function exportSummaryLines(
   summary: ExportSummary,
-  count: number,
+  counts: Counts,
   insidePush: boolean,
 ): readonly string[] {
   const lines: string[] = ["", DASHES];
-  if (count > 0) {
-    lines.push("");
-    lines.push(`  ${count} file(s) copied to the repo.`);
-    if (!insidePush) {
+  const { copied, kept } = counts;
+  if (copied > 0 || kept > 0) {
+    if (copied > 0) {
+      lines.push("");
+      lines.push(`  ${copied} file(s) copied to the repo.`);
+    }
+    if (kept > 0) {
+      lines.push("");
+      lines.push(keptHereLine(kept));
+    }
+    if (copied > 0 && !insidePush) {
       lines.push("");
       lines.push("  Review the changes, then run  mksync push");
     }
@@ -80,7 +104,7 @@ function exportSummaryLines(
 
 function summaryLines(
   summary: Summary,
-  count: number,
+  counts: Counts,
   failed: boolean,
   backups: string | undefined,
   insidePush: boolean,
@@ -93,10 +117,17 @@ function summaryLines(
     case "none":
       break;
     case "import":
-      lines.push(...importSummaryLines(summary, count, failed, backups));
+      lines.push(
+        ...importSummaryLines(
+          summary,
+          counts.copied + counts.kept,
+          failed,
+          backups,
+        ),
+      );
       break;
     case "export":
-      lines.push(...exportSummaryLines(summary, count, insidePush));
+      lines.push(...exportSummaryLines(summary, counts, insidePush));
       break;
     default: {
       const unhandled: never = summary;
@@ -116,7 +147,12 @@ export function renderRun(
   plan: RunPlan,
   outcome: RunOutcome,
   options: RenderOptions = {},
-): { readonly lines: readonly string[]; readonly code: number } {
+): {
+  readonly lines: readonly string[];
+  readonly code: number;
+  /** The counted layer files kept in this machine's state folder. */
+  readonly keptHere: number;
+} {
   const stepAtLine = new Map<number, number>();
   plan.steps.forEach((step, index) => {
     stepAtLine.set(step.line, index);
@@ -147,17 +183,23 @@ export function renderRun(
   });
 
   const failed = outcome.failed.size > 0;
-  const count = plan.steps.filter(
+  const written = plan.steps.filter(
     (step, index) => step.counted && !outcome.failed.has(index),
-  ).length;
+  );
+  // Only an export writes layer files; an import's count stays whole.
+  const kept =
+    options.privateLayers === true && plan.summary.kind === "export"
+      ? written.filter((step) => isStatePath(step.label)).length
+      : 0;
+  const counts = { copied: written.length - kept, kept };
   lines.push(
     ...summaryLines(
       plan.summary,
-      count,
+      counts,
       failed,
       outcome.backups,
       options.insidePush === true,
     ),
   );
-  return { lines, code: plan.code };
+  return { lines, code: plan.code, keptHere: kept };
 }

@@ -1,0 +1,10 @@
+Changed on this machine, not in the repo yet (1)   (+ this machine, - the repo)
+~/.config/parity/a.conf
+@@ -1 +1 @@
+-repo-version
++home-version
+What you can do
+mksync push ~/.config/parity/a.conf          save this file's changes
+mksync pull --force ~/.config/parity/a.conf  put the repo's version back here (keeps a .bak)
+(push keeps changes to shared settings in profile work-1; while the repo is public, it stays on this machine and no PR opens)
+! opens a PR
