@@ -725,6 +725,7 @@ async function execute(
           snapshot,
           command.conflicts === true,
           command.view === true,
+          layers.value.location.privateFiles,
         );
       }
       if (

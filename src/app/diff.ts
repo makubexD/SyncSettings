@@ -17,7 +17,8 @@ import { gitConfigJson } from "../core/merge/gitconfig.ts";
 import { parseJsonBytes } from "../core/merge/json.ts";
 import { conflictBlock, conflictBody } from "../core/plan/conflict.ts";
 import { diffView } from "../core/plan/diff-view.ts";
-import type { ViewBody, ViewFile } from "../core/plan/diff-view.ts";
+import type { KeptIn, ViewBody, ViewFile } from "../core/plan/diff-view.ts";
+import { narrowedProfile } from "../core/plan/move.ts";
 import { OS_TITLES } from "../core/plan/groups.ts";
 import { changedLines } from "../core/plan/changes.ts";
 import {
@@ -644,6 +645,19 @@ async function withHistory(input: HistoryInput): Promise<readonly DiffLine[]> {
 }
 
 /**
+ * Contract "Move a change": a work profile's push keeps changes to shared
+ * settings in the profile, so the view says where; `personal`, or no record,
+ * sends them to everyone.
+ */
+function keptIn(
+  snapshot: Snapshot,
+  privateLayers: boolean,
+): KeptIn | undefined {
+  const profile = narrowedProfile(snapshot.record);
+  return profile === undefined ? undefined : { profile, here: privateLayers };
+}
+
+/**
  * Contract "Diff", **Program.**: `mksync export --diff` reads `base` (the sync
  * point's tree, or `theirs` without one) and `theirs` (`origin/master` when the
  * ref exists, else `HEAD`) from git objects, plans an export with `base` as the
@@ -659,6 +673,7 @@ export async function diffExport(
   snapshot: Snapshot,
   conflicts = false,
   view = false,
+  privateLayers = false,
 ): Promise<Result> {
   const [headStamp, syncPoint, hasOrigin] = await Promise.all([
     readCommitStamp(repoRoot, HEAD),
@@ -831,6 +846,7 @@ export async function diffExport(
         skipped: gaps,
         onlyGiven: snapshot.only.length > 0,
         pullOnly: snapshot.record?.pullOnly === true,
+        keptIn: keptIn(snapshot, privateLayers),
       })
     : diffText(labels, header, snapshot.only.length > 0, gaps);
   return {

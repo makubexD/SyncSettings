@@ -222,7 +222,10 @@ An export that copies nothing but skipped missing local files ends its summary w
 
 An export that copies files ends its summary with `<n> file(s) copied to the repo.` and, run on its own as
 `mksync export`, `Review the changes, then run  mksync push`. Inside `mksync push` that second line is left out, since
-push goes on to send the changes itself.
+push goes on to send the changes itself. A profile or machine layer file written to this machine's state folder (the
+layers are kept there, and no private repo's first backup moves them) is not counted there: after it, or alone,
+`<n> file(s) saved on this machine only, in its private profile and machine layers.`, and the push line only when a
+file was copied to the repo.
 
 ### Import
 
@@ -1013,9 +1016,9 @@ are replaced by groups and a list of next commands:
   | ------------------------------------- | ------------------------------------------------------------- | ------------------------------------------------------------- |
   | any `IN`, and no other label          | `mksync pull`                                                 | `take the repo's changes`                                     |
   | each `IN` file, with any other label  | `mksync pull <file>`                                          | `take this file from the repo`                                |
-  | any `OUT` or `?`, not pull-only       | `mksync push <file>` with one such file, else `mksync push`   | `send this file to the repo (opens a PR)`, else `send this machine's changes to the repo (opens a PR)` |
+  | any `OUT` or `?`, not pull-only       | `mksync push <file>` with one such file, else `mksync push`   | `send this file to the repo (opens a PR)`, else `send this machine's changes to the repo (opens a PR)`; on a work machine `save this file's changes`, else `save this machine's changes` |
   | each `OUT`, `BOTH` or `?` file        | `mksync pull --force <file>`                                  | `put the repo's version back here (keeps a .bak)`             |
-  | each `BOTH` file, not pull-only       | `mksync push --force <file>`                                  | `replace the repo's version with this machine's (opens a PR)` |
+  | each `BOTH` file, not pull-only       | `mksync push --force <file>`                                  | `replace the repo's version with this machine's (opens a PR)`; on a work machine `keep this machine's version over the repo's` |
 
   `<file>` is the file's local path, in double quotes when it holds a space or a character a shell would act on (`"`,
   `\`, `$` and backquote escaped with `\`; mksync expands a quoted `~` itself). A row kind that would name more than
@@ -1023,7 +1026,11 @@ are replaced by groups and a list of next commands:
   when a row prints `PATH`; `To keep parts of both: edit the file by hand, then mksync push --force on it.` with a
   `BOTH` file, not pull-only; and on a pull-only machine with any file but `IN`,
   `(this machine only takes changes from the repo; changes made here are not sent)`. A pull-only machine is one whose
-  record says so ([Machines](#machines)).
+  record says so ([Machines](#machines)). A work machine (a record whose profile isn't `personal`, not pull-only) with
+  any file but `IN` gets the note for where its push keeps changes to shared settings ([Move a change](#move-a-change)):
+  `(push keeps changes to shared settings in profile <p>; while the repo is public, it stays on this machine and no PR
+  opens)` when its layers are in local state, `(push keeps changes to shared settings in profile <p>; its PR changes only
+  that profile)` when they are in the repo.
 - **No sync point**: after the commands, a blank line and the two lines `export --diff` prints there (`No sync is
   recorded on this machine, so these were compared with the repo's history.` and `Run mksync pull or mksync push once
   to record one.`).
@@ -1319,7 +1326,8 @@ again.`, with no PR question.
 - **`pull`** and **`push`** share these lines: `ERROR: <command> needs the repo clone on master with an
 origin remote.`, `ERROR: the repo has changes not sent yet; run mksync push first, or git restore them.`,
   `Nothing applied.` after a declined apply, `Nothing to send: the repo matches this machine.` (`Nothing to send.` when
-  an `IN` file was left alone), and after a declined PR question `Nothing sent; the repo folder is as it was.`, or
+  an `IN` file was left alone; `Nothing to send: the changes stay on this machine.` when the export saved files only in
+  this machine's private layers), and after a declined PR question `Nothing sent; the repo folder is as it was.`, or
   `Kept in the repo. Run mksync push again, or git restore dotfiles to drop them.` when the repo folder already had
   changes or the export changed local state. `Open a PR with these changes? [y/N]`, and pull's
   `Apply these changes? [y/N]` (with `--force`, or with no sync point), take only an answer starting with `y` or `Y`
@@ -3122,7 +3130,9 @@ block prints, through the same move as below. After the first block, one line:
 ```
 
 "Move a change?" can still send any of them to "all machines" or "<OS> machines". `--yes` keeps them in the profile.
-`personal` is unchanged: its changes go to the layer that holds them. A removal (`-`) isn't moved, nor is a file of a
+With the layers in local state and no private repo's first backup, the profile copy stays on this machine: the export
+summary says so, and with nothing else to send the push ends with `Nothing to send: the changes stay on this machine.`
+and opens no PR. `personal` is unchanged: its changes go to the layer that holds them. A removal (`-`) isn't moved, nor is a file of a
 `dir` entry, which has no profile copy. A move the rules below refuse stops the push with its error, so nothing is sent
 wider without a word. `mksync preview` shows the same narrowed block; `export --preview`, like `export`, doesn't narrow.
 

@@ -138,6 +138,9 @@ export interface Result {
   readonly diff?: DiffReport;
   /** The repo paths an export wrote or removed. */
   readonly repoPaths?: readonly string[];
+  /** The profile and machine layer files an export saved in this machine's
+   * state folder, which no push sends. */
+  readonly keptHere?: number;
   /** Set by the import check: the local paths an import would replace. */
   readonly replaced?: readonly string[];
 }
@@ -1216,13 +1219,19 @@ function applyExportPlan(
     ...(prepared?.files ?? []),
   ];
   const planned = withWrittenFiles(plan, written);
-  const rendered = renderRun(planned, outcome, { insidePush });
+  const rendered = renderRun(planned, outcome, {
+    insidePush,
+    // A private repo's first backup moves the state folder's layers into the
+    // repo, so they stay here only without one.
+    privateLayers: context.location.privateFiles && backup === undefined,
+  });
   return {
     result: {
       code,
       stdout: writeLines([...notes, ...rendered.lines]),
       stderr,
       repoPaths: touchedRepoPaths(plan),
+      keptHere: rendered.keptHere,
     },
     prepared,
     backups: outcome.backups,

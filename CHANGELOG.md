@@ -18,6 +18,8 @@ Newest first. Each release is a `v<x.y.z>` tag on `master`; update a machine wit
   - A pull of picked files that leaves the whole machine matching the repo records the sync point, so a later edit of that file isn't counted as changed on both sides.
   - `mksync setup` outside a clone says to run `mksync setup` in the clone's folder.
   - `mksync diff` says when lines differ only in their line endings (CRLF and LF).
+  - On a work machine, `mksync diff` no longer promises a PR for a push: its rows say `save this file's changes`, and a note says push keeps changes to shared settings in the work profile (on this machine while the repo is public).
+  - A push that only saved files in this machine's private profile says `1 file(s) saved on this machine only, …` and `Nothing to send: the changes stay on this machine.`, instead of `copied to the repo` followed by `the repo matches this machine`.
 
 ## v1.14.0 (2026-12-10)
 

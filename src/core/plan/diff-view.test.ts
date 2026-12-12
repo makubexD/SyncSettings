@@ -266,3 +266,49 @@ describe("diffView", () => {
     expect(view.lines).not.toContain("  What you can do");
   });
 });
+
+describe("diffView on a work machine", () => {
+  test("should not promise a PR, and say push keeps shared changes in the profile here", () => {
+    const view = diffView(
+      input({
+        files: [file({})],
+        keptIn: { profile: "work-1", here: true },
+      }),
+    );
+
+    expect(view.lines.join("\n")).not.toContain("opens a PR");
+    expect(view.lines).toContain(
+      "    mksync push ~/.gitconfig          save this file's changes",
+    );
+    expect(view.lines).toContain(
+      "    (push keeps changes to shared settings in profile work-1; while the repo is public, it stays on this machine and no PR opens)",
+    );
+  });
+
+  test("should say the PR changes only the profile when the profile is in the repo", () => {
+    const view = diffView(
+      input({
+        files: [file({ label: "BOTH" })],
+        keptIn: { profile: "work-1", here: false },
+      }),
+    );
+
+    expect(view.lines).toContain(
+      "    mksync push --force ~/.gitconfig  keep this machine's version over the repo's",
+    );
+    expect(view.lines).toContain(
+      "    (push keeps changes to shared settings in profile work-1; its PR changes only that profile)",
+    );
+  });
+
+  test("should print no profile note when only the repo changed", () => {
+    const view = diffView(
+      input({
+        files: [file({ label: "IN" })],
+        keptIn: { profile: "work-1", here: true },
+      }),
+    );
+
+    expect(view.lines.join("\n")).not.toContain("profile work-1");
+  });
+});

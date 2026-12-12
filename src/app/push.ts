@@ -162,6 +162,11 @@ const NOTHING_TO_SEND = "  Nothing to send: the repo matches this machine.\n";
  * the profile: the repo doesn't match, or not all of it is in the repo. */
 const NOTHING_TO_SEND_IN = "  Nothing to send.\n";
 
+/** Contract "Move a change": the same, when the export saved this machine's
+ * changes only in its private profile or machine layer. */
+const NOTHING_TO_SEND_KEPT =
+  "  Nothing to send: the changes stay on this machine.\n";
+
 /** A diff that can't say which side is newer. */
 const COULD_NOT_TELL =
   "  ERROR: could not tell which side is newer; run mksync diff to see why, or mksync push --force.\n";
@@ -929,7 +934,9 @@ export async function executePush(
           exported.stdout +
           (guard.skip.length > 0 || guard.keep.length > 0
             ? NOTHING_TO_SEND_IN
-            : NOTHING_TO_SEND),
+            : (exported.keptHere ?? 0) > 0
+              ? NOTHING_TO_SEND_KEPT
+              : NOTHING_TO_SEND),
         stderr: exported.stderr,
       },
       agrees,
