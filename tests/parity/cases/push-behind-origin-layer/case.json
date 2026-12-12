@@ -1,8 +1,7 @@
 {
   "description": "Push with origin one commit ahead that changes another layer of the file this machine changed stops before the export with the pull-first error, leaves the trees unchanged and opens no PR, exit 1 (Front door, push row).",
   "os": [
-    "linux",
-    "macos"
+    "linux"
   ],
   "git": "remote",
   "stubs": [

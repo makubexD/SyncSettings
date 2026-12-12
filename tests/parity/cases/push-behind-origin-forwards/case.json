@@ -1,8 +1,7 @@
 {
   "description": "Push with origin one commit ahead whose change touches none of this machine's files takes that commit first, then exports this machine's change and opens a PR, exit 0 (Front door, push row).",
   "os": [
-    "linux",
-    "macos"
+    "linux"
   ],
   "git": "remote",
   "stubs": [

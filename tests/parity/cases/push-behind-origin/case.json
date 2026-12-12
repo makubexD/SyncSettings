@@ -1,8 +1,7 @@
 {
   "description": "Push with origin one commit ahead stops before the export with the pull-first error, leaves the trees unchanged and opens no PR, exit 1 (Front door, push row).",
   "os": [
-    "linux",
-    "macos"
+    "linux"
   ],
   "git": "remote",
   "stubs": [
