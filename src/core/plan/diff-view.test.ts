@@ -249,20 +249,28 @@ describe("diffView", () => {
     ]);
   });
 
-  test("keeps the SKIPPED lines and their summary, exit 3", () => {
+  test("should list a file that needs a value under its own heading by its local path, exit 3", () => {
     const view = diffView(
       input({
         skipped: [
-          { label: "dotfiles/common/a.conf", placeholder: "<EMAIL>" },
-        ] as DiffViewInput["skipped"],
+          {
+            path: "dotfiles/common/a.conf",
+            local: "~/.config/a.conf",
+            placeholder: "<EMAIL>",
+          },
+        ],
       }),
     );
 
     expect(view.exit).toBe(3);
+    expect(view.lines).toContain(
+      "  Needs a value before it can sync (1)   (mksync push or pull asks for it)",
+    );
+    expect(view.lines).toContain("    ~/.config/a.conf  (needs <EMAIL>)");
     expect(view.lines.at(-2)).toBe(
       "  1 file(s) need a value first; mksync push or pull asks for it.",
     );
-    expect(view.lines.some((line) => line.includes("SKIPPED"))).toBe(true);
+    expect(view.lines.some((line) => line.includes("SKIPPED"))).toBe(false);
     expect(view.lines).not.toContain("  What you can do");
   });
 });

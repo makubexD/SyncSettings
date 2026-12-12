@@ -1,0 +1,3 @@
+Needs a value before it can sync (1)   (mksync push or pull asks for it)
+~/.config/parity/a.conf  (needs <YOUR_NAME>)
+! SKIPPED

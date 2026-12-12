@@ -4,8 +4,6 @@
  * apply. Pure: the caller reads the trees and diffs the files.
  */
 
-import { formatLine } from "../status.ts";
-import { needsValueNote } from "./check.ts";
 import type { DiffHeader, DiffLabel, DiffText } from "./diff.ts";
 import {
   DIFF_AGREE,
@@ -15,7 +13,6 @@ import {
   diffHeaderLines,
   needValueLine,
 } from "./diff.ts";
-import type { ValueGap } from "./export.ts";
 
 /** One changed layer file of a label: its layer's name when the entry is
  * layered, and its body lines as the conflict block shows them. */
@@ -38,10 +35,20 @@ export interface ViewFile {
   readonly bodies: readonly ViewBody[];
 }
 
+/** A file the diff left out because a placeholder has no value. */
+export interface ViewGap {
+  /** The gap's repo path: the sort key, as the labels sort. */
+  readonly path: string;
+  /** The local path the file is named by. */
+  readonly local: string;
+  /** The first placeholder nothing fills. */
+  readonly placeholder: string;
+}
+
 export interface DiffViewInput {
   readonly header: DiffHeader;
   readonly files: readonly ViewFile[];
-  readonly skipped: readonly ValueGap[];
+  readonly skipped: readonly ViewGap[];
   readonly onlyGiven: boolean;
   /** A pull-only machine is never told to push. */
   readonly pullOnly: boolean;
@@ -97,6 +104,11 @@ const HAND_MERGE_NOTE =
 
 /** Characters a shell would split or expand: such a path prints quoted. */
 const NEEDS_QUOTES = /[\s"'`$&;|<>()*?![\]{}#\\]/;
+
+/** The group of files that need a value first; it prints before the others. */
+function needsValueHeading(count: number): string {
+  return `  Needs a value before it can sync (${count})${NOTE_GAP}(mksync push or pull asks for it)`;
+}
 
 /** The groups in the order they print, with their headings and notes. */
 const GROUPS: readonly {
@@ -311,15 +323,12 @@ function byPath(a: { readonly path: string }, b: { readonly path: string }) {
  */
 export function diffView(input: DiffViewInput): DiffText {
   const lines: string[] = [...diffHeaderLines(input.header), ""];
-  const skipped = [...input.skipped]
-    .map((gap) => ({ path: gap.label, gap }))
-    .sort(byPath);
-  for (const { gap } of skipped) {
-    lines.push(
-      formatLine("SKIPPED", gap.label, needsValueNote(gap.placeholder)),
-    );
-  }
+  const skipped = [...input.skipped].sort(byPath);
   if (skipped.length > 0) {
+    lines.push(needsValueHeading(skipped.length), "");
+    for (const gap of skipped) {
+      lines.push(`${FILE_INDENT}${gap.local}  (needs ${gap.placeholder})`);
+    }
     lines.push("");
   }
   for (const group of GROUPS) {
