@@ -1,4 +1,6 @@
-# Profile reach and the reference check on push (draft for review)
+# Profile reach and the reference check on push
+
+Approved 2026-12-14, D1 to D4 as proposed.
 
 Found 2026-12-14 on the personal machine (Linux, profile `personal`, `master` at `3d8f4ddd`). `mksync diff` planned
 three new settings in `~/.claude/settings.json` for "all machines": two `autoMode.environment` items (text about the
@@ -125,13 +127,13 @@ Start syncing a file without editing JSON: `mksync add ~/.claude/hooks/reviewer-
 the config's list), which systems get it (suggested from this machine's OS) and writes the entry; the next push sends
 the entry and the file together. Its own plan once PRs 2 and 3 are in.
 
-## Decisions for the user
+## Decisions (approved 2026-12-14)
 
-- **D1. New settings suggest the profile on every profile** (proposed), or follow `reach` (`1` on `reach: all`, as
-  today on `personal`). Proposed because new keys are where private text and machine-only paths arrive.
+- **D1. New settings suggest the profile on every profile**, whatever its `reach`: new keys are where private text
+  and machine-only paths arrive.
 - **D2. The setup question's wording** as above.
-- **D3. `mksync profile set <p> reach …`** to change it later (proposed), or edit only through setup.
-- **D4. A reference no entry names** suggests `4` and warns (proposed), or stops the push.
+- **D3. `mksync profile set <p> reach …`** changes it later.
+- **D4. A reference no entry names** suggests `4` and warns; it doesn't stop the push.
 
 ## Now, on the personal machine (before PR 2)
 
