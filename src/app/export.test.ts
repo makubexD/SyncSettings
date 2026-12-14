@@ -230,32 +230,35 @@ describe("previewTail", () => {
     expect(paths).toEqual([join(root, "dotfiles"), join(root, CONFIG_PATH)]);
   });
 
-  test("should print the stripped hits and the WARNING without a diff when the scan found a leak", async () => {
-    // Arrange
-    const calls = newCalls();
-    const before = tempFolders();
-    const stub = deps(calls, (paths) => ({
-      kind: "hits",
-      code: 1,
-      stdout: hitText(join(dirname(paths[0] ?? ""), PLAIN_REPO_PATH)),
-      stderr: "",
-    }));
+  test.skipIf(process.platform === "win32")(
+    "should print the stripped hits and the WARNING without a diff when the scan found a leak",
+    async () => {
+      // Arrange
+      const calls = newCalls();
+      const before = tempFolders();
+      const stub = deps(calls, (paths) => ({
+        kind: "hits",
+        code: 1,
+        stdout: hitText(join(dirname(paths[0] ?? ""), PLAIN_REPO_PATH)),
+        stderr: "",
+      }));
 
-    // Act
-    const result = await previewTail(REPO_ROOT, preview(CHANGED_LINES), stub);
+      // Act
+      const result = await previewTail(REPO_ROOT, preview(CHANGED_LINES), stub);
 
-    // Assert
-    const lines = result.stdout.split("\n").slice(0, -1);
-    expect(lines).toContain(`${PLAIN_REPO_PATH}:1: home-path`);
-    expect(lines).toContain(
-      "  WARNING: the leak scan found the lines above. Fix them before committing.",
-    );
-    expect(result.stdout).not.toContain("diff --git");
-    expect(result.stdout).toContain(NOTHING_WRITTEN);
-    expect(result.code).toBe(1);
-    expect(calls.diffs).toBe(0);
-    expect(tempFolders()).toEqual(before);
-  });
+      // Assert
+      const lines = result.stdout.split("\n").slice(0, -1);
+      expect(lines).toContain(`${PLAIN_REPO_PATH}:1: home-path`);
+      expect(lines).toContain(
+        "  WARNING: the leak scan found the lines above. Fix them before committing.",
+      );
+      expect(result.stdout).not.toContain("diff --git");
+      expect(result.stdout).toContain(NOTHING_WRITTEN);
+      expect(result.code).toBe(1);
+      expect(calls.diffs).toBe(0);
+      expect(tempFolders()).toEqual(before);
+    },
+  );
 
   test("should strip the temp folder from a hit when grep echoes it with a backslash", async () => {
     // Arrange

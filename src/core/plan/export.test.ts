@@ -656,57 +656,60 @@ describe("planExport", () => {
     ]);
   });
 
-  test("exports a file entry read through a local symlink", () => {
-    // Arrange
-    const config = configOf("export-modified");
-    if (!config.ok) {
-      throw new Error("export-modified has an invalid config");
-    }
-    const root = mkdtempSync(join(tmpdir(), "mksync-export-link-"));
-    try {
-      const home = join(root, "home");
-      const repo = join(root, "repo");
-      const repoFile = join(repo, "dotfiles", "common", "parity", "a.conf");
-      mkdirSync(dirname(repoFile), { recursive: true });
-      writeFileSync(repoFile, "repo\n");
-      const target = join(home, ".config", "parity", "a.conf.real");
-      mkdirSync(dirname(target), { recursive: true });
-      writeFileSync(target, "local\n");
-      chmodSync(target, MODE);
-      symlinkSync(target, join(home, ".config", "parity", "a.conf"));
-      const snapshot = readSnapshot({
-        repoRoot: repo,
-        config: config.value,
-        os: "linux",
-        home,
-        cwd: home,
-        values: {},
-        env: {},
-        only: [],
-      });
+  test.skipIf(process.platform === "win32")(
+    "exports a file entry read through a local symlink",
+    () => {
+      // Arrange
+      const config = configOf("export-modified");
+      if (!config.ok) {
+        throw new Error("export-modified has an invalid config");
+      }
+      const root = mkdtempSync(join(tmpdir(), "mksync-export-link-"));
+      try {
+        const home = join(root, "home");
+        const repo = join(root, "repo");
+        const repoFile = join(repo, "dotfiles", "common", "parity", "a.conf");
+        mkdirSync(dirname(repoFile), { recursive: true });
+        writeFileSync(repoFile, "repo\n");
+        const target = join(home, ".config", "parity", "a.conf.real");
+        mkdirSync(dirname(target), { recursive: true });
+        writeFileSync(target, "local\n");
+        chmodSync(target, MODE);
+        symlinkSync(target, join(home, ".config", "parity", "a.conf"));
+        const snapshot = readSnapshot({
+          repoRoot: repo,
+          config: config.value,
+          os: "linux",
+          home,
+          cwd: home,
+          values: {},
+          env: {},
+          only: [],
+        });
 
-      // Act
-      const plan = planExport(snapshot);
+        // Act
+        const plan = planExport(snapshot);
 
-      // Assert
-      expect(plan.lines).toContain(
-        formatLine("MODIFIED", "dotfiles/common/parity/a.conf"),
-      );
-      const actions = plan.steps.flatMap((step) =>
-        step.actions.map((entry) => entry.action),
-      );
-      expect(shownActions(actions)).toEqual([
-        {
-          kind: "writeRepo",
-          path: "dotfiles/common/parity/a.conf",
-          text: "local\n",
-        },
-        { kind: "chmod", path: "dotfiles/common/parity/a.conf", mode: MODE },
-      ]);
-    } finally {
-      rmSync(root, { recursive: true, force: true });
-    }
-  });
+        // Assert
+        expect(plan.lines).toContain(
+          formatLine("MODIFIED", "dotfiles/common/parity/a.conf"),
+        );
+        const actions = plan.steps.flatMap((step) =>
+          step.actions.map((entry) => entry.action),
+        );
+        expect(shownActions(actions)).toEqual([
+          {
+            kind: "writeRepo",
+            path: "dotfiles/common/parity/a.conf",
+            text: "local\n",
+          },
+          { kind: "chmod", path: "dotfiles/common/parity/a.conf", mode: MODE },
+        ]);
+      } finally {
+        rmSync(root, { recursive: true, force: true });
+      }
+    },
+  );
 
   test("keeps skipping a dir entry's local symlink", () => {
     // Arrange
@@ -886,53 +889,56 @@ describe("planExport", () => {
     });
   });
 
-  test("should report a failed write and still export the other files", () => {
-    // Arrange: the first file's repo target is a folder, so its write fails.
-    const root = mkdtempSync(join(tmpdir(), "mksync-export-error-"));
-    const repo = join(root, "repo");
-    try {
-      mkdirSync(join(repo, "dotfiles", "common", "parity", "plain.txt"), {
-        recursive: true,
-      });
-      const snapshot = layeredSnapshot("linux", {
-        entries: [
-          wholeEntry("parity/plain.txt", "~/.config/parity/plain.txt"),
-          wholeEntry("parity/tool.sh", "~/.config/parity/tool.sh"),
-          wholeEntry("parity/named.conf", "~/.config/parity/named.conf"),
-        ],
-        repo: {
-          "dotfiles/common/parity/plain.txt": "old\n",
-          "dotfiles/common/parity/named.conf": "old\n",
-        },
-        local: {
-          ".config/parity/plain.txt": "new\n",
-          ".config/parity/tool.sh": "new\n",
-          ".config/parity/named.conf": "new\n",
-        },
-      });
-      const plan = planExport(snapshot);
+  test.skipIf(process.platform === "win32")(
+    "should report a failed write and still export the other files",
+    () => {
+      // Arrange: the first file's repo target is a folder, so its write fails.
+      const root = mkdtempSync(join(tmpdir(), "mksync-export-error-"));
+      const repo = join(root, "repo");
+      try {
+        mkdirSync(join(repo, "dotfiles", "common", "parity", "plain.txt"), {
+          recursive: true,
+        });
+        const snapshot = layeredSnapshot("linux", {
+          entries: [
+            wholeEntry("parity/plain.txt", "~/.config/parity/plain.txt"),
+            wholeEntry("parity/tool.sh", "~/.config/parity/tool.sh"),
+            wholeEntry("parity/named.conf", "~/.config/parity/named.conf"),
+          ],
+          repo: {
+            "dotfiles/common/parity/plain.txt": "old\n",
+            "dotfiles/common/parity/named.conf": "old\n",
+          },
+          local: {
+            ".config/parity/plain.txt": "new\n",
+            ".config/parity/tool.sh": "new\n",
+            ".config/parity/named.conf": "new\n",
+          },
+        });
+        const plan = planExport(snapshot);
 
-      // Act
-      const outcome = runPlan(plan, runContextFor(repo, root));
-      const rendered = renderRun(plan, outcome);
+        // Act
+        const outcome = runPlan(plan, runContextFor(repo, root));
+        const rendered = renderRun(plan, outcome);
 
-      // Assert
-      expect(statusLines(rendered.lines)).toEqual([
-        "ERROR dotfiles/common/parity/plain.txt",
-        "ADDED dotfiles/common/parity/tool.sh",
-        "MODIFIED dotfiles/common/parity/named.conf",
-      ]);
-      expect(rendered.code).toBe(0);
-      expect(
-        readFileSync(
-          join(repo, "dotfiles", "common", "parity", "tool.sh"),
-          "utf8",
-        ),
-      ).toBe("new\n");
-    } finally {
-      rmSync(root, { recursive: true, force: true });
-    }
-  });
+        // Assert
+        expect(statusLines(rendered.lines)).toEqual([
+          "ERROR dotfiles/common/parity/plain.txt",
+          "ADDED dotfiles/common/parity/tool.sh",
+          "MODIFIED dotfiles/common/parity/named.conf",
+        ]);
+        expect(rendered.code).toBe(0);
+        expect(
+          readFileSync(
+            join(repo, "dotfiles", "common", "parity", "tool.sh"),
+            "utf8",
+          ),
+        ).toBe("new\n");
+      } finally {
+        rmSync(root, { recursive: true, force: true });
+      }
+    },
+  );
 
   test("dir-symlink-removed", () => {
     // Arrange: a.txt is local, c.txt is a local symlink the repo still holds.

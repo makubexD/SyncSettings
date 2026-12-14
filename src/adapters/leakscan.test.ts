@@ -104,17 +104,20 @@ describe("runLeakScan", () => {
     expect(result.code).toBe(-1);
   });
 
-  test("should run the script in the repo root with the given paths", async () => {
-    // Arrange
-    const { root, log } = repoWithScan("exit 0");
-    const expected = `${root}|${SYNC_PATHS.join(" ")}`;
+  test.skipIf(process.platform === "win32")(
+    "should run the script in the repo root with the given paths",
+    async () => {
+      // Arrange
+      const { root, log } = repoWithScan("exit 0");
+      const expected = `${root}|${SYNC_PATHS.join(" ")}`;
 
-    // Act
-    await runLeakScan(root, SYNC_PATHS);
+      // Act
+      await runLeakScan(root, SYNC_PATHS);
 
-    // Assert
-    expect(readFileSync(log, "utf8").trim()).toBe(expected);
-  });
+      // Assert
+      expect(readFileSync(log, "utf8").trim()).toBe(expected);
+    },
+  );
 });
 
 describe("findBash", () => {

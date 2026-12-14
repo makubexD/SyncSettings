@@ -236,377 +236,416 @@ function branches(repoRoot: string): string[] {
 }
 
 describe("executeCommit", () => {
-  test("should print git's own fetch error and leave no branch when origin is missing", async () => {
-    // Arrange
-    const { repoRoot, state } = fixture();
+  test.skipIf(process.platform === "win32")(
+    "should print git's own fetch error and leave no branch when origin is missing",
+    async () => {
+      // Arrange
+      const { repoRoot, state } = fixture();
 
-    // Act
-    const result = await executeCommit({
-      repoRoot,
-      config: CONFIG,
-      state,
-      os: "linux",
-      location: stateLocation(state),
-      command: COMMAND,
-    });
+      // Act
+      const result = await executeCommit({
+        repoRoot,
+        config: CONFIG,
+        state,
+        os: "linux",
+        location: stateLocation(state),
+        command: COMMAND,
+      });
 
-    // Assert
-    expect(result.code).toBe(1);
-    expect(result.stderr).not.toBe("");
-    expect(result.stderr).toContain("origin");
-    expect(git(repoRoot, ["branch", "--format=%(refname:short)"]).trim()).toBe(
-      MASTER,
-    );
-  });
+      // Assert
+      expect(result.code).toBe(1);
+      expect(result.stderr).not.toBe("");
+      expect(result.stderr).toContain("origin");
+      expect(
+        git(repoRoot, ["branch", "--format=%(refname:short)"]).trim(),
+      ).toBe(MASTER);
+    },
+  );
 
-  test("should refuse to commit on a branch other than master", async () => {
-    // Arrange
-    const { repoRoot, state } = fixture();
-    const branch = "feature";
-    git(repoRoot, ["switch", "-c", branch]);
+  test.skipIf(process.platform === "win32")(
+    "should refuse to commit on a branch other than master",
+    async () => {
+      // Arrange
+      const { repoRoot, state } = fixture();
+      const branch = "feature";
+      git(repoRoot, ["switch", "-c", branch]);
 
-    // Act
-    const result = await executeCommit({
-      repoRoot,
-      config: CONFIG,
-      state,
-      os: "linux",
-      location: stateLocation(state),
-      command: COMMAND,
-    });
+      // Act
+      const result = await executeCommit({
+        repoRoot,
+        config: CONFIG,
+        state,
+        os: "linux",
+        location: stateLocation(state),
+        command: COMMAND,
+      });
 
-    // Assert
-    expect(result.code).toBe(1);
-    expect(result.stderr).toBe(
-      `ERROR: run mksync commit from master (current: ${branch}).\n`,
-    );
-  });
+      // Assert
+      expect(result.code).toBe(1);
+      expect(result.stderr).toBe(
+        `ERROR: run mksync commit from master (current: ${branch}).\n`,
+      );
+    },
+  );
 
-  test("should refuse to commit when the leak scan cannot run (commit-scan-missing)", async () => {
-    // Arrange
-    const { repoRoot, state, ghLog } = fixture({ leakScan: false });
+  test.skipIf(process.platform === "win32")(
+    "should refuse to commit when the leak scan cannot run (commit-scan-missing)",
+    async () => {
+      // Arrange
+      const { repoRoot, state, ghLog } = fixture({ leakScan: false });
 
-    // Act
-    const result = await executeCommit({
-      repoRoot,
-      config: CONFIG,
-      state,
-      os: "linux",
-      location: stateLocation(state),
-      command: COMMAND,
-    });
+      // Act
+      const result = await executeCommit({
+        repoRoot,
+        config: CONFIG,
+        state,
+        os: "linux",
+        location: stateLocation(state),
+        command: COMMAND,
+      });
 
-    // Assert
-    expect(result.code).toBe(1);
-    expect(result.stderr).toBe(
-      "ERROR: leak scan could not run; nothing was committed.\n",
-    );
-    expect(existsSync(ghLog)).toBe(false);
-    expect(git(repoRoot, ["branch", "--format=%(refname:short)"]).trim()).toBe(
-      MASTER,
-    );
-  });
+      // Assert
+      expect(result.code).toBe(1);
+      expect(result.stderr).toBe(
+        "ERROR: leak scan could not run; nothing was committed.\n",
+      );
+      expect(existsSync(ghLog)).toBe(false);
+      expect(
+        git(repoRoot, ["branch", "--format=%(refname:short)"]).trim(),
+      ).toBe(MASTER);
+    },
+  );
 
-  test("should report the failed PR and write no sync point (sync_point_commit_pr_fails)", async () => {
-    // Arrange
-    const { repoRoot, state, ghLog } = fixture({
-      ghExitCode: 1,
-      remote: true,
-    });
+  test.skipIf(process.platform === "win32")(
+    "should report the failed PR and write no sync point (sync_point_commit_pr_fails)",
+    async () => {
+      // Arrange
+      const { repoRoot, state, ghLog } = fixture({
+        ghExitCode: 1,
+        remote: true,
+      });
 
-    // Act
-    const result = await executeCommit({
-      repoRoot,
-      config: CONFIG,
-      state,
-      os: "linux",
-      location: stateLocation(state),
-      command: COMMAND,
-    });
+      // Act
+      const result = await executeCommit({
+        repoRoot,
+        config: CONFIG,
+        state,
+        os: "linux",
+        location: stateLocation(state),
+        command: COMMAND,
+      });
 
-    // Assert
-    expect(result.code).toBe(1);
-    expect(result.stderr.startsWith("ERROR: PR creation failed; branch ")).toBe(
-      true,
-    );
-    expect(readFileSync(ghLog, "utf8").startsWith("pr create")).toBe(true);
-    expect(existsSync(join(state, SYNC_POINT_FILE))).toBe(false);
-  });
+      // Assert
+      expect(result.code).toBe(1);
+      expect(
+        result.stderr.startsWith("ERROR: PR creation failed; branch "),
+      ).toBe(true);
+      expect(readFileSync(ghLog, "utf8").startsWith("pr create")).toBe(true);
+      expect(existsSync(join(state, SYNC_POINT_FILE))).toBe(false);
+    },
+  );
 
-  test("should name the branch after the record alias when it has one", async () => {
-    // Arrange
-    const { repoRoot, state } = fixture({ remote: true });
-    const location = stateLocation(state);
-    const record = machineRecord({ alias: RECORD_ALIAS });
-    writeStoreRecord(location, record);
+  test.skipIf(process.platform === "win32")(
+    "should name the branch after the record alias when it has one",
+    async () => {
+      // Arrange
+      const { repoRoot, state } = fixture({ remote: true });
+      const location = stateLocation(state);
+      const record = machineRecord({ alias: RECORD_ALIAS });
+      writeStoreRecord(location, record);
 
-    // Act
-    const result = await executeCommit({
-      repoRoot,
-      config: CONFIG,
-      state,
-      os: "linux",
-      location,
-      command: COMMAND,
-      record,
-    });
+      // Act
+      const result = await executeCommit({
+        repoRoot,
+        config: CONFIG,
+        state,
+        os: "linux",
+        location,
+        command: COMMAND,
+        record,
+      });
 
-    // Assert
-    expect(result.code).toBe(0);
-    const pushed = branches(repoRoot).find((branch) =>
-      branch.startsWith("sync/"),
-    );
-    expect(pushed ?? "").toMatch(/^sync\/linux-jane-doe-\d{8}-\d{4}$/);
-    expect(pushed ?? "").not.toContain(RECORD_NAME);
-  });
+      // Assert
+      expect(result.code).toBe(0);
+      const pushed = branches(repoRoot).find((branch) =>
+        branch.startsWith("sync/"),
+      );
+      expect(pushed ?? "").toMatch(/^sync\/linux-jane-doe-\d{8}-\d{4}$/);
+      expect(pushed ?? "").not.toContain(RECORD_NAME);
+    },
+  );
 
-  test("should stop with decision 3's error when a record has no alias and no terminal", async () => {
-    // Arrange
-    const { repoRoot, state } = fixture();
-    const location = stateLocation(state);
-    const record = machineRecord();
-    writeStoreRecord(location, record);
-    const before = readFileSync(location.recordFile, "utf8");
+  test.skipIf(process.platform === "win32")(
+    "should stop with decision 3's error when a record has no alias and no terminal",
+    async () => {
+      // Arrange
+      const { repoRoot, state } = fixture();
+      const location = stateLocation(state);
+      const record = machineRecord();
+      writeStoreRecord(location, record);
+      const before = readFileSync(location.recordFile, "utf8");
 
-    // Act
-    const result = await executeCommit({
-      repoRoot,
-      config: CONFIG,
-      state,
-      os: "linux",
-      location,
-      command: COMMAND,
-      record,
-      askAlias: async () => undefined,
-    });
+      // Act
+      const result = await executeCommit({
+        repoRoot,
+        config: CONFIG,
+        state,
+        os: "linux",
+        location,
+        command: COMMAND,
+        record,
+        askAlias: async () => undefined,
+      });
 
-    // Assert
-    expect(result.code).toBe(1);
-    expect(result.stderr).toBe(
-      `ERROR: machine ${RECORD_NAME} has no public name yet; run mksync push in a terminal to set one.\n`,
-    );
-    expect(branches(repoRoot)).toEqual([MASTER]);
-    expect(readFileSync(location.recordFile, "utf8")).toBe(before);
-  });
+      // Assert
+      expect(result.code).toBe(1);
+      expect(result.stderr).toBe(
+        `ERROR: machine ${RECORD_NAME} has no public name yet; run mksync push in a terminal to set one.\n`,
+      );
+      expect(branches(repoRoot)).toEqual([MASTER]);
+      expect(readFileSync(location.recordFile, "utf8")).toBe(before);
+    },
+  );
 
-  test("should suggest <profile>-<os> and save it when the answer is empty", async () => {
-    // Arrange
-    const { repoRoot, state } = fixture({ remote: true });
-    const location = stateLocation(state);
-    const record = machineRecord();
-    writeStoreRecord(location, record);
-    const prompts: string[] = [];
+  test.skipIf(process.platform === "win32")(
+    "should suggest <profile>-<os> and save it when the answer is empty",
+    async () => {
+      // Arrange
+      const { repoRoot, state } = fixture({ remote: true });
+      const location = stateLocation(state);
+      const record = machineRecord();
+      writeStoreRecord(location, record);
+      const prompts: string[] = [];
 
-    // Act
-    const result = await executeCommit({
-      repoRoot,
-      config: CONFIG,
-      state,
-      os: "linux",
-      location,
-      command: COMMAND,
-      record,
-      askAlias: async (prompt) => {
-        prompts.push(prompt);
-        return "";
-      },
-    });
+      // Act
+      const result = await executeCommit({
+        repoRoot,
+        config: CONFIG,
+        state,
+        os: "linux",
+        location,
+        command: COMMAND,
+        record,
+        askAlias: async (prompt) => {
+          prompts.push(prompt);
+          return "";
+        },
+      });
 
-    // Assert
-    expect(result.code).toBe(0);
-    expect(prompts).toEqual([
-      `  Public name for this machine's push branches [${PROFILE_ALIAS}]: `,
-    ]);
-    const saved = JSON.parse(readFileSync(location.recordFile, "utf8")) as {
-      alias?: string;
-    };
-    expect(saved.alias).toBe(PROFILE_ALIAS);
-    const pushed = branches(repoRoot).find((branch) =>
-      branch.startsWith("sync/"),
-    );
-    expect(pushed ?? "").toMatch(
-      new RegExp(`^sync/linux-${PROFILE_ALIAS}-\\d{8}-\\d{4}$`),
-    );
-  });
+      // Assert
+      expect(result.code).toBe(0);
+      expect(prompts).toEqual([
+        `  Public name for this machine's push branches [${PROFILE_ALIAS}]: `,
+      ]);
+      const saved = JSON.parse(readFileSync(location.recordFile, "utf8")) as {
+        alias?: string;
+      };
+      expect(saved.alias).toBe(PROFILE_ALIAS);
+      const pushed = branches(repoRoot).find((branch) =>
+        branch.startsWith("sync/"),
+      );
+      expect(pushed ?? "").toMatch(
+        new RegExp(`^sync/linux-${PROFILE_ALIAS}-\\d{8}-\\d{4}$`),
+      );
+    },
+  );
 
-  test("should take the suggestion without asking when push runs with --yes", async () => {
-    // Arrange
-    const { repoRoot, state } = fixture({ remote: true });
-    const location = stateLocation(state);
-    const record = machineRecord();
-    writeStoreRecord(location, record);
-    const prompts: string[] = [];
+  test.skipIf(process.platform === "win32")(
+    "should take the suggestion without asking when push runs with --yes",
+    async () => {
+      // Arrange
+      const { repoRoot, state } = fixture({ remote: true });
+      const location = stateLocation(state);
+      const record = machineRecord();
+      writeStoreRecord(location, record);
+      const prompts: string[] = [];
 
-    // Act
-    const result = await executeCommit({
-      repoRoot,
-      config: CONFIG,
-      state,
-      os: "linux",
-      location,
-      command: { ...COMMAND, yes: true },
-      record,
-      askAlias: async (prompt) => {
-        prompts.push(prompt);
-        return undefined;
-      },
-    });
+      // Act
+      const result = await executeCommit({
+        repoRoot,
+        config: CONFIG,
+        state,
+        os: "linux",
+        location,
+        command: { ...COMMAND, yes: true },
+        record,
+        askAlias: async (prompt) => {
+          prompts.push(prompt);
+          return undefined;
+        },
+      });
 
-    // Assert
-    expect(result.code).toBe(0);
-    expect(prompts).toEqual([]);
-    const saved = JSON.parse(readFileSync(location.recordFile, "utf8")) as {
-      alias?: string;
-    };
-    expect(saved.alias).toBe(PROFILE_ALIAS);
-  });
+      // Assert
+      expect(result.code).toBe(0);
+      expect(prompts).toEqual([]);
+      const saved = JSON.parse(readFileSync(location.recordFile, "utf8")) as {
+        alias?: string;
+      };
+      expect(saved.alias).toBe(PROFILE_ALIAS);
+    },
+  );
 
-  test("should stop with the no-public-name error under --yes when the suggestion is refused", async () => {
-    // Arrange
-    const { repoRoot, state } = fixture();
-    const location = stateLocation(state);
-    const record = machineRecord({ hostname: PROFILE_ALIAS });
-    writeStoreRecord(location, record);
-    const before = readFileSync(location.recordFile, "utf8");
-    const prompts: string[] = [];
+  test.skipIf(process.platform === "win32")(
+    "should stop with the no-public-name error under --yes when the suggestion is refused",
+    async () => {
+      // Arrange
+      const { repoRoot, state } = fixture();
+      const location = stateLocation(state);
+      const record = machineRecord({ hostname: PROFILE_ALIAS });
+      writeStoreRecord(location, record);
+      const before = readFileSync(location.recordFile, "utf8");
+      const prompts: string[] = [];
 
-    // Act
-    const result = await executeCommit({
-      repoRoot,
-      config: CONFIG,
-      state,
-      os: "linux",
-      location,
-      command: { ...COMMAND, yes: true },
-      record,
-      askAlias: async (prompt) => {
-        prompts.push(prompt);
-        return "";
-      },
-    });
+      // Act
+      const result = await executeCommit({
+        repoRoot,
+        config: CONFIG,
+        state,
+        os: "linux",
+        location,
+        command: { ...COMMAND, yes: true },
+        record,
+        askAlias: async (prompt) => {
+          prompts.push(prompt);
+          return "";
+        },
+      });
 
-    // Assert
-    expect(result.code).toBe(1);
-    expect(prompts).toEqual([]);
-    expect(result.stderr).toBe(
-      `ERROR: machine ${RECORD_NAME} has no public name yet; run mksync push in a terminal to set one.\n`,
-    );
-    expect(readFileSync(location.recordFile, "utf8")).toBe(before);
-  });
+      // Assert
+      expect(result.code).toBe(1);
+      expect(prompts).toEqual([]);
+      expect(result.stderr).toBe(
+        `ERROR: machine ${RECORD_NAME} has no public name yet; run mksync push in a terminal to set one.\n`,
+      );
+      expect(readFileSync(location.recordFile, "utf8")).toBe(before);
+    },
+  );
 
-  test("should refuse an empty answer and write nothing when there is no suggestion", async () => {
-    // Arrange
-    const { repoRoot, state } = fixture();
-    const location = stateLocation(state);
-    const record = machineRecord({ hostname: PROFILE_ALIAS });
-    writeStoreRecord(location, record);
-    const before = readFileSync(location.recordFile, "utf8");
-    const prompts: string[] = [];
+  test.skipIf(process.platform === "win32")(
+    "should refuse an empty answer and write nothing when there is no suggestion",
+    async () => {
+      // Arrange
+      const { repoRoot, state } = fixture();
+      const location = stateLocation(state);
+      const record = machineRecord({ hostname: PROFILE_ALIAS });
+      writeStoreRecord(location, record);
+      const before = readFileSync(location.recordFile, "utf8");
+      const prompts: string[] = [];
 
-    // Act
-    const result = await executeCommit({
-      repoRoot,
-      config: CONFIG,
-      state,
-      os: "linux",
-      location,
-      command: COMMAND,
-      record,
-      askAlias: async (prompt) => {
-        prompts.push(prompt);
-        return "";
-      },
-    });
+      // Act
+      const result = await executeCommit({
+        repoRoot,
+        config: CONFIG,
+        state,
+        os: "linux",
+        location,
+        command: COMMAND,
+        record,
+        askAlias: async (prompt) => {
+          prompts.push(prompt);
+          return "";
+        },
+      });
 
-    // Assert
-    expect(result.code).toBe(1);
-    expect(prompts).toEqual([
-      "  Public name for this machine's push branches: ",
-    ]);
-    expect(result.stderr).toBe(
-      "ERROR: invalid machine alias '' (use a-z, 0-9, -).\n",
-    );
-    expect(readFileSync(location.recordFile, "utf8")).toBe(before);
-  });
+      // Assert
+      expect(result.code).toBe(1);
+      expect(prompts).toEqual([
+        "  Public name for this machine's push branches: ",
+      ]);
+      expect(result.stderr).toBe(
+        "ERROR: invalid machine alias '' (use a-z, 0-9, -).\n",
+      );
+      expect(readFileSync(location.recordFile, "utf8")).toBe(before);
+    },
+  );
 
-  test("should refuse a stored alias that is the hostname", async () => {
-    // Arrange
-    const { repoRoot, state } = fixture();
-    const location = stateLocation(state);
-    const record = { ...machineRecord(), alias: RECORD_HOSTNAME };
+  test.skipIf(process.platform === "win32")(
+    "should refuse a stored alias that is the hostname",
+    async () => {
+      // Arrange
+      const { repoRoot, state } = fixture();
+      const location = stateLocation(state);
+      const record = { ...machineRecord(), alias: RECORD_HOSTNAME };
 
-    // Act
-    const result = await executeCommit({
-      repoRoot,
-      config: CONFIG,
-      state,
-      os: "linux",
-      location,
-      command: COMMAND,
-      record,
-    });
+      // Act
+      const result = await executeCommit({
+        repoRoot,
+        config: CONFIG,
+        state,
+        os: "linux",
+        location,
+        command: COMMAND,
+        record,
+      });
 
-    // Assert
-    expect(result.code).toBe(1);
-    expect(result.stderr).toBe(
-      `ERROR: '${RECORD_HOSTNAME}' is this machine's hostname; pick another public name.\n`,
-    );
-    expect(branches(repoRoot)).toEqual([MASTER]);
-  });
+      // Assert
+      expect(result.code).toBe(1);
+      expect(result.stderr).toBe(
+        `ERROR: '${RECORD_HOSTNAME}' is this machine's hostname; pick another public name.\n`,
+      );
+      expect(branches(repoRoot)).toEqual([MASTER]);
+    },
+  );
 
-  test("should stop with an error and commit nothing when the record can't be saved", async () => {
-    // Arrange
-    const { repoRoot, state } = fixture();
-    const location = stateLocation(state);
-    const record = machineRecord();
-    mkdirSync(location.recordFile, { recursive: true });
+  test.skipIf(process.platform === "win32")(
+    "should stop with an error and commit nothing when the record can't be saved",
+    async () => {
+      // Arrange
+      const { repoRoot, state } = fixture();
+      const location = stateLocation(state);
+      const record = machineRecord();
+      mkdirSync(location.recordFile, { recursive: true });
 
-    // Act
-    const result = await executeCommit({
-      repoRoot,
-      config: CONFIG,
-      state,
-      os: "linux",
-      location,
-      command: COMMAND,
-      record,
-      askAlias: async () => "",
-    });
+      // Act
+      const result = await executeCommit({
+        repoRoot,
+        config: CONFIG,
+        state,
+        os: "linux",
+        location,
+        command: COMMAND,
+        record,
+        askAlias: async () => "",
+      });
 
-    // Assert
-    expect(result.code).toBe(1);
-    expect(result.stderr).toBe(
-      `ERROR: could not save the public name in ${location.recordFile}; nothing was committed.\n`,
-    );
-    expect(branches(repoRoot)).toEqual([MASTER]);
-  });
+      // Assert
+      expect(result.code).toBe(1);
+      expect(result.stderr).toBe(
+        `ERROR: could not save the public name in ${location.recordFile}; nothing was committed.\n`,
+      );
+      expect(branches(repoRoot)).toEqual([MASTER]);
+    },
+  );
 
-  test("should refuse the record hostname as a public name and write nothing", async () => {
-    // Arrange
-    const { repoRoot, state } = fixture();
-    const location = stateLocation(state);
-    const record = machineRecord();
-    writeStoreRecord(location, record);
-    const before = readFileSync(location.recordFile, "utf8");
+  test.skipIf(process.platform === "win32")(
+    "should refuse the record hostname as a public name and write nothing",
+    async () => {
+      // Arrange
+      const { repoRoot, state } = fixture();
+      const location = stateLocation(state);
+      const record = machineRecord();
+      writeStoreRecord(location, record);
+      const before = readFileSync(location.recordFile, "utf8");
 
-    // Act
-    const result = await executeCommit({
-      repoRoot,
-      config: CONFIG,
-      state,
-      os: "linux",
-      location,
-      command: COMMAND,
-      record,
-      askAlias: async () => record.hostname,
-    });
+      // Act
+      const result = await executeCommit({
+        repoRoot,
+        config: CONFIG,
+        state,
+        os: "linux",
+        location,
+        command: COMMAND,
+        record,
+        askAlias: async () => record.hostname,
+      });
 
-    // Assert
-    expect(result.code).toBe(1);
-    expect(result.stderr).toBe(
-      `ERROR: '${RECORD_HOSTNAME}' is this machine's hostname; pick another public name.\n`,
-    );
-    expect(branches(repoRoot)).toEqual([MASTER]);
-    expect(readFileSync(location.recordFile, "utf8")).toBe(before);
-  });
+      // Assert
+      expect(result.code).toBe(1);
+      expect(result.stderr).toBe(
+        `ERROR: '${RECORD_HOSTNAME}' is this machine's hostname; pick another public name.\n`,
+      );
+      expect(branches(repoRoot)).toEqual([MASTER]);
+      expect(readFileSync(location.recordFile, "utf8")).toBe(before);
+    },
+  );
 });

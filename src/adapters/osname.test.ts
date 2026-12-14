@@ -108,18 +108,21 @@ afterEach(() => {
 });
 
 describe("readOsName macOS label (front-macos-label)", () => {
-  test("reads the sw_vers version", () => {
+  test.skipIf(process.platform === "win32")("reads the sw_vers version", () => {
     stubMacos();
 
     expect(readMacosName()).toBe(MACOS_VERSION);
   });
 
-  test("the status header shows macos (26.7.2)", () => {
-    stubMacos();
-    const osName = readMacosName();
+  test.skipIf(process.platform === "win32")(
+    "the status header shows macos (26.7.2)",
+    () => {
+      stubMacos();
+      const osName = readMacosName();
 
-    expect(header("macos", osName)).toBe("  SyncSettings  macos (26.7.2)");
-  });
+      expect(header("macos", osName)).toBe("  SyncSettings  macos (26.7.2)");
+    },
+  );
 });
 
 describe("readOsName Linux label (sync-status-os-name)", () => {

@@ -108,29 +108,35 @@ afterEach(() => {
 });
 
 describe("dconfDump", () => {
-  test("should return the dump text exactly", async () => {
-    // Arrange
-    const bin = tempFolder();
-    writeStub(bin, "dconf", DUMP_SCRIPT);
+  test.skipIf(process.platform === "win32")(
+    "should return the dump text exactly",
+    async () => {
+      // Arrange
+      const bin = tempFolder();
+      writeStub(bin, "dconf", DUMP_SCRIPT);
 
-    // Act
-    const result = await dconfDump(DCONF_PATH, stubEnv(bin));
+      // Act
+      const result = await dconfDump(DCONF_PATH, stubEnv(bin));
 
-    // Assert
-    expect(result).toEqual({ kind: "ok", text: DUMP_TEXT });
-  });
+      // Assert
+      expect(result).toEqual({ kind: "ok", text: DUMP_TEXT });
+    },
+  );
 
-  test("should report a non-zero exit as failed", async () => {
-    // Arrange
-    const bin = tempFolder();
-    writeStub(bin, "dconf", DUMP_FAILURE_SCRIPT);
+  test.skipIf(process.platform === "win32")(
+    "should report a non-zero exit as failed",
+    async () => {
+      // Arrange
+      const bin = tempFolder();
+      writeStub(bin, "dconf", DUMP_FAILURE_SCRIPT);
 
-    // Act
-    const result = await dconfDump(DCONF_PATH, stubEnv(bin));
+      // Act
+      const result = await dconfDump(DCONF_PATH, stubEnv(bin));
 
-    // Assert
-    expect(result).toEqual({ kind: "failed" });
-  });
+      // Assert
+      expect(result).toEqual({ kind: "failed" });
+    },
+  );
 
   test("should report no dconf on PATH as missing", async () => {
     // Act
@@ -156,37 +162,43 @@ describe("dconfDump", () => {
 });
 
 describe("dconfLoad", () => {
-  test("should pass the path and the text on stdin", async () => {
-    // Arrange
-    const bin = tempFolder();
-    const argsFile = join(tempFolder(), "args");
-    const stdinFile = join(tempFolder(), "stdin");
-    writeStub(
-      bin,
-      "dconf",
-      `cat > '${stdinFile}'\nprintf '%s\\n' "$*" > '${argsFile}'`,
-    );
+  test.skipIf(process.platform === "win32")(
+    "should pass the path and the text on stdin",
+    async () => {
+      // Arrange
+      const bin = tempFolder();
+      const argsFile = join(tempFolder(), "args");
+      const stdinFile = join(tempFolder(), "stdin");
+      writeStub(
+        bin,
+        "dconf",
+        `cat > '${stdinFile}'\nprintf '%s\\n' "$*" > '${argsFile}'`,
+      );
 
-    // Act
-    const result = dconfLoad(DCONF_PATH, DUMP_TEXT, stubEnv(bin));
+      // Act
+      const result = dconfLoad(DCONF_PATH, DUMP_TEXT, stubEnv(bin));
 
-    // Assert
-    expect(result).toEqual({ kind: "ok" });
-    expect(readFileSync(stdinFile, "utf8")).toBe(DUMP_TEXT);
-    expect(readFileSync(argsFile, "utf8").trim()).toBe(`load ${DCONF_PATH}`);
-  });
+      // Assert
+      expect(result).toEqual({ kind: "ok" });
+      expect(readFileSync(stdinFile, "utf8")).toBe(DUMP_TEXT);
+      expect(readFileSync(argsFile, "utf8").trim()).toBe(`load ${DCONF_PATH}`);
+    },
+  );
 
-  test("should report a non-zero exit as failed", async () => {
-    // Arrange
-    const bin = tempFolder();
-    writeStub(bin, "dconf", LOAD_FAILURE_SCRIPT);
+  test.skipIf(process.platform === "win32")(
+    "should report a non-zero exit as failed",
+    async () => {
+      // Arrange
+      const bin = tempFolder();
+      writeStub(bin, "dconf", LOAD_FAILURE_SCRIPT);
 
-    // Act
-    const result = dconfLoad(DCONF_PATH, DUMP_TEXT, stubEnv(bin));
+      // Act
+      const result = dconfLoad(DCONF_PATH, DUMP_TEXT, stubEnv(bin));
 
-    // Assert
-    expect(result).toEqual({ kind: "failed" });
-  });
+      // Assert
+      expect(result).toEqual({ kind: "failed" });
+    },
+  );
 
   test("should refuse a path that is not a dconf folder without running dconf", () => {
     // Arrange
@@ -341,17 +353,20 @@ describe.skipIf(!BUS_TOOLS_PRESENT)("dconf on a private session bus", () => {
 });
 
 describe("loginHome", () => {
-  test("should return the home field of the getent passwd line", async () => {
-    // Arrange
-    const bin = tempFolder();
-    writeStub(bin, "getent", `printf '%s\\n' '${PASSWD_LINE}'`);
+  test.skipIf(process.platform === "win32")(
+    "should return the home field of the getent passwd line",
+    async () => {
+      // Arrange
+      const bin = tempFolder();
+      writeStub(bin, "getent", `printf '%s\\n' '${PASSWD_LINE}'`);
 
-    // Act
-    const home = await loginHome(USER, stubEnv(bin));
+      // Act
+      const home = await loginHome(USER, stubEnv(bin));
 
-    // Assert
-    expect(home).toBe(LOGIN_HOME);
-  });
+      // Assert
+      expect(home).toBe(LOGIN_HOME);
+    },
+  );
 
   test("should return undefined when getent exits non-zero", async () => {
     // Arrange

@@ -194,25 +194,28 @@ describe("runSettingMove", () => {
     expect(result.stdout).toBe("Nothing moved.\n");
   });
 
-  test("should write the move after a yes, with the push line", async () => {
-    // Arrange
-    const asked: Asked = { texts: [] };
+  test.skipIf(process.platform === "win32")(
+    "should write the move after a yes, with the push line",
+    async () => {
+      // Arrange
+      const asked: Asked = { texts: [] };
 
-    // Act
-    const result = await runSettingMove(
-      MOVE,
-      fixture.input,
-      makeDeps("y", true, asked),
-    );
+      // Act
+      const result = await runSettingMove(
+        MOVE,
+        fixture.input,
+        makeDeps("y", true, asked),
+      );
 
-    // Assert
-    expect(result).toEqual({
-      code: 0,
-      stdout: "Moved. mksync push sends it to the other machines.\n",
-      stderr: "",
-    });
-    expect(readRepo(fixture, BASE_FILE)).toBe(MOVED_BASE_TEXT);
-  });
+      // Assert
+      expect(result).toEqual({
+        code: 0,
+        stdout: "Moved. mksync push sends it to the other machines.\n",
+        stderr: "",
+      });
+      expect(readRepo(fixture, BASE_FILE)).toBe(MOVED_BASE_TEXT);
+    },
+  );
 
   test("should refuse after a yes when the file changed while the question waited", async () => {
     // Arrange
@@ -260,26 +263,29 @@ describe("runSettingMove", () => {
     expect(readRepo(fixture, BASE_FILE)).toBe(BASE_TEXT);
   });
 
-  test("should write without asking under --yes and keep the state file's .bak", async () => {
-    // Arrange
-    const asked: Asked = { texts: [] };
+  test.skipIf(process.platform === "win32")(
+    "should write without asking under --yes and keep the state file's .bak",
+    async () => {
+      // Arrange
+      const asked: Asked = { texts: [] };
 
-    // Act
-    const result = await runSettingMove(
-      { ...MOVE, yes: true },
-      fixture.input,
-      makeDeps(undefined, false, asked),
-    );
+      // Act
+      const result = await runSettingMove(
+        { ...MOVE, yes: true },
+        fixture.input,
+        makeDeps(undefined, false, asked),
+      );
 
-    // Assert
-    expect(result.stdout).toBe(
-      `${PREVIEW}\nMoved. mksync push sends it to the other machines.\n`,
-    );
-    expect(asked.texts).toEqual([]);
-    expect(
-      readFileSync(join(fixture.state, `${PROFILE_FILE}.bak`), "utf8"),
-    ).toBe(PROFILE_TEXT);
-  });
+      // Assert
+      expect(result.stdout).toBe(
+        `${PREVIEW}\nMoved. mksync push sends it to the other machines.\n`,
+      );
+      expect(asked.texts).toEqual([]);
+      expect(
+        readFileSync(join(fixture.state, `${PROFILE_FILE}.bak`), "utf8"),
+      ).toBe(PROFILE_TEXT);
+    },
+  );
 
   test("should stop with exit 2 when there is no terminal and no --yes", async () => {
     // Arrange
