@@ -161,6 +161,14 @@ const Q1_PERSONAL = `${Q1}[1] `;
 const NO_LABEL = "";
 const LABEL_QUESTION = (profileName: string): string =>
   ` Label for ${profileName}, to find it in lists (optional): `;
+/** Enter at the reach question a new profile gets: its suggested reach. */
+const REACH_ENTER = "";
+const REACH_ASKS =
+  " Should changes made on this machine go to all your machines by default?";
+/** The reach question for a new profile other than personal. */
+const REACH_WORK = `${REACH_ASKS} [y/N] `;
+/** The reach question for a new personal profile. */
+const REACH_PERSONAL = `${REACH_ASKS} [Y/n] `;
 const Q2 =
   "2/4 Claude here? 1) none  2) Claude only  3) Claude plus DeepSeek [2] ";
 const Q3 =
@@ -243,6 +251,7 @@ describe("runSetup", () => {
     const { outcome, output } = await run(input(), [
       "work-1",
       "",
+      "",
       "2",
       "1",
       "1",
@@ -256,13 +265,13 @@ describe("runSetup", () => {
         "Profiles on this machine:",
         "  1) personal",
         "",
-        `${Q1_PERSONAL}${LABEL_QUESTION("work-1")}${Q2}${Q3}${Q4}`,
+        `${Q1_PERSONAL}${LABEL_QUESTION("work-1")}${REACH_WORK}${Q2}${Q3}${Q4}`,
         "Machine wk1-laptop: profile work-1, Claude only, push with a preview.",
         "This will:",
         "  - save this machine's record (profile work-1)",
         "  - leave every file as it is: this machine matches the repo",
         "Public name: work-1-linux",
-        "Same as: mksync setup --profile work-1 --name wk1-laptop --claude claude --mode push --existing backup --alias work-1-linux",
+        "Same as: mksync setup --profile work-1 --reach profile --name wk1-laptop --claude claude --mode push --existing backup --alias work-1-linux",
         "Save these choices and copy the settings? [Y/n] ",
       ].join("\n"),
     );
@@ -282,7 +291,7 @@ describe("runSetup", () => {
     const setup = input({}, ANSWER_FLAGS);
 
     // Act
-    const { outcome, output } = await run(setup, [NO_LABEL, "y"]);
+    const { outcome, output } = await run(setup, [NO_LABEL, REACH_ENTER, "y"]);
 
     // Assert
     expect(outcome.ok).toBe(true);
@@ -296,7 +305,7 @@ describe("runSetup", () => {
     const setup = input({}, ANSWER_FLAGS);
 
     // Act
-    const { outcome, output } = await run(setup, [NO_LABEL, "n"]);
+    const { outcome, output } = await run(setup, [NO_LABEL, REACH_ENTER, "n"]);
 
     // Assert
     expect(outcome).toEqual({
@@ -328,7 +337,7 @@ describe("runSetup", () => {
     const setup = input({}, ANSWER_FLAGS);
 
     // Act
-    const { outcome } = await run(setup, [NO_LABEL, ""]);
+    const { outcome } = await run(setup, [NO_LABEL, REACH_ENTER, ""]);
 
     // Assert
     expect(outcome.ok).toBe(true);
@@ -352,7 +361,7 @@ describe("runSetup", () => {
     const setup = input({}, { ...ANSWER_FLAGS, existing: "stop" });
 
     // Act
-    const { outcome, output } = await run(setup, [NO_LABEL, ""]);
+    const { outcome, output } = await run(setup, [NO_LABEL, REACH_ENTER, ""]);
 
     // Assert
     expect(outcome.ok).toBe(true);
@@ -368,7 +377,7 @@ describe("runSetup", () => {
     );
 
     // Act
-    const { outcome, output } = await run(setup, [NO_LABEL, ""]);
+    const { outcome, output } = await run(setup, [NO_LABEL, REACH_ENTER, ""]);
 
     // Assert
     if (!outcome.ok) throw new Error("expected ok");
@@ -381,7 +390,12 @@ describe("runSetup", () => {
     const setup = input({ bootstrapOffered: true }, { ...ANSWER_FLAGS });
 
     // Act
-    const { outcome, output } = await run(setup, [NO_LABEL, "y", ""]);
+    const { outcome, output } = await run(setup, [
+      NO_LABEL,
+      REACH_ENTER,
+      "y",
+      "",
+    ]);
 
     // Assert
     if (!outcome.ok) throw new Error("expected ok");
@@ -408,7 +422,7 @@ describe("runSetup", () => {
     expect(outcome.bootstrap).toBe(true);
     expect(output).not.toContain("Also restore apps and packages");
     expect(output).toContain(
-      "Same as: mksync setup --profile work-1 --name wk1-laptop --claude claude --mode push --existing backup --alias work-1-linux --bootstrap\n",
+      "Same as: mksync setup --profile work-1 --reach profile --name wk1-laptop --claude claude --mode push --existing backup --alias work-1-linux --bootstrap\n",
     );
   });
 
@@ -443,7 +457,12 @@ describe("runSetup", () => {
   test("should print --no-bootstrap when the question was answered no", async () => {
     const setup = input({ bootstrapOffered: true }, { ...ANSWER_FLAGS });
 
-    const { outcome, output } = await run(setup, [NO_LABEL, "n", ""]);
+    const { outcome, output } = await run(setup, [
+      NO_LABEL,
+      REACH_ENTER,
+      "n",
+      "",
+    ]);
 
     if (!outcome.ok) throw new Error("expected ok");
     expect(outcome.bootstrap).toBe(false);
@@ -508,7 +527,7 @@ describe("runSetup", () => {
     );
     expect(output).not.toContain("1/4");
     expect(output).toContain(
-      "Same as: mksync setup --profile work-1 --name wk1-laptop --claude claude-deepseek --mode push --existing keep --alias work-1-linux\n",
+      "Same as: mksync setup --profile work-1 --reach profile --name wk1-laptop --claude claude-deepseek --mode push --existing keep --alias work-1-linux\n",
     );
     expect(output).toContain(
       `Machine wk1-laptop: profile work-1, Claude plus DeepSeek, push with a preview.\n${WILL_RECORD_WORK}${WILL_KEEP_ALL}Public name: work-1-linux\n`,
@@ -548,7 +567,15 @@ describe("runSetup", () => {
   });
 
   test("should take the suggestion on an empty answer and at end of input", async () => {
-    const { outcome } = await run(input(), ["work-1", "", "", "", "", ""]);
+    const { outcome } = await run(input(), [
+      "work-1",
+      NO_LABEL,
+      REACH_ENTER,
+      "",
+      "",
+      "",
+      "",
+    ]);
     if (!outcome.ok) throw new Error("expected ok");
     expect(outcome.record.claude).toBe("claude");
     expect(outcome.action).toBe("backup");
@@ -567,7 +594,7 @@ describe("runSetup", () => {
   });
 
   test("should take the guess at end of input on question 1", async () => {
-    const { outcome } = await run(input(), ["", "", "", "", "y"]);
+    const { outcome } = await run(input(), ["", REACH_ENTER, "", "", "", "y"]);
     if (!outcome.ok) throw new Error("expected ok");
     expect(outcome.profile.name).toBe("personal");
   });
@@ -577,11 +604,21 @@ describe("runSetup", () => {
       scan: scan({ domain: "corp.example" }),
       profiles: [profile("work-3")],
     });
-    const { outcome, output } = await run(setup, ["", "", "", "", "", "y"]);
+    const { outcome, output } = await run(setup, [
+      "",
+      NO_LABEL,
+      REACH_ENTER,
+      "",
+      "",
+      "",
+      "y",
+    ]);
     expect(output).toContain(
       "Guess: new profile work4 (Linux, joined to a domain); other machines' profiles can't be seen while the repo is public, so check the number\n\n",
     );
-    expect(output).toContain(`${Q1}[work4] ${LABEL_QUESTION("work4")}${Q2}`);
+    expect(output).toContain(
+      `${Q1}[work4] ${LABEL_QUESTION("work4")}${REACH_WORK}${Q2}`,
+    );
     expect(output).not.toContain("corp.example\n\nProfiles");
     if (!outcome.ok) throw new Error("expected ok");
     expect(outcome.profile.name).toBe("work4");
@@ -629,6 +666,7 @@ describe("runSetup", () => {
       "7",
       "Bad_Name",
       "1",
+      REACH_ENTER,
       "",
       "",
       "",
@@ -644,6 +682,7 @@ describe("runSetup", () => {
   test("should ask a numbered question again after a bad answer", async () => {
     const { outcome, output } = await run(input({}, { profile: "work-1" }), [
       NO_LABEL,
+      REACH_ENTER,
       "9",
       "3",
       "",
@@ -658,6 +697,7 @@ describe("runSetup", () => {
   test("should ask a question again for a hex or decimal number answer", async () => {
     const { outcome, output } = await run(input({}, { profile: "work-1" }), [
       NO_LABEL,
+      REACH_ENTER,
       "0x2",
       "2.0",
       "3",
@@ -853,7 +893,7 @@ describe("runSetup", () => {
   test("should refuse keep answered after pull-only", async () => {
     const { outcome, output } = await run(
       input({}, { profile: "work-1", claude: "claude" }),
-      [NO_LABEL, "2", "2"],
+      [NO_LABEL, REACH_ENTER, "2", "2"],
     );
     expect(outcome).toEqual({
       ok: false,
@@ -862,7 +902,7 @@ describe("runSetup", () => {
       code: 1,
     });
     expect(output).toBe(
-      `${SCAN_BLOCK}\nProfiles on this machine:\n  1) personal\n\n${LABEL_QUESTION("work-1")}${Q3}${Q4}\n`,
+      `${SCAN_BLOCK}\nProfiles on this machine:\n  1) personal\n\n${LABEL_QUESTION("work-1")}${REACH_WORK}${Q3}${Q4}\n`,
     );
     expect(output).not.toContain("Machine ");
   });
@@ -964,7 +1004,7 @@ describe("runSetup", () => {
     );
 
     // Act
-    const { outcome, output } = await run(setup, [NO_LABEL, "y"]);
+    const { outcome, output } = await run(setup, [NO_LABEL, REACH_ENTER, "y"]);
 
     // Assert
     expect(outcome.ok).toBe(true);
@@ -997,7 +1037,12 @@ describe("runSetup", () => {
     );
 
     // Act
-    const { outcome, output } = await run(setup, [NO_LABEL, "", ""]);
+    const { outcome, output } = await run(setup, [
+      NO_LABEL,
+      REACH_ENTER,
+      "",
+      "",
+    ]);
 
     // Assert
     if (!outcome.ok) throw new Error("expected ok");
@@ -1018,7 +1063,12 @@ describe("runSetup", () => {
       );
 
       // Act
-      const { outcome, output } = await run(setup, [NO_LABEL, "", ""]);
+      const { outcome, output } = await run(setup, [
+        NO_LABEL,
+        REACH_ENTER,
+        "",
+        "",
+      ]);
 
       // Assert
       if (!outcome.ok) throw new Error("expected ok");
@@ -1035,7 +1085,7 @@ describe("runSetup", () => {
     );
 
     // Act
-    const { output } = await run(setup, [NO_LABEL, ""]);
+    const { output } = await run(setup, [NO_LABEL, REACH_ENTER, ""]);
 
     // Assert
     expect(output).toContain("  3) don't touch my files now [2] ");
@@ -1049,7 +1099,12 @@ describe("runSetup", () => {
     );
 
     // Act
-    const { outcome, output } = await run(setup, [NO_LABEL, "", "y"]);
+    const { outcome, output } = await run(setup, [
+      NO_LABEL,
+      REACH_ENTER,
+      "",
+      "y",
+    ]);
 
     // Assert
     if (!outcome.ok) throw new Error("expected ok");
@@ -1139,7 +1194,12 @@ describe("runSetup", () => {
     );
 
     // Act
-    const { outcome, output } = await run(setup, [NO_LABEL, "", ""]);
+    const { outcome, output } = await run(setup, [
+      NO_LABEL,
+      REACH_ENTER,
+      "",
+      "",
+    ]);
 
     // Assert
     if (!outcome.ok) throw new Error("expected ok");
@@ -1187,7 +1247,7 @@ describe("runSetup", () => {
     );
 
     // Act
-    const { outcome, output } = await run(setup, [NO_LABEL, "y"]);
+    const { outcome, output } = await run(setup, [NO_LABEL, REACH_ENTER, "y"]);
 
     // Assert
     expect(outcome.ok).toBe(true);
@@ -1449,7 +1509,7 @@ describe("runSetup replace list", () => {
     const setup = input({ differ: FIRST_RUN_REPLACES }, ANSWER_FLAGS);
 
     // Act
-    const { output } = await run(setup, [NO_LABEL, ""]);
+    const { output } = await run(setup, [NO_LABEL, REACH_ENTER, ""]);
 
     // Assert
     expect(output.endsWith(`${REPLACED_BLOCK}${CONFIRM_NO_QUESTION}`)).toBe(
@@ -1462,7 +1522,7 @@ describe("runSetup replace list", () => {
     const setup = input({ differ: FIRST_RUN_REPLACES }, ANSWER_FLAGS);
 
     // Act
-    const { outcome } = await run(setup, [NO_LABEL, ""]);
+    const { outcome } = await run(setup, [NO_LABEL, REACH_ENTER, ""]);
 
     // Assert
     expect(outcome).toEqual({
@@ -1477,7 +1537,7 @@ describe("runSetup replace list", () => {
     const setup = input({ differ: FIRST_RUN_REPLACES }, ANSWER_FLAGS);
 
     // Act
-    const { outcome } = await run(setup, [NO_LABEL, "y"]);
+    const { outcome } = await run(setup, [NO_LABEL, REACH_ENTER, "y"]);
 
     // Assert
     expect(outcome.ok).toBe(true);
@@ -1574,7 +1634,12 @@ describe("runSetup linked folders", () => {
     const setup = linkedInput([LINKED_SCRIPTS]);
 
     // Act
-    const { outcome, output } = await run(setup, [NO_LABEL, "1", ""]);
+    const { outcome, output } = await run(setup, [
+      NO_LABEL,
+      REACH_ENTER,
+      "1",
+      "",
+    ]);
 
     // Assert
     if (!outcome.ok) throw new Error("expected ok");
@@ -1588,7 +1653,7 @@ describe("runSetup linked folders", () => {
     const setup = linkedInput([LINKED_SCRIPTS]);
 
     // Act
-    const { outcome } = await run(setup, [NO_LABEL, "2", ""]);
+    const { outcome } = await run(setup, [NO_LABEL, REACH_ENTER, "2", ""]);
 
     // Assert
     if (!outcome.ok) throw new Error("expected ok");
@@ -1601,7 +1666,7 @@ describe("runSetup linked folders", () => {
     const setup = linkedInput([LINKED_SCRIPTS]);
 
     // Act
-    const { outcome } = await run(setup, [NO_LABEL, "3", ""]);
+    const { outcome } = await run(setup, [NO_LABEL, REACH_ENTER, "3", ""]);
 
     // Assert
     if (!outcome.ok) throw new Error("expected ok");
@@ -1642,7 +1707,13 @@ describe("runSetup linked folders", () => {
     const setup = linkedInput([LINKED_SCRIPTS]);
 
     // Act
-    const { outcome, output } = await run(setup, [NO_LABEL, "4", "1", ""]);
+    const { outcome, output } = await run(setup, [
+      NO_LABEL,
+      REACH_ENTER,
+      "4",
+      "1",
+      "",
+    ]);
 
     // Assert
     expect(output).toContain(
@@ -1661,7 +1732,7 @@ describe("runSetup linked folders", () => {
     const setup = linkedInput([LINKED_SCRIPTS, other]);
 
     // Act
-    const { outcome } = await run(setup, [NO_LABEL, "1", "1", ""]);
+    const { outcome } = await run(setup, [NO_LABEL, REACH_ENTER, "1", "1", ""]);
 
     // Assert
     if (!outcome.ok) throw new Error("expected ok");
@@ -1696,7 +1767,7 @@ describe("runSetup linked folders", () => {
       // Act
       const { outcome, output } = await run(
         flagged([{ path: "~/scripts", choice: "machine" }]),
-        [NO_LABEL, ""],
+        [NO_LABEL, REACH_ENTER, ""],
       );
 
       // Assert
@@ -1709,7 +1780,7 @@ describe("runSetup linked folders", () => {
       // Act
       const { outcome } = await run(
         flagged([{ path: "$HOME/scripts/", choice: "no" }]),
-        [NO_LABEL, ""],
+        [NO_LABEL, REACH_ENTER, ""],
       );
 
       // Assert
@@ -1726,7 +1797,7 @@ describe("runSetup linked folders", () => {
           { path: "~/scripts", choice: "machine" },
           { path: "$HOME/scripts", choice: "profile" },
         ]),
-        [NO_LABEL, ""],
+        [NO_LABEL, REACH_ENTER, ""],
       );
 
       // Assert
@@ -1743,7 +1814,7 @@ describe("runSetup linked folders", () => {
           { path: "$HOME/scripts", choice: "profile" },
           { path: "~/scripts", choice: "no" },
         ]),
-        [NO_LABEL, ""],
+        [NO_LABEL, REACH_ENTER, ""],
       );
 
       // Assert
@@ -1773,7 +1844,7 @@ describe("runSetup linked folders", () => {
         flagged([{ path: "~/scripts", choice: "machine" }], {
           linkedFolders: () => [],
         }),
-        [NO_LABEL, ""],
+        [NO_LABEL, REACH_ENTER, ""],
       );
 
       // Assert
@@ -1998,6 +2069,7 @@ describe("runSetup label", () => {
     const { outcome, output } = await run(setup, [
       "work-1",
       "Big Co",
+      REACH_ENTER,
       "",
       "",
       "y",
@@ -2005,10 +2077,12 @@ describe("runSetup label", () => {
 
     // Assert
     expect(output).toContain(
-      `${LABEL_QUESTION("work-1")}${QUESTIONS_AFTER_LABEL}`,
+      `${LABEL_QUESTION("work-1")}${REACH_WORK}${QUESTIONS_AFTER_LABEL}`,
     );
     expect(output).toContain("profile work-1 (Big Co), Claude only");
-    expect(output).toContain("--profile work-1 --label 'Big Co' --name");
+    expect(output).toContain(
+      "--profile work-1 --label 'Big Co' --reach profile --name",
+    );
     expect(outcome.ok && outcome.profile.label).toBe("Big Co");
   });
 
@@ -2016,7 +2090,8 @@ describe("runSetup label", () => {
     // Act
     const { outcome, output } = await run(input({}, { existing: "stop" }), [
       "work-1",
-      "",
+      NO_LABEL,
+      REACH_ENTER,
       "",
       "",
       "y",
@@ -2043,6 +2118,7 @@ describe("runSetup label", () => {
       "work-1",
       "a/b",
       "acme",
+      REACH_ENTER,
       "",
       "",
       "y",
@@ -2085,14 +2161,16 @@ describe("runSetup label", () => {
     expect(yes.output).not.toContain("Label for");
     expect(flagged.output).not.toContain("Label for");
     expect(flagged.output).toContain("profile work-1 (acme)");
-    expect(flagged.output).toContain("--profile work-1 --label acme --name");
+    expect(flagged.output).toContain(
+      "--profile work-1 --label acme --reach profile --name",
+    );
   });
 
   test("should ask when --profile names a new profile", async () => {
     // Act
     const { outcome, output } = await run(
       input({}, { profile: "work-1", existing: "stop" }),
-      ["acme", "", "", "y"],
+      ["acme", REACH_ENTER, "", "", "y"],
     );
 
     // Assert
@@ -2147,6 +2225,100 @@ describe("runSetup label", () => {
   });
 });
 
+describe("runSetup reach", () => {
+  const WORK_STOP: SetupFlags = { profile: "work-1", existing: "stop" };
+  const PERSONAL_STOP: SetupFlags = { profile: "personal", existing: "stop" };
+
+  test("should ask [y/N] for a new work profile and take profile on Enter", async () => {
+    // Arrange
+    const setup = input({}, WORK_STOP);
+
+    // Act
+    const { outcome, output } = await run(setup, [
+      NO_LABEL,
+      REACH_ENTER,
+      "",
+      "",
+      "y",
+    ]);
+
+    // Assert
+    expect(output).toContain(`${LABEL_QUESTION("work-1")}${REACH_WORK}${Q2}`);
+    expect(output).toContain("--profile work-1 --reach profile --name");
+    expect(outcome.ok && outcome.profile.reach).toBe("profile");
+  });
+
+  test("should take all on y and repeat --reach all in Same as", async () => {
+    // Arrange
+    const setup = input({}, WORK_STOP);
+
+    // Act
+    const { outcome, output } = await run(setup, [NO_LABEL, "y", "", "", "y"]);
+
+    // Assert
+    expect(output).toContain("--profile work-1 --reach all --name");
+    expect(outcome.ok && outcome.profile.reach).toBe("all");
+  });
+
+  test("should ask [Y/n] for a new personal profile and take all on Enter", async () => {
+    // Arrange
+    const setup = input({}, PERSONAL_STOP);
+
+    // Act
+    const { outcome, output } = await run(setup, [REACH_ENTER, "", "", "y"]);
+
+    // Assert
+    expect(output).toContain(`${REACH_PERSONAL}${Q2}`);
+    expect(output).toContain("--profile personal --reach all --name");
+    expect(outcome.ok && outcome.profile.reach).toBe("all");
+  });
+
+  test("should not ask for an existing profile", async () => {
+    // Arrange
+    const setup = input({ profiles: [profile("work-1")] }, WORK_STOP);
+
+    // Act
+    const { outcome, output } = await run(setup, ["", "", "y"]);
+
+    // Assert
+    expect(output).not.toContain(REACH_ASKS);
+    expect(output).not.toContain("--reach");
+    expect(outcome.ok && outcome.profile.reach).toBe("profile");
+  });
+
+  test("should not ask when --reach is given and repeat it in Same as", async () => {
+    // Arrange
+    const setup = input({}, { ...WORK_STOP, reach: "all" });
+
+    // Act
+    const { outcome, output } = await run(setup, [NO_LABEL, "", "", "y"]);
+
+    // Assert
+    expect(output).not.toContain(REACH_ASKS);
+    expect(output).toContain("--profile work-1 --reach all --name");
+    expect(outcome.ok && outcome.profile.reach).toBe("all");
+  });
+
+  test("should ask again with Answer y or n. after a bad answer", async () => {
+    // Arrange
+    const setup = input({}, WORK_STOP);
+
+    // Act
+    const { outcome, output } = await run(setup, [
+      NO_LABEL,
+      "maybe",
+      "y",
+      "",
+      "",
+      "y",
+    ]);
+
+    // Assert
+    expect(output).toContain(`${REACH_WORK}Answer y or n.\n${REACH_WORK}${Q2}`);
+    expect(outcome.ok && outcome.profile.reach).toBe("all");
+  });
+});
+
 /** The import's header, printed once before the first `fill` question. */
 const VALUE_HEADER = "\n  A few settings need a value for this machine:\n\n";
 
@@ -2190,7 +2362,11 @@ const TWO_VALUES: SetupValues = {
 
 describe("runSetup terminal review", () => {
   const TERMINAL: Partial<SetupInput> = { prompter: "terminal" };
-  const PERSONAL_FLAGS: SetupFlags = { ...ANSWER_FLAGS, profile: "personal" };
+  const PERSONAL_FLAGS: SetupFlags = {
+    ...ANSWER_FLAGS,
+    profile: "personal",
+    reach: "all",
+  };
   const REVIEW_HEADING = "\n-- Review --\n";
   const RUN = "1";
   const BACK = "2";
@@ -2201,7 +2377,7 @@ describe("runSetup terminal review", () => {
 
   test("should ask the last asked step again when Back is picked", async () => {
     // Arrange
-    const setup = input(TERMINAL, ANSWER_FLAGS);
+    const setup = input(TERMINAL, { ...ANSWER_FLAGS, reach: "profile" });
 
     // Act
     const { outcome, output } = await run(setup, [
@@ -2227,10 +2403,11 @@ describe("runSetup terminal review", () => {
     // Act
     const { outcome, output } = await run(setup, [
       NO_LABEL,
+      REACH_ENTER,
       "",
       "y",
       CHANGE,
-      "2",
+      "3",
       "3",
       RUN,
     ]);
@@ -2296,7 +2473,11 @@ describe("runSetup cancel", () => {
     );
 
     // Act
-    const { outcome, output } = await runCancelled(setup, [NO_LABEL, ""]);
+    const { outcome, output } = await runCancelled(setup, [
+      NO_LABEL,
+      REACH_ENTER,
+      "",
+    ]);
 
     // Assert
     expect(outcome).toEqual(CANCELLED);
@@ -2331,6 +2512,7 @@ describe("runSetup cancel", () => {
     // Act
     const { outcome, output } = await runCancelled(setup, [
       NO_LABEL,
+      REACH_ENTER,
       "",
       TYPED_EMAIL,
     ]);
@@ -2350,7 +2532,13 @@ describe("runSetup value questions", () => {
     );
 
     // Act
-    const { output } = await run(setup, [NO_LABEL, "", TYPED_EMAIL, ""]);
+    const { output } = await run(setup, [
+      NO_LABEL,
+      REACH_ENTER,
+      "",
+      TYPED_EMAIL,
+      "",
+    ]);
 
     // Assert
     expect(output).toContain(
@@ -2366,7 +2554,13 @@ describe("runSetup value questions", () => {
     );
 
     // Act
-    const { output } = await run(setup, [NO_LABEL, "", TYPED_EMAIL, ""]);
+    const { output } = await run(setup, [
+      NO_LABEL,
+      REACH_ENTER,
+      "",
+      TYPED_EMAIL,
+      "",
+    ]);
 
     // Assert
     expect(output).toContain(
@@ -2390,6 +2584,7 @@ describe("runSetup value questions", () => {
     // Act
     const { output } = await run(setup, [
       NO_LABEL,
+      REACH_ENTER,
       TYPED_NAME,
       TYPED_EMAIL,
       "",
@@ -2409,7 +2604,13 @@ describe("runSetup value questions", () => {
     );
 
     // Act
-    const { outcome } = await run(setup, [NO_LABEL, "", TYPED_EMAIL, ""]);
+    const { outcome } = await run(setup, [
+      NO_LABEL,
+      REACH_ENTER,
+      "",
+      TYPED_EMAIL,
+      "",
+    ]);
 
     // Assert
     expect(outcome.ok && outcome.values).toEqual([
@@ -2438,6 +2639,7 @@ describe("runSetup value questions", () => {
     // Act
     const { output } = await run(setup, [
       NO_LABEL,
+      REACH_ENTER,
       "",
       TYPED_EMAIL,
       "",
@@ -2454,7 +2656,7 @@ describe("runSetup value questions", () => {
     const setup = input({ values: reader.read }, ANSWER_FLAGS);
 
     // Act
-    await run(setup, ["", TYPED_EMAIL, ""]);
+    await run(setup, [NO_LABEL, REACH_ENTER, TYPED_EMAIL, ""]);
 
     // Assert
     expect(reader.choices).toEqual([
@@ -2495,7 +2697,7 @@ describe("runSetup value questions", () => {
     );
 
     // Act
-    const { outcome } = await run(setup, ["", ""]);
+    const { outcome } = await run(setup, [NO_LABEL, REACH_ENTER, "", ""]);
 
     // Assert
     expect(outcome).toEqual({
@@ -2515,6 +2717,7 @@ describe("runSetup value questions", () => {
     // Act
     const { outcome, output } = await run(setup, [
       NO_LABEL,
+      REACH_ENTER,
       "",
       "<YOUR_EMAIL>",
     ]);
@@ -2540,6 +2743,7 @@ describe("runSetup value questions", () => {
     // Act
     const { outcome, output } = await run(setup, [
       NO_LABEL,
+      REACH_ENTER,
       "",
       "jane\u001b[31m@example.com",
       TYPED_EMAIL,
@@ -2601,7 +2805,12 @@ describe("runSetup value questions", () => {
     const setup = input({ values: valuesReader(values).read }, ANSWER_FLAGS);
 
     // Act
-    const { outcome, output } = await run(setup, [NO_LABEL, "2", ""]);
+    const { outcome, output } = await run(setup, [
+      NO_LABEL,
+      REACH_ENTER,
+      "2",
+      "",
+    ]);
 
     // Assert
     expect(output).toContain(
@@ -2616,7 +2825,13 @@ describe("runSetup value questions", () => {
     const setup = input({ values: valuesReader(values).read }, ANSWER_FLAGS);
 
     // Act
-    const { outcome, output } = await run(setup, [NO_LABEL, "x", "2", ""]);
+    const { outcome, output } = await run(setup, [
+      NO_LABEL,
+      REACH_ENTER,
+      "x",
+      "2",
+      "",
+    ]);
 
     // Assert
     const question =
@@ -2653,7 +2868,7 @@ describe("runSetup value questions", () => {
     const setup = input({ values: valuesReader(values).read }, ANSWER_FLAGS);
 
     // Act
-    const { output } = await run(setup, ["", ""]);
+    const { output } = await run(setup, [NO_LABEL, REACH_ENTER, "", ""]);
 
     // Assert
     expect(output).toContain(
@@ -2697,7 +2912,7 @@ describe("runSetup value questions", () => {
       const setup = layered([ON_MACHINE]);
 
       // Act
-      const { outcome, output } = await run(setup, [NO_LABEL, ""]);
+      const { outcome, output } = await run(setup, [NO_LABEL, REACH_ENTER, ""]);
 
       // Assert
       expect(output).not.toContain(KEPT_ON);
@@ -2753,7 +2968,7 @@ describe("runSetup value questions", () => {
       const setup = layered([ON_MACHINE], { places: [], questions: [] });
 
       // Act
-      const { outcome, output } = await run(setup, [NO_LABEL, ""]);
+      const { outcome, output } = await run(setup, [NO_LABEL, REACH_ENTER, ""]);
 
       // Assert
       expect(output).not.toContain(KEPT_ON);

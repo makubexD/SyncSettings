@@ -41,7 +41,7 @@
   "commands": [
     {
       "command": "setup",
-      "stdin": "\n\n\n\n3\ny\n"
+      "stdin": "\n\n\n\n\n3\ny\n"
     }
   ]
 }

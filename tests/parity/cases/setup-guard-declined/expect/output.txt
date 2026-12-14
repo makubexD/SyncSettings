@@ -15,13 +15,14 @@ Scanning this machine...
 Profiles on this machine:
   1) personal
 
-  1 file(s) differ: 0 in, 1 out, 0 both.
+ Should changes made on this machine go to all your machines by default? [Y/n]   1 file(s) differ: 0 in, 1 out, 0 both.
+
 Machine box1: profile personal, Claude only, push with a preview.
 This will:
   - save this machine's record (profile personal)
   - copy 1 file(s) from the repo; files already here keep a .bak
 Public name: personal-linux
-Same as: mksync setup --profile personal --name box1 --claude claude --mode push --existing backup --alias personal-linux
+Same as: mksync setup --profile personal --reach all --name box1 --claude claude --mode push --existing backup --alias personal-linux
   OUT        dotfiles/common/shell/a.conf
   1 file(s) changed on this machine since the last sync; back up and replace overwrites them (each keeps a .bak).
 Save these choices and copy the settings? [y/N] Stopped: nothing was written.

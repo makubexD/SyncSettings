@@ -23,6 +23,7 @@ Newest first. Each release is a `v<x.y.z>` tag on `master`; update a machine wit
 - `mksync diff` lists a file that needs a value under `Needs a value before it can sync`, by its path on this machine, instead of a `SKIPPED` line with its repo path.
 - `mksync pull` and `mksync push` list the files they stop on or leave alone as `mksync diff` does: a heading such as `Changed on both sides (1)`, then each file by its path on this machine.
 - A profile's `reach` (`all` or `profile`) decides where its changes go by default, in place of the profile's name: any profile can share like `personal` or keep its changes like a work profile. Existing profiles keep their behavior and get the field on their next write.
+- `mksync setup` asks a new profile whether changes made on the machine should go to all your machines by default (`--reach all|profile`), `mksync profile show` prints a profile's reach, and `mksync profile set <profile> reach all|profile` changes it.
 - A new setting suggests the profile on every profile, `personal` included, so a new key never goes to all machines unless you choose it.
 - A new setting that names a file (a hook script, say) says which machines get that file, and suggests a group that all get it: a Linux-only script suggests `Linux machines`, a path mksync doesn't sync suggests `this machine`.
 - Push stops, writing nothing, when a change would send a setting to machines that don't get the file it names (an answer, a move, or a shared change on a profile with reach `all`). The error names the change and the widest group to send it to.

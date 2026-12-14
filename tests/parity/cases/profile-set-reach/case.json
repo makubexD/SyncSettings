@@ -1,0 +1,104 @@
+{
+  "description": "profile set <p> reach all|profile writes the profile's reach and says so; the same value again writes nothing and says it already is; a value other than all or profile, a field other than reach, or missing arguments are exit 2; an unknown profile is exit 1 (Machines (program only), mksync profile set; Profile reach).",
+  "os": [
+    "linux"
+  ],
+  "configV2": {
+    "schemaVersion": 2,
+    "modules": {
+      "shell": {
+        "description": "Shell start-up files"
+      },
+      "git": {
+        "description": "Git settings"
+      }
+    },
+    "entries": [
+      {
+        "file": "shell/bashrc",
+        "module": "shell",
+        "merge": "whole",
+        "localPath": "~/.config/parity/bashrc",
+        "description": "Shell start-up file"
+      },
+      {
+        "file": "git/gitconfig",
+        "module": "git",
+        "merge": "whole",
+        "localPath": "~/.config/parity/gitconfig",
+        "description": "Git global config"
+      }
+    ]
+  },
+  "env": {
+    "SYNC_HOSTNAME": "wk1-laptop",
+    "SYNC_DOMAIN": "",
+    "SYNC_TOOLS": "git,gh,claude"
+  },
+  "commands": [
+    {
+      "command": "args",
+      "argv": [
+        "profile",
+        "set",
+        "work-1",
+        "reach",
+        "all"
+      ],
+      "stderr": true
+    },
+    {
+      "command": "args",
+      "argv": [
+        "profile",
+        "set",
+        "work-1",
+        "reach",
+        "all"
+      ],
+      "stderr": true
+    },
+    {
+      "command": "args",
+      "argv": [
+        "profile",
+        "set",
+        "work-1",
+        "reach",
+        "wide"
+      ],
+      "stderr": true
+    },
+    {
+      "command": "args",
+      "argv": [
+        "profile",
+        "set",
+        "work-1",
+        "label",
+        "x"
+      ],
+      "stderr": true
+    },
+    {
+      "command": "args",
+      "argv": [
+        "profile",
+        "set",
+        "work-1"
+      ],
+      "stderr": true
+    },
+    {
+      "command": "args",
+      "argv": [
+        "profile",
+        "set",
+        "work9",
+        "reach",
+        "all"
+      ],
+      "stderr": true
+    }
+  ]
+}

@@ -15,7 +15,7 @@ Scanning this machine...
 Profiles on this machine:
   1) personal
 
- Label for work-1, to find it in lists (optional): 
+ Label for work-1, to find it in lists (optional):  Should changes made on this machine go to all your machines by default? [y/N] 
   Also restore apps and packages from packages/linux (uses sudo)? [y/N] 
 Machine wk1-laptop: profile work-1, Claude only, push with a preview.
 This will:
@@ -23,7 +23,7 @@ This will:
   - copy 2 file(s) from the repo; files already here keep a .bak
   - install apps and packages from packages/linux (uses sudo)
 Public name: work-1-linux
-Same as: mksync setup --profile work-1 --name wk1-laptop --claude claude --mode push --existing backup --alias work-1-linux --bootstrap
+Same as: mksync setup --profile work-1 --reach profile --name wk1-laptop --claude claude --mode push --existing backup --alias work-1-linux --bootstrap
 Save these choices and copy the settings? [Y/n] BOOTSTRAP RAN
 
 Done. Next: mksync status any time; mksync push after you change a setting.

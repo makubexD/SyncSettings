@@ -39,6 +39,8 @@ const SUMMARY = "Same as: ";
 const ALL_ANSWERS = [
   "--profile",
   "personal",
+  "--reach",
+  "all",
   "--claude",
   "none",
   "--mode",

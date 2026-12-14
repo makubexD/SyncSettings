@@ -21,7 +21,7 @@ This will:
   - save this machine's record (profile personal)
   - copy 1 file(s) from the repo; files already here keep a .bak
 Public name: personal-linux
-Same as: mksync setup --profile personal --name box1 --claude none --mode push --existing keep --alias personal-linux
+Same as: mksync setup --profile personal --reach all --name box1 --claude none --mode push --existing keep --alias personal-linux
   WARNING: repo is 1 commit(s) behind origin/master; run git pull --ff-only.
   UPDATED    dotfiles/common/shell/a.conf  (backup saved as a.conf.bak)
 

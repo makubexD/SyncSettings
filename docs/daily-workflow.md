@@ -60,7 +60,11 @@ With `gh` signed in, `mksync update` and the installer download the release thro
 The install line ends with `mksync setup`, and a machine with no record shows `Next: mksync setup` in `mksync` until
 it runs. Setup checks the tools first; if one is `MISSING` it stops with `Fix the MISSING items, then run mksync setup
 again.` On a clone that is behind, it pulls first (`Pulled <n> commit(s).`). Then it scans the machine, asks four
-questions with a guess in brackets (Enter takes it), asks any value it needs, and shows what a yes will do:
+questions with a guess in brackets (Enter takes it), asks any value it needs, and shows what a yes will do. A new
+profile also gets one more question: `Should changes made on this machine go to all your machines by default?` Yes
+(the guess for `personal`) shares what you change with every machine; no (the guess for a work profile) keeps changes
+to shared settings in the profile. `mksync profile show` prints the answer on its `reach` line, and
+`mksync profile set <profile> reach all` (or `profile`) changes it later:
 
 ```text
 Machine box1: profile personal, none, push with a preview.
@@ -68,7 +72,7 @@ This will:
   - save this machine's record (profile personal)
   - copy 2 file(s) from the repo; files already here keep a .bak
 Public name: personal-linux
-Same as: mksync setup --profile personal --name box1 --claude none --mode push --existing backup --alias personal-linux
+Same as: mksync setup --profile personal --reach all --name box1 --claude none --mode push --existing backup --alias personal-linux
 
 These files on this machine will be replaced (each keeps a .bak):
   ~/.config/parity/a.conf

@@ -21,7 +21,7 @@ This will:
   - save this machine's record (profile personal)
   - copy 1 file(s) from the repo; files already here keep a .bak
 Public name: personal-linux
-Same as: mksync setup --profile personal --name box1 --claude claude --mode push --existing backup --alias personal-linux
+Same as: mksync setup --profile personal --reach all --name box1 --claude claude --mode push --existing backup --alias personal-linux
 
 These files on this machine will be replaced (each keeps a .bak):
   ~/.config/parity/a.conf

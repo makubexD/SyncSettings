@@ -5,6 +5,7 @@
  * reads or writes.
  */
 
+import type { Reach } from "../core/config/profile.ts";
 import { escapeControl } from "../core/answer.ts";
 import type { Os } from "../core/config/types.ts";
 import type { ClaudeMode } from "../core/machine/record.ts";
@@ -41,6 +42,8 @@ export interface SetupAnswers {
   readonly profile: string;
   /** A new profile's label, which `Same as:` repeats as `--label`. */
   readonly label?: string;
+  /** A new profile's reach, which `Same as:` repeats as `--reach`. */
+  readonly reach?: Reach;
   /** `--name <name>` for a new record, `--replace <name>` for a taken one. */
   readonly machine: {
     readonly flag: "name" | "replace";
@@ -286,6 +289,7 @@ export function sameAsLine(answers: SetupAnswers, os: Os): string {
     answers.label === undefined
       ? ""
       : ` --label ${quoteToken(answers.label, os)}`;
+  const reach = answers.reach === undefined ? "" : ` --reach ${answers.reach}`;
   const alias = answers.alias === undefined ? "" : ` --alias ${answers.alias}`;
   const bootstrap =
     answers.bootstrap === "not offered"
@@ -294,7 +298,7 @@ export function sameAsLine(answers: SetupAnswers, os: Os): string {
         ? " --bootstrap"
         : " --no-bootstrap";
   return (
-    `Same as: mksync setup --profile ${answers.profile}${label} --${answers.machine.flag} ${answers.machine.name} --claude ${answers.claude} --mode ${answers.mode} --existing ${answers.existing}${alias}${bootstrap}${linkedFlags(answers.linked, os)}${layerFlags(answers.layers, os)}${valueFlags(answers.values, os)}\n` +
+    `Same as: mksync setup --profile ${answers.profile}${label}${reach} --${answers.machine.flag} ${answers.machine.name} --claude ${answers.claude} --mode ${answers.mode} --existing ${answers.existing}${alias}${bootstrap}${linkedFlags(answers.linked, os)}${layerFlags(answers.layers, os)}${valueFlags(answers.values, os)}\n` +
     valueLeftOut(answers.values, os)
   );
 }

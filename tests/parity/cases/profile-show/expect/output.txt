@@ -1,9 +1,11 @@
 profile   work1
 label     job 1 laptop
+reach     profile (changes to shared settings stay in profile work1 unless you move them)
 modules   git, vscode
 values    <WORK_EMAIL>, <WORK_ORG>
 layer     3 file(s): vscode/settings.json, vscode/snippets/a.json, vscode/snippets/sub/b.json
 profile   work2
+reach     all (changes go to all machines by default)
 modules   git
 values    none
 layer     0 file(s)

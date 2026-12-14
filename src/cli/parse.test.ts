@@ -582,7 +582,7 @@ describe("parseArgs", () => {
 
   test("should ask for show or retire when profile has no verb", () => {
     expect(parseArgs(["profile"])).toEqual(
-      groupError("ERROR: profile needs show or retire", "profile"),
+      groupError("ERROR: profile needs show, set or retire", "profile"),
     );
   });
 
@@ -1303,5 +1303,55 @@ describe("usage errors exit 2", () => {
     expect(parseArgs(["machine", "list"])).toEqual(
       groupError("ERROR: unknown machine command list", "machine"),
     );
+  });
+});
+
+describe("parseArgs profile set", () => {
+  test("should read a profile, reach and its value", () => {
+    // Act
+    const parsed = parseArgs(["profile", "set", "work-1", "reach", "all"]);
+
+    // Assert
+    expect(parsed).toEqual({
+      kind: "profile-set",
+      target: "work-1",
+      reach: "all",
+    });
+  });
+
+  test.each([
+    [["profile", "set"]],
+    [["profile", "set", "work-1"]],
+    [["profile", "set", "work-1", "reach"]],
+  ])("should name the missing arguments for %j", (argv) => {
+    // Act
+    const parsed = parseArgs(argv);
+
+    // Assert
+    expect(parsed).toEqual({
+      kind: "error",
+      code: 2,
+      message:
+        "ERROR: profile set needs a profile, a field and a value: mksync profile set <name> reach all|profile",
+    });
+  });
+
+  test.each([
+    [
+      ["profile", "set", "work-1", "label", "x"],
+      "ERROR: profile set can only change reach",
+    ],
+    [
+      ["profile", "set", "work-1", "reach", "wide"],
+      "ERROR: reach must be all or profile",
+    ],
+    [["profile", "set", "work-1", "reach", "all", "x"], "Unknown option: x"],
+    [["profile", "set", "--yes", "reach", "all"], "Unknown option: --yes"],
+  ])("should refuse %j", (argv, message) => {
+    // Act
+    const parsed = parseArgs(argv);
+
+    // Assert
+    expect(parsed).toEqual({ kind: "error", code: 2, message });
   });
 });

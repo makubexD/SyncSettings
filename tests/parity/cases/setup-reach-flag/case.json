@@ -1,0 +1,83 @@
+{
+  "description": "setup --reach all on a new work profile saves reach all without asking, also under --yes, and Same as: repeats it; --reach with any other value is exit 2 and writes nothing more (Machines (program only), mksync setup, Reach, Same as:; Profile reach).",
+  "os": [
+    "linux"
+  ],
+  "configV2": {
+    "schemaVersion": 2,
+    "modules": {
+      "shell": {
+        "description": "Shell start-up files"
+      },
+      "git": {
+        "description": "Git settings"
+      }
+    },
+    "entries": [
+      {
+        "file": "shell/bashrc",
+        "module": "shell",
+        "merge": "whole",
+        "localPath": "~/.config/parity/bashrc",
+        "description": "Shell start-up file"
+      },
+      {
+        "file": "git/gitconfig",
+        "module": "git",
+        "merge": "whole",
+        "localPath": "~/.config/parity/gitconfig",
+        "description": "Git global config"
+      }
+    ]
+  },
+  "env": {
+    "SYNC_HOSTNAME": "wk1-laptop",
+    "SYNC_DOMAIN": "",
+    "SYNC_TOOLS": "git,gh,claude"
+  },
+  "stubs": [
+    "gh"
+  ],
+  "commands": [
+    {
+      "command": "args",
+      "argv": [
+        "setup",
+        "--name",
+        "wk1-laptop",
+        "--profile",
+        "work-1",
+        "--claude",
+        "claude",
+        "--mode",
+        "push",
+        "--existing",
+        "backup",
+        "--reach",
+        "all",
+        "--yes"
+      ],
+      "stderr": true
+    },
+    {
+      "command": "args",
+      "argv": [
+        "setup",
+        "--name",
+        "wk1-laptop",
+        "--profile",
+        "work-1",
+        "--claude",
+        "claude",
+        "--mode",
+        "push",
+        "--existing",
+        "backup",
+        "--reach",
+        "wide",
+        "--yes"
+      ],
+      "stderr": true
+    }
+  ]
+}

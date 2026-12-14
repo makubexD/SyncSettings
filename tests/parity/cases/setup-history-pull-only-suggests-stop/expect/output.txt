@@ -15,13 +15,13 @@ Scanning this machine...
 Profiles on this machine:
   1) personal
 
-  1 file(s) differ: 0 in, 1 unknown. No sync is recorded on this machine, so these were compared with the repo's history.
+ Should changes made on this machine go to all your machines by default? [Y/n]   1 file(s) differ: 0 in, 1 unknown. No sync is recorded on this machine, so these were compared with the repo's history.
 4/4 Files that are already here? 1) back up and replace  2) keep mine, push them first  3) don't touch my files now [3] 
 Machine box1: profile personal, none, pull only.
 This will:
   - save this machine's record (profile personal)
   - leave every file as it is
-Same as: mksync setup --profile personal --name box1 --claude none --mode pull-only --existing stop
+Same as: mksync setup --profile personal --reach all --name box1 --claude none --mode pull-only --existing stop
 Save these choices? [Y/n] Stopped: the record is written, no file was changed.
 
 Done. Your files were left as they are; mksync diff shows what differs.

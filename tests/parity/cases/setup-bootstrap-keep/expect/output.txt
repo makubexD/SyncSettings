@@ -22,7 +22,7 @@ This will:
   - copy this machine's 1 changed file(s) into the repo folder; mksync push sends them for review
   - install apps and packages from packages/linux (uses sudo)
 Public name: personal-linux
-Same as: mksync setup --profile personal --name box1 --claude none --mode push --existing keep --alias personal-linux --bootstrap
+Same as: mksync setup --profile personal --reach all --name box1 --claude none --mode push --existing keep --alias personal-linux --bootstrap
 Changes on box1 (profile personal):
 
 All machines

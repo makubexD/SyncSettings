@@ -51,7 +51,7 @@
         "claude": "none",
         "mode": "push"
       },
-      "stdin": "\n\n"
+      "stdin": "\n\n\n"
     }
   ]
 }

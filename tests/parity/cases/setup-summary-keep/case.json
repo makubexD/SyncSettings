@@ -40,7 +40,7 @@
         "mode": "push",
         "existing": "keep"
       },
-      "stdin": "n\n"
+      "stdin": "\nn\n"
     }
   ]
 }
