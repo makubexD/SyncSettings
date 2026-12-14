@@ -456,7 +456,8 @@
       "localOnlyKeys": [
         "model",
         "effortLevel",
-        "modelSettings"
+        "modelSettings",
+        "advisorModel"
       ],
       "description": "Claude Code user settings (hooks, plugins, permissions)"
     },
