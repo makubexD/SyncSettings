@@ -8,5 +8,6 @@
   "destinations": {
     "parity settings.json: delta[]": "profile"
   },
+  "reach": "profile",
   "retired": false
 }

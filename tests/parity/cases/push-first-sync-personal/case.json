@@ -1,5 +1,5 @@
 {
-  "description": "Push with a personal record and no sync point offers p for a json entry but suggests s; Enter sends the file through a PR as s does, exit 0 (Front door, push; No sync point, interactive).",
+  "description": "Push with a personal record and no sync point offers p for a json entry but suggests s; Enter sends the file through a PR as s does, while its new key and item stay in profile personal (the new-setting suggestion), exit 0 (Front door, push; No sync point, interactive; New settings).",
   "os": [
     "linux"
   ],

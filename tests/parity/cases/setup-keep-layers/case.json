@@ -1,5 +1,5 @@
 {
-  "description": "Setup with a sync point and a personal record, --existing keep and --yes exports the OUT layered entry into the repo folder's base file (the suggestion for personal), prints Pushed into the repo folder, then imports it over this machine's copy with a .bak while mine stays, exit 0 (mksync setup, What differs, Then; Layers, New settings).",
+  "description": "Setup with a sync point and a personal record, --existing keep and --yes keeps the OUT layered entry's new item in profile personal (the suggestion on every profile), so the repo folder is unchanged and the import finds this machine's copy unchanged, exit 0 (mksync setup, What differs, Then; Layers, New settings).",
   "os": ["linux"],
   "git": "remote",
   "syncPoint": true,
