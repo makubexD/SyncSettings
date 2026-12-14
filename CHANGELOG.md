@@ -27,6 +27,7 @@ Newest first. Each release is a `v<x.y.z>` tag on `master`; update a machine wit
 - A new setting suggests the profile on every profile, `personal` included, so a new key never goes to all machines unless you choose it.
 - A new setting that names a file (a hook script, say) says which machines get that file, and suggests a group that all get it: a Linux-only script suggests `Linux machines`, a path mksync doesn't sync suggests `this machine`.
 - Push stops, writing nothing, when a change would send a setting to machines that don't get the file it names (an answer, a move, or a shared change on a profile with reach `all`). The error names the change and the widest group to send it to.
+- New items of one key that share a question are named in it (`Where do 8 and 9 go?`), and a pick wider than the suggestion asks `Send it to <group>? [y/N]` first, so a typo can't send a setting to more machines than you meant.
 - A change under `All machines` whose file only some OSes get ends with those OSes, such as `(linux, macos only)`, so the block doesn't promise a file to machines that never get it.
 - Claude Code's `advisorModel` stays on each machine, like `model`: push never sends it and pull never overwrites it.
 - The lines pull and push show for a file changed on both sides name this machine's copy by its path here (`+++ this machine   ~/.bashrc`), not by its repo path.

@@ -27,7 +27,7 @@
   "commands": [
     {
       "command": "export",
-      "stdin": "9\n2\n",
+      "stdin": "9\n2\ny\n",
       "output": "all"
     }
   ]

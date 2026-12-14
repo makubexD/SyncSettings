@@ -21,6 +21,8 @@ export interface GroupedBlock {
   readonly head: readonly string[];
   readonly settings: readonly string[];
   readonly indent: string;
+  /** The block number of the first new setting; the rest follow in order. */
+  readonly firstSettingNumber: number;
 }
 
 /** The columns every line of the block pads: a change line or a new setting. */
@@ -274,7 +276,7 @@ export function groupedBlock(
   if (newSettings.length > 0) {
     head.push("", NEW_SETTINGS_TITLE);
   }
-  return { head, settings, indent };
+  return { head, settings, indent, firstSettingNumber: highest + 1 };
 }
 
 /**

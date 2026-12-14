@@ -3224,10 +3224,19 @@ New settings
 - A key or array item whose path has a destination in the profile's `destinations` isn't new: it goes there without
   asking and is listed in that layer's group.
 - **Asking.** `export` asks each new setting in number order. A path's new items are listed together on consecutive
-  lines, and `export` asks once, after the path's last line; the answer covers all of them. The question is printed
-  with one space after it and no newline; answers are read as [`setup`](#mksync-setup) reads them: an empty answer or
-  end of input takes the suggestion, an answer that isn't `1` to `4` prints `Pick 1 to 4.` and asks again. `--yes`
-  takes every suggestion without asking; the block still prints, with no question line.
+  lines, and `export` asks once, after the path's last line; the answer covers all of them, and the question names
+  their numbers: `Where do 2 and 3 go?` (`Where do 2, 3 and 4 go?`) in place of `Where does it go?`. The question is
+  printed with one space after it and no newline; answers are read as [`setup`](#mksync-setup) reads them: an empty
+  answer or end of input takes the suggestion, an answer that isn't `1` to `4` prints `Pick 1 to 4.` and asks again.
+  An answer numbered lower than the suggestion (a wider group) asks first, after the indent, with one space after it
+  and no newline:
+
+  ```text
+  That's wider than the suggestion (<suggestion's words>). Send it to <choice's words>? [y/N]
+  ```
+
+  `y` takes the answer; anything else, Enter or end of input asks the question again. `--yes` takes every suggestion
+  without asking; the block still prints, with no question line.
 - **The answer is stored.** The setting is written to the chosen layer (a missing layer file is created, `ADDED`). For
   an array item, the destination key `<module> <file>: <path>` also goes into the profile's `destinations` with the
   layer slot (`base`, `os`, `profile`, `machine`), so the next item there isn't asked; the file is the entry's `file`

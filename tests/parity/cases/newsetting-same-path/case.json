@@ -1,5 +1,5 @@
 {
-  "description": "export lists two new array items of one path next to each other, asks once after the path's last line, reads 4 from stdin and writes both to this machine's layer, creating the missing file with ADDED and storing the path keyed by module, file and path as machine, exit 0 (New settings (program only), Asking and The answer is stored).",
+  "description": "export lists two new array items of one path next to each other, asks once after the path's last line, naming both numbers, reads 4 from stdin and writes both to this machine's layer, creating the missing file with ADDED and storing the path keyed by module, file and path as machine, exit 0 (New settings (program only), Asking and The answer is stored).",
   "os": ["linux"],
   "configV2": {
     "schemaVersion": 2,
