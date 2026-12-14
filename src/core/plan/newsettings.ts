@@ -1,7 +1,14 @@
 import type { Profile } from "../config/profile.ts";
-import type { Os } from "../config/types.ts";
+import type { ConfigV2, Os } from "../config/types.ts";
 import type { LayerName } from "../layers/select.ts";
 import { OS_TITLES } from "./groups.ts";
+import {
+  fileReach,
+  fittingLayers,
+  groupMachines,
+  referenceNote,
+} from "./refreach.ts";
+import type { SettingHome } from "./refreach.ts";
 import type { NewSettingLine } from "./types.ts";
 
 /** Every layer name a stored destination may hold. */
@@ -138,12 +145,107 @@ export function answersOf(
 /** Every new setting taking the suggestion, which is what `--yes` answers. */
 export function suggestionAnswers(
   settings: readonly NewSettingLine[],
-  question: NewSettingQuestion,
+  asks: readonly SettingAsk[],
 ): ReadonlyMap<string, LayerName> {
   return answersOf(
     settings,
-    settings.map(() => question.suggestion),
+    asks.map((ask) => ask.question.suggestion),
   );
+}
+
+/** One new setting's question and the notes printed before it: one per file
+ * its group names that not every machine gets. */
+export interface SettingAsk {
+  readonly question: NewSettingQuestion;
+  readonly notes: readonly string[];
+}
+
+/** Where the asks read the config and this machine from. */
+export interface AskScope {
+  readonly config: ConfigV2;
+  readonly os: Os;
+  readonly profile: string;
+}
+
+/**
+ * Each new setting's question (contract "New settings", A setting that names
+ * a file): the settings of one destination key share one, built from every
+ * file they name. The suggestion stays the profile when the profile fits each
+ * file, else it is the widest group that fits; a file no entry names fits
+ * only this machine. A setting that names no file asks `question` as it is.
+ */
+export function settingAsks(
+  settings: readonly NewSettingLine[],
+  question: NewSettingQuestion,
+  scope: AskScope,
+): readonly SettingAsk[] {
+  const asks = new Array<SettingAsk>(settings.length);
+  for (const group of settingGroups(settings)) {
+    const members = group.flatMap((index) => settings[index] ?? []);
+    const ask = groupAsk(members, question, scope);
+    for (const index of group) {
+      asks[index] = ask;
+    }
+  }
+  return Array.from(asks, (ask) => ask ?? { question, notes: [] });
+}
+
+/** Each new setting's ask on this machine, or `undefined` when there is no
+ * question (no record, or no new setting). */
+export function newSettingAsks(
+  settings: readonly NewSettingLine[],
+  record: { readonly profile: string } | undefined,
+  os: Os,
+  config: ConfigV2,
+): readonly SettingAsk[] | undefined {
+  const question =
+    settings.length > 0 ? newSettingChoices(record, os) : undefined;
+  if (question === undefined || record === undefined) {
+    return undefined;
+  }
+  return settingAsks(settings, question, {
+    config,
+    os,
+    profile: record.profile,
+  });
+}
+
+function groupAsk(
+  members: readonly NewSettingLine[],
+  question: NewSettingQuestion,
+  scope: AskScope,
+): SettingAsk {
+  const [first] = members;
+  const refs = [...new Set(members.flatMap((member) => member.refs ?? []))];
+  if (first === undefined || refs.length === 0) {
+    return { question, notes: [] };
+  }
+  const home: SettingHome = {
+    oses: first.oses ?? [scope.os],
+    module: first.module,
+  };
+  const files = refs.map((ref) => fileReach(scope.config, ref));
+  const allMachines = groupMachines(
+    scope.config,
+    home,
+    "base",
+    scope.os,
+    scope.profile,
+  );
+  const notes = files.flatMap((file) => referenceNote(file, allMachines) ?? []);
+  const fitting = fittingLayers(
+    scope.config,
+    home,
+    files,
+    scope.os,
+    scope.profile,
+  );
+  const layer =
+    fitting.find((name) => name === question.suggestion.layer) ?? fitting[0];
+  const suggestion =
+    question.choices.find((choice) => choice.layer === layer) ??
+    question.suggestion;
+  return { question: { ...question, suggestion }, notes };
 }
 
 /**

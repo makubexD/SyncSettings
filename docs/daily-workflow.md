@@ -340,6 +340,16 @@ machines  3) profile <p>  4) this machine`. Enter takes `3`, the profile, on eve
 reaches all machines unless you pick `1`. Pick `2` for a setting that only works on one system, such as a hook that
 runs a Linux script, and `4` for one that describes only this machine.
 
+When the setting names a file, a `names` line before the question says which machines get that file, and Enter takes
+a group that all have it:
+
+```text
+     names ~/.claude/hooks/check.sh (claude: Linux machines only)
+     Where does it go? 1) all machines  2) Linux machines  3) profile personal  4) this machine [2]
+```
+
+A file mksync doesn't sync says `which mksync doesn't sync` and suggests `4`.
+
 ### A shared change reaches every machine by itself
 
 After the first sync, each setting has its layer, and push and pull keep it there. Change a shared key, for example

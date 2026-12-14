@@ -36,10 +36,7 @@ import type {
   RepoRef,
 } from "../core/plan/diff.ts";
 import { exportValueGaps, planExport } from "../core/plan/export.ts";
-import {
-  newSettingChoices,
-  suggestionAnswers,
-} from "../core/plan/newsettings.ts";
+import { newSettingAsks, suggestionAnswers } from "../core/plan/newsettings.ts";
 import {
   configuredLocal,
   onlySelected,
@@ -213,13 +210,15 @@ function planSuggested(snapshot: Snapshot, files: RepoFiles): RunPlan {
   const atFiles = { ...snapshot, repoFiles: files };
   const first = planExport(atFiles);
   const settings = first.newSettings ?? [];
-  const question =
-    settings.length > 0
-      ? newSettingChoices(snapshot.record, snapshot.os)
-      : undefined;
-  return question === undefined
+  const asks = newSettingAsks(
+    settings,
+    snapshot.record,
+    snapshot.os,
+    snapshot.config,
+  );
+  return asks === undefined
     ? first
-    : planExport(atFiles, suggestionAnswers(settings, question));
+    : planExport(atFiles, suggestionAnswers(settings, asks));
 }
 
 /** Whether every file was planned: an `ERROR` file leaves `mine` unknown. */

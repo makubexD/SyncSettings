@@ -9,11 +9,12 @@ import type {
 } from "../config/types.ts";
 import { parseJson } from "../json/value.ts";
 import type { JsonValue } from "../json/value.ts";
-import { selectEntries } from "../layers/select.ts";
+import { effectiveOs, selectEntries } from "../layers/select.ts";
 import type { LayerName, SelectedEntry } from "../layers/select.ts";
 import { exportDconf } from "../merge/dconf.ts";
 import { strategyFor } from "../merge/strategy.ts";
 import type { LayerFile, SplitContext } from "../merge/types.ts";
+import { jsonTextRefs } from "../refs/find.ts";
 import { formatLine } from "../status.ts";
 import type { StatusWord } from "../status.ts";
 import {
@@ -337,8 +338,9 @@ function mergedDestinations(
  * layer would hold it and cut as a change line is. `json` picks the escaped
  * value forms, as the plan's sanitize call on layer bytes does.
  */
-function newSettingWhat(
-  path: string,
+/** A new setting's value as the repo would hold it: compact JSON, sanitized
+ * when the entry has rules. */
+function sanitizedSetting(
   value: JsonValue,
   state: State,
   rules: readonly SanitizeRule[],
@@ -346,11 +348,24 @@ function newSettingWhat(
 ): string {
   const text = compactJson(value);
   if (rules.length === 0) {
-    return `${path}: ${valueText(value)}`;
+    return text;
   }
-  const sanitized = new TextDecoder().decode(
+  return new TextDecoder().decode(
     sanitize(encodeUtf8(text), rules, state.values, { json }),
   );
+}
+
+function newSettingWhat(
+  path: string,
+  value: JsonValue,
+  state: State,
+  rules: readonly SanitizeRule[],
+  json: boolean,
+): string {
+  if (rules.length === 0) {
+    return `${path}: ${valueText(value)}`;
+  }
+  const sanitized = sanitizedSetting(value, state, rules, json);
   const parsed = parseJson(sanitized);
   if (!parsed.ok) {
     // shortcut: sanitize left text this value can't be read back from, so the
@@ -453,6 +468,10 @@ function planFile(state: State, selected: SelectedEntry): void {
           rules,
           isJsonEntry(entry),
         ),
+        refs: isJsonEntry(entry)
+          ? jsonTextRefs(sanitizedSetting(setting.value, state, rules, true))
+          : [],
+        oses: effectiveOs(state.snapshot.config, entry),
       });
     }
     return;

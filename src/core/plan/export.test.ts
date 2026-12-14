@@ -276,6 +276,8 @@ const WORK_RECORD: MachineRecord = {
 
 const JSON_BASE_TEXT = '{"a": 1, "list": ["x"], "obj": {"k": "base"}}';
 
+/** The OSes of an entry and module with no `os`, as the plan lists them. */
+const EVERY_OS: readonly Os[] = ["windows", "linux", "macos"];
 const JSON_OS_TEXT = '{"list": ["y", "x"], "obj": {"k2": "os"}, "b": 2}';
 
 const JSON_BASE_CHANGED_TEXT = `{
@@ -1820,6 +1822,8 @@ describe("planExport new settings", () => {
         path: "delta[]",
         kind: "item",
         what: 'delta[]: "new item"',
+        refs: [],
+        oses: EVERY_OS,
       },
       {
         module: "parity",
@@ -1827,6 +1831,8 @@ describe("planExport new settings", () => {
         path: "newKey",
         kind: "key",
         what: "newKey: true",
+        refs: [],
+        oses: EVERY_OS,
       },
     ]);
     expect(shownActions(result.actions)).toEqual([]);
@@ -1858,6 +1864,8 @@ describe("planExport new settings", () => {
         path: "tool",
         kind: "key",
         what: 'tool: "<PATH>/tool"',
+        refs: [],
+        oses: EVERY_OS,
       },
     ]);
     expect(result.lines.join("\n")).not.toContain(IMPORT_VALUE);
@@ -1959,6 +1967,8 @@ describe("planExport new settings", () => {
         path: "delta[]",
         kind: "item",
         what: 'delta[]: "new item"',
+        refs: [],
+        oses: EVERY_OS,
       },
     ]);
   });

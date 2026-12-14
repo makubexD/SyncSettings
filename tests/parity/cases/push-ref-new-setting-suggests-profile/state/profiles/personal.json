@@ -1,0 +1,6 @@
+{
+  "modules": ["parity", "worker"],
+  "values": {},
+  "destinations": {},
+  "retired": false
+}

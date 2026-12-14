@@ -1,0 +1,6 @@
+{
+  "osKey": "linux",
+  "delta": [
+    "~/.config/parity/hook.sh"
+  ]
+}

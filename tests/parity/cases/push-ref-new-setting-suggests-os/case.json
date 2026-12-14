@@ -1,0 +1,46 @@
+{
+  "description": "A new array item naming ~/.config/parity/hook.sh, whose entry is linux only, prints a names line after its own with the file's machines, and the question suggests 2) Linux machines, since profile work-1 reaches every OS; Enter takes it, so the item goes to the Linux layer and its destination is stored as os, exit 0 (New settings, A setting that names a file).",
+  "os": [
+    "linux"
+  ],
+  "configV2": {
+    "schemaVersion": 2,
+    "modules": {
+      "parity": {
+        "description": "Parity case files"
+      }
+    },
+    "entries": [
+      {
+        "file": "parity/settings.json",
+        "module": "parity",
+        "merge": "json",
+        "localPath": "~/.config/parity/settings.json",
+        "description": "Parity JSON settings"
+      },
+      {
+        "file": "parity/hook.sh",
+        "module": "parity",
+        "merge": "whole",
+        "localPath": "~/.config/parity/hook.sh",
+        "os": [
+          "linux"
+        ],
+        "description": "Parity hook script"
+      }
+    ]
+  },
+  "env": {
+    "SYNC_HOSTNAME": "wk1-laptop",
+    "SYNC_DOMAIN": "",
+    "MKSYNC_VISIBILITY": "public"
+  },
+  "git": "committed",
+  "commands": [
+    {
+      "command": "export",
+      "stdin": "\n",
+      "output": "all"
+    }
+  ]
+}

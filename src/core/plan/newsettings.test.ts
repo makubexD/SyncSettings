@@ -1,9 +1,11 @@
 import { describe, expect, test } from "bun:test";
 import type { Profile } from "../config/profile.ts";
+import type { ConfigV2 } from "../config/types.ts";
 import {
   answersOf,
   destinationKey,
   newSettingChoices,
+  settingAsks,
   settingGroups,
   storeDestination,
   storedDestination,
@@ -262,5 +264,94 @@ describe("storeDestination", () => {
     // Assert
     expect(stored).toBe(PROFILE);
     expect(stored.destinations).toEqual({ "parity settings.json: a": "os" });
+  });
+});
+
+describe("settingAsks", () => {
+  const hook = "~/.config/parity/hook.sh";
+  const config: ConfigV2 = {
+    schemaVersion: 2,
+    modules: { parity: { description: "Parity" } },
+    entries: [
+      {
+        file: "parity/hook.sh",
+        module: "parity",
+        merge: "whole",
+        localPath: hook,
+        os: ["linux"],
+      },
+    ],
+  };
+  const scope = { config, os: "linux" as const, profile: "work-1" };
+  const question = newSettingChoices(WORK_RECORD, "linux");
+
+  function naming(path: string, refs: readonly string[]): NewSettingLine {
+    return {
+      ...itemOf("settings.json", path),
+      refs,
+      oses: ["windows", "linux", "macos"],
+    };
+  }
+
+  test("should keep the question for a setting that names no file", () => {
+    // Arrange
+    if (question === undefined) {
+      throw new Error("no question");
+    }
+
+    // Act
+    const asks = settingAsks([naming("delta[]", [])], question, scope);
+
+    // Assert
+    expect(asks).toEqual([{ question, notes: [] }]);
+  });
+
+  test("should suggest the OS group and note a file only Linux machines get", () => {
+    // Arrange
+    if (question === undefined) {
+      throw new Error("no question");
+    }
+
+    // Act
+    const [ask] = settingAsks([naming("delta[]", [hook])], question, scope);
+
+    // Assert
+    expect(ask?.question.suggestion.layer).toBe("os");
+    expect(ask?.notes).toEqual([`names ${hook} (parity: Linux machines only)`]);
+  });
+
+  test("should suggest this machine for a file no entry names", () => {
+    // Arrange
+    if (question === undefined) {
+      throw new Error("no question");
+    }
+
+    // Act
+    const [ask] = settingAsks(
+      [naming("delta[]", ["~/elsewhere.sh"])],
+      question,
+      scope,
+    );
+
+    // Assert
+    expect(ask?.question.suggestion.layer).toBe("machine");
+  });
+
+  test("should give a path's items one ask built from every file they name", () => {
+    // Arrange
+    if (question === undefined) {
+      throw new Error("no question");
+    }
+
+    // Act
+    const asks = settingAsks(
+      [naming("delta[]", []), naming("delta[]", ["~/elsewhere.sh"])],
+      question,
+      scope,
+    );
+
+    // Assert
+    expect(asks[0]).toBe(asks[1]);
+    expect(asks[0]?.question.suggestion.layer).toBe("machine");
   });
 });
