@@ -980,6 +980,61 @@ export function writeStoreProfile(
   );
 }
 
+/** A profile file's text as it was at one moment: `undefined` when it was
+ * missing. */
+export interface ProfileFileCopy {
+  readonly location: StoreLocation;
+  readonly path: string;
+  readonly text: string | undefined;
+}
+
+/** Keep a copy of the profile file `name`, to put back later. */
+export function copyProfileFile(
+  location: StoreLocation,
+  name: string,
+): ProfileFileCopy {
+  const path = join(location.profilesFolder, `${name}${PROFILE_EXTENSION}`);
+  let text: string | undefined;
+  try {
+    text = readFileSync(path, "utf8");
+  } catch (error) {
+    if (!isMissingError(error)) {
+      throw new Error(`can't read ${path}`, { cause: error });
+    }
+  }
+  return { location, path, text };
+}
+
+/**
+ * Write a copied profile file back when it changed since the copy (contract
+ * "Front door", a declined push): the profile's `destinations` are again what
+ * they were. A file that was missing is removed. The error to print when the
+ * write failed, else `undefined`.
+ */
+export function putBackProfileFile(copy: ProfileFileCopy): string | undefined {
+  let now: string | undefined;
+  try {
+    now = readFileSync(copy.path, "utf8");
+  } catch (error) {
+    if (!isMissingError(error)) {
+      return `ERROR: can't read ${copy.path}.\n`;
+    }
+  }
+  if (now === copy.text) {
+    return undefined;
+  }
+  try {
+    if (copy.text === undefined) {
+      unlinkSync(copy.path);
+    } else {
+      writeStoreFile(copy.location, copy.path, copy.text);
+    }
+  } catch {
+    return `ERROR: can't put back ${copy.path}.\n`;
+  }
+  return undefined;
+}
+
 /**
  * A fingerprint of the record, the profiles and the layers in the state
  * folder: it changes when any of their files does. A file that can't be read

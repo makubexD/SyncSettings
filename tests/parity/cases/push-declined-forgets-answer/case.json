@@ -1,0 +1,50 @@
+{
+  "description": "Push asks a new array item's question, Enter sends it to Linux machines and stores the answer in the profile's destinations; the PR question answered n puts the profile file back as it was, and since that was the export's only change to local state, the repo folder too, exit 0 (Front door, push; New settings, The answer is stored).",
+  "os": [
+    "linux"
+  ],
+  "configV2": {
+    "schemaVersion": 2,
+    "modules": {
+      "parity": {
+        "description": "Parity case files"
+      }
+    },
+    "entries": [
+      {
+        "file": "parity/settings.json",
+        "module": "parity",
+        "merge": "json",
+        "localPath": "~/.config/parity/settings.json",
+        "description": "Parity JSON settings"
+      },
+      {
+        "file": "parity/hook.sh",
+        "module": "parity",
+        "merge": "whole",
+        "localPath": "~/.config/parity/hook.sh",
+        "os": [
+          "linux"
+        ],
+        "description": "Parity hook script"
+      }
+    ]
+  },
+  "env": {
+    "SYNC_HOSTNAME": "wk1-laptop",
+    "SYNC_DOMAIN": "",
+    "MKSYNC_VISIBILITY": "public",
+    "GIT_CONFIG_GLOBAL": "../home/gitconfig"
+  },
+  "git": "remote",
+  "commands": [
+    {
+      "command": "push",
+      "stdin": "\n\nn\n"
+    }
+  ],
+  "syncPoint": true,
+  "stubs": [
+    "gh"
+  ]
+}

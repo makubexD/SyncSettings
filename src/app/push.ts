@@ -103,6 +103,10 @@ export interface PushDeps {
   readonly statusShort: () => Promise<StatusResult>;
   /** A fingerprint of the record, profiles and layers in local state. */
   readonly stateStamp: () => string;
+  /** Keep the record's profile file as it is now; a function that puts it
+   * back, returning the error to print when that failed, or `undefined`
+   * without a record. */
+  readonly keepProfile: () => (() => string | undefined) | undefined;
   /** Nothing the diff guard compares (`dotfiles`, `profiles`, `machines`)
    * differs from the last commit. */
   readonly guardedClean: () => Promise<boolean>;
@@ -973,6 +977,7 @@ export async function executePush(
   }
 
   const stateBefore = deps.stateStamp();
+  const putBackProfile = deps.keepProfile();
   const cleanBefore = await deps.pathsClean();
   const ran = await deps.runExport(only, input.yes, guard.skip, guard.keep);
   if (ran.code !== 0) {
@@ -1021,13 +1026,20 @@ export async function executePush(
     return deps.runCommit(only.length > 0 || guard.partial, input.message);
   }
   // Listed before the question: a file made while it waits isn't this push's.
-  // A record or layer the export moved out of local state is only in the repo
-  // folder now, so putting the folder back would lose it.
-  const restorable = cleanBefore && deps.stateStamp() === stateBefore;
-  const listed = restorable ? await deps.changedFiles() : undefined;
-  const changed =
-    listed === undefined ? undefined : exportedOnly(listed, exported.repoPaths);
+  const listed = cleanBefore ? await deps.changedFiles() : undefined;
   if (!(await deps.ask(PR_QUESTION, DEFAULT_NO))) {
+    // The new settings' answers are undone first, so the next push asks them
+    // again. A record or layer the export moved out of local state is only in
+    // the repo folder now, so putting the folder back would lose it.
+    const failed = putBackProfile?.();
+    if (failed !== undefined) {
+      return { code: 1, stdout: KEPT_IN_REPO, stderr: failed };
+    }
+    const restorable = deps.stateStamp() === stateBefore;
+    const changed =
+      listed === undefined || !restorable
+        ? undefined
+        : exportedOnly(listed, exported.repoPaths);
     return declined(changed, deps);
   }
   return deps.runCommit(only.length > 0 || guard.partial, input.message);

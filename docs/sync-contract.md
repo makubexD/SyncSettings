@@ -1266,11 +1266,13 @@ stderr after the `IN` lines, exit 1, `--force` included:
   ERROR: the repo folder has changes not sent yet, and they can hold older versions of these files; run git stash -u, then push again.
 ```
 
-A declined PR question leaves no trace when the push paths had no changes before the export: the tracked files the
+A declined PR question first puts the record's profile file back as it was before the export, so the new settings'
+answers stored in its `destinations` are asked again on the next push; a put-back that fails prints its `ERROR` line
+and the `Kept in the repo.` line, exit 1. It then leaves no trace when the push paths had no changes before the export: the tracked files the
 export changed are restored and the untracked files it added are removed, and no other file is touched. Moves made in
 that run are lost with them. It prints `  Nothing sent; the repo folder is as it was.`, exit 0. If the push paths had
-changes before the export, or the export also changed the record, a profile or a layer in local state (the first
-backup, a move or an answer kept there), every file stays and the `Kept in the repo.` line prints, exit 0: what moved
+changes before the export, or the export still changed the record, a profile or a layer in local state once the
+profile is back (the first backup, a move or an answer kept there), every file stays and the `Kept in the repo.` line prints, exit 0: what moved
 out of local state is only in the repo folder. A
 restore that fails, or that leaves a change behind (`ERROR: the repo folder still has changes.`), prints the error and the `Kept in the repo.` line, exit 1.
 
