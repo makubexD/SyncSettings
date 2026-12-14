@@ -1,0 +1,16 @@
+Changes on wk1-laptop (profile work-1):
+
+All machines
+     (none)
+Linux machines
+     (none)
+Profile work-1
+     (none)
+This machine only
+     (none)
+
+New settings
+  1  +  parity  settings.json  delta[]: "~/.config/parity/hook.sh"
+     names ~/.config/parity/hook.sh (parity: Linux machines only)
+     Where does it go? 1) all machines  2) Linux machines  3) profile work-1  4) this machine [2] 
+ERROR: change 1 names ~/.config/parity/hook.sh, which only Linux machines gets; send it to Linux machines or narrower.

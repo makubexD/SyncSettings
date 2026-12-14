@@ -352,7 +352,8 @@ a group that all have it:
      Where does it go? 1) all machines  2) Linux machines  3) profile personal  4) this machine [2]
 ```
 
-A file mksync doesn't sync says `which mksync doesn't sync` and suggests `4`.
+A file mksync doesn't sync says `which mksync doesn't sync` and suggests `4`. If you pick or move a setting to a
+group wider than its file reaches, push stops before writing anything and names the group to use instead.
 
 ### A shared change reaches every machine by itself
 

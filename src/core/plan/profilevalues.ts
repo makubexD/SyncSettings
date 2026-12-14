@@ -1,6 +1,7 @@
-import type { Os } from "../config/types.ts";
+import type { ConfigV2Entry, Os } from "../config/types.ts";
 import { decodedGitText } from "../merge/gitconfig.ts";
 import { selectEntries } from "../layers/select.ts";
+import type { LayerName } from "../layers/select.ts";
 import { formsFor } from "../values/sanitize.ts";
 import type { Values } from "../values/sanitize.ts";
 import { exportFileLabel, matchExportEntry } from "./changes.ts";
@@ -192,6 +193,14 @@ export interface SharedWrite {
   readonly texts: readonly string[];
 }
 
+/** A repo write of any layer: a `SharedWrite` with its layer, its repo path
+ * and the entry it belongs to. */
+export interface LayerWrite extends Omit<SharedWrite, "layer"> {
+  readonly layer: LayerName;
+  readonly repoPath: string;
+  readonly entry: ConfigV2Entry;
+}
+
 /**
  * Every `writeRepo` action of `plan` bound for the base or an OS layer, in
  * plan order. Profile and machine layer writes, and writes no entry matches,
@@ -202,6 +211,25 @@ export function sharedWrites(
   snapshot: Snapshot,
   select: EntrySelector = selectEntries,
 ): readonly SharedWrite[] {
+  const writes: SharedWrite[] = [];
+  for (const write of layerWrites(plan, snapshot, select)) {
+    const { layer, module, file, json, texts } = write;
+    if (layer === "base" || layer === "os") {
+      writes.push({ layer, module, file, json, texts });
+    }
+  }
+  return writes;
+}
+
+/**
+ * Every `writeRepo` action of `plan` that an entry matches, whatever its
+ * layer, in plan order.
+ */
+export function layerWrites(
+  plan: RunPlan,
+  snapshot: Snapshot,
+  select: EntrySelector = selectEntries,
+): readonly LayerWrite[] {
   const selected = select(
     snapshot.config,
     scopeFor(snapshot),
@@ -214,7 +242,7 @@ export function sharedWrites(
       `profile values: entries can't be selected: ${selected.error.message}`,
     );
   }
-  const writes: SharedWrite[] = [];
+  const writes: LayerWrite[] = [];
   for (const step of plan.steps) {
     for (const item of step.actions) {
       const action = item.action;
@@ -226,9 +254,6 @@ export function sharedWrites(
         continue;
       }
       const layer = match.layer.name;
-      if (layer !== "base" && layer !== "os") {
-        continue;
-      }
       // An import entry with no `importName` has no label to print; the write
       // still refuses, recorded under its repo path.
       const file =
@@ -242,7 +267,15 @@ export function sharedWrites(
         : entry.merge === "gitconfig"
           ? [text, decodedGitText(text)]
           : [text];
-      writes.push({ layer, module, file, json, texts });
+      writes.push({
+        layer,
+        module,
+        file,
+        json,
+        texts,
+        repoPath: action.path,
+        entry,
+      });
     }
   }
   return writes;

@@ -1,0 +1,46 @@
+{
+  "description": "A new array item naming a linux-only entry's file, answered 1) all machines, stops the export after the questions with the ERROR line naming the change, the file's machines and the widest group that gets it; nothing is written, exit 1 (New settings, A setting sent wider than its file).",
+  "os": [
+    "linux"
+  ],
+  "configV2": {
+    "schemaVersion": 2,
+    "modules": {
+      "parity": {
+        "description": "Parity case files"
+      }
+    },
+    "entries": [
+      {
+        "file": "parity/settings.json",
+        "module": "parity",
+        "merge": "json",
+        "localPath": "~/.config/parity/settings.json",
+        "description": "Parity JSON settings"
+      },
+      {
+        "file": "parity/hook.sh",
+        "module": "parity",
+        "merge": "whole",
+        "localPath": "~/.config/parity/hook.sh",
+        "os": [
+          "linux"
+        ],
+        "description": "Parity hook script"
+      }
+    ]
+  },
+  "env": {
+    "SYNC_HOSTNAME": "wk1-laptop",
+    "SYNC_DOMAIN": "",
+    "MKSYNC_VISIBILITY": "public"
+  },
+  "git": "committed",
+  "commands": [
+    {
+      "command": "export",
+      "stdin": "1\n",
+      "output": "all"
+    }
+  ]
+}

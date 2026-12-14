@@ -3203,6 +3203,21 @@ New settings
   - A path no entry names prints `names <path>, which mksync doesn't sync` and suggests `4`. Nothing stops: the
     setting may name a file kept by hand.
   - `--yes` takes that suggestion; its block prints no note, as it prints no question.
+- **A setting sent wider than its file.** After the last answer and the last [move](#move-a-change), beside the
+  [profile-value rule](#profile-values) and on a machine with a profile, every write bound for the base, an OS layer or
+  the profile is read for the
+  files it names that its layer's file didn't name before the run. When some machine of that layer's group doesn't
+  get such a file, the export (and the push) stops before anything is written, exit 1, with one line per file after
+  the block or the last question:
+
+  ```text
+  ERROR: change 1 names ~/.config/parity/hook.sh, which only Linux machines gets; send it to Linux machines or narrower.
+  ```
+
+  The change is the block's number for the line that shows the path, else the new setting that names it, else the
+  file's first change. The group named is the widest that fits; when only this machine fits the line ends
+  `keep it on this machine.` This covers an answer, a move, a change a profile with reach `all` sends to the layer
+  that holds it, and a first push's `s`. A path no entry names doesn't stop. `mksync preview` stops the same way.
 - A key or array item whose path has a destination in the profile's `destinations` isn't new: it goes there without
   asking and is listed in that layer's group.
 - **Asking.** `export` asks each new setting in number order. A path's new items are listed together on consecutive
