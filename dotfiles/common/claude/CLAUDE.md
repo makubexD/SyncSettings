@@ -15,14 +15,24 @@ orchestrator holds the architecture and interrogates every result.
 
 ## Working model
 
-- The main session plans, makes architectural decisions and reviews delegated work.
-- Broad searches and independent parallel work go to subagents (Explore, Plan, general-purpose, the agent-skills
-  personas). Their results are claims: check correctness, design and assumptions before accepting.
-- Reviews of plans and implementations stay on the strongest model. For an independent pass use the repo's installed
-  `.claude/agents/*code-reviewer.md` first (and its `*security-auditor.md` when the diff is security-relevant); else `/agent-skills:review`, `code-reviewer`,
-  `security-auditor`, or the built-in `/code-review` and `/security-review`.
-- Model choice: correctness > design quality > cost; cost is a tie-breaker. Cheaper models for mechanical lookups.
+- The main session runs on Sonnet at medium effort. It plans, makes architectural decisions and reviews delegated
+  work.
+- To locate code (a file, a definition, a call site), spawn `scout` (Haiku, read-only). Explore is only for a broad
+  sweep. Independent parallel work goes to subagents (Plan, general-purpose, the agent-skills personas). Their
+  results are claims: check correctness, design and assumptions before accepting.
+- Reviews of plans and implementations run on Opus: spawn the reviewer with `model: opus`, `effort: high` (a hook
+  denies any other model). Use the repo's installed `.claude/agents/*code-reviewer.md` first (and its
+  `*security-auditor.md` when the diff is security-relevant); else the `agent-skills:code-reviewer` and
+  `security-auditor` agents, or the built-in `/code-review` and `/security-review`.
+- Model choice: correctness > design quality > cost; cost is a tie-breaker.
 - User-facing work (UI, copy, API design) gets the hardest review.
+
+## Advisor
+
+The advisor is Opus. Consult it at three points: before committing a plan file, after two failed attempts at the
+same error, and before a plan's finish. Never for a lookup or a mechanical step.
+These points are for the main session only. A subagent, reviewers and security auditors included, never calls the
+advisor.
 
 ## Effort routing
 
@@ -44,8 +54,8 @@ Every subagent spawn must emit a visible one-line report at spawn time. Never sp
 ⏵ <agent-type> (<model>, <effort> effort): <task in ≤10 words>
 
 - `<model>` and `<effort>` are effective values. If inherited, still state them and append
-  `inherited`, e.g. `(opus-5.5 inherited, high effort)`.
-- Example: `⏵ Explore (sonnet-5.5, medium effort): locate auth middleware call sites`.
+  `inherited`, e.g. `(sonnet-5.5 inherited, medium effort)`.
+- Example: `⏵ scout (haiku-5.5, low effort): locate auth middleware call sites`.
 
 Workflow format (per phase, not per agent; a 30-agent fan-out is 2-4 lines):
 
