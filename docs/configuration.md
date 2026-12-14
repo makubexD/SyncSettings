@@ -58,7 +58,7 @@ where a new file belongs, see [layout.md](layout.md).
 Top-level keys of a `json` entry that each machine keeps for itself. Export never sends them, and import keeps the
 local value. A fresh machine (no local file yet) takes the merged layers' value; once the file exists, its own pick
 stands, including leaving the key out (Claude Code drops `model` when the default model is picked). The `claude/settings.json` entry lists the keys Claude Code's `/model` and
-`/effort` write:
+`/effort` write, and `advisorModel`, the advisor's model, a per-machine choice like `model`:
 
 ```json
 {
@@ -67,7 +67,7 @@ stands, including leaving the key out (Claude Code drops `model` when the defaul
   "merge": "json",
   "localPath": "~/.claude/settings.json",
   "os": ["linux", "windows"],
-  "localOnlyKeys": ["model", "effortLevel", "modelSettings"]
+  "localOnlyKeys": ["model", "effortLevel", "modelSettings", "advisorModel"]
 }
 ```
 
