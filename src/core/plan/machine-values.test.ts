@@ -24,6 +24,7 @@ const PROFILE: Profile = {
   modules: ["parity"],
   values: {},
   destinations: {},
+  reach: "profile",
   retired: false,
 };
 

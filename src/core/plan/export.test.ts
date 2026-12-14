@@ -452,6 +452,7 @@ function profileOf(destinations: Readonly<Record<string, string>>): Profile {
     modules: ["parity"],
     values: {},
     destinations,
+    reach: "profile",
     retired: false,
   };
 }

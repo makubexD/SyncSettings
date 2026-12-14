@@ -1,3 +1,4 @@
+import { defaultReach } from "../core/config/profile.ts";
 import { describe, expect, test } from "bun:test";
 import type { Scan } from "../adapters/scan.ts";
 import type { LinkedFolder } from "../adapters/store.ts";
@@ -54,7 +55,7 @@ function profile(
   name: string,
   modules: readonly string[] = ["shell", "git"],
 ): Profile {
-  return { name, modules, values: {}, destinations: {}, retired: false };
+  return { name, modules, values: {}, destinations: {}, reach: defaultReach(name), retired: false };
 }
 
 function record(overrides: Partial<MachineRecord> = {}): MachineRecord {

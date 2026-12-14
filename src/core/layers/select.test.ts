@@ -150,6 +150,7 @@ function profileOf(
     modules,
     values: {},
     destinations: {},
+    reach: "profile",
     retired: false,
     ...extra,
   };

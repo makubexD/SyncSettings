@@ -1,7 +1,4 @@
 {
   "theme": "dark",
-  "hooks": [
-    "mine",
-    "a"
-  ]
+  "hooks": ["a", "mine"]
 }

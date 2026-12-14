@@ -7,5 +7,6 @@
     "<YOUR_EMAIL>": "work@example.com"
   },
   "destinations": {},
+  "reach": "profile",
   "retired": false
 }

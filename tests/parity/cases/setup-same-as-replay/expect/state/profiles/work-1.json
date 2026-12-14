@@ -6,5 +6,6 @@
   "destinations": {
     "linked: ~/.config/parity/scripts": "no"
   },
+  "reach": "profile",
   "retired": false
 }

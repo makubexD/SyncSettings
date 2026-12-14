@@ -10,6 +10,7 @@ import {
 import type { LinkedFolder } from "../adapters/store.ts";
 import { escapeControl, trimAnswer } from "../core/answer.ts";
 import type { Profile } from "../core/config/profile.ts";
+import { defaultReach } from "../core/config/profile.ts";
 import type {
   ConfigV2,
   ConfigV2Entry,
@@ -1103,6 +1104,7 @@ function resolveFirst(
     modules: newProfileModules(input, claude, profileName),
     values: {},
     destinations: {},
+    reach: defaultReach(profileName),
     retired: false,
     ...(label === undefined ? {} : { label }),
   };

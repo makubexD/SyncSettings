@@ -52,6 +52,7 @@ function profileOf(values: Readonly<Record<string, string>>): Profile {
     modules: ["vscode"],
     values,
     destinations: {},
+    reach: "profile",
     retired: false,
   };
 }

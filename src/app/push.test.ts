@@ -1303,7 +1303,7 @@ const CHOICE_QUESTION_PERSONAL = `${CHOICE_QUESTION}[s] `;
 
 /** A work record whose picker offers `p` for every file but `C`. */
 const WORK_RECORD: Partial<PushDeps> = {
-  recordProfile: () => WORK_PROFILE,
+  recordProfile: () => ({ name: WORK_PROFILE, reach: "profile" }),
   offersKeep: (path) => path !== C,
 };
 
@@ -1380,7 +1380,7 @@ describe("executePush first-sync picker with p", () => {
     // Act
     const run = await runPicker(answers, {
       ...WORK_RECORD,
-      recordProfile: () => "personal",
+      recordProfile: () => ({ name: "personal", reach: "all" }),
     });
 
     // Assert
@@ -1408,7 +1408,7 @@ describe("executePush first-sync picker with p", () => {
     // Act
     const run = await runPicker(answers, {
       ...WORK_RECORD,
-      recordProfile: () => "personal",
+      recordProfile: () => ({ name: "personal", reach: "all" }),
     });
 
     // Assert
@@ -1595,7 +1595,7 @@ describe("executePush first-sync picker with p", () => {
     // Act
     const run = await runPicker(
       answers,
-      { ...WORK_RECORD, recordProfile: () => "personal" },
+      { ...WORK_RECORD, recordProfile: () => ({ name: "personal", reach: "all" }) },
       pushInput({ yes: true }),
     );
 

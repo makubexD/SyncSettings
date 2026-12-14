@@ -98,8 +98,28 @@ beforeAll(() => {
   built = { dir, program };
 }, BUILD_MS);
 
+/** Windows can still hold the fresh program open for a moment (a virus
+ * scan), so the removal waits and tries again on a busy file. */
+const REMOVE_ATTEMPTS = 10;
+
+const REMOVE_RETRY_DELAY_MS = 200;
+
+function isBusy(error: unknown): boolean {
+  return error instanceof Error && "code" in error && error.code === "EBUSY";
+}
+
 afterAll(() => {
-  rmSync(built.dir, { recursive: true, force: true });
+  for (let attempt = 1; ; attempt++) {
+    try {
+      rmSync(built.dir, { recursive: true, force: true });
+      return;
+    } catch (error) {
+      if (!isBusy(error) || attempt === REMOVE_ATTEMPTS) {
+        throw error;
+      }
+      Bun.sleepSync(REMOVE_RETRY_DELAY_MS);
+    }
+  }
 });
 
 beforeEach(() => {

@@ -89,6 +89,9 @@ export function mergeProfileCopies(
       modules: joinModules(copies),
       values: values.kept,
       destinations: destinations.kept,
+      // The narrower reach wins: a copy that keeps changes in the profile is
+      // never widened by a merge.
+      reach: copies.some((copy) => copy.reach === "profile") ? "profile" : "all",
       retired: copies.some((copy) => copy.retired),
     },
     questions: [...values.questions, ...destinations.questions],

@@ -14,6 +14,7 @@ const PROFILE: Profile = {
   modules: ["vscode", "git"],
   values: {},
   destinations: {},
+  reach: "profile",
   retired: false,
 };
 

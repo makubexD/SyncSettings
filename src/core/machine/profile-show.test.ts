@@ -11,6 +11,7 @@ const PROFILE: Profile = {
   modules: ["work-base", "git", "shell", "vscode", "claude"],
   values: { "<WORK_ORG>": ORG_VALUE, "<WORK_EMAIL>": EMAIL_VALUE },
   destinations: {},
+  reach: "profile",
   retired: false,
 };
 

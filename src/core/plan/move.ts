@@ -1,5 +1,7 @@
 import { escapeControl } from "../answer.ts";
 import type { MergeType, Result } from "../config/types.ts";
+import { defaultReach } from "../config/profile.ts";
+import type { Reach } from "../config/profile.ts";
 import { jsonEqual, writeJson } from "../json/value.ts";
 import type { JsonValue } from "../json/value.ts";
 import type { LayerName } from "../layers/select.ts";
@@ -41,8 +43,6 @@ const REMOVE_FAILURE = "cannot remove from repo";
 const ITEM_SUFFIX = "[]";
 /** An ORPHAN line's start: the word, padded, before its label. */
 const ORPHAN_PREFIX = formatLine("ORPHAN", "");
-/** The profile whose changes go where they belong, never narrowed. */
-const PERSONAL_PROFILE = "personal";
 
 /** Whether every slot's file, when it has one, parses as JSON. */
 function parseSlots(
@@ -1094,15 +1094,24 @@ export function keptInProfileLines(
   ];
 }
 
-/** Contract "Move a change": the work profile a record's push narrows to, or
- * undefined for `personal` or no record, whose push sends changes as they are. */
-export function narrowedProfile(
-  record: { readonly profile: string } | undefined,
-): string | undefined {
-  const profile = record?.profile;
-  return profile === undefined || profile === PERSONAL_PROFILE
-    ? undefined
-    : profile;
+/** What the narrowing reads: the record's profile name and the profile's
+ * reach (contract "Profile reach"). */
+interface ReachSource {
+  readonly record?: { readonly profile: string };
+  readonly profile?: { readonly reach: Reach };
+}
+
+/** Contract "Move a change": the profile a record's push narrows to, or
+ * undefined for a profile whose reach is `all`, or no record: its push sends
+ * changes as they are. A profile this run didn't read gets its name's default
+ * reach. */
+export function narrowedProfile(source: ReachSource): string | undefined {
+  const name = source.record?.profile;
+  if (name === undefined) {
+    return undefined;
+  }
+  const reach = source.profile?.reach ?? defaultReach(name);
+  return reach === "profile" ? name : undefined;
 }
 
 /** What `narrowToProfile` left: the plan and the changes it moved. */
@@ -1113,7 +1122,7 @@ export interface Narrowed {
 
 /**
  * Contract "Move a change", a work machine narrows by default: with a record
- * whose profile isn't `personal`, every change line in the base or OS layer
+ * whose profile's reach is `profile`, every change line in the base or OS layer
  * that isn't a removal, of a json, gitconfig, whole or import entry, is moved to the
  * profile layer through `applyMove`. The
  * answered new settings (`settings`) keep the group they were given. A move's
@@ -1125,8 +1134,8 @@ export function narrowToProfile(
   snapshot: Snapshot,
   settings: readonly NewSettingLine[] = [],
 ): Result<Narrowed, string> {
-  const profile = snapshot.record?.profile;
-  if (profile === undefined || profile === PERSONAL_PROFILE) {
+  const profile = narrowedProfile(snapshot);
+  if (profile === undefined) {
     return { ok: true, value: { plan, moved: 0 } };
   }
   const nextShared = (current: RunPlan): number => {
@@ -1184,7 +1193,7 @@ export function sharedRemovalId(removal: SharedRemoval): string {
 
 /**
  * Contract "Move a change", a work machine doesn't remove a shared setting by
- * accident: with a record whose profile isn't `personal`, every shown removal
+ * accident: with a record whose profile's reach is `profile`, every shown removal
  * (`-`) in the base or OS layer of a json, whole, import or gitconfig entry, in line
  * order. A removal can't move, so the push asks before sending it. Any other
  * record, or none, has none.
@@ -1194,8 +1203,8 @@ export function sharedRemovals(
   snapshot: Snapshot,
   settings: readonly NewSettingLine[] = [],
 ): readonly SharedRemoval[] {
-  const profile = snapshot.record?.profile;
-  if (profile === undefined || profile === PERSONAL_PROFILE) {
+  const profile = narrowedProfile(snapshot);
+  if (profile === undefined) {
     return [];
   }
   const all = changeLines(plan, snapshot);

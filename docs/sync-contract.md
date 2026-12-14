@@ -1030,7 +1030,7 @@ are replaced by groups and a list of next commands:
   when a row prints `PATH`; `To keep parts of both: edit the file by hand, then mksync push --force on it.` with a
   `BOTH` file, not pull-only; and on a pull-only machine with any file but `IN`,
   `(this machine only takes changes from the repo; changes made here are not sent)`. A pull-only machine is one whose
-  record says so ([Machines](#machines)). A work machine (a record whose profile isn't `personal`, not pull-only) with
+  record says so ([Machines](#machines)). A machine that keeps its changes (a record whose profile's [reach](#profile-reach) is `profile`, not pull-only) with
   any file but `IN` gets the note for where its push keeps changes to shared settings ([Move a change](#move-a-change)):
   `(push keeps changes to shared settings in profile <p>; while the repo is public, it stays on this machine and no PR
   opens)` when its layers are in local state, `(push keeps changes to shared settings in profile <p>; its PR changes only
@@ -1213,9 +1213,11 @@ diff after the value questions and before the export; a failed fetch leaves it c
     Send this machine's version (s), keep its differences in profile work2 (p), take the repo's (r) or skip (k)? [p]
   ```
 
-  The suggestion is `p` on any profile but `personal`, `s` on `personal`; an empty answer takes it. With a record, a
+  The suggestion is `p` on a profile whose [reach](#profile-reach) is `profile`, `s` on one whose reach is `all`; an
+  empty answer takes it. With a record, a
   file that offers no `p` (an `import`, `dconf` or `dir` entry) asks `[s/r/k]` and also ends with a suggestion: `s` on
-  `personal`, `k` on any other profile, so an Enter on a work machine never sends a file to the shared layers:
+  reach `all`, `k` on reach `profile`, so an Enter on a machine that keeps its changes never sends a file to the shared
+  layers:
 
   ```text
     dotfiles/linux/dconf/desktop.ini  12 line(s) changed
@@ -2229,6 +2231,19 @@ A profile's `destinations` maps a key path (as in the `needs a destination` note
 `os`, `profile` or `machine`. Any other value is `destination <key> is not a layer`. (`base` is accepted since phase 7,
 for an answer of "all machines", [New settings](#new-settings).)
 
+#### Profile reach
+
+A profile's `reach` says where its changes go by default, written after `destinations`:
+
+- `all`: a change goes to the layer that holds it, and the first push suggests sending.
+- `profile`: changes to shared settings stay in the profile ([Move a change](#move-a-change)), a removal of a shared
+  setting is asked, and the first push suggests keeping them.
+
+Any other value is `reach must be all or profile`, exit 2. A profile file without `reach` (written before it existed)
+reads as `all` when the profile is named `personal` and `profile` otherwise; the next write of the profile adds the
+field. The name is read nowhere else. Two copies of a profile that disagree merge to `profile`, so a merge never
+widens. New settings suggest the profile whatever the reach ([New settings](#new-settings)).
+
 **Writes to the state folder.** Before a run overwrites or removes a file under `<state>/profiles/` or
 `<state>/machines/`, it copies the old file into the run's dated folder (`backups/<run>/profiles/…`,
 [Backups](#backups)), as import does for local files. These writes are never committed, so the
@@ -2663,7 +2678,8 @@ Profiles on this machine:
 - **A new profile** gets `shell`, `git`, then each module whose tool the scan found (`gh`, `code` for `vscode`, `claude`
   for `claude` and, with Claude plus DeepSeek, `claude-worker`, `tmux`, `starship`, `wezterm`, `htop`, `rtk`), then
   `gnome` on Linux and `windows-terminal` on Windows, in the config's module order, leaving out a module whose
-  `profiles` doesn't name the profile; `destinations` empty, `retired` false, then `label`, written last, when one was
+  `profiles` doesn't name the profile; `destinations` empty, `reach` as for a file without it
+  ([Profile reach](#profile-reach)), `retired` false, then `label`, written last, when one was
   given. The Claude mode is still saved as answered, so Claude plus DeepSeek on `work-1` saves `claude-deepseek` and
   gives `claude` but not a `claude-worker` limited to `personal`. An existing profile is kept as it is
   ([Modules on a machine](#modules-on-a-machine) turns such a module off). Shared cases: `setup-deepseek-work-profile`,
@@ -3108,7 +3124,8 @@ New settings
 ```
 
 - Choice 1 is the base, 2 this machine's OS layer, 3 the profile, 4 the machine. The suggestion in brackets is
-  `3` (the profile), or `1` when the profile is named `personal`.
+  `3` (the profile) on every profile, whatever its [reach](#profile-reach): a new key or item is where private text
+  and machine-only paths arrive, so it goes wider only when the answer says so.
 - A key or array item whose path has a destination in the profile's `destinations` isn't new: it goes there without
   asking and is listed in that layer's group.
 - **Asking.** `export` asks each new setting in number order. A path's new items are listed together on consecutive
@@ -3135,7 +3152,7 @@ New settings
 
 ### Move a change
 
-A work machine narrows by default. On any profile but `personal`, every change export would place in the base or OS
+A profile whose [reach](#profile-reach) is `profile` narrows by default: every change export would place in the base or OS
 layer (a changed JSON key or item, a changed git config key, a whole file, an `import` side file) is moved to the profile layer before the push
 block prints, through the same move as below. After the first block, one line:
 
@@ -3146,12 +3163,12 @@ block prints, through the same move as below. After the first block, one line:
 "Move a change?" can still send any of them to "all machines" or "<OS> machines". `--yes` keeps them in the profile.
 With the layers in local state and no private repo's first backup, the profile copy stays on this machine: the export
 summary says so, and with nothing else to send the push ends with `Nothing to send: the changes stay on this machine.`
-and opens no PR. `personal` is unchanged: its changes go to the layer that holds them. A removal (`-`) isn't moved, nor is a file of a
+and opens no PR. On reach `all` changes go to the layer that holds them. A removal (`-`) isn't moved, nor is a file of a
 `dir` entry, which has no profile copy. A move the rules below refuse stops the push with its error, so nothing is sent
 wider without a word. `mksync preview` shows the same narrowed block; `export --preview`, like `export`, doesn't narrow.
 
 A work machine doesn't remove a shared setting by accident. A removal (`-`) of a key or item a shared layer holds, from
-a profile other than `personal`, can't move, so the push asks after the block, and after the "Move a change?"
+a profile whose reach is `profile`, can't move, so the push asks after the block, and after the "Move a change?"
 questions below, once per removal in number order:
 
 ```text
@@ -3161,7 +3178,7 @@ questions below, once per removal in number order:
 `<path>` is the key path (`editor.fontSize`; an array's path ends in `[]`), or the file for a whole file, with each
 control or format character shown as `\u{<hex>}`; `<group>` is `all machines` or `<os> machines`, in lower case. A
 removal of a `dir` entry's file isn't asked ("Open" in `docs/design-layers.md`). Yes sends the removal to the shared
-layers, as on `personal`. No, or end of input, keeps it for the other machines: the push writes a
+layers, as on reach `all`. No, or end of input, keeps it for the other machines: the push writes a
 [`mksync:remove`](#layers) item for the key or item into the profile layer's file (creating it, with `ADDED`, when the
 profile has none) and prints
 
@@ -3180,7 +3197,7 @@ the key path (`credential "https://github.com".helper`). `--yes` answers no to e
   Nothing sent: restore <path> on this machine, or remove it on a personal machine.
 ```
 
-A removal on `personal` is sent as today.
+A removal on reach `all` is sent as today.
 
 `mksync push`, with a record and without `--yes`, asks after the block and the new-setting questions:
 

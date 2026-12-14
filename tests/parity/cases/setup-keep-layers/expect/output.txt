@@ -36,24 +36,22 @@ This machine only
 
 New settings
   1  +  parity  settings.json  hooks[]: "mine"
-     Where does it go? 1) all machines  2) Linux machines  3) profile personal  4) this machine [1]   MODIFIED   dotfiles/common/parity/settings.json
+     Where does it go? 1) all machines  2) Linux machines  3) profile personal  4) this machine [3]   ADDED      profiles/personal/parity/settings.json
 
   --------------------------------------------------
 
-  1 file(s) copied to the repo.
-
-  Review the changes, then run  mksync push
+  1 file(s) saved on this machine only, in its private profile and machine layers.
 
   --------------------------------------------------
 
 Pushed into the repo folder; commit it with mksync push.
-  UPDATED    dotfiles/linux/parity/settings.json  (backup saved as settings.json.bak)
+  UNCHANGED  profiles/personal/parity/settings.json
 
   --------------------------------------------------
 
-  1 file(s) applied.
+  0 file(s) applied.
 
-  Backups    : <HOME>/.local/state/sync-settings/backups/RUN
+  Sync point : <HEAD>
 
   --------------------------------------------------
 

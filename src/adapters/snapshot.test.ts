@@ -431,6 +431,7 @@ describe("loadLayers", () => {
           modules: ["base"],
           values: {},
           destinations: {},
+          reach: "profile",
           retired: false,
         },
         machine: MACHINE_NAME,

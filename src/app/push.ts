@@ -18,6 +18,7 @@ import {
 } from "../core/answer.ts";
 import type { AnswerDefaults } from "../core/answer.ts";
 import type { Result as CoreResult } from "../core/config/types.ts";
+import type { Reach } from "../core/config/profile.ts";
 import type { MachineChanges } from "../core/plan/types.ts";
 import { groupLines } from "./guard.ts";
 import { layerEntryFile, writeLines } from "./export.ts";
@@ -80,7 +81,7 @@ export interface PushDeps {
   readonly askValues: () => Promise<Result | undefined>;
   readonly hasSyncPoint: () => Promise<boolean>;
   /** The machine record's profile, or `undefined` without a record. */
-  readonly recordProfile: () => string | undefined;
+  readonly recordProfile: () => RecordProfile | undefined;
   /** Whether the first-sync picker offers `p` for the file at repo path
    * `path`: its entry is `json` or `whole`. */
   readonly offersKeep: (path: string) => boolean;
@@ -198,9 +199,12 @@ const PICK_CHOICE = "  Pick s, r or k.\n";
 /** The same, when the question offers `p`. */
 const PICK_CHOICE_KEEP = "  Pick s, p, r or k.\n";
 
-/** The profile whose first-sync suggestion is `s`: the personal machine
- * shares by default (design "New settings"). */
-const PERSONAL_PROFILE = "personal";
+/** The record's profile: its name, for the question, and its reach, which
+ * picks the suggestion (contract "Profile reach"). */
+export interface RecordProfile {
+  readonly name: string;
+  readonly reach: Reach;
+}
 
 /** The picker's question when it offers `p`, with the suggestion an empty
  * answer takes. */
@@ -208,15 +212,17 @@ function keepQuestion(profile: string, suggestion: Choice): string {
   return `  Send this machine's version (s), keep its differences in profile ${profile} (p), take the repo's (r) or skip (k)? [${suggestion}] `;
 }
 
-/** `p` where it is offered on a work profile, `s` otherwise. */
-function suggestionFor(profile: string): Choice {
-  return profile === PERSONAL_PROFILE ? "s" : "p";
+/** `p` on a profile whose reach is `profile`, `s` on one whose reach is
+ * `all`. */
+function suggestionFor(profile: RecordProfile): Choice {
+  return profile.reach === "all" ? "s" : "p";
 }
 
-/** For a file with no `p`: `s` on `personal`, `k` on any other profile, so
- * an Enter on a work machine never sends a file to the shared layers. */
-function noKeepSuggestionFor(profile: string): Choice {
-  return profile === PERSONAL_PROFILE ? "s" : "k";
+/** For a file with no `p`: `s` on reach `all`, `k` on reach `profile`, so an
+ * Enter on a machine that keeps its changes never sends a file to the shared
+ * layers. */
+function noKeepSuggestionFor(profile: RecordProfile): Choice {
+  return profile.reach === "all" ? "s" : "k";
 }
 
 /** `--yes` with no sync point, when some files stay in the profile. */
@@ -528,7 +534,7 @@ function offerFor(path: string, deps: PushDeps): ChoiceOffer {
   if (!deps.offersKeep(path)) {
     return { keep: false, suggestion: noKeepSuggestionFor(profile) };
   }
-  return { keep: true, profile, suggestion: suggestionFor(profile) };
+  return { keep: true, profile: profile.name, suggestion: suggestionFor(profile) };
 }
 
 /** The `?` paths of a diff report, in path order. */
@@ -655,7 +661,7 @@ async function yesFirstSync(
       : [];
   const warning =
     profile !== undefined && keep.length > 0
-      ? keptWarning(keep.length, profile)
+      ? keptWarning(keep.length, profile.name)
       : NO_SYNC_POINT;
   return {
     kind: "go",

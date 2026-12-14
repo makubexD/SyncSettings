@@ -626,6 +626,7 @@ function profileOf(): Profile {
     modules: ["base"],
     values: PROFILE_VALUES,
     destinations: {},
+    reach: "profile",
     retired: false,
   };
 }
@@ -888,6 +889,7 @@ function linkedProfile(
     modules: [],
     values: {},
     destinations,
+    reach: "profile",
     retired: false,
   };
   return entries === undefined ? profile : { ...profile, entries };

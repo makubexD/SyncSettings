@@ -8,5 +8,6 @@
     "<YOUR_EMAIL>": "jane@example.com"
   },
   "destinations": {},
+  "reach": "profile",
   "retired": false
 }

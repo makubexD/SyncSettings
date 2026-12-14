@@ -34,6 +34,7 @@ const FULL_FILE = {
     "claude settings.json: permissions.allow": "profile",
     "vscode settings.json: window.zoomLevel": "machine",
   },
+  reach: "profile" as const,
   retired: true,
   entries: [LINKED_ENTRY],
 };
@@ -72,9 +73,40 @@ describe("parseProfile", () => {
         modules: [],
         values: {},
         destinations: {},
+        reach: "profile",
         retired: false,
       },
     });
+  });
+
+  test.each([
+    ["personal", "all"],
+    ["work-1", "profile"],
+    ["home", "profile"],
+  ] as const)(
+    "should read a %s file without reach as reach %s",
+    (name, reach) => {
+      // Act
+      const result = parseProfile(name, "{}", CONFIG);
+
+      // Assert
+      expect(result.ok && result.value.reach).toBe(reach);
+    },
+  );
+
+  test("should read the reach a file holds, whatever the name", () => {
+    // Act
+    const result = parseProfile("personal", '{"reach":"profile"}', CONFIG);
+
+    // Assert
+    expect(result.ok && result.value.reach).toBe("profile");
+  });
+
+  test("should refuse a reach other than all or profile", () => {
+    expectFailureText(
+      '{"reach":"wide"}',
+      `ERROR: profile ${NAME}: reach must be all or profile.`,
+    );
   });
 
   test("refuses text that is not valid JSON", () => {
@@ -200,6 +232,7 @@ describe("parseProfile", () => {
         modules: [],
         values: {},
         destinations: {},
+        reach: "profile",
         retired: false,
         entries: [LINKED_ENTRY],
       },
@@ -289,6 +322,7 @@ describe("parseProfile", () => {
         modules: [],
         values: {},
         destinations: {},
+        reach: "profile",
         retired: false,
         entries: [LINKED_ENTRY],
       },

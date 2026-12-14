@@ -20,6 +20,7 @@ const PROFILE: Profile = {
   modules: ["git"],
   values: {},
   destinations: { "parity settings.json: a": "os" },
+  reach: "profile",
   retired: false,
 };
 
@@ -46,15 +47,15 @@ describe("newSettingChoices", () => {
     });
   });
 
-  test("suggests all machines for the personal profile", () => {
+  test("suggests the profile on the personal profile too", () => {
     // Act
     const question = newSettingChoices(PERSONAL_RECORD, "linux");
 
     // Assert
     expect(question?.suggestion).toEqual({
-      number: 1,
-      layer: "base",
-      words: "all machines",
+      number: 3,
+      layer: "profile",
+      words: "profile personal",
     });
   });
 

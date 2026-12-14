@@ -917,6 +917,7 @@ function profileValue(profile: Profile): JsonValue {
     ["modules", jsonStrings(profile.modules)],
     ["values", jsonStringRecord(profile.values)],
     ["destinations", jsonStringRecord(profile.destinations)],
+    ["reach", { kind: "string", value: profile.reach }],
     ["retired", { kind: "bool", value: profile.retired }],
   ];
   if (profile.entries !== undefined) {

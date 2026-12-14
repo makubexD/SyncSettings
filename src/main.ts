@@ -86,6 +86,7 @@ import { pickOs } from "./core/layers/select.ts";
 import { checkRecord } from "./core/machine/check.ts";
 import type { MachineIdentity } from "./core/machine/check.ts";
 import type { MachineRecord } from "./core/machine/record.ts";
+import { defaultReach } from "./core/config/profile.ts";
 import { machineScope } from "./core/machine/scope.ts";
 import { renderMachineShow } from "./core/machine/show.ts";
 import type { SetupIo } from "./wizard/setup.ts";
@@ -510,7 +511,12 @@ async function execute(
               (await readSyncPoint(repoRoot, state)) !== undefined,
             recordProfile: () => {
               const layers = loadLayers(state, repoRoot, config.value);
-              return layers.ok ? layers.value.record?.profile : undefined;
+              const name = layers.ok ? layers.value.record?.profile : undefined;
+              if (!layers.ok || name === undefined) {
+                return undefined;
+              }
+              const reach = layers.value.profile?.reach ?? defaultReach(name);
+              return { name, reach };
             },
             offersKeep: (path) => entryOffersKeep(config.value, path),
             runDiff: (only, conflicts) => execute(diffCommand(only, conflicts)),

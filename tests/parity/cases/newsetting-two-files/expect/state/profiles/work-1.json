@@ -7,5 +7,6 @@
     "parity settings.json: delta[]": "machine",
     "parity other.json: delta[]": "base"
   },
+  "reach": "profile",
   "retired": false
 }

@@ -23,6 +23,7 @@ const PROFILE: Profile = {
   modules: ["git", "shell"],
   values: {},
   destinations: {},
+  reach: "profile",
   retired: false,
 };
 

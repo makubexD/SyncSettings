@@ -304,6 +304,7 @@ function storedProfile(name: string): Profile {
     modules: ["shell", "git"],
     values: {},
     destinations: {},
+    reach: "profile",
     retired: false,
   };
 }

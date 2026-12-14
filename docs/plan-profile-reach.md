@@ -26,6 +26,9 @@ Nothing here is hard-coded per profile or OS: the rules read the profile file, e
 
 ## PR 2: a profile's reach
 
+Split in two: **2a** (the field, its migration, the four rules and D1) and **2b** (the setup question, `profile show`,
+`profile set`).
+
 ### Contract (proposed text)
 
 **Profile file.** A profile gains one field, written after `destinations`:
