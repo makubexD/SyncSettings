@@ -453,7 +453,11 @@ async function askSettings(
     ];
     const [choice] = await askNewSettings(
       io,
-      { settings: [noted.join(NOTE_LINE_BREAK)], indent: grouped.indent },
+      {
+        settings: [noted.join(NOTE_LINE_BREAK)],
+        indent: grouped.indent,
+        numbers: group.map((member) => grouped.firstSettingNumber + member),
+      },
       ask.question,
     );
     // The question follows the group's last line, and one answer covers the

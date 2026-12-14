@@ -39,7 +39,7 @@
   "commands": [
     {
       "command": "export",
-      "stdin": "1\n",
+      "stdin": "1\ny\n",
       "output": "all"
     }
   ]
