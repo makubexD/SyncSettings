@@ -51,7 +51,7 @@
         "mode": "push",
         "existing": "stop"
       },
-      "stdin": "\n3\n2\n\n"
+      "stdin": "\n\n3\n2\n\n"
     }
   ]
 }

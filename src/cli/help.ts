@@ -22,6 +22,7 @@ export type HelpTopic =
   | "machine show"
   | "machine retire"
   | "profile show"
+  | "profile set"
   | "profile retire"
   | "setting list"
   | "setting move"
@@ -48,7 +49,7 @@ Set up and look after:
   doctor        check what mksync needs
   update        replace mksync with the newest release
   machine       show or retire a machine record
-  profile       show or retire a profile
+  profile       show, change or retire a profile
   setting       list the settings above the base, or move one
   statusline    print Claude Code's status line
 
@@ -132,7 +133,7 @@ Shows what a push would send, and runs the leak scan on it. Writes nothing.
 Exits 0, 1 on an error, or 2 on a usage error.
 `,
   setup: `usage: mksync setup [--name <machine>] [--profile <name>] [--replace <machine>]
-                    [--label <text>] [--alias <name>]
+                    [--label <text>] [--reach all|profile] [--alias <name>]
                     [--claude none|claude|claude-deepseek]
                     [--mode push|pull-only] [--existing backup|keep|stop]
                     [--bootstrap | --no-bootstrap]
@@ -149,6 +150,9 @@ Options:
   --profile <name>     the profile: personal, or a work profile
   --replace <machine>  take over an old machine's record
   --label <text>       a new profile's label, to find it in lists
+  --reach <where>      where a new profile's changes go by default: all, or
+                       profile to keep them in it (default: all for
+                       personal, else profile)
   --alias <name>       the public name push branches use
   --claude <mode>      none, claude or claude-deepseek (default: claude when
                        it is installed, else none)
@@ -198,6 +202,7 @@ Run mksync machine <command> --help for its options.
 
 Commands:
   show          print a profile: label, modules, value keys, layer files
+  set           change where a profile's changes go by default
   retire        retire a profile, so a first run won't offer it
 
 Run mksync profile <command> --help for its options.
@@ -236,6 +241,19 @@ holds. Never a value.
 
 Arguments:
   <name>        the profile (default: this machine's)
+
+Exits 0, 1 when there is no such profile, or 2 on a usage error.
+`,
+  "profile set": `usage: mksync profile set <name> reach all|profile
+
+Changes where a profile's changes go by default: all sends a change to the
+layer that holds it, profile keeps changes to shared settings in the profile
+unless you move them.
+
+Arguments:
+  <name>        the profile
+  reach         the setting to change (the only one so far)
+  all|profile   its new value
 
 Exits 0, 1 when there is no such profile, or 2 on a usage error.
 `,

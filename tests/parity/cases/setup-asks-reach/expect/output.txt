@@ -1,0 +1,29 @@
+  OK       git
+  OK       gh (signed in)
+  WARN     repo has no origin remote
+  OK       values
+  OK       bash
+  Ready.
+Scanning this machine...
+  OS         linux
+  Hostname   wk1-laptop
+  Domain     corp.example
+  Git email  none
+  Tools      git, gh, claude (not found: jq, code, tmux, starship, wezterm, htop, rtk)
+  Files      0 of 2 linux entries already exist here
+
+Guess: new profile work1 (Linux, joined to a domain); other machines' profiles can't be seen while the repo is public, so check the number
+
+Profiles on this machine:
+  1) personal
+
+1/4 Which settings group should this machine use? [work1]  Label for work1, to find it in lists (optional):  Should changes made on this machine go to all your machines by default? [y/N] 2/4 Claude here? 1) none  2) Claude only  3) Claude plus DeepSeek [2] 3/4 Can this machine send changes back? 1) yes, I review each one first  2) no, only receive [1] 4/4 Files that are already here? 1) back up and replace  2) keep mine, push them first  3) don't touch my files now [1] 
+Machine wk1-laptop: profile work1 (acme), Claude only, push with a preview.
+This will:
+  - save this machine's record (profile work1)
+  - leave every file as it is
+Public name: work1-linux
+Same as: mksync setup --profile work1 --label acme --reach all --name wk1-laptop --claude claude --mode push --existing stop --alias work1-linux
+Save these choices? [Y/n] Stopped: the record is written, no file was changed.
+
+Done. Your files were left as they are; mksync diff shows what differs.

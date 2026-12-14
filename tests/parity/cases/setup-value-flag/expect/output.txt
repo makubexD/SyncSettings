@@ -30,7 +30,7 @@ Public name: personal-linux
 Values:
   <YOUR_NAME> = Jane Doe (--value)
   <YOUR_EMAIL> = jane@example.com (--value)
-Same as: mksync setup --profile personal --name wk1-laptop --claude claude --mode push --existing backup --alias personal-linux --value 'YOUR_NAME=Jane Doe' --value YOUR_EMAIL=jane@example.com
+Same as: mksync setup --profile personal --reach all --name wk1-laptop --claude claude --mode push --existing backup --alias personal-linux --value 'YOUR_NAME=Jane Doe' --value YOUR_EMAIL=jane@example.com
   CREATED    dotfiles/common/shell/bashrc
   CREATED    dotfiles/common/git/gitconfig
 

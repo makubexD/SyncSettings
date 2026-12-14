@@ -30,7 +30,7 @@
     {
       "command": "setup",
       "options": { "profile": "personal", "name": "box1", "claude": "none", "mode": "push" },
-      "stdin": "\nn\n"
+      "stdin": "\n\nn\n"
     },
     {
       "command": "setup",

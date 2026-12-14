@@ -54,7 +54,7 @@
   "commands": [
     {
       "command": "setup",
-      "stdin": "work-1\n\n2\n1\n1\n\njane@example.com\nn\n"
+      "stdin": "work-1\n\n\n2\n1\n1\n\njane@example.com\nn\n"
     },
     {
       "command": "machine-show",

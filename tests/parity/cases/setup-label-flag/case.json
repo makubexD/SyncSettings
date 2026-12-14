@@ -49,7 +49,7 @@
         "mode": "push",
         "existing": "stop"
       },
-      "stdin": "y\n"
+      "stdin": "\ny\n"
     },
     {
       "command": "setup",

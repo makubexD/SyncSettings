@@ -23,6 +23,7 @@ Newest first. Each release is a `v<x.y.z>` tag on `master`; update a machine wit
 - `mksync diff` lists a file that needs a value under `Needs a value before it can sync`, by its path on this machine, instead of a `SKIPPED` line with its repo path.
 - `mksync pull` and `mksync push` list the files they stop on or leave alone as `mksync diff` does: a heading such as `Changed on both sides (1)`, then each file by its path on this machine.
 - A profile's `reach` (`all` or `profile`) decides where its changes go by default, in place of the profile's name: any profile can share like `personal` or keep its changes like a work profile. Existing profiles keep their behavior and get the field on their next write.
+- `mksync setup` asks a new profile whether changes made on the machine should go to all your machines by default (`--reach all|profile`), `mksync profile show` prints a profile's reach, and `mksync profile set <profile> reach all|profile` changes it.
 - A new setting suggests the profile on every profile, `personal` included, so a new key never goes to all machines unless you choose it.
 - Claude Code's `advisorModel` stays on each machine, like `model`: push never sends it and pull never overwrites it.
 - The lines pull and push show for a file changed on both sides name this machine's copy by its path here (`+++ this machine   ~/.bashrc`), not by its repo path.

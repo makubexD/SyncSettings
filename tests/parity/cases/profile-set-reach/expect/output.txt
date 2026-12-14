@@ -1,0 +1,6 @@
+Profile work-1: reach is now all.
+Profile work-1: reach is already all.
+ERROR: reach must be all or profile
+ERROR: profile set can only change reach
+ERROR: profile set needs a profile, a field and a value: mksync profile set <name> reach all|profile
+ERROR: profile work9 not found: <HOME>/.local/state/sync-settings/profiles/work9.json

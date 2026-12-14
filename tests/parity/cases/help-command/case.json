@@ -51,6 +51,11 @@
       "command": "args",
       "argv": ["export", "--help"],
       "stderr": true
+    },
+    {
+      "command": "args",
+      "argv": ["profile", "set", "--help"],
+      "stderr": true
     }
   ]
 }

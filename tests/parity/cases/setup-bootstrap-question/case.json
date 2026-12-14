@@ -50,7 +50,7 @@
         "mode": "push",
         "existing": "backup"
       },
-      "stdin": "\ny\n\n"
+      "stdin": "\n\ny\n\n"
     }
   ]
 }

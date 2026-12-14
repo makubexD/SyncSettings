@@ -1,5 +1,5 @@
 {
-  "description": "profile show prints a profile's name, label, modules, value keys (never the values) and layer files (a dir entry's as <file>/<name inside>), this machine's profile by default; a retired profile adds retired yes; a missing profile is exit 1, a second positional exit 2; nothing is written (Machines (program only), mksync profile show).",
+  "description": "profile show prints a profile's name, label, reach (from the file, or for a file without it the default for its name), modules, value keys (never the values) and layer files (a dir entry's as <file>/<name inside>), this machine's profile by default; a retired profile adds retired yes; a missing profile is exit 1, a second positional exit 2; nothing is written (Machines (program only), mksync profile show).",
   "os": [
     "linux"
   ],
