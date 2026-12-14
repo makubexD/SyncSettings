@@ -30,7 +30,8 @@
       "command": "pull",
       "options": {
         "yes": true
-      }
+      },
+      "stderr": true
     }
   ]
 }
