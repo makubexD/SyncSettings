@@ -522,6 +522,16 @@
       "description": "Hook: denies edits outside plan files while worker mode is on"
     },
     {
+      "file": "claude/hooks/reviewer-model-guard.sh",
+      "module": "claude-worker",
+      "merge": "whole",
+      "localPath": "~/.claude/hooks/reviewer-model-guard.sh",
+      "os": [
+        "linux"
+      ],
+      "description": "Hook: guards the model a reviewer agent runs on"
+    },
+    {
       "file": "claude/skills/mk-delegate",
       "module": "claude-worker",
       "merge": "dir",
