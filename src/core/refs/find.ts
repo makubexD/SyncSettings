@@ -28,6 +28,12 @@ export function findRefs(
   return [];
 }
 
+/** The references in a JSON text, as `~/…`, in order and without repeats:
+ * what `findRefs` reads in a `json` entry. */
+export function jsonTextRefs(text: string): readonly string[] {
+  return unique(jsonRefs(text));
+}
+
 /** Every entry by each local path it has (`localPath` and every
  * `localPaths` value), in config order. */
 export function entriesByLocalPath(

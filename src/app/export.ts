@@ -48,6 +48,7 @@ import { exportMissingRules, planExport } from "../core/plan/export.ts";
 import {
   changeLineNumbers,
   groupBlock,
+  NOTE_LINE_BREAK,
   groupedBlock,
   OS_TITLES,
   withoutNewSettings,
@@ -70,16 +71,14 @@ import {
 import type { PreviewPlan } from "../core/plan/preview.ts";
 import {
   answersOf,
+  newSettingAsks,
   newSettingChoices,
   settingGroups,
   settingKey,
   storeDestination,
   suggestionAnswers,
 } from "../core/plan/newsettings.ts";
-import type {
-  NewSettingChoice,
-  NewSettingQuestion,
-} from "../core/plan/newsettings.ts";
+import type { NewSettingChoice, SettingAsk } from "../core/plan/newsettings.ts";
 import {
   profileValueHits,
   reachedGroup,
@@ -413,7 +412,7 @@ async function askSettings(
   snapshot: Snapshot,
   tentative: RunPlan,
   settings: readonly NewSettingLine[],
-  question: NewSettingQuestion,
+  asks: readonly SettingAsk[],
   io: SetupIo,
   tail: readonly string[] = [],
 ): Promise<readonly NewSettingChoice[]> {
@@ -441,21 +440,37 @@ async function askSettings(
       io.write(`${line}\n`);
       continue;
     }
+    const ask = asks[index];
+    if (ask === undefined) {
+      throw new Error(`new setting ${index} has no question`);
+    }
+    // The notes on the files the group names go between its last line and
+    // the question.
+    const noted = [
+      line,
+      ...ask.notes.map((note) => `${grouped.indent}${note}`),
+    ];
     const [choice] = await askNewSettings(
       io,
-      { settings: [line], indent: grouped.indent },
-      question,
+      { settings: [noted.join(NOTE_LINE_BREAK)], indent: grouped.indent },
+      ask.question,
     );
     // The question follows the group's last line, and one answer covers the
     // whole group. A terminal with no input falls back to the suggestion.
     for (const member of group) {
-      choices[member] = choice ?? question.suggestion;
+      choices[member] = choice ?? ask.question.suggestion;
     }
   }
   for (const line of tail) {
     io.write(`${line}\n`);
   }
-  return Array.from(choices, (choice) => choice ?? question.suggestion);
+  return settings.map((_, index) => {
+    const choice = choices[index] ?? asks[index]?.question.suggestion;
+    if (choice === undefined) {
+      throw new Error(`new setting ${index} has no answer`);
+    }
+    return choice;
+  });
 }
 
 /** Storing the item answers: the export's result, and the repo profile it
@@ -1543,7 +1558,13 @@ export async function executeExport(
       answers: ReadonlyMap<string, LayerName>,
     ): ReadonlyMap<string, LayerName> => new Map([...keptAnswers, ...answers]);
     const question = newSettingChoices(snapshot.record, snapshot.os);
-    if (question === undefined || settings.length === 0) {
+    const asks = newSettingAsks(
+      settings,
+      snapshot.record,
+      snapshot.os,
+      snapshot.config,
+    );
+    if (question === undefined || asks === undefined) {
       const planned = planKept(
         snapshot,
         keptAnswers,
@@ -1655,7 +1676,7 @@ export async function executeExport(
     }
 
     if (command.yes) {
-      const choices = settings.map(() => question.suggestion);
+      const choices = asks.map((ask) => ask.question.suggestion);
       const planned = planKept(
         snapshot,
         withKept(answersOf(settings, choices)),
@@ -1725,7 +1746,7 @@ export async function executeExport(
 
     const tentative = planKept(
       snapshot,
-      withKept(suggestionAnswers(settings, question)),
+      withKept(suggestionAnswers(settings, asks)),
       keep,
       moves ? settings : undefined,
     );
@@ -1736,7 +1757,7 @@ export async function executeExport(
       snapshot,
       tentative.plan,
       settings,
-      question,
+      asks,
       terminal.io,
       tentative.tail,
     );

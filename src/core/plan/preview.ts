@@ -5,14 +5,14 @@ import { firstKnownValueHit } from "./commit.ts";
 import type { KnownValueHit } from "./commit.ts";
 import { exportValueGaps, planExport } from "./export.ts";
 import type { ValueGap } from "./export.ts";
-import { groupBlock, withoutNewSettings } from "./groups.ts";
+import { groupBlock, NOTE_LINE_BREAK, withoutNewSettings } from "./groups.ts";
 import { keptInProfileLines, narrowToProfile } from "./move.ts";
 import {
-  newSettingChoices,
+  newSettingAsks,
   settingGroups,
   suggestionAnswers,
 } from "./newsettings.ts";
-import type { NewSettingQuestion } from "./newsettings.ts";
+import type { SettingAsk } from "./newsettings.ts";
 import { profileValueHits, refusedLines } from "./profilevalues.ts";
 import { renderRun } from "./run.ts";
 import { NO_FAILURES } from "./types.ts";
@@ -226,14 +226,17 @@ function previewSummary(
  */
 function goesToNotes(
   settings: readonly NewSettingLine[],
-  question: NewSettingQuestion,
+  asks: readonly SettingAsk[],
 ): readonly string[] {
   const notes: string[] = [];
   for (const group of settingGroups(settings)) {
     const last = group[group.length - 1];
-    if (last !== undefined) {
-      notes[last] =
-        `goes to: ${question.suggestion.words} (asked by mksync export)`;
+    const ask = last === undefined ? undefined : asks[last];
+    if (last !== undefined && ask !== undefined) {
+      notes[last] = [
+        ...ask.notes,
+        `goes to: ${ask.question.suggestion.words} (asked by mksync export)`,
+      ].join(NOTE_LINE_BREAK);
     }
   }
   return notes;
@@ -326,19 +329,21 @@ export function planPreview(
   // The preview never asks: it plans the export again with every new setting
   // answered by the suggestion, so its status lines and summary show the
   // writes `export --yes` would make (contract "New settings", The preview).
-  const question =
-    settings.length > 0
-      ? newSettingChoices(snapshot.record, snapshot.os)
-      : undefined;
+  const asks = newSettingAsks(
+    settings,
+    snapshot.record,
+    snapshot.os,
+    snapshot.config,
+  );
   const answered =
-    question === undefined
+    asks === undefined
       ? exported
-      : planExport(scoped, suggestionAnswers(settings, question));
+      : planExport(scoped, suggestionAnswers(settings, asks));
   // Contract "Move a change": `mksync preview` (`narrow`) shows the push's
   // block, so a work profile's changes are narrowed to it here too;
   // `export --preview` shows what `export --yes` writes.
   const narrowed = narrow
-    ? narrowToProfile(answered, scoped, question === undefined ? [] : settings)
+    ? narrowToProfile(answered, scoped, asks === undefined ? [] : settings)
     : { ok: true as const, value: { plan: answered, moved: 0 } };
   if (!narrowed.ok) {
     return { actions: [], lines: [narrowed.error], code: 1 };
@@ -354,9 +359,9 @@ export function planPreview(
   }
   const changes = changeLines(plan, scoped);
   const lines =
-    question === undefined ? changes : withoutNewSettings(changes, settings);
+    asks === undefined ? changes : withoutNewSettings(changes, settings);
   const grouped =
-    question === undefined
+    asks === undefined
       ? lines.length === 0
         ? []
         : groupBlock(lines, snapshot.record, snapshot.os, "push")
@@ -366,7 +371,7 @@ export function planPreview(
           snapshot.os,
           "push",
           settings,
-          goesToNotes(settings, question),
+          goesToNotes(settings, asks),
         );
   const block = [...grouped, ...kept];
   // Contract "Profile values (program only)": a hit stops the preview with the

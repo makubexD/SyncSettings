@@ -12,6 +12,9 @@ const NEW_SETTINGS_TITLE = "New settings";
 /** The kind column a new setting prints, which has no change kind of its own. */
 const NEW_SETTING_KIND = "+";
 
+/** What joins the lines of a new setting's note of several lines. */
+export const NOTE_LINE_BREAK = "\n";
+
 /** The grouped block's parts: its lines up to the new settings, one line per
  * new setting, and the indent that reaches the kind column. */
 export interface GroupedBlock {
@@ -282,9 +285,9 @@ export function groupBlock(
   const block: string[] = [...grouped.head];
   grouped.settings.forEach((line, index) => {
     block.push(line);
-    const note = notes[index];
-    if (note !== undefined) {
-      block.push(`${grouped.indent}${note}`);
+    // A note of several lines holds them joined with a newline.
+    for (const part of notes[index]?.split(NOTE_LINE_BREAK) ?? []) {
+      block.push(`${grouped.indent}${part}`);
     }
   });
   block.push("");

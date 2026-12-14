@@ -30,6 +30,11 @@ export interface NewSettingLine {
   readonly path: string;
   readonly kind: "key" | "item";
   readonly what: string;
+  /** The files the value names, as `~/…` (contract "New settings", A setting
+   * that names a file); absent when it names none. */
+  readonly refs?: readonly string[];
+  /** The OSes the setting's entry runs on; absent reads as this machine's. */
+  readonly oses?: readonly Os[];
 }
 
 /**

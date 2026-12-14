@@ -3126,6 +3126,29 @@ New settings
 - Choice 1 is the base, 2 this machine's OS layer, 3 the profile, 4 the machine. The suggestion in brackets is
   `3` (the profile) on every profile, whatever its [reach](#profile-reach): a new key or item is where private text
   and machine-only paths arrive, so it goes wider only when the answer says so.
+- **A setting that names a file.** A value can name another file: a `~/…` or `<HOME>/…` path in a string of a `json`
+  entry, found as the [import check](#import-check) finds references. When some machine of `all machines` wouldn't get
+  that file, a line per file goes between the setting's last line and its question:
+
+  ```text
+  New settings
+    1  +  parity  settings.json  delta[]: "~/.config/parity/hook.sh"
+       names ~/.config/parity/hook.sh (parity: Linux machines only)
+       Where does it go? 1) all machines  2) Linux machines  3) profile work-1  4) this machine [2]
+  ```
+
+  - The machines that get a file are its entry's OSes (the entry's `os`, else its module's, and only the OSes whose
+    `localPaths` name the path) on its module's `profiles`. The words are `<OS> machines`, `profile <p>`, or `profile
+    <p> on <OS> machines`, several OSes or profiles joined with ` or `, after the module of the first entry that names
+    the path.
+  - A group fits when every machine it reaches gets the file. `all machines` reaches the setting's own entry's OSes on
+    every profile its module is on for, `<OS> machines` this OS on those profiles, `profile <p>` the setting's OSes on
+    profile `<p>`. `this machine` always fits.
+  - The suggestion stays `3` when the profile fits every file the setting names; otherwise it is the widest group that
+    fits, `4` at the narrowest. A path's items share one question, so it is built from every file they name.
+  - A path no entry names prints `names <path>, which mksync doesn't sync` and suggests `4`. Nothing stops: the
+    setting may name a file kept by hand.
+  - `--yes` takes that suggestion; its block prints no note, as it prints no question.
 - A key or array item whose path has a destination in the profile's `destinations` isn't new: it goes there without
   asking and is listed in that layer's group.
 - **Asking.** `export` asks each new setting in number order. A path's new items are listed together on consecutive
@@ -3141,7 +3164,7 @@ New settings
   record that profile is the clone's `profiles/<profile>.json`, and the export lists that write
   (`MODIFIED profiles/<profile>.json`) and counts it, as the first backup does; an import's write to the clone's
   record prints no line. A new key's answer isn't stored: the key now has a layer.
-- **The preview** never asks: in place of each question, after the path's last line, it prints
+- **The preview** never asks: in place of each question, after the path's last line and its `names` lines, it prints
   `     goes to: <choice> (asked by mksync export)`, `<choice>` the suggestion's words (`profile work-1`). Its status
   lines show the writes `export --yes` would make, the suggestion's layer included (`ADDED profiles/work-1/<file>`
   when that layer file is new).

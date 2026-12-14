@@ -115,6 +115,11 @@ ERROR: change 4 names ~/.claude/hooks/reviewer-model-guard.sh, which only profil
 **A reference no entry names** (decision D4): the question line says `names ~/x, which mksync doesn't sync`, and the
 suggestion is `4` (this machine). Nothing stops: the setting may name a file the user keeps by hand.
 
+**As built.** PR 3 lands in two parts. 3a: the `names` lines and the suggestion. The suggestion stays `3` when the
+profile fits, as D1 wants, and is the widest fitting group otherwise (decided 2026-12-14). `--yes` prints no `names`
+line. 3b: the stop, one check after the last move, beside the profile-value rule, over every write bound for the
+base, an OS layer or the profile (decided 2026-12-14).
+
 ### Cases
 
 - `push-ref-new-setting-suggests-os`: a new item naming a `linux`-only entry's file suggests `2) Linux machines`.

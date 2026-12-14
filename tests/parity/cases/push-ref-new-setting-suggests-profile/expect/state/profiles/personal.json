@@ -1,0 +1,12 @@
+{
+  "modules": [
+    "parity",
+    "worker"
+  ],
+  "values": {},
+  "destinations": {
+    "parity settings.json: delta[]": "profile"
+  },
+  "reach": "all",
+  "retired": false
+}
