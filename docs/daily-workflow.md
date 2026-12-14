@@ -362,7 +362,8 @@ A pick wider than the suggestion asks once more, so a typo doesn't send a settin
      That's wider than the suggestion (this machine). Send it to Linux machines? [y/N]
 ```
 
-Enter asks the question again. If you pick or move a setting to a
+Enter asks the question again. If you then answer `N` at `Open a PR with these changes?`, the answers are forgotten
+and the next push asks them again. If you pick or move a setting to a
 group wider than its file reaches, push stops before writing anything and names the group to use instead.
 
 ### A shared change reaches every machine by itself
