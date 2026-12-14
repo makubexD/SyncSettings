@@ -31,6 +31,7 @@ interface BlockLine {
   readonly module: string;
   readonly file: string;
   readonly what: string;
+  readonly note?: string;
 }
 
 /** The group title's OS word (contract "Push preview (program only)"). */
@@ -199,7 +200,16 @@ function formatLine(
   const module = line.module.padEnd(widths.module);
   const file = line.file.padEnd(widths.file);
   // A key path comes from the file and may hold control characters.
-  return `  ${printedNumber}  ${line.kind}  ${module}  ${file}  ${escapeControl(line.what)}`;
+  const note = line.note === undefined ? "" : `  ${line.note}`;
+  return `  ${printedNumber}  ${line.kind}  ${module}  ${file}  ${escapeControl(line.what)}${note}`;
+}
+
+/** Contract "Push preview", the OS note: an "All machines" change whose
+ * entry skips an OS names the OSes that get it. */
+function osNote(line: ChangeLine): string | undefined {
+  return line.layer === "base" && line.oses !== undefined
+    ? `(${line.oses.join(", ")} only)`
+    : undefined;
 }
 
 /**
@@ -239,7 +249,14 @@ export function groupedBlock(
       continue;
     }
     for (const item of group.lines) {
-      head.push(formatLine(item.line, item.number, widths));
+      const note = osNote(item.line);
+      head.push(
+        formatLine(
+          note === undefined ? item.line : { ...item.line, note },
+          item.number,
+          widths,
+        ),
+      );
     }
   }
 

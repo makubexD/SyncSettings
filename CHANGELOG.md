@@ -29,6 +29,7 @@ Newest first. Each release is a `v<x.y.z>` tag on `master`; update a machine wit
 - Push stops, writing nothing, when a change would send a setting to machines that don't get the file it names (an answer, a move, or a shared change on a profile with reach `all`). The error names the change and the widest group to send it to.
 - New items of one key that share a question are named in it (`Where do 8 and 9 go?`), and a pick wider than the suggestion asks `Send it to <group>? [y/N]` first, so a typo can't send a setting to more machines than you meant.
 - A push you decline (`N` at `Open a PR with these changes?`) forgets its new-setting answers, so the next push asks them again instead of reusing a group you didn't send.
+- A change under `All machines` whose file only some OSes get ends with those OSes, such as `(linux, macos only)`, so the block doesn't promise a file to machines that never get it.
 - Claude Code's `advisorModel` stays on each machine, like `model`: push never sends it and pull never overwrites it.
 - The lines pull and push show for a file changed on both sides name this machine's copy by its path here (`+++ this machine   ~/.bashrc`), not by its repo path.
   - On a work machine, `mksync diff` no longer promises a PR for a push: its rows say `save this file's changes`, and a note says push keeps changes to shared settings in the work profile (on this machine while the repo is public).

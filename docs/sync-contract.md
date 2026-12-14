@@ -3161,6 +3161,9 @@ This machine only
 - **Order.** Groups as above; inside a group, the config's entry order, then key path in code-unit order, `-` before
   `+` for one path.
 - **Values are the sanitized text,** as the layer will hold it: `<YOUR_EMAIL>`, never the value.
+- **The OS note.** A line under `All machines` whose entry skips an OS (its `os`, else its module's, names fewer than
+  every OS) ends with two spaces and `(<os>, <os> only)`, the entry's OSes as the config lists them:
+  `  1  M  claude  CLAUDE.md  19 line(s) changed  (linux, macos only)`. The other groups and new settings have no note.
 
 Moving a change to another group ("Move a change?") comes with `mksync push` in phase 8; the numbers are already its
 handles.

@@ -9,7 +9,7 @@ import type {
 
 const BASE_ROOT = "dotfiles/common/";
 
-const ALL_OS: readonly Os[] = ["windows", "linux", "macos"];
+export const ALL_OS: readonly Os[] = ["windows", "linux", "macos"];
 
 /** The host OS names mapped to the contract's OS names. */
 const PLATFORM_OS: Readonly<Record<string, Os | undefined>> = {

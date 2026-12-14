@@ -15,6 +15,9 @@ export interface ChangeLine {
   readonly module: string;
   readonly file: string;
   readonly what: string;
+  /** The OSes the change's entry runs on, when it skips one; absent when
+   * every OS gets it (contract "Push preview", the OS note). */
+  readonly oses?: readonly Os[];
 }
 
 /**
