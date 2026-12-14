@@ -16,6 +16,7 @@ Profiles on this machine:
   1) personal
 
  Should changes made on this machine go to all your machines by default? [Y/n]   1 file(s) differ: 0 in, 1 out, 0 both.
+
 Machine box1: profile personal, Claude only, push with a preview.
 This will:
   - save this machine's record (profile personal)

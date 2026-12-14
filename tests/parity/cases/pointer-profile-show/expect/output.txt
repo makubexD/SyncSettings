@@ -1,4 +1,5 @@
 profile   work-1
+reach     profile (changes to shared settings stay in profile work-1 unless you move them)
 modules   parity
 values    <YOUR_EMAIL>
 layer     1 file(s): parity/settings.json
