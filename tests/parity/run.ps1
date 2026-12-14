@@ -9,6 +9,14 @@
 
 $ErrorActionPreference = 'Stop'
 
+# PowerShell 7 can't compile the gh stub (Add-Type -OutputType), and the shards
+# it starts with powershell.exe inherit its module path and can't load
+# Get-FileHash: every case would fail for the runner's sake, not the program's.
+if ($PSVersionTable.PSEdition -eq 'Core') {
+    Write-Output 'run.ps1 needs Windows PowerShell 5.1: powershell -NoProfile -ExecutionPolicy Bypass -File tests/parity/run.ps1'
+    exit 1
+}
+
 $SourceDir = $PSScriptRoot
 $Repo = (Resolve-Path (Join-Path $SourceDir '..\..')).Path
 $Cases = $env:PARITY_CASES

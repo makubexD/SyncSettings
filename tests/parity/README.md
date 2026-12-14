@@ -2,7 +2,8 @@
 
 Cases that test the [contract](../../docs/sync-contract.md) through the command line only, so a case runs against
 the compiled program: `dist/mksync` on Linux and macOS, `dist\mksync.exe` on Windows. `run.sh` runs them on Linux and
-macOS; `run.ps1` runs them on Windows PowerShell 5.1. CI runs them in `program-build` (Linux), `program-macos` and
+macOS; `run.ps1` runs them on Windows PowerShell 5.1 and stops
+at once under PowerShell 7 (`pwsh`), which can't run it. CI runs them in `program-build` (Linux), `program-macos` and
 `program-windows`, against the program `program-build` compiles.
 
 ```bash
