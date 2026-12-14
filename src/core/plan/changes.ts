@@ -3,7 +3,7 @@ import { valueEnv } from "../values/env.ts";
 import { jsonEqual, parseJson } from "../json/value.ts";
 import type { JsonValue } from "../json/value.ts";
 import { gitConfigJson } from "../merge/gitconfig.ts";
-import { selectEntries } from "../layers/select.ts";
+import { ALL_OS, effectiveOs, selectEntries } from "../layers/select.ts";
 import type { Layer, LayerName, SelectedEntry } from "../layers/select.ts";
 import { inferValues, resolveValues } from "../values/hydrate.ts";
 import { encodeUtf8, sanitize } from "../values/sanitize.ts";
@@ -730,7 +730,17 @@ function exportChanges(
       if (match === undefined) {
         continue;
       }
-      changes.push(...exportActionChanges(match, action, snapshot.repoFiles));
+      const oses = effectiveOs(snapshot.config, match.entry.entry);
+      const skipsAnOs = ALL_OS.some((os) => !oses.includes(os));
+      for (const change of exportActionChanges(
+        match,
+        action,
+        snapshot.repoFiles,
+      )) {
+        changes.push(
+          skipsAnOs ? { ...change, line: { ...change.line, oses } } : change,
+        );
+      }
     }
   }
   return changes;

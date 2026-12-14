@@ -1,0 +1,40 @@
+{
+  "description": "An entry for linux and macos only: its changed base key prints under All machines with '(linux, macos only)' after the line, since Windows machines don't get the file; the new setting's line has no note, exit 0 (Push preview (program only), the OS note).",
+  "os": [
+    "linux"
+  ],
+  "configV2": {
+    "schemaVersion": 2,
+    "modules": {
+      "parity": {
+        "description": "Parity case files"
+      }
+    },
+    "entries": [
+      {
+        "file": "parity/settings.json",
+        "module": "parity",
+        "merge": "json",
+        "localPath": "~/.config/parity/settings.json",
+        "description": "Parity JSON settings",
+        "os": [
+          "linux",
+          "macos"
+        ]
+      }
+    ]
+  },
+  "env": {
+    "SYNC_HOSTNAME": "wk1-laptop",
+    "SYNC_DOMAIN": "",
+    "MKSYNC_VISIBILITY": "public"
+  },
+  "git": "committed",
+  "commands": [
+    {
+      "command": "export",
+      "stdin": "4\n",
+      "output": "all"
+    }
+  ]
+}

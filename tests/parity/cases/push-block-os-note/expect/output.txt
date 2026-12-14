@@ -1,0 +1,26 @@
+Changes on wk1-laptop (profile work-1):
+
+All machines
+  1  M  parity  settings.json  baseKey: 1 -> 2  (linux, macos only)
+Linux machines
+     (none)
+Profile work-1
+     (none)
+This machine only
+     (none)
+
+New settings
+  2  +  parity  settings.json  delta[]: "new item"
+     Where does it go? 1) all machines  2) Linux machines  3) profile work-1  4) this machine [3]   MODIFIED   dotfiles/common/parity/settings.json
+  ADDED      machines/wk1-laptop/parity/settings.json
+
+  --------------------------------------------------
+
+  1 file(s) copied to the repo.
+
+  1 file(s) saved on this machine only, in its private profile and machine layers.
+
+  Review the changes, then run  mksync push
+
+  --------------------------------------------------
+
