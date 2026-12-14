@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import type { Profile } from "../config/profile.ts";
+import type { Profile, Reach } from "../config/profile.ts";
 import type { ConfigV2, ConfigV2Entry } from "../config/types.ts";
 import { jsonEqual } from "../json/value.ts";
 import type { JsonValue } from "../json/value.ts";
@@ -539,6 +539,7 @@ const PROFILE: Profile = {
   modules: ["parity", "shell"],
   values: {},
   destinations: {},
+  reach: "profile",
   retired: false,
 };
 
@@ -1574,12 +1575,12 @@ describe("narrowToProfile", () => {
 });
 
 describe("sharedRemovals", () => {
-  function removalSnapshot(profile: string): Snapshot {
+  function removalSnapshot(profile: string, reach: Reach = "profile"): Snapshot {
     return withRecord(
       snapshotOf({
         config: configOf([JSON_ENTRY]),
         repo: { [BASE_JSON]: '{"alpha":0,"bravo":1}' },
-        profile: PROFILE,
+        profile: { ...PROFILE, name: profile, reach },
       }),
       profile,
     );
@@ -1634,9 +1635,9 @@ describe("sharedRemovals", () => {
     expect(removals).toEqual([]);
   });
 
-  test("should name nothing when the profile is personal", () => {
+  test("should name nothing when the profile's reach is all", () => {
     // Arrange
-    const snapshot = removalSnapshot(PERSONAL_NAME);
+    const snapshot = removalSnapshot(PERSONAL_NAME, "all");
     const plan = planOf([writeRepo(BASE_JSON, '{"alpha":0}')]);
 
     // Act

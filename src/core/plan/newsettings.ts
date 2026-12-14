@@ -4,9 +4,6 @@ import type { LayerName } from "../layers/select.ts";
 import { OS_TITLES } from "./groups.ts";
 import type { NewSettingLine } from "./types.ts";
 
-/** The profile whose new settings go to the base layer by default. */
-const PERSONAL_PROFILE = "personal";
-
 /** Every layer name a stored destination may hold. */
 const LAYER_NAMES: readonly LayerName[] = ["base", "os", "profile", "machine"];
 
@@ -44,8 +41,10 @@ export function layerWords(layer: LayerName, os: Os, profile: string): string {
 
 /**
  * The question a new setting asks with a record: the four layers in order and
- * the suggestion of decision 4. Without a record there is no profile or
- * machine layer, so there is no question.
+ * the profile as the suggestion on every profile, whatever its reach (contract
+ * "New settings", decision D1 of `docs/plan-profile-reach.md`): a new key is
+ * where private text and machine-only paths arrive. Without a record there is
+ * no profile or machine layer, so there is no question.
  */
 export function newSettingChoices(
   record: { readonly profile: string } | undefined,
@@ -76,8 +75,7 @@ export function newSettingChoices(
   };
   return {
     choices: [allMachines, osMachines, profileLayer, thisMachine],
-    suggestion:
-      record.profile === PERSONAL_PROFILE ? allMachines : profileLayer,
+    suggestion: profileLayer,
   };
 }
 

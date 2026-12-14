@@ -649,14 +649,15 @@ async function withHistory(input: HistoryInput): Promise<readonly DiffLine[]> {
 
 /**
  * Contract "Move a change": a work profile's push keeps changes to shared
- * settings in the profile, so the view says where; `personal`, or no record,
+ * settings in the profile, so the view says where; a profile whose reach is
+ * `all`, or no record,
  * sends them to everyone.
  */
 function keptIn(
   snapshot: Snapshot,
   privateLayers: boolean,
 ): KeptIn | undefined {
-  const profile = narrowedProfile(snapshot.record);
+  const profile = narrowedProfile(snapshot);
   return profile === undefined ? undefined : { profile, here: privateLayers };
 }
 

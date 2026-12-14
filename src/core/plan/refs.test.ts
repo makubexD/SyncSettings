@@ -1,3 +1,4 @@
+import { defaultReach } from "../config/profile.ts";
 import { describe, expect, test } from "bun:test";
 import type { Profile } from "../config/profile.ts";
 import type { ConfigV2, ConfigV2Entry } from "../config/types.ts";
@@ -50,7 +51,7 @@ function record(
 }
 
 function profile(name: string, modules: readonly string[]): Profile {
-  return { name, modules, values: {}, destinations: {}, retired: false };
+  return { name, modules, values: {}, destinations: {}, reach: defaultReach(name), retired: false };
 }
 
 function makeSnapshot(

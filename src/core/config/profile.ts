@@ -7,6 +7,8 @@ export interface Profile {
   readonly modules: readonly string[];
   readonly values: Readonly<Record<string, string>>;
   readonly destinations: Readonly<Record<string, string>>;
+  /** Where this profile's changes go by default (contract "Profile reach"). */
+  readonly reach: Reach;
   readonly retired: boolean;
   /** Linked folders answered "this profile" (contract "Linked folders"),
    * absent when the file hasn't an `entries` list. */
@@ -31,10 +33,31 @@ export function isValidLabel(value: string): boolean {
   return LABEL_PATTERN.test(value);
 }
 
+/** Contract "Profile reach": `all` sends a change to the layer that holds it,
+ * `profile` keeps changes to shared settings in the profile. */
+export type Reach = "all" | "profile";
+
+const REACHES: readonly Reach[] = ["all", "profile"];
+
+/** The profile a file written before `reach` existed reads as `all`: the
+ * name is read only here, to keep that file's behavior (contract "Profile
+ * reach", a file without it). */
+const SHARING_PROFILE = "personal";
+
+/** Contract "Profile reach": the reach of a profile file that has none. */
+export function defaultReach(name: string): Reach {
+  return name === SHARING_PROFILE ? "all" : "profile";
+}
+
+function isReach(value: unknown): value is Reach {
+  return REACHES.some((reach) => reach === value);
+}
+
 const FIELDS: readonly string[] = [
   "modules",
   "values",
   "destinations",
+  "reach",
   "retired",
   "entries",
   "label",
@@ -219,15 +242,16 @@ function destinationRecord(
 
 /**
  * Parses a profile file. All errors are exit code 2: the text isn't JSON or
- * isn't an object (`not valid JSON`), a top-level key other than the six
+ * isn't an object (`not valid JSON`), a top-level key other than the seven
  * (`unknown field <f>`), a known field of the wrong type (`<f> has the wrong
  * type`), a module name config v2 doesn't know (`unknown module <m>`), a
  * destination that isn't `base`, `os`, `profile`, `machine` or
  * `linked: <path>` → `no` (`destination <key> is not a layer`, or
  * `destination <key> is not no`), and a linked entry that isn't a `dir` entry
  * under `linked/` (`entry <file> ...`).
- * Missing fields default to no modules, no values, no destinations, not
- * retired and no entries.
+ * A `reach` other than `all` or `profile` is `reach must be all or profile`.
+ * Missing fields default to no modules, no values, no destinations, the
+ * name's default reach, not retired and no entries.
  */
 export function parseProfile(
   name: string,
@@ -269,6 +293,12 @@ export function parseProfile(
     return failure(name, destinations.error);
   }
 
+  const reach =
+    parsed.reach === undefined ? defaultReach(name) : parsed.reach;
+  if (!isReach(reach)) {
+    return failure(name, "reach must be all or profile");
+  }
+
   const retired = parsed.retired === undefined ? false : parsed.retired;
   if (typeof retired !== "boolean") {
     return failure(name, "retired has the wrong type");
@@ -305,6 +335,7 @@ export function parseProfile(
     modules,
     values,
     destinations: destinations.value,
+    reach,
     retired,
   };
   const withEntries =

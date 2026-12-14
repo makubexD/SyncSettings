@@ -10,6 +10,7 @@ function makeCopy(overrides: Partial<Profile> = {}): Profile {
     modules: [],
     values: {},
     destinations: {},
+    reach: "profile",
     retired: false,
     ...overrides,
   };
@@ -128,6 +129,30 @@ describe("mergeProfileCopies", () => {
 
     // Assert
     expect(result.profile.retired).toBe(true);
+  });
+
+  test("should keep the profile reach when any copy keeps changes in the profile", () => {
+    // Arrange
+    const first = makeCopy({ reach: "all" });
+    const second = makeCopy({ reach: "profile" });
+
+    // Act
+    const result = mergeProfileCopies([first, second]);
+
+    // Assert
+    expect(result.profile.reach).toBe("profile");
+  });
+
+  test("should keep reach all when every copy says all", () => {
+    // Arrange
+    const first = makeCopy({ reach: "all" });
+    const second = makeCopy({ reach: "all" });
+
+    // Act
+    const result = mergeProfileCopies([first, second]);
+
+    // Assert
+    expect(result.profile.reach).toBe("all");
   });
 
   test("lists the two distinct values of three copies, first seen first", () => {

@@ -57,6 +57,7 @@ function makeProfile(overrides: Partial<Profile> = {}): Profile {
     modules: [],
     values: {},
     destinations: {},
+    reach: "profile",
     retired: false,
     ...overrides,
   };

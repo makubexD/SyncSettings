@@ -66,6 +66,7 @@ const PROFILE: Profile = {
   modules: ["parity", "shell", "claude"],
   values: {},
   destinations: {},
+  reach: "profile",
   retired: false,
 };
 

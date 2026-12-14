@@ -216,6 +216,7 @@ machine").
   "destinations": {
     "claude settings.json: permissions.allow": "profile"
   },
+  "reach": "profile",
   "retired": false
 }
 ```
@@ -224,6 +225,9 @@ machine").
 - `values`: the profile's own values (next section).
 - `destinations`: the answers to "where does this new setting go?" from push, so every machine with this profile
   knows them. Only arrays, folders and linked-folder answers are kept here ("New settings").
+- `reach`: where this profile's changes go by default: `all` (to the layer that holds them) or `profile` (changes to
+  shared settings stay in the profile). It replaces every rule that tested the name `personal`
+  (`docs/plan-profile-reach.md`).
 - `retired`: `true` once the job ends. The profile stays as the last backup, and the first run no longer suggests it.
 - `label` (optional, after the other keys): a short private note to find the profile in lists, such as the employer's
   short name. It never goes into a branch name, a commit message or a PR.

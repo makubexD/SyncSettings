@@ -1,6 +1,8 @@
 {
-  "description": "export --yes on the personal profile sends a new array item to the base suggested there, stores the path in the profile's destinations as base and writes it into dotfiles/common, exit 0 (New settings (program only), Choice and suggestion, The answer is stored).",
-  "os": ["linux"],
+  "description": "export --yes on the personal profile (reach all) sends a new array item to the profile layer, as on every profile, creates the missing layer file with ADDED, stores the path as profile and writes the profile's reach, exit 0 (New settings (program only), the suggestion; Profile reach).",
+  "os": [
+    "linux"
+  ],
   "configV2": {
     "schemaVersion": 2,
     "modules": {

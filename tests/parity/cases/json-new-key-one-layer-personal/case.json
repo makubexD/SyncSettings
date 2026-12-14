@@ -1,6 +1,8 @@
 {
-  "description": "With the personal profile, export --yes plans a new key in a one-layer json entry as a New setting and takes the all-machines suggestion, writing it to the repo's base layer with MODIFIED and creating no profile layer file, exit 0 (json entries export, New settings).",
-  "os": ["linux"],
+  "description": "With the personal profile, export --yes plans a new key in a one-layer json entry as a New setting and takes the profile suggestion, as on every profile, creating the state layer file with ADDED and leaving the repo's one layer as it was, exit 0 (json entries export, New settings, the suggestion).",
+  "os": [
+    "linux"
+  ],
   "configV2": {
     "schemaVersion": 2,
     "modules": {

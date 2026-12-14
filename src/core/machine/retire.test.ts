@@ -35,6 +35,7 @@ const PROFILE: Profile = {
   modules: ["git"],
   values: {},
   destinations: {},
+  reach: "profile",
   retired: false,
 };
 

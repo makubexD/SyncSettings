@@ -27,6 +27,7 @@ const PROFILE: Profile = {
   modules: ["git", "gnome"],
   values: {},
   destinations: {},
+  reach: "profile",
   retired: false,
 };
 

@@ -229,6 +229,7 @@ function workProfile(): Profile {
     modules: ["shell"],
     values: { "<YOUR_NAME>": "Parity User" },
     destinations: {},
+    reach: "profile",
     retired: false,
   };
 }
@@ -285,6 +286,7 @@ describe("readSnapshot", () => {
       modules: ["shell"],
       values: {},
       destinations: {},
+      reach: "profile",
       retired: false,
     };
 
@@ -2108,6 +2110,7 @@ describe("runPlan machine values", () => {
         modules: ["shell"],
         values: { "<YOUR_NAME>": "Parity User" },
         destinations: {},
+        reach: "profile",
         retired: false,
       };
       const plan: RunPlan = {

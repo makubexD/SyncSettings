@@ -303,9 +303,11 @@ the brackets hold the answer Enter takes:
 - `r` takes the repo's version, as `mksync pull --force <path>` does: the local file is overwritten and keeps a `.bak`.
 - `k` leaves both sides as they are, for later.
 
-Enter takes `p` on any profile but `personal`, and `s` on `personal`. Other files (an import such as `.bashrc`, dconf,
-a folder) offer no `p`; with a record their question also ends with the answer Enter takes: `s` on `personal`, `k` on
-a work profile, so an Enter on a work machine never sends its desktop or tool folders to every machine:
+What Enter takes depends on the profile's reach, which says where its changes go by default. A profile that keeps
+its changes (reach `profile`, every work profile) takes `p`; one that shares them (reach `all`, `personal`) takes `s`.
+Other files (an import such as `.bashrc`, dconf, a folder) offer no `p`; with a record their question also ends with
+the answer Enter takes: `s` when the profile shares, `k` when it keeps, so an Enter on a work machine never sends its
+desktop or tool folders to every machine:
 
 ```text
   dotfiles/linux/dconf/desktop.ini  12 line(s) changed
@@ -330,6 +332,13 @@ The `r` files are taken first, then the export, with the `p` files kept in the p
 files. With no `s` file, push prints `Nothing to send.` and opens no PR; with no `k` file, a clean clone and `master`
 up to date, it also records the sync point, and `mksync diff` agrees from then on. After a PR, run `mksync pull` once
 it is merged. `mksync push --yes` asks nothing and takes each file's default (the one in brackets, else `s`), after a warning: read its PR.
+
+### A setting the repo doesn't have yet
+
+A new key or list item (a new hook, a new `autoMode` line) is asked where it goes: `1) all machines  2) Linux
+machines  3) profile <p>  4) this machine`. Enter takes `3`, the profile, on every machine, so a new setting never
+reaches all machines unless you pick `1`. Pick `2` for a setting that only works on one system, such as a hook that
+runs a Linux script, and `4` for one that describes only this machine.
 
 ### A shared change reaches every machine by itself
 

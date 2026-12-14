@@ -28,6 +28,7 @@ const PROFILE: Profile = {
   modules: ["test"],
   values: {},
   destinations: {},
+  reach: "profile",
   retired: false,
 };
 
@@ -113,6 +114,7 @@ const PARITY_PROFILE: Profile = {
   modules: ["parity"],
   values: {},
   destinations: {},
+  reach: "profile",
   retired: false,
 };
 

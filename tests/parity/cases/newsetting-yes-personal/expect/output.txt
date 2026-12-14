@@ -13,10 +13,13 @@ New settings
   2  +  parity  settings.json  delta[]: "new item"
 
   MODIFIED   dotfiles/common/parity/settings.json
+  ADDED      profiles/personal/parity/settings.json
 
   --------------------------------------------------
 
   1 file(s) copied to the repo.
+
+  1 file(s) saved on this machine only, in its private profile and machine layers.
 
   Review the changes, then run  mksync push
 
