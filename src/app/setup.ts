@@ -72,6 +72,7 @@ import type { Values } from "../core/values/sanitize.ts";
 import { runSetup } from "../wizard/setup.ts";
 import type { SetupInput } from "../wizard/setup.ts";
 import { colourOn, isTerminal, unicodeOn } from "../wizard/style.ts";
+import { COPIED_TO_REPO, SAVED_HERE_ONLY } from "../core/plan/run.ts";
 import type {
   ExistingAction,
   SetupDiffer,
@@ -100,6 +101,18 @@ const NOT_SYNCED_LINE = / is not synced on this machine\.$/m;
 /** After keep's export, once the changes are in the repo folder. */
 const PUSHED_LINE =
   "Pushed into the repo folder; commit it with mksync push.\n";
+
+/** After keep's export when every change stayed in this machine's private
+ * layers: nothing went into the repo folder, so there is nothing to push. */
+const KEPT_HERE_LINE = "Kept on this machine; nothing to push.\n";
+
+/** The line after keep's export: kept here when its summary says files were
+ * saved on this machine and none copied to the repo. */
+function afterKeepLine(exported: string): string {
+  const keptOnly =
+    exported.includes(SAVED_HERE_ONLY) && !exported.includes(COPIED_TO_REPO);
+  return keptOnly ? KEPT_HERE_LINE : PUSHED_LINE;
+}
 
 /** `import --check`, as pull's check runs it, for question 4's differ line. */
 const IMPORT_CHECK: RunCommand = pullImportCommand(true, false, []);
@@ -897,7 +910,7 @@ export async function executeSetup(
                 }
                 const pushed: Result = {
                   code: 0,
-                  stdout: `${exported.stdout}${PUSHED_LINE}`,
+                  stdout: `${exported.stdout}${afterKeepLine(exported.stdout)}`,
                   stderr: exported.stderr,
                 };
                 if (!bootstraps) {

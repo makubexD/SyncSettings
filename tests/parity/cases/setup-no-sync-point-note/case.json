@@ -44,7 +44,7 @@
         "claude": "none",
         "mode": "push"
       },
-      "stdin": "\ny\n"
+      "stdin": "\n\ny\n"
     }
   ]
 }

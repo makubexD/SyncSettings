@@ -29,6 +29,13 @@ Nothing here is hard-coded per profile or OS: the rules read the profile file, e
 Split in two: **2a** (the field, its migration, the four rules and D1) and **2b** (the setup question, `profile show`,
 `profile set`).
 
+As built in 2b, two details differ from the draft below:
+
+- `profile show` prints reach as its other lines do: `reach     all (changes go to all machines by default)` or
+  `reach     profile (changes to shared settings stay in profile <p> unless you move them)`.
+- `profile set` writes the profile as `profile retire` does, without a `.bak`: the change is one field, shown by
+  `profile show` and undone by setting it back. The same value again writes nothing (`reach is already <value>`).
+
 ### Contract (proposed text)
 
 **Profile file.** A profile gains one field, written after `destinations`:

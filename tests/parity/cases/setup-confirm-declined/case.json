@@ -40,7 +40,7 @@
         "mode": "push",
         "existing": "backup"
       },
-      "stdin": "n\n"
+      "stdin": "\nn\n"
     },
     {
       "command": "machine-show",

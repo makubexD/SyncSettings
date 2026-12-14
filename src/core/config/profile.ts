@@ -49,7 +49,10 @@ export function defaultReach(name: string): Reach {
   return name === SHARING_PROFILE ? "all" : "profile";
 }
 
-function isReach(value: unknown): value is Reach {
+/** Contract "Profile reach": the refusal of any other value. */
+export const REACH_REFUSAL = "reach must be all or profile";
+
+export function isReach(value: unknown): value is Reach {
   return REACHES.some((reach) => reach === value);
 }
 
@@ -296,7 +299,7 @@ export function parseProfile(
   const reach =
     parsed.reach === undefined ? defaultReach(name) : parsed.reach;
   if (!isReach(reach)) {
-    return failure(name, "reach must be all or profile");
+    return failure(name, REACH_REFUSAL);
   }
 
   const retired = parsed.retired === undefined ? false : parsed.retired;

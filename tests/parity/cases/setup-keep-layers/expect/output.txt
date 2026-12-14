@@ -44,7 +44,7 @@ New settings
 
   --------------------------------------------------
 
-Pushed into the repo folder; commit it with mksync push.
+Kept on this machine; nothing to push.
   UNCHANGED  profiles/personal/parity/settings.json
 
   --------------------------------------------------

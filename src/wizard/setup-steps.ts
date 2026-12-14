@@ -15,7 +15,12 @@ import {
   MODE_CHOICES,
 } from "../cli/setup-checks.ts";
 import { escapeControl } from "../core/answer.ts";
-import { isValidLabel, LABEL_RULE } from "../core/config/profile.ts";
+import {
+  defaultReach,
+  isValidLabel,
+  LABEL_RULE,
+} from "../core/config/profile.ts";
+import type { Reach } from "../core/config/profile.ts";
 import type { Profile } from "../core/config/profile.ts";
 import {
   linkedQuestion,
@@ -203,6 +208,8 @@ export interface SetupContext {
 export interface FlowAnswers {
   readonly profile?: string;
   readonly label?: string;
+  /** A new profile's reach, asked or from `--reach`. */
+  readonly reach?: Reach;
   readonly claude?: ClaudeMode;
   readonly mode?: SetupMode;
   readonly action?: ExistingAction;
@@ -430,6 +437,47 @@ function labelRow(profile: string): SetupStep {
         : { retry: `Use ${LABEL_RULE}.` };
     },
     atEnd: (state) => ({ next: withoutLabel(state) }),
+  };
+}
+
+const REACH_HINT =
+  "Yes shares what you change here with every machine; no keeps changes to shared settings in this group.";
+
+/** Contract "mksync setup", Reach: asked for a new profile after its
+ * label. Enter takes the profile's default reach; `y` is all, `n` profile. */
+function reachRow(profile: string): SetupStep {
+  const suggested = defaultReach(profile);
+  const take = (state: FlowAnswers, reach: Reach): Outcome => ({
+    next: { ...state, reach },
+  });
+  return {
+    id: "reach",
+    kind: "yesno",
+    flag: "--reach",
+    hint: REACH_HINT,
+    validator: ["y", "n"],
+    question: () => ({
+      asks: ` Should changes made on this machine go to all your machines by default? ${suggested === "all" ? "[Y/n]" : "[y/N]"} `,
+      title: "reach",
+      hint: REACH_HINT,
+      suggestion: suggested === "all" ? "y" : "n",
+      group: QUESTIONS,
+    }),
+    given: () => undefined,
+    read: (text, state) => {
+      if (text === "") {
+        return take(state, suggested);
+      }
+      const answer = text.toLowerCase();
+      if (answer === "y" || answer === "yes") {
+        return take(state, "all");
+      }
+      if (answer === "n" || answer === "no") {
+        return take(state, "profile");
+      }
+      return { retry: "Answer y or n." };
+    },
+    atEnd: (state) => take(state, suggested),
   };
 }
 
@@ -864,8 +912,8 @@ export function setupSteps(
   };
 }
 
-/** The rows for questions 1 to 4: question 1 unless decided, the label for
- * a new profile, Claude and the mode unless a replaced record keeps them,
+/** The rows for questions 1 to 4: question 1 unless decided, the label and
+ * the reach for a new profile, Claude and the mode unless a replaced record keeps them,
  * question 4, and the bootstrap unless not offered or answer 4 is `stop`. */
 export function firstRows(
   ctx: SetupContext,
@@ -887,6 +935,15 @@ export function firstRows(
     profileNamed(input, profile) === undefined
   ) {
     rows.push(labelRow(profile));
+  }
+  if (
+    profile !== undefined &&
+    flags.yes !== true &&
+    flags.reach === undefined &&
+    replacingOf(ctx, profile) === undefined &&
+    profileNamed(input, profile) === undefined
+  ) {
+    rows.push(reachRow(profile));
   }
   if (replacingOf(ctx, profile)?.claude === undefined) {
     rows.push(claudeRow(ctx));

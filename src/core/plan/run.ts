@@ -56,10 +56,16 @@ interface Counts {
   readonly kept: number;
 }
 
-/** Contract "Move a change": the export summary's line for the layer files
- * kept on this machine, which are not sent. */
+/** The end of the export summary's line for the files copied to the repo. */
+export const COPIED_TO_REPO = "file(s) copied to the repo.";
+
+/** The end of the export summary's line for the layer files kept on this
+ * machine (contract "Move a change"), which are not sent. */
+export const SAVED_HERE_ONLY =
+  "file(s) saved on this machine only, in its private profile and machine layers.";
+
 function keptHereLine(kept: number): string {
-  return `  ${kept} file(s) saved on this machine only, in its private profile and machine layers.`;
+  return `  ${kept} ${SAVED_HERE_ONLY}`;
 }
 
 /** The export summary, as `export.ts`'s `summaryLines` writes it. */
@@ -73,7 +79,7 @@ function exportSummaryLines(
   if (copied > 0 || kept > 0) {
     if (copied > 0) {
       lines.push("");
-      lines.push(`  ${copied} file(s) copied to the repo.`);
+      lines.push(`  ${copied} ${COPIED_TO_REPO}`);
     }
     if (kept > 0) {
       lines.push("");

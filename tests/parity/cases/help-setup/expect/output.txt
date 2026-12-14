@@ -1,5 +1,5 @@
 usage: mksync setup [--name <machine>] [--profile <name>] [--replace <machine>]
-                    [--label <text>] [--alias <name>]
+                    [--label <text>] [--reach all|profile] [--alias <name>]
                     [--claude none|claude|claude-deepseek]
                     [--mode push|pull-only] [--existing backup|keep|stop]
                     [--bootstrap | --no-bootstrap]
@@ -16,6 +16,9 @@ Options:
   --profile <name>     the profile: personal, or a work profile
   --replace <machine>  take over an old machine's record
   --label <text>       a new profile's label, to find it in lists
+  --reach <where>      where a new profile's changes go by default: all, or
+                       profile to keep them in it (default: all for
+                       personal, else profile)
   --alias <name>       the public name push branches use
   --claude <mode>      none, claude or claude-deepseek (default: claude when
                        it is installed, else none)

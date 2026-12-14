@@ -20,7 +20,7 @@ This will:
   - save this machine's record (profile personal)
   - copy 4 file(s) from the repo; files already here keep a .bak
 Public name: personal-linux
-Same as: mksync setup --profile personal --name home-desk --claude claude-deepseek --mode push --existing backup --alias personal-linux
+Same as: mksync setup --profile personal --reach all --name home-desk --claude claude-deepseek --mode push --existing backup --alias personal-linux
   CREATED    dotfiles/common/shell/bashrc
   CREATED    dotfiles/common/git/gitconfig
   CREATED    dotfiles/common/claude/settings.txt

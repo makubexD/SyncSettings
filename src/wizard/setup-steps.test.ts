@@ -40,6 +40,10 @@ import type { FlowAnswers, SetupContext } from "./setup-steps.ts";
 
 const CONFIG: ConfigV2 = { schemaVersion: 2, modules: {}, entries: [] };
 
+/** The start of the reach question, asked for a profile the run creates. */
+const REACH_QUESTION =
+  " Should changes made on this machine go to all your machines by default? ";
+
 const SCAN: Scan = {
   os: "linux",
   hostname: "wk1-laptop",
@@ -83,6 +87,7 @@ describe("firstRows", () => {
     expect(ids(context(), NEW_PROFILE)).toEqual([
       "profile",
       "label",
+      "reach",
       "claude",
       "mode",
       "existing",
@@ -127,6 +132,35 @@ describe("firstRows", () => {
     );
   });
 
+  test("should drop the reach row when the profile already exists", () => {
+    const existing = context({
+      profiles: [
+        {
+          name: "work-1",
+          modules: [],
+          values: {},
+          destinations: {},
+          reach: "profile",
+          retired: false,
+        },
+      ],
+    });
+    expect(ids(existing, NEW_PROFILE)).not.toContain("reach");
+  });
+
+  test("should drop the reach row when --reach or --yes decides it", () => {
+    expect(ids(context({}, { reach: "all" }), NEW_PROFILE)).not.toContain(
+      "reach",
+    );
+    expect(ids(context({}, { yes: true }), NEW_PROFILE)).not.toContain("reach");
+  });
+
+  test("should keep the reach row for a new personal profile", () => {
+    expect(ids(context(), { ...NO_ANSWERS, profile: "personal" })).toContain(
+      "reach",
+    );
+  });
+
   test("should drop the label row when the profile is personal", () => {
     expect(
       ids(context(), { ...NO_ANSWERS, profile: "personal" }),
@@ -158,6 +192,7 @@ const VALUES: SetupValues = {
 /** Answers 1 to 4 from flags, so the table goes on to folders and values. */
 const FIRST_FLAGS: SetupFlags = {
   profile: "personal",
+  reach: "all",
   claude: "none",
   mode: "push",
   existing: "keep",
@@ -378,6 +413,7 @@ function stepAsked(line: string): string {
   const fixed: readonly (readonly [string, string])[] = [
     [Q1, "profile"],
     [" Label for ", "label"],
+    [REACH_QUESTION, "reach"],
     [Q2, "claude"],
     [Q3, "mode"],
     [Q4, "existing"],
@@ -507,6 +543,7 @@ interface ParityCase {
 const NEW_WORK: Readonly<Record<string, readonly string[]>> = {
   profile: ["work-9"],
   label: ["acme"],
+  reach: [""],
   claude: ["2"],
   mode: ["1"],
   existing: ["1"],

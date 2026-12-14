@@ -68,6 +68,7 @@ import type {
   DiffCommand,
   DoctorCommand,
   MachineShowCommand,
+  ProfileSetCommand,
   ProfileShowCommand,
   PullCommand,
   PushCommand,
@@ -87,6 +88,7 @@ import { checkRecord } from "./core/machine/check.ts";
 import type { MachineIdentity } from "./core/machine/check.ts";
 import type { MachineRecord } from "./core/machine/record.ts";
 import { defaultReach } from "./core/config/profile.ts";
+import { executeProfileSet } from "./app/profile-set.ts";
 import { machineScope } from "./core/machine/scope.ts";
 import { renderMachineShow } from "./core/machine/show.ts";
 import type { SetupIo } from "./wizard/setup.ts";
@@ -283,6 +285,7 @@ type Resolved =
   | MachineShowCommand
   | RetireCommand
   | ProfileShowCommand
+  | ProfileSetCommand
   | SettingListCommand
   | SettingMoveCommand
   | CommitCommand
@@ -300,6 +303,7 @@ type ExecutableCommand =
   | MachineShowCommand
   | RetireCommand
   | ProfileShowCommand
+  | ProfileSetCommand
   | SettingListCommand
   | SettingMoveCommand
   | CommitCommand
@@ -604,6 +608,8 @@ async function execute(
     case "machine-retire":
     case "profile-retire":
       return executeRetire(repoRoot, config.value, state, command);
+    case "profile-set":
+      return executeProfileSet(repoRoot, config.value, state, command);
     case "commit":
     case "status":
     case "doctor":
@@ -792,6 +798,7 @@ export function run(argv: readonly string[]): Resolved {
       return parsed;
     case "machine-retire":
     case "profile-retire":
+    case "profile-set":
     case "profile-show":
     case "setting-list":
     case "setting-move":

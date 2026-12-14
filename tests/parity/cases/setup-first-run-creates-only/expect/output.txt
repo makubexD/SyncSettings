@@ -15,13 +15,13 @@ Scanning this machine...
 Profiles on this machine:
   1) personal
 
-4/4 Files that are already here? 1) back up and replace  2) keep mine, push them first  3) don't touch my files now [1] 
+ Should changes made on this machine go to all your machines by default? [Y/n] 4/4 Files that are already here? 1) back up and replace  2) keep mine, push them first  3) don't touch my files now [1] 
 Machine box1: profile personal, none, push with a preview.
 This will:
   - save this machine's record (profile personal)
   - copy 2 file(s) from the repo; files already here keep a .bak
 Public name: personal-linux
-Same as: mksync setup --profile personal --name box1 --claude none --mode push --existing backup --alias personal-linux
+Same as: mksync setup --profile personal --reach all --name box1 --claude none --mode push --existing backup --alias personal-linux
 Save these choices and copy the settings? [Y/n]   CREATED    dotfiles/common/shell/a.conf
   CREATED    dotfiles/common/shell/b.conf
 

@@ -11,6 +11,7 @@ import type { LinkedFolder } from "../adapters/store.ts";
 import { escapeControl, trimAnswer } from "../core/answer.ts";
 import type { Profile } from "../core/config/profile.ts";
 import { defaultReach } from "../core/config/profile.ts";
+import type { Reach } from "../core/config/profile.ts";
 import type {
   ConfigV2,
   ConfigV2Entry,
@@ -108,6 +109,9 @@ export interface SetupFlags {
   readonly alias?: string;
   /** The label for a new profile (decision 8); checked by the parser. */
   readonly label?: string;
+  /** A new profile's reach (contract "Profile reach"); checked by the
+   * parser. */
+  readonly reach?: Reach;
   /** `--value`, in the order given, each placeholder once (the parser checks
    * the value; the flow checks that a rule uses the placeholder). */
   readonly value?: readonly ValueFlag[];
@@ -817,6 +821,7 @@ export async function runSetup(
     ...NO_ANSWERS,
     ...(decidedProfile === undefined ? {} : { profile: decidedProfile }),
     ...(flags.label === undefined ? {} : { label: flags.label }),
+    ...(flags.reach === undefined ? {} : { reach: flags.reach }),
   };
   // Contract "mksync setup": a decided profile is checked before any
   // question; an asked one is checked by its row.
@@ -881,6 +886,8 @@ export async function runSetup(
       profile: profileName,
       // `Same as:` repeats a label only for the profile this run creates.
       ...(existing === undefined && label !== undefined ? { label } : {}),
+      // And the reach of the profile this run creates, asked or flagged.
+      ...(existing === undefined ? { reach: profile.reach } : {}),
       machine: {
         flag: replacing === undefined ? "name" : "replace",
         name: record.name,
@@ -1104,7 +1111,7 @@ function resolveFirst(
     modules: newProfileModules(input, claude, profileName),
     values: {},
     destinations: {},
-    reach: defaultReach(profileName),
+    reach: state.reach ?? defaultReach(profileName),
     retired: false,
     ...(label === undefined ? {} : { label }),
   };

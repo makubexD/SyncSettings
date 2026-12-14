@@ -6,7 +6,13 @@
 
 import type { LayerName } from "../core/layers/select.ts";
 import type { ClaudeMode } from "../core/machine/record.ts";
-import { isValidLabel, LABEL_REFUSAL } from "../core/config/profile.ts";
+import {
+  isReach,
+  isValidLabel,
+  LABEL_REFUSAL,
+  REACH_REFUSAL,
+} from "../core/config/profile.ts";
+import type { Reach } from "../core/config/profile.ts";
 import { escapeControl, trimAnswer } from "../core/answer.ts";
 import {
   CLAUDE_CHOICES,
@@ -118,6 +124,14 @@ export interface ProfileRetireCommand {
 /** Either retire command. */
 export type RetireCommand = MachineRetireCommand | ProfileRetireCommand;
 
+/** `profile set <name> reach all|profile`: write a profile's reach (contract
+ * "Profile reach"). */
+export interface ProfileSetCommand {
+  readonly kind: "profile-set";
+  readonly target: string;
+  readonly reach: Reach;
+}
+
 /** `profile show [<name>]`: print a profile, this machine's when `target` is
  * absent, exit 0. */
 export interface ProfileShowCommand {
@@ -208,6 +222,7 @@ export type ParsedCommand =
   | MachineRetireCommand
   | ProfileRetireCommand
   | ProfileShowCommand
+  | ProfileSetCommand
   | SettingListCommand
   | SettingMoveCommand
   | CommitCommand
@@ -225,6 +240,18 @@ const MACHINE_COMMAND = "machine";
 const MACHINE_SHOW_VERB = "show";
 
 const PROFILE_SHOW_VERB = "show";
+
+const PROFILE_SET_VERB = "set";
+
+/** The one profile field `profile set` changes. */
+const REACH_FIELD = "reach";
+
+const PROFILE_SET_NEEDS_ARGUMENTS =
+  "ERROR: profile set needs a profile, a field and a value: mksync profile set <name> reach all|profile";
+
+const PROFILE_SET_ONLY_REACH = "ERROR: profile set can only change reach";
+
+const SETUP_REACH_REFUSAL = "ERROR: --reach takes all or profile";
 
 const PROFILE_COMMAND = "profile";
 
@@ -258,7 +285,7 @@ const HELP_OPTIONS: readonly string[] = ["--help", "-h"];
 /** Each group's verbs, in the order its errors name them (decision 5). */
 const GROUP_VERBS = {
   machine: ["show", "retire"],
-  profile: ["show", "retire"],
+  profile: ["show", "set", "retire"],
   setting: ["list", "move"],
 } as const;
 
@@ -365,6 +392,7 @@ const SETUP_VALUE_FLAGS = [
   "--existing",
   "--alias",
   "--label",
+  "--reach",
   "--value",
   "--linked-folder",
   "--value-layer",
@@ -395,10 +423,9 @@ function groupHint(group: GroupName): string {
 
 /** A group with no verb after it (decision 5). */
 function groupNeedsVerb(group: GroupName): ParseError {
-  const [first, second] = GROUP_VERBS[group];
-  return error(
-    `ERROR: ${group} needs ${first} or ${second}\n${groupHint(group)}`,
-  );
+  const verbs: readonly string[] = GROUP_VERBS[group];
+  const named = `${verbs.slice(0, -1).join(", ")} or ${verbs.at(-1) ?? ""}`;
+  return error(`ERROR: ${group} needs ${named}\n${groupHint(group)}`);
 }
 
 /** A group verb that isn't one of the group's (decision 5). */
@@ -780,6 +807,7 @@ function parseSetup(argv: readonly string[]): SetupCommand | ParseError {
   let existing: ExistingAction | undefined;
   let alias: string | undefined;
   let label: string | undefined;
+  let reach: Reach | undefined;
   const values: ValueFlag[] = [];
   const linkedFolders: LinkedFolderFlag[] = [];
   const valueLayers: ValueLayerFlag[] = [];
@@ -885,6 +913,15 @@ function parseSetup(argv: readonly string[]): SetupCommand | ParseError {
         }
         label = value;
         break;
+      case "--reach":
+        if (reach !== undefined) {
+          return repeatedFlag(arg);
+        }
+        if (!isReach(value)) {
+          return error(SETUP_REACH_REFUSAL);
+        }
+        reach = value;
+        break;
       case "--value": {
         const parsed = parseValueFlag(value);
         if ("kind" in parsed) {
@@ -945,6 +982,7 @@ function parseSetup(argv: readonly string[]): SetupCommand | ParseError {
     ...(existing === undefined ? {} : { existing }),
     ...(alias === undefined ? {} : { alias }),
     ...(label === undefined ? {} : { label }),
+    ...(reach === undefined ? {} : { reach }),
     ...(values.length === 0 ? {} : { value: values }),
     ...(linkedFolders.length === 0 ? {} : { linkedFolder: linkedFolders }),
     ...(valueLayers.length === 0 ? {} : { valueLayer: valueLayers }),
@@ -972,6 +1010,33 @@ function parseProfileShow(
   return extra === undefined
     ? { kind: "profile-show", target: name }
     : error(`${UNKNOWN_OPTION_PREFIX}${escapeControl(extra)}`);
+}
+
+/**
+ * Parse `profile set <name> reach all|profile`. Missing arguments, a field
+ * other than reach and a value other than all or profile are usage errors; an
+ * option where the name goes, or a fifth argument, is an unknown option.
+ */
+function parseProfileSet(
+  argv: readonly string[],
+): ProfileSetCommand | ParseError {
+  const [name, field, value, extra] = argv.slice(2);
+  if (name !== undefined && isOption(name)) {
+    return error(`${UNKNOWN_OPTION_PREFIX}${escapeControl(name)}`);
+  }
+  if (name === undefined || field === undefined || value === undefined) {
+    return error(PROFILE_SET_NEEDS_ARGUMENTS);
+  }
+  if (extra !== undefined) {
+    return error(`${UNKNOWN_OPTION_PREFIX}${escapeControl(extra)}`);
+  }
+  if (field !== REACH_FIELD) {
+    return error(PROFILE_SET_ONLY_REACH);
+  }
+  if (!isReach(value)) {
+    return error(`ERROR: ${REACH_REFUSAL}`);
+  }
+  return { kind: "profile-set", target: name, reach: value };
 }
 
 /**
@@ -1228,6 +1293,9 @@ export function parseArgs(argv: readonly string[]): ParsedCommand {
     }
     if (verb === PROFILE_SHOW_VERB) {
       return parseProfileShow(argv);
+    }
+    if (verb === PROFILE_SET_VERB) {
+      return parseProfileSet(argv);
     }
     return isOption(verb)
       ? error(`${UNKNOWN_OPTION_PREFIX}${escapeControl(verb)}`)

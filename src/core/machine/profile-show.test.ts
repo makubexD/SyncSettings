@@ -22,7 +22,7 @@ function profileWith(overrides: Partial<Profile>): Profile {
 }
 
 describe("renderProfileShow", () => {
-  test("should print the contract's five lines for a profile with a label", () => {
+  test("should print the contract's six lines for a profile with a label", () => {
     // Act
     const lines = renderProfileShow(PROFILE, LAYER_FILES);
 
@@ -30,6 +30,7 @@ describe("renderProfileShow", () => {
     expect(lines).toEqual([
       "profile   work1",
       "label     job 1 laptop",
+      "reach     profile (changes to shared settings stay in profile work1 unless you move them)",
       "modules   work-base, git, shell, vscode, claude",
       "values    <WORK_EMAIL>, <WORK_ORG>",
       "layer     2 file(s): claude/settings.json, vscode/settings.json",
@@ -45,6 +46,16 @@ describe("renderProfileShow", () => {
 
     // Assert
     expect(lines.some((text) => text.startsWith("label"))).toBe(false);
+  });
+
+  test("should say a reach all profile's changes go to all machines", () => {
+    // Act
+    const lines = renderProfileShow(profileWith({ reach: "all" }), LAYER_FILES);
+
+    // Assert
+    expect(lines).toContain(
+      "reach     all (changes go to all machines by default)",
+    );
   });
 
   test("should add retired yes last for a retired profile", () => {

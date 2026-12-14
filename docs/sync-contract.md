@@ -1112,7 +1112,7 @@ that isn't the recorded one: `Repo      : <path>  (using this folder's clone; yo
 | `mksync check`, `mksync preview`                   | The [import check](#import-check) and the [export preview](#export-preview); neither writes anything                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              | 0, 3 from a check that found changes, or 1 on an error                  |
 | `mksync setup [--yes] [--bootstrap] …`             | Doctor first: a `MISSING` line stops setup with exit 1, before the import check or any question. Then the scan, the profiles, the machine record's questions with the import check's and diff's summary above question 4, and on Ubuntu with an executable `bootstrap/linux.sh` `Also restore apps and packages … [y/N]` (`--bootstrap` chooses it). Then the summary, the guard block and `Save these choices and copy the settings?` ([`mksync setup`](#mksync-setup)); only a yes writes anything. The bootstrap runs question 4's choice as its import step; without it, setup acts on question 4. macOS and Windows never ask, and `--bootstrap` there is `ERROR: --bootstrap is Ubuntu only.`, exit 1, before the doctor. Ctrl-C at a question or the review cancels (exit 130); during the run it starts nothing more (exit 130).                                                                                                                                                                                                          | 0, 1 on an error, 2 on a usage error, 130 when cancelled or interrupted |
 | `mksync update`                                    | Replaces the installed program with a newer release, checked as the installers check ([Update](#update))                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          | 0, 1 on a failed download or check, 2 run from the clone                |
-| `mksync machine …`, `mksync profile …`             | The machine record, a profile (`mksync profile show`) and retiring a machine or profile ([Machines](#machines))                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   | as there                                                                |
+| `mksync machine …`, `mksync profile …`             | The machine record, a profile (`mksync profile show`, `mksync profile set`) and retiring a machine or profile ([Machines](#machines))                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   | as there                                                                |
 | `mksync setting list`, `mksync setting move …`     | Lists the settings the layers above the base set, and moves one setting into another layer ([`mksync setting`](#mksync-setting))                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  | as there                                                                |
 
 `mksync pull` protects this machine's own changes: when the import check finds changes and `--force` isn't given, it
@@ -1839,7 +1839,7 @@ Set up and look after:
   doctor        check what mksync needs
   update        replace mksync with the newest release
   machine       show or retire a machine record
-  profile       show or retire a profile
+  profile       show, change or retire a profile
   setting       list the settings above the base, or move one
   statusline    print Claude Code's status line
 
@@ -1955,7 +1955,7 @@ Exits 0, 1 on an error, or 2 on a usage error.
 
 ```text
 usage: mksync setup [--name <machine>] [--profile <name>] [--replace <machine>]
-                    [--label <text>] [--alias <name>]
+                    [--label <text>] [--reach all|profile] [--alias <name>]
                     [--claude none|claude|claude-deepseek]
                     [--mode push|pull-only] [--existing backup|keep|stop]
                     [--bootstrap | --no-bootstrap]
@@ -1972,6 +1972,9 @@ Options:
   --profile <name>     the profile: personal, or a work profile
   --replace <machine>  take over an old machine's record
   --label <text>       a new profile's label, to find it in lists
+  --reach <where>      where a new profile's changes go by default: all, or
+                       profile to keep them in it (default: all for
+                       personal, else profile)
   --alias <name>       the public name push branches use
   --claude <mode>      none, claude or claude-deepseek (default: claude when
                        it is installed, else none)
@@ -2037,6 +2040,7 @@ usage: mksync profile <command>
 
 Commands:
   show          print a profile: label, modules, value keys, layer files
+  set           change where a profile's changes go by default
   retire        retire a profile, so a first run won't offer it
 
 Run mksync profile <command> --help for its options.
@@ -2091,6 +2095,23 @@ holds. Never a value.
 
 Arguments:
   <name>        the profile (default: this machine's)
+
+Exits 0, 1 when there is no such profile, or 2 on a usage error.
+```
+
+`mksync profile set --help`:
+
+```text
+usage: mksync profile set <name> reach all|profile
+
+Changes where a profile's changes go by default: all sends a change to the
+layer that holds it, profile keeps changes to shared settings in the profile
+unless you move them.
+
+Arguments:
+  <name>        the profile
+  reach         the setting to change (the only one so far)
+  all|profile   its new value
 
 Exits 0, 1 when there is no such profile, or 2 on a usage error.
 ```
@@ -2635,6 +2656,13 @@ Profiles on this machine:
   typed answer is asked again). It is saved as the profile's `label` key, after the others, and shows in the profile
   list (`  2) work1  (acme)`) and the summary (`profile work1 (acme)`). It is private: it never goes into a branch name,
   a commit message or a PR, and while public the profile stays in local state. Unlabelled profiles print as before.
+- **Reach.** When setup creates a profile, `personal` included, it asks after the label (after question 1 when no label
+  is asked): `Should changes made on this machine go to all your machines by default? [y/N]`, `[Y/n]` for `personal`.
+  `y` or `yes` saves [reach](#profile-reach) `all`, `n` or `no` saves `profile`, an empty answer or end of input takes
+  the suggestion (the default for the name: `all` for `personal`, `profile` otherwise), anything else is asked again
+  with `Answer y or n.`. `--reach all|profile` answers it without asking, and `--yes` takes the suggestion; any other
+  value is `ERROR: --reach takes all or profile`, exit 2. An existing profile, or a replaced record's, keeps its reach
+  and isn't asked; `--reach` with it changes nothing (`mksync profile set` does).
 - **Public name.** Setup doesn't ask it: it guesses `<profile>-<os>` in alias form, as [the PR](#checks-before-pushing)
   does, and `--alias <name>` sets it, checked as a typed public name is, before any question (its refusal, exit 2). On
   `--replace` the old record's alias is kept unless `--alias` is given, also for a pull-only record, so a later switch
@@ -2728,7 +2756,8 @@ Profiles on this machine:
   `--bootstrap`). Each linked folder answered 1 or 2 adds one line, in question order:
   `sync <path> on every <profile> machine` (1) or `sync <path> only here` (2), `<path>` in `~/` form.
 
-- **`Same as:`** always names `--profile`, then `--replace <name>` or `--name <name>`, `--label <text>` for a new label,
+- **`Same as:`** always names `--profile`, then `--label <text>` for a new label, `--reach <value>` for a profile the
+  run creates (asked, flagged or taken by `--yes`), then `--replace <name>` or `--name <name>`,
   `--claude`, `--mode`, `--existing`, `--alias <alias>` when there is one, ` --bootstrap` or ` --no-bootstrap` when the
   bootstrap was offered, then ` --linked-folder <~/path>=<choice>` for each asked linked folder whose answer isn't its
   suggestion (in question order), then ` --value-layer <KEY>=machine` for each `kept on` answered `2` (in question
@@ -2836,7 +2865,9 @@ Profiles on this machine:
   answer ("Bootstrap"); otherwise setup does: `backup` runs `import --force` (each
   file keeps its `.bak`); `keep`, with a diff that ran, runs `export` with `--only` for each file the diff labelled
   `OUT`, `BOTH` or `?` (without a sync point the diff reads the repo's history, so only its `?` files), prints
-  `Pushed into the repo folder; commit it with mksync push.`, then runs `import --force`, which brings the `IN` files;
+  `Pushed into the repo folder; commit it with mksync push.` (or `Kept on this machine; nothing to push.` when the
+  export saved files only in this machine's private layers and copied none to the repo, such as a new setting kept
+  in the profile ([New settings](#new-settings))), then runs `import --force`, which brings the `IN` files;
   when the diff labelled no such file, only the import runs and no `Pushed into` line prints; after a failed diff
   `keep` stops before any export with
   `ERROR: could not tell which side is newer; run mksync diff to see why, then run setup again.`, exit 1, the record and
@@ -2930,6 +2961,7 @@ value:
 ```text
 profile   work1
 label     job 1 laptop
+reach     profile (changes to shared settings stay in profile work1 unless you move them)
 modules   work-base, git, shell, vscode, claude
 values    <WORK_EMAIL>, <WORK_ORG>
 layer     2 file(s): claude/settings.json, vscode/settings.json
@@ -2937,6 +2969,9 @@ layer     2 file(s): claude/settings.json, vscode/settings.json
 
 - `<name>` defaults to this machine's record's profile. `label` prints only when the profile has one; a retired
   profile adds `retired   yes` last, as `machine show` does.
+- `reach`: the profile's [reach](#profile-reach), from its file or, for a file without it, the default for its name:
+  `profile (changes to shared settings stay in profile <p> unless you move them)` or
+  `all (changes go to all machines by default)`.
 - `modules` is the profile's own list, in its order; `none` with none.
 - `values`: the profile's value keys with their `<` `>`, in code-unit order, never their values; `none` with none.
 - `layer`: the entry `file`s the profile layer holds (a `dir` entry's as `<file>/<name inside>`), in the config's
@@ -2946,6 +2981,25 @@ layer     2 file(s): claude/settings.json, vscode/settings.json
   `<state>/profiles/<name>.json` (the platform's separators) for the state store and `profiles/<name>.json` for
   [the repo store](#retire). A second positional or an option: `Unknown option: <arg>`, exit 2.
 - It reads; it never writes or asks, and it reads no network.
+
+#### `mksync profile set`
+
+```text
+mksync profile set <name> reach all|profile
+```
+
+Writes a profile's [reach](#profile-reach) into the store `profile show` reads, and prints
+`Profile <name>: reach is now <value>.`, exit 0. It asks nothing: the change is one field, shown by `profile show`
+and undone by setting it back.
+
+- The same value again writes nothing and prints `Profile <name>: reach is already <value>.`, exit 0.
+- Missing arguments: `ERROR: profile set needs a profile, a field and a value: mksync profile set <name> reach
+  all|profile`, exit 2. A field other than `reach`: `ERROR: profile set can only change reach`, exit 2. A value other
+  than `all` or `profile`: `ERROR: reach must be all or profile`, exit 2. An option where `<name>` goes, or a fifth
+  argument: `Unknown option: <arg>`, exit 2.
+- A profile not in the store: `ERROR: profile <name> not found: <path>`, exit 1, as `profile show`.
+- Writing the profile writes its other fields as they read, so a file without `reach` gets it with the rest
+  unchanged. A file that can't be written: `ERROR: cannot write profile <name>: <reason>`, exit 1.
 
 #### Retire
 

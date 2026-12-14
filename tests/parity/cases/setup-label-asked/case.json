@@ -41,7 +41,7 @@
   "commands": [
     {
       "command": "setup",
-      "stdin": "\nacme\n\n\n3\ny\n"
+      "stdin": "\nacme\n\n\n\n3\ny\n"
     }
   ]
 }
