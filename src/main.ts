@@ -15,7 +15,12 @@ import {
   statusPorcelain,
 } from "./adapters/git.ts";
 import { homeFolder, stateFolder } from "./adapters/paths.ts";
-import { layerStateStamp, stateLocation } from "./adapters/store.ts";
+import {
+  copyProfileFile,
+  layerStateStamp,
+  putBackProfileFile,
+  stateLocation,
+} from "./adapters/store.ts";
 import { readAllStdin } from "./adapters/process.ts";
 import { readIdentity } from "./adapters/scan.ts";
 import { buildSnapshot, loadConfig, loadLayers } from "./adapters/snapshot.ts";
@@ -530,6 +535,15 @@ async function execute(
                 terminal,
               }),
             stateStamp: () => layerStateStamp(state),
+            keepProfile: () => {
+              const layers = loadLayers(state, repoRoot, config.value);
+              const name = layers.ok ? layers.value.record?.profile : undefined;
+              if (!layers.ok || name === undefined) {
+                return undefined;
+              }
+              const copy = copyProfileFile(layers.value.location, name);
+              return () => putBackProfileFile(copy);
+            },
             guardedClean: () => pathsClean(repoRoot, GUARDED_PATHS),
             pathsClean: () => pathsClean(repoRoot, PUSH_STATUS_PATHS),
             changedFiles: () => changedFiles(repoRoot, PUSH_STATUS_PATHS),

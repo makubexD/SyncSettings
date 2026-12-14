@@ -145,6 +145,7 @@ function baseDeps(overrides: Partial<PushDeps> = {}): PushDeps {
     askValues: async () => undefined,
     askChoice: async () => undefined,
     recordProfile: () => undefined,
+    keepProfile: () => undefined,
     offersKeep: () => false,
     runImport: async () => ({ code: 0, stdout: "", stderr: "" }),
     runKeptImport: async () => ({ code: 0, stdout: "", stderr: "" }),
@@ -1042,6 +1043,64 @@ describe("executePush declined", () => {
 
     expect(run.restored).toEqual([]);
     expect(run.result.stdout).toBe("committed\n");
+  });
+
+  test("should put the profile back and then the repo folder when the answers were the only local change", async () => {
+    // Arrange
+    let putBack = false;
+    let exported = false;
+
+    // Act
+    const run = await decline({
+      runExport: async () => {
+        exported = true;
+        return { ...EXPORTED, repoPaths: [A, B] };
+      },
+      keepProfile: () => () => {
+        putBack = true;
+        return undefined;
+      },
+      stateStamp: () => (exported && !putBack ? "answered" : "before"),
+    });
+
+    // Assert
+    expect(putBack).toBe(true);
+    expect(run.restored).toEqual([CHANGED]);
+    expect(run.result.stdout).toBe(
+      "  Nothing sent; the repo folder is as it was.\n",
+    );
+  });
+
+  test("should keep every file when the profile can't be put back", async () => {
+    // Arrange / Act
+    const run = await decline({
+      keepProfile: () => () => "ERROR: can't put back p.\n",
+    });
+
+    // Assert
+    expect(run.result).toEqual({
+      code: 1,
+      stdout: KEPT,
+      stderr: "ERROR: can't put back p.\n",
+    });
+    expect(run.restored).toEqual([]);
+  });
+
+  test("should leave the profile as the export wrote it when the answer is yes", async () => {
+    // Arrange
+    let putBack = false;
+
+    // Act
+    await decline({
+      ask: async () => true,
+      keepProfile: () => () => {
+        putBack = true;
+        return undefined;
+      },
+    });
+
+    // Assert
+    expect(putBack).toBe(false);
   });
 });
 
