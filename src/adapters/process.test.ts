@@ -228,18 +228,21 @@ describe("run", () => {
     expect(result.stderr.length).toBe(0);
   });
 
-  test("should run in the given cwd when cwd is set", async () => {
-    // Arrange
-    const folder = tempFolder();
+  test.skipIf(process.platform === "win32")(
+    "should run in the given cwd when cwd is set",
+    async () => {
+      // Arrange
+      const folder = tempFolder();
 
-    // Act
-    const result = await run(["pwd"], { cwd: folder });
+      // Act
+      const result = await run(["pwd"], { cwd: folder });
 
-    // Assert
-    expect(realpathSync(decode(result.stdout).trim())).toBe(
-      realpathSync(folder),
-    );
-  });
+      // Assert
+      expect(realpathSync(decode(result.stdout).trim())).toBe(
+        realpathSync(folder),
+      );
+    },
+  );
 });
 
 describe("runSync", () => {
@@ -346,43 +349,52 @@ describe("PATH only", () => {
     expect(found).toBeNull();
   });
 
-  test("should run the command when an absolute PATH folder holds it", async () => {
-    // Arrange
-    const folder = fakeCommandFolder();
+  test.skipIf(process.platform === "win32")(
+    "should run the command when an absolute PATH folder holds it",
+    async () => {
+      // Arrange
+      const folder = fakeCommandFolder();
 
-    // Act
-    const result = await run([FAKE_COMMAND], { env: { PATH: folder } });
+      // Act
+      const result = await run([FAKE_COMMAND], { env: { PATH: folder } });
 
-    // Assert
-    expect(result.code).toBe(0);
-    expect(decode(result.stdout)).toBe(FAKE_OUTPUT);
-  });
+      // Assert
+      expect(result.code).toBe(0);
+      expect(decode(result.stdout)).toBe(FAKE_OUTPUT);
+    },
+  );
 
-  test("should return only the absolute folder's match when PATH also holds a relative one", () => {
-    // Arrange
-    const folder = fakeCommandFolder();
-    const path = [RELATIVE_FOLDER, folder].join(delimiter);
+  test.skipIf(process.platform === "win32")(
+    "should return only the absolute folder's match when PATH also holds a relative one",
+    () => {
+      // Arrange
+      const folder = fakeCommandFolder();
+      const path = [RELATIVE_FOLDER, folder].join(delimiter);
 
-    // Act
-    const found = which(FAKE_COMMAND, { PATH: path });
+      // Act
+      const found = which(FAKE_COMMAND, { PATH: path });
 
-    // Assert
-    expect(found).toBe(join(folder, FAKE_COMMAND));
-  });
+      // Assert
+      expect(found).toBe(join(folder, FAKE_COMMAND));
+    },
+  );
 
-  test("should run a name holding a path separator as given when it is not on PATH", async () => {
-    // Arrange
-    const folder = fakeCommandFolder();
+  test.skipIf(process.platform === "win32")(
+    "should run a name holding a path separator as given when it is not on PATH",
+    async () => {
+      // Arrange
+      const folder = fakeCommandFolder();
 
-    // Act
-    const result = await run([join(folder, FAKE_COMMAND)], {
-      env: { PATH: "" },
-    });
+      // Act
+      const result = await run([join(folder, FAKE_COMMAND)], {
+        env: { PATH: "" },
+      });
 
-    // Assert
-    expect(result.code).toBe(0);
-    expect(decode(result.stdout)).toBe(FAKE_OUTPUT);
-  });
+      // Assert
+      expect(result.code).toBe(0);
+      expect(decode(result.stdout)).toBe(FAKE_OUTPUT);
+    },
+  );
 });
 
 describe("searchFolders", () => {

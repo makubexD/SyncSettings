@@ -91,78 +91,90 @@ afterEach(() => {
 });
 
 describe("prCreate", () => {
-  test("should run gh pr create with a body file in the repo root", async () => {
-    // Arrange
-    const { root, log } = installStub(SUCCESS_SCRIPT);
-    const expected = `${root}|pr create --base ${BASE} --head ${HEAD} --title ${TITLE} --body-file ${BODY_FILE}`;
+  test.skipIf(process.platform === "win32")(
+    "should run gh pr create with a body file in the repo root",
+    async () => {
+      // Arrange
+      const { root, log } = installStub(SUCCESS_SCRIPT);
+      const expected = `${root}|pr create --base ${BASE} --head ${HEAD} --title ${TITLE} --body-file ${BODY_FILE}`;
 
-    // Act
-    const result = await prCreate(root, {
-      base: BASE,
-      head: HEAD,
-      title: TITLE,
-      bodyFile: BODY_FILE,
-    });
+      // Act
+      const result = await prCreate(root, {
+        base: BASE,
+        head: HEAD,
+        title: TITLE,
+        bodyFile: BODY_FILE,
+      });
 
-    // Assert
-    expect(result.ok).toBe(true);
-    expect(result.code).toBe(0);
-    expect(result.stdout).toContain(PR_URL);
-    expect(readFileSync(log, "utf8").trim()).toBe(expected);
-  });
+      // Assert
+      expect(result.ok).toBe(true);
+      expect(result.code).toBe(0);
+      expect(result.stdout).toContain(PR_URL);
+      expect(readFileSync(log, "utf8").trim()).toBe(expected);
+    },
+  );
 
-  test("should pin the repo when one is given", async () => {
-    // Arrange
-    const { root, log } = installStub(SUCCESS_SCRIPT);
-    const expected = `${root}|pr create --base ${BASE} --head ${HEAD} --title ${TITLE} --repo github.com/owner1/repo1 --body ${BODY}`;
+  test.skipIf(process.platform === "win32")(
+    "should pin the repo when one is given",
+    async () => {
+      // Arrange
+      const { root, log } = installStub(SUCCESS_SCRIPT);
+      const expected = `${root}|pr create --base ${BASE} --head ${HEAD} --title ${TITLE} --repo github.com/owner1/repo1 --body ${BODY}`;
 
-    // Act
-    await prCreate(root, {
-      base: BASE,
-      head: HEAD,
-      title: TITLE,
-      body: BODY,
-      repo: "owner1/repo1",
-    });
+      // Act
+      await prCreate(root, {
+        base: BASE,
+        head: HEAD,
+        title: TITLE,
+        body: BODY,
+        repo: "owner1/repo1",
+      });
 
-    // Assert
-    expect(readFileSync(log, "utf8").trim()).toBe(expected);
-  });
+      // Assert
+      expect(readFileSync(log, "utf8").trim()).toBe(expected);
+    },
+  );
 
-  test("should pass the body inline when no body file is given", async () => {
-    // Arrange
-    const { root, log } = installStub(SUCCESS_SCRIPT);
-    const expected = `${root}|pr create --base ${BASE} --head ${HEAD} --title ${TITLE} --body ${BODY}`;
+  test.skipIf(process.platform === "win32")(
+    "should pass the body inline when no body file is given",
+    async () => {
+      // Arrange
+      const { root, log } = installStub(SUCCESS_SCRIPT);
+      const expected = `${root}|pr create --base ${BASE} --head ${HEAD} --title ${TITLE} --body ${BODY}`;
 
-    // Act
-    await prCreate(root, {
-      base: BASE,
-      head: HEAD,
-      title: TITLE,
-      body: BODY,
-    });
+      // Act
+      await prCreate(root, {
+        base: BASE,
+        head: HEAD,
+        title: TITLE,
+        body: BODY,
+      });
 
-    // Assert
-    expect(readFileSync(log, "utf8").trim()).toBe(expected);
-  });
+      // Assert
+      expect(readFileSync(log, "utf8").trim()).toBe(expected);
+    },
+  );
 
-  test("should report a failing gh as a result", async () => {
-    // Arrange
-    const { root } = installStub(FAILURE_SCRIPT);
+  test.skipIf(process.platform === "win32")(
+    "should report a failing gh as a result",
+    async () => {
+      // Arrange
+      const { root } = installStub(FAILURE_SCRIPT);
 
-    // Act
-    const result = await prCreate(root, {
-      base: BASE,
-      head: HEAD,
-      title: TITLE,
-      bodyFile: BODY_FILE,
-    });
+      // Act
+      const result = await prCreate(root, {
+        base: BASE,
+        head: HEAD,
+        title: TITLE,
+        bodyFile: BODY_FILE,
+      });
 
-    // Assert
-    expect(result.ok).toBe(false);
-    expect(result.code).toBe(1);
-    expect(result.stderr).toContain("boom");
-  });
+      // Assert
+      expect(result.ok).toBe(false);
+      expect(result.code).toBe(1);
+      expect(result.stderr).toContain("boom");
+    },
+  );
 
   test("should report a missing gh as a failure", async () => {
     // Arrange
@@ -200,24 +212,27 @@ describe("prCreate", () => {
     expect(result.code).toBe(-1);
   });
 
-  test("should run the binary GH names", async () => {
-    // Arrange
-    const root = tempFolder();
-    const log = join(tempFolder(), "gh.log");
-    process.env.GH = writeStub(tempFolder(), log, SUCCESS_SCRIPT);
+  test.skipIf(process.platform === "win32")(
+    "should run the binary GH names",
+    async () => {
+      // Arrange
+      const root = tempFolder();
+      const log = join(tempFolder(), "gh.log");
+      process.env.GH = writeStub(tempFolder(), log, SUCCESS_SCRIPT);
 
-    // Act
-    const result = await prCreate(root, {
-      base: BASE,
-      head: HEAD,
-      title: TITLE,
-      bodyFile: BODY_FILE,
-    });
+      // Act
+      const result = await prCreate(root, {
+        base: BASE,
+        head: HEAD,
+        title: TITLE,
+        bodyFile: BODY_FILE,
+      });
 
-    // Assert
-    expect(result.ok).toBe(true);
-    expect(readFileSync(log, "utf8")).toContain("pr create");
-  });
+      // Assert
+      expect(result.ok).toBe(true);
+      expect(readFileSync(log, "utf8")).toContain("pr create");
+    },
+  );
 });
 
 const OWNER = "owner1";
@@ -255,19 +270,22 @@ describe("ownerToken", () => {
     expect(existsSync(log)).toBe(false);
   });
 
-  test("should return the trimmed token gh prints for the owner", async () => {
-    // Arrange
-    const { log } = installStub(TOKEN_SCRIPT);
+  test.skipIf(process.platform === "win32")(
+    "should return the trimmed token gh prints for the owner",
+    async () => {
+      // Arrange
+      const { log } = installStub(TOKEN_SCRIPT);
 
-    // Act
-    const token = await ownerToken(OWNER);
+      // Act
+      const token = await ownerToken(OWNER);
 
-    // Assert
-    expect(token).toBe(TOKEN);
-    expect(readFileSync(log, "utf8")).toContain(
-      `|auth token --hostname github.com --user ${OWNER}`,
-    );
-  });
+      // Assert
+      expect(token).toBe(TOKEN);
+      expect(readFileSync(log, "utf8")).toContain(
+        `|auth token --hostname github.com --user ${OWNER}`,
+      );
+    },
+  );
 
   test("should be undefined when gh fails", async () => {
     // Arrange
@@ -303,39 +321,45 @@ describe("ownerToken", () => {
     expect(token).toBeUndefined();
   });
 
-  test("should ask gh once per owner", async () => {
-    // Arrange
-    const { log } = installStub(TOKEN_SCRIPT);
+  test.skipIf(process.platform === "win32")(
+    "should ask gh once per owner",
+    async () => {
+      // Arrange
+      const { log } = installStub(TOKEN_SCRIPT);
 
-    // Act
-    const results = await Promise.all([
-      ownerToken(OWNER),
-      ownerToken(OWNER),
-      ownerToken(OWNER),
-    ]);
-    await ownerToken(OWNER);
+      // Act
+      const results = await Promise.all([
+        ownerToken(OWNER),
+        ownerToken(OWNER),
+        ownerToken(OWNER),
+      ]);
+      await ownerToken(OWNER);
 
-    // Assert
-    expect(results).toEqual([TOKEN, TOKEN, TOKEN]);
-    expect(readFileSync(log, "utf8").trim().split("\n")).toHaveLength(1);
-  });
+      // Assert
+      expect(results).toEqual([TOKEN, TOKEN, TOKEN]);
+      expect(readFileSync(log, "utf8").trim().split("\n")).toHaveLength(1);
+    },
+  );
 });
 
 describe("runGh token", () => {
-  test("should put GH_TOKEN in the child's environment only when given", async () => {
-    // Arrange
-    const { root } = installStub('printf "[%s]" "$GH_TOKEN"');
-    const before = process.env.GH_TOKEN;
+  test.skipIf(process.platform === "win32")(
+    "should put GH_TOKEN in the child's environment only when given",
+    async () => {
+      // Arrange
+      const { root } = installStub('printf "[%s]" "$GH_TOKEN"');
+      const before = process.env.GH_TOKEN;
 
-    // Act
-    const without = await runGh(root, ["x"], 5_000);
-    const withToken = await runGh(root, ["x"], 5_000, TOKEN);
+      // Act
+      const without = await runGh(root, ["x"], 5_000);
+      const withToken = await runGh(root, ["x"], 5_000, TOKEN);
 
-    // Assert
-    expect(without.stdout).toBe("[]");
-    expect(withToken.stdout).toBe(`[${TOKEN}]`);
-    expect(process.env.GH_TOKEN).toBe(before);
-  });
+      // Assert
+      expect(without.stdout).toBe("[]");
+      expect(withToken.stdout).toBe(`[${TOKEN}]`);
+      expect(process.env.GH_TOKEN).toBe(before);
+    },
+  );
 
   test("should not return the token in a failure the caller prints", async () => {
     // Arrange

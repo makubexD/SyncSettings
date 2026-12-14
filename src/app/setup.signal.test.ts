@@ -234,38 +234,44 @@ async function interruptWhen(
 }
 
 describe("mksync setup and Ctrl-C", () => {
-  test("should cancel and write nothing when Ctrl-C comes at question 1", async () => {
-    // Arrange
-    const before = snapshot();
+  test.skipIf(process.platform === "win32")(
+    "should cancel and write nothing when Ctrl-C comes at question 1",
+    async () => {
+      // Arrange
+      const before = snapshot();
 
-    // Act
-    const { stdout, code } = await interruptWhen(
-      [],
-      (out) => out.includes(QUESTION_1) && WAITING.test(out),
-    );
+      // Act
+      const { stdout, code } = await interruptWhen(
+        [],
+        (out) => out.includes(QUESTION_1) && WAITING.test(out),
+      );
 
-    // Assert
-    expect(stdout).toEndWith(CANCELLED);
-    expect(code).toBe(CANCELLED_CODE);
-    expect(snapshot()).toEqual(before);
-  });
+      // Assert
+      expect(stdout).toEndWith(CANCELLED);
+      expect(code).toBe(CANCELLED_CODE);
+      expect(snapshot()).toEqual(before);
+    },
+  );
 
-  test("should cancel and write nothing when Ctrl-C comes at the confirm", async () => {
-    // Arrange
-    const before = snapshot();
+  test.skipIf(process.platform === "win32")(
+    "should cancel and write nothing when Ctrl-C comes at the confirm",
+    async () => {
+      // Arrange
+      const before = snapshot();
 
-    // Act
-    const { stdout, code } = await interruptWhen(
-      ALL_ANSWERS,
-      (out) => out.includes(SUMMARY) && WAITING.test(out),
-    );
+      // Act
+      const { stdout, code } = await interruptWhen(
+        ALL_ANSWERS,
+        (out) => out.includes(SUMMARY) && WAITING.test(out),
+      );
 
-    // Assert
-    expect(stdout).toContain(SUMMARY);
-    expect(stdout).toEndWith(CANCELLED);
-    expect(code).toBe(CANCELLED_CODE);
-    expect(snapshot()).toEqual(before);
-  });
+      // Assert
+      expect(stdout).toContain(SUMMARY);
+      expect(stdout).toEndWith(CANCELLED);
+      expect(code).toBe(CANCELLED_CODE);
+      expect(snapshot()).toEqual(before);
+    },
+  );
 
   test("should stop as before when piped input ends with no Ctrl-C", async () => {
     // Arrange

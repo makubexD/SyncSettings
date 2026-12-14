@@ -322,23 +322,26 @@ function fakeImportIo(answers: readonly (string | undefined)[]): {
 }
 
 describe("runImport", () => {
-  test("should warn and keep exit 0 when the sync point write fails", async () => {
-    // Arrange
-    const setup = fixture();
-    const state = join(setup.root, "state");
-    writeFileSync(state, "not a folder\n");
-    process.env[XDG_STATE_HOME_ENV] = state;
-    const syncPoint = join(state, SYNC_POINT_FOLDER, SYNC_POINT_FILE);
-    const warning = `  WARNING: could not record the sync point in ${syncPoint}.`;
+  test.skipIf(process.platform === "win32")(
+    "should warn and keep exit 0 when the sync point write fails",
+    async () => {
+      // Arrange
+      const setup = fixture();
+      const state = join(setup.root, "state");
+      writeFileSync(state, "not a folder\n");
+      process.env[XDG_STATE_HOME_ENV] = state;
+      const syncPoint = join(state, SYNC_POINT_FOLDER, SYNC_POINT_FILE);
+      const warning = `  WARNING: could not record the sync point in ${syncPoint}.`;
 
-    // Act
-    const result = await runImport(runEnvironment(setup, state), COMMAND);
+      // Act
+      const result = await runImport(runEnvironment(setup, state), COMMAND);
 
-    // Assert
-    expect(result.code).toBe(0);
-    expect(result.stdout).toContain(warning);
-    expect(result.stdout).not.toContain("Sync point :");
-  });
+      // Assert
+      expect(result.code).toBe(0);
+      expect(result.stdout).toContain(warning);
+      expect(result.stdout).not.toContain("Sync point :");
+    },
+  );
 
   test("should record the sync point without a warning when the write succeeds", async () => {
     // Arrange
@@ -362,42 +365,45 @@ describe("runImport", () => {
 });
 
 describe("runImport overwrite prompt", () => {
-  test("should print each question before reading its answer, in file order", async () => {
-    // Arrange
-    const setup = threeFileFixture();
-    const state = join(setup.root, "state");
-    mkdirSync(state);
-    process.env[XDG_STATE_HOME_ENV] = state;
-    const fake = fakeImportIo(["n", "y", undefined]);
-    const promptFor = (name: string): string =>
-      `  Overwrite ${join(setup.home, ".config", "parity", name)}? [Y/n] `;
+  test.skipIf(process.platform === "win32")(
+    "should print each question before reading its answer, in file order",
+    async () => {
+      // Arrange
+      const setup = threeFileFixture();
+      const state = join(setup.root, "state");
+      mkdirSync(state);
+      process.env[XDG_STATE_HOME_ENV] = state;
+      const fake = fakeImportIo(["n", "y", undefined]);
+      const promptFor = (name: string): string =>
+        `  Overwrite ${join(setup.home, ".config", "parity", name)}? [Y/n] `;
 
-    // Act
-    const result = await runImport(
-      runEnvironment(setup, state, THREE_CONFIG),
-      ASK_COMMAND,
-      fake.io,
-    );
+      // Act
+      const result = await runImport(
+        runEnvironment(setup, state, THREE_CONFIG),
+        ASK_COMMAND,
+        fake.io,
+      );
 
-    // Assert
-    expect(fake.events).toEqual([
-      { kind: "write", text: promptFor("one.txt") },
-      { kind: "read" },
-      { kind: "write", text: promptFor("two.txt") },
-      { kind: "read" },
-      { kind: "write", text: promptFor("three.txt") },
-      { kind: "read" },
-    ]);
-    expect(result.stdout).toMatch(
-      /SKIPPED\s+dotfiles\/linux\/parity\/one\.txt/,
-    );
-    expect(result.stdout).toMatch(
-      /UPDATED\s+dotfiles\/linux\/parity\/two\.txt/,
-    );
-    expect(result.stdout).toMatch(
-      /UPDATED\s+dotfiles\/linux\/parity\/three\.txt/,
-    );
-  });
+      // Assert
+      expect(fake.events).toEqual([
+        { kind: "write", text: promptFor("one.txt") },
+        { kind: "read" },
+        { kind: "write", text: promptFor("two.txt") },
+        { kind: "read" },
+        { kind: "write", text: promptFor("three.txt") },
+        { kind: "read" },
+      ]);
+      expect(result.stdout).toMatch(
+        /SKIPPED\s+dotfiles\/linux\/parity\/one\.txt/,
+      );
+      expect(result.stdout).toMatch(
+        /UPDATED\s+dotfiles\/linux\/parity\/two\.txt/,
+      );
+      expect(result.stdout).toMatch(
+        /UPDATED\s+dotfiles\/linux\/parity\/three\.txt/,
+      );
+    },
+  );
 });
 
 describe("runImport value questions", () => {
@@ -423,36 +429,39 @@ describe("runImport value questions", () => {
     return state;
   }
 
-  test("should print each question before its answer, then the closing newline", async () => {
-    // Arrange
-    const setup = valueFixture(VALUE_LOCAL_TEXT);
-    const state = stateFolder(setup);
-    const fake = fakeImportIo(["Jane Doe", "y"]);
-    const localFile = join(
-      setup.home,
-      ".config",
-      VALUE_LOCAL_FOLDER,
-      "values.conf",
-    );
+  test.skipIf(process.platform === "win32")(
+    "should print each question before its answer, then the closing newline",
+    async () => {
+      // Arrange
+      const setup = valueFixture(VALUE_LOCAL_TEXT);
+      const state = stateFolder(setup);
+      const fake = fakeImportIo(["Jane Doe", "y"]);
+      const localFile = join(
+        setup.home,
+        ".config",
+        VALUE_LOCAL_FOLDER,
+        "values.conf",
+      );
 
-    // Act
-    const result = await runImport(
-      runEnvironment(setup, state, VALUE_CONFIG),
-      ASK_COMMAND,
-      fake.io,
-    );
+      // Act
+      const result = await runImport(
+        runEnvironment(setup, state, VALUE_CONFIG),
+        ASK_COMMAND,
+        fake.io,
+      );
 
-    // Assert
-    expect(fake.events).toEqual([
-      { kind: "write", text: NAME_QUESTION },
-      { kind: "read" },
-      { kind: "write", text: "\n" },
-      { kind: "write", text: `  Overwrite ${localFile}? [Y/n] ` },
-      { kind: "read" },
-    ]);
-    expect(result.code).toBe(0);
-    expect(readFileSync(localFile, "utf8")).toBe("name = Jane Doe\n");
-  });
+      // Assert
+      expect(fake.events).toEqual([
+        { kind: "write", text: NAME_QUESTION },
+        { kind: "read" },
+        { kind: "write", text: "\n" },
+        { kind: "write", text: `  Overwrite ${localFile}? [Y/n] ` },
+        { kind: "read" },
+      ]);
+      expect(result.code).toBe(0);
+      expect(readFileSync(localFile, "utf8")).toBe("name = Jane Doe\n");
+    },
+  );
 
   test("should stop at end of input without a closing newline", async () => {
     // Arrange

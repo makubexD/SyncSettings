@@ -110,22 +110,25 @@ describe("readScan", () => {
     expect(scan.tools.missing).toEqual(missingOf(["jq"]));
   });
 
-  test("should find the executable stubs on PATH and miss a non-executable file", async () => {
-    const bin = tempFolder();
-    writeExecutable(join(bin, "git"));
-    writeExecutable(join(bin, "jq"));
-    writeFileSync(join(bin, "rtk"), STUB_SCRIPT, { mode: FILE_MODE });
+  test.skipIf(process.platform === "win32")(
+    "should find the executable stubs on PATH and miss a non-executable file",
+    async () => {
+      const bin = tempFolder();
+      writeExecutable(join(bin, "git"));
+      writeExecutable(join(bin, "jq"));
+      writeFileSync(join(bin, "rtk"), STUB_SCRIPT, { mode: FILE_MODE });
 
-    const scan = await readScan(
-      isolatedEnv(tempFolder(), { PATH: bin }),
-      "linux",
-      tempFolder(),
-      EMPTY_CONFIG,
-    );
+      const scan = await readScan(
+        isolatedEnv(tempFolder(), { PATH: bin }),
+        "linux",
+        tempFolder(),
+        EMPTY_CONFIG,
+      );
 
-    expect(scan.tools.found).toEqual(["git", "jq"]);
-    expect(scan.tools.missing).toEqual(missingOf(["git", "jq"]));
-  });
+      expect(scan.tools.found).toEqual(["git", "jq"]);
+      expect(scan.tools.missing).toEqual(missingOf(["git", "jq"]));
+    },
+  );
 
   test("should report no git email when HOME holds no global config", async () => {
     const home = tempFolder();

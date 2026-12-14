@@ -242,37 +242,40 @@ function directoryEntry(localPath: string, file = "code/User"): ConfigV2Entry {
 }
 
 describe("readSnapshot", () => {
-  test("should read the local file a file entry names", () => {
-    // Arrange
-    const { home, repo } = fixture();
-    const repoFile = join(repo, "dotfiles", "common", "git", "config");
-    writeFixture(repoFile, "name = repo\n");
-    const localFile = join(home, ".config", "git", "config");
-    writeFixture(localFile, "name = user\n", PRIVATE_MODE);
+  test.skipIf(process.platform === "win32")(
+    "should read the local file a file entry names",
+    () => {
+      // Arrange
+      const { home, repo } = fixture();
+      const repoFile = join(repo, "dotfiles", "common", "git", "config");
+      writeFixture(repoFile, "name = repo\n");
+      const localFile = join(home, ".config", "git", "config");
+      writeFixture(localFile, "name = user\n", PRIVATE_MODE);
 
-    // Act
-    const snapshot = snapshotOf(repo, home, [
-      localFileEntry("~/.config/git/config"),
-    ]);
+      // Act
+      const snapshot = snapshotOf(repo, home, [
+        localFileEntry("~/.config/git/config"),
+      ]);
 
-    // Assert
-    expect(
-      textOf(
-        snapshot.repoFiles.get("dotfiles/common/git/config") ??
-          new Uint8Array(),
-      ),
-    ).toBe("name = repo\n");
-    const local = snapshot.localFiles.get(localFile);
-    expect(local?.kind).toBe("file");
-    if (local?.kind !== "file") {
-      throw new Error("the local file entry was not read");
-    }
-    expect(textOf(local.bytes)).toBe("name = user\n");
-    expect(local.mode).toBe(PRIVATE_MODE);
-    expect(snapshot.head).toBeUndefined();
-    expect(snapshot.headFiles).toBeUndefined();
-    expect(snapshot.porcelain).toBeUndefined();
-  });
+      // Assert
+      expect(
+        textOf(
+          snapshot.repoFiles.get("dotfiles/common/git/config") ??
+            new Uint8Array(),
+        ),
+      ).toBe("name = repo\n");
+      const local = snapshot.localFiles.get(localFile);
+      expect(local?.kind).toBe("file");
+      if (local?.kind !== "file") {
+        throw new Error("the local file entry was not read");
+      }
+      expect(textOf(local.bytes)).toBe("name = user\n");
+      expect(local.mode).toBe(PRIVATE_MODE);
+      expect(snapshot.head).toBeUndefined();
+      expect(snapshot.headFiles).toBeUndefined();
+      expect(snapshot.porcelain).toBeUndefined();
+    },
+  );
 
   test("should copy the run's profile onto the snapshot", () => {
     // Arrange
@@ -302,140 +305,155 @@ describe("readSnapshot", () => {
     expect(snapshot.profile).toBe(profile);
   });
 
-  test("should read an import entry's side file for a later layer", () => {
-    // Arrange
-    const { home, repo } = fixture();
-    writeFixture(
-      join(repo, "dotfiles", "common", "claude", "CLAUDE.md"),
-      "base\n",
-    );
-    writeFixture(
-      join(repo, "dotfiles", "linux", "claude", "CLAUDE.md"),
-      "os\n",
-    );
-    const sideFile = join(home, ".claude", "CLAUDE.linux.md");
-    writeFixture(sideFile, "os edited\n");
-    const entry: ConfigV2Entry = {
-      file: "claude/CLAUDE.md",
-      module: "shell",
-      merge: "import",
-      localPath: "~/.claude/CLAUDE.md",
-      importName: "CLAUDE.{layer}.md",
-    };
+  test.skipIf(process.platform === "win32")(
+    "should read an import entry's side file for a later layer",
+    () => {
+      // Arrange
+      const { home, repo } = fixture();
+      writeFixture(
+        join(repo, "dotfiles", "common", "claude", "CLAUDE.md"),
+        "base\n",
+      );
+      writeFixture(
+        join(repo, "dotfiles", "linux", "claude", "CLAUDE.md"),
+        "os\n",
+      );
+      const sideFile = join(home, ".claude", "CLAUDE.linux.md");
+      writeFixture(sideFile, "os edited\n");
+      const entry: ConfigV2Entry = {
+        file: "claude/CLAUDE.md",
+        module: "shell",
+        merge: "import",
+        localPath: "~/.claude/CLAUDE.md",
+        importName: "CLAUDE.{layer}.md",
+      };
 
-    // Act
-    const snapshot = snapshotOf(repo, home, [entry]);
+      // Act
+      const snapshot = snapshotOf(repo, home, [entry]);
 
-    // Assert
-    const side = snapshot.localFiles.get(sideFile);
-    if (side?.kind !== "file") {
-      throw new Error("the import side file was not read");
-    }
-    expect(textOf(side.bytes)).toBe("os edited\n");
-  });
+      // Assert
+      const side = snapshot.localFiles.get(sideFile);
+      if (side?.kind !== "file") {
+        throw new Error("the import side file was not read");
+      }
+      expect(textOf(side.bytes)).toBe("os edited\n");
+    },
+  );
 
-  test("should read a file entry's local path through a symlink", () => {
-    // Arrange
-    const { home, repo } = fixture();
-    writeFixture(
-      join(repo, "dotfiles", "common", "git", "config"),
-      "name = repo\n",
-    );
-    const target = join(home, ".config", "git", "config.real");
-    writeFixture(target, "name = user\n", PRIVATE_MODE);
-    const localFile = join(home, ".config", "git", "config");
-    symlinkSync(target, localFile);
+  test.skipIf(process.platform === "win32")(
+    "should read a file entry's local path through a symlink",
+    () => {
+      // Arrange
+      const { home, repo } = fixture();
+      writeFixture(
+        join(repo, "dotfiles", "common", "git", "config"),
+        "name = repo\n",
+      );
+      const target = join(home, ".config", "git", "config.real");
+      writeFixture(target, "name = user\n", PRIVATE_MODE);
+      const localFile = join(home, ".config", "git", "config");
+      symlinkSync(target, localFile);
 
-    // Act
-    const snapshot = snapshotOf(repo, home, [
-      localFileEntry("~/.config/git/config"),
-    ]);
+      // Act
+      const snapshot = snapshotOf(repo, home, [
+        localFileEntry("~/.config/git/config"),
+      ]);
 
-    // Assert
-    const local = snapshot.localFiles.get(localFile);
-    expect(local?.kind).toBe("file");
-    if (local?.kind !== "file") {
-      throw new Error("the local file entry was not read through the link");
-    }
-    expect(textOf(local.bytes)).toBe("name = user\n");
-    expect(local.mode).toBe(PRIVATE_MODE);
-    expect(lstatSync(localFile).isSymbolicLink()).toBe(true);
-  });
+      // Assert
+      const local = snapshot.localFiles.get(localFile);
+      expect(local?.kind).toBe("file");
+      if (local?.kind !== "file") {
+        throw new Error("the local file entry was not read through the link");
+      }
+      expect(textOf(local.bytes)).toBe("name = user\n");
+      expect(local.mode).toBe(PRIVATE_MODE);
+      expect(lstatSync(localFile).isSymbolicLink()).toBe(true);
+    },
+  );
 
-  test("should leave a dangling link at a file entry out", () => {
-    // Arrange
-    const { home, repo } = fixture();
-    writeFixture(join(repo, "dotfiles", "common", "git", "config"), "x\n");
-    const localFile = join(home, ".config", "git", "config");
-    mkdirSync(dirname(localFile), { recursive: true });
-    symlinkSync(join(home, ".config", "git", "missing"), localFile);
+  test.skipIf(process.platform === "win32")(
+    "should leave a dangling link at a file entry out",
+    () => {
+      // Arrange
+      const { home, repo } = fixture();
+      writeFixture(join(repo, "dotfiles", "common", "git", "config"), "x\n");
+      const localFile = join(home, ".config", "git", "config");
+      mkdirSync(dirname(localFile), { recursive: true });
+      symlinkSync(join(home, ".config", "git", "missing"), localFile);
 
-    // Act
-    const snapshot = snapshotOf(repo, home, [
-      localFileEntry("~/.config/git/config"),
-    ]);
+      // Act
+      const snapshot = snapshotOf(repo, home, [
+        localFileEntry("~/.config/git/config"),
+      ]);
 
-    // Assert
-    expect(snapshot.localFiles.has(localFile)).toBe(false);
-    expect(snapshot.localDirs.has(dirname(localFile))).toBe(false);
-  });
+      // Assert
+      expect(snapshot.localFiles.has(localFile)).toBe(false);
+      expect(snapshot.localDirs.has(dirname(localFile))).toBe(false);
+    },
+  );
 
-  test("should recurse a dir entry and record a symlink without following it", () => {
-    // Arrange
-    const { home, repo } = fixture();
-    writeFixture(
-      join(repo, "dotfiles", "common", "code", "User", "settings.json"),
-      "{}\n",
-    );
-    const localDir = join(home, ".config", "Code", "User");
-    writeFixture(join(localDir, "settings.json"), "{}\n");
-    writeFixture(join(localDir, "snippets", "git.json"), "{}\n");
-    const link = join(localDir, "link.json");
-    symlinkSync(join(localDir, "settings.json"), link);
+  test.skipIf(process.platform === "win32")(
+    "should recurse a dir entry and record a symlink without following it",
+    () => {
+      // Arrange
+      const { home, repo } = fixture();
+      writeFixture(
+        join(repo, "dotfiles", "common", "code", "User", "settings.json"),
+        "{}\n",
+      );
+      const localDir = join(home, ".config", "Code", "User");
+      writeFixture(join(localDir, "settings.json"), "{}\n");
+      writeFixture(join(localDir, "snippets", "git.json"), "{}\n");
+      const link = join(localDir, "link.json");
+      symlinkSync(join(localDir, "settings.json"), link);
 
-    // Act
-    const snapshot = snapshotOf(repo, home, [
-      directoryEntry("~/.config/Code/User"),
-    ]);
+      // Act
+      const snapshot = snapshotOf(repo, home, [
+        directoryEntry("~/.config/Code/User"),
+      ]);
 
-    // Assert
-    expect(snapshot.localFiles.get(join(localDir, "settings.json"))?.kind).toBe(
-      "file",
-    );
-    expect(
-      snapshot.localFiles.get(join(localDir, "snippets", "git.json"))?.kind,
-    ).toBe("file");
-    expect(snapshot.localFiles.get(link)?.kind).toBe("symlink");
-    expect(snapshot.localDirs.has(localDir)).toBe(true);
-    expect(snapshot.localDirs.has(join(localDir, "snippets"))).toBe(true);
-  });
+      // Assert
+      expect(
+        snapshot.localFiles.get(join(localDir, "settings.json"))?.kind,
+      ).toBe("file");
+      expect(
+        snapshot.localFiles.get(join(localDir, "snippets", "git.json"))?.kind,
+      ).toBe("file");
+      expect(snapshot.localFiles.get(link)?.kind).toBe("symlink");
+      expect(snapshot.localDirs.has(localDir)).toBe(true);
+      expect(snapshot.localDirs.has(join(localDir, "snippets"))).toBe(true);
+    },
+  );
 
-  test("should read a dir entry whose local folder is a symlink to a folder", () => {
-    // Arrange
-    const { home, repo } = fixture();
-    writeFixture(
-      join(repo, "dotfiles", "common", "code", "User", "settings.json"),
-      "{}\n",
-    );
-    const realDir = join(home, ".config", "Code", "User.real");
-    writeFixture(join(realDir, "settings.json"), "{}\n");
-    const localDir = join(home, ".config", "Code", "User");
-    symlinkSync(realDir, localDir);
+  test.skipIf(process.platform === "win32")(
+    "should read a dir entry whose local folder is a symlink to a folder",
+    () => {
+      // Arrange
+      const { home, repo } = fixture();
+      writeFixture(
+        join(repo, "dotfiles", "common", "code", "User", "settings.json"),
+        "{}\n",
+      );
+      const realDir = join(home, ".config", "Code", "User.real");
+      writeFixture(join(realDir, "settings.json"), "{}\n");
+      const localDir = join(home, ".config", "Code", "User");
+      symlinkSync(realDir, localDir);
 
-    // Act
-    const snapshot = snapshotOf(repo, home, [
-      directoryEntry("~/.config/Code/User"),
-    ]);
+      // Act
+      const snapshot = snapshotOf(repo, home, [
+        directoryEntry("~/.config/Code/User"),
+      ]);
 
-    // Assert
-    expect(snapshot.localFiles.get(join(localDir, "settings.json"))?.kind).toBe(
-      "file",
-    );
-    expect(snapshot.localFiles.has(localDir)).toBe(false);
-    expect(snapshot.localDirs.has(localDir)).toBe(true);
-  });
+      // Assert
+      expect(
+        snapshot.localFiles.get(join(localDir, "settings.json"))?.kind,
+      ).toBe("file");
+      expect(snapshot.localFiles.has(localDir)).toBe(false);
+      expect(snapshot.localDirs.has(localDir)).toBe(true);
+    },
+  );
 
-  test.skipIf(process.getuid?.() === 0)(
+  test.skipIf(process.getuid?.() === 0 || process.platform === "win32")(
     "should record a local file it cannot read as the unreadable kind",
     () => {
       // Arrange
@@ -528,103 +546,113 @@ function plainConfigEntry(): unknown {
 }
 
 describe("loadConfig path safety", () => {
-  test("should reject a file entry whose repoPath is a symlink", () => {
-    // Arrange
-    const { repo } = fixture();
-    writeConfig(repo, [plainConfigEntry()]);
-    const link = join(repo, "dotfiles", "linux", "plain.txt");
-    mkdirSync(dirname(link), { recursive: true });
-    symlinkSync("nowhere", link);
+  test.skipIf(process.platform === "win32")(
+    "should reject a file entry whose repoPath is a symlink",
+    () => {
+      // Arrange
+      const { repo } = fixture();
+      writeConfig(repo, [plainConfigEntry()]);
+      const link = join(repo, "dotfiles", "linux", "plain.txt");
+      mkdirSync(dirname(link), { recursive: true });
+      symlinkSync("nowhere", link);
 
-    // Act
-    const loaded = loadConfig(repo);
+      // Act
+      const loaded = loadConfig(repo);
 
-    // Assert
-    expect(loaded.ok).toBe(false);
-    if (loaded.ok) {
-      throw new Error("the symlinked repoPath was accepted");
-    }
-    expect(loaded.error).toEqual(
-      unsafePathError("dotfiles/linux/plain.txt"),
-    );
-  });
+      // Assert
+      expect(loaded.ok).toBe(false);
+      if (loaded.ok) {
+        throw new Error("the symlinked repoPath was accepted");
+      }
+      expect(loaded.error).toEqual(unsafePathError("dotfiles/linux/plain.txt"));
+    },
+  );
 
-  test("should reject a dconf entry whose repoPath is a symlink", () => {
-    // Arrange
-    const { repo } = fixture();
-    writeConfig(repo, [
-      {
-        file: "dconf/app.ini",
-        module: "test",
-        merge: "dconf",
-        dconfPath: "/test/app/",
-        os: ["linux"],
-      },
-    ]);
-    const link = join(repo, "dotfiles", "linux", "dconf", "app.ini");
-    mkdirSync(dirname(link), { recursive: true });
-    symlinkSync("nowhere", link);
+  test.skipIf(process.platform === "win32")(
+    "should reject a dconf entry whose repoPath is a symlink",
+    () => {
+      // Arrange
+      const { repo } = fixture();
+      writeConfig(repo, [
+        {
+          file: "dconf/app.ini",
+          module: "test",
+          merge: "dconf",
+          dconfPath: "/test/app/",
+          os: ["linux"],
+        },
+      ]);
+      const link = join(repo, "dotfiles", "linux", "dconf", "app.ini");
+      mkdirSync(dirname(link), { recursive: true });
+      symlinkSync("nowhere", link);
 
-    // Act
-    const loaded = loadConfig(repo);
+      // Act
+      const loaded = loadConfig(repo);
 
-    // Assert
-    expect(loaded.ok).toBe(false);
-    if (loaded.ok) {
-      throw new Error("the symlinked dconf repoPath was accepted");
-    }
-    expect(loaded.error).toEqual(
-      unsafePathError("dotfiles/linux/dconf/app.ini"),
-    );
-  });
+      // Assert
+      expect(loaded.ok).toBe(false);
+      if (loaded.ok) {
+        throw new Error("the symlinked dconf repoPath was accepted");
+      }
+      expect(loaded.error).toEqual(
+        unsafePathError("dotfiles/linux/dconf/app.ini"),
+      );
+    },
+  );
 
-  test("should reject a dir entry holding a symlink and name the folder", () => {
-    // Arrange
-    const { repo } = fixture();
-    writeConfig(repo, [
-      {
-        file: "folder",
-        module: "test",
-        merge: "dir",
-        localPath: "~/.config/folder",
-        os: ["linux"],
-      },
-    ]);
-    const target = join(repo, "target.txt");
-    writeFixture(target, "x\n");
-    const link = join(repo, "dotfiles", "linux", "folder", "sub", "a.txt");
-    mkdirSync(dirname(link), { recursive: true });
-    symlinkSync(target, link);
+  test.skipIf(process.platform === "win32")(
+    "should reject a dir entry holding a symlink and name the folder",
+    () => {
+      // Arrange
+      const { repo } = fixture();
+      writeConfig(repo, [
+        {
+          file: "folder",
+          module: "test",
+          merge: "dir",
+          localPath: "~/.config/folder",
+          os: ["linux"],
+        },
+      ]);
+      const target = join(repo, "target.txt");
+      writeFixture(target, "x\n");
+      const link = join(repo, "dotfiles", "linux", "folder", "sub", "a.txt");
+      mkdirSync(dirname(link), { recursive: true });
+      symlinkSync(target, link);
 
-    // Act
-    const loaded = loadConfig(repo);
+      // Act
+      const loaded = loadConfig(repo);
 
-    // Assert
-    expect(loaded.ok).toBe(false);
-    if (loaded.ok) {
-      throw new Error("the symlink inside the dir entry was accepted");
-    }
-    expect(loaded.error).toEqual(unsafePathError("dotfiles/linux/folder"));
-  });
+      // Assert
+      expect(loaded.ok).toBe(false);
+      if (loaded.ok) {
+        throw new Error("the symlink inside the dir entry was accepted");
+      }
+      expect(loaded.error).toEqual(unsafePathError("dotfiles/linux/folder"));
+    },
+  );
 
-  test("should reject a symlink no entry owns and name the symlink", () => {
-    // Arrange
-    const { repo } = fixture();
-    writeConfig(repo, [plainConfigEntry()]);
-    const link = join(repo, "dotfiles", "linux", "stray.txt");
-    mkdirSync(dirname(link), { recursive: true });
-    symlinkSync("nowhere", link);
+  test.skipIf(process.platform === "win32")(
+    "should reject a symlink no entry owns and name the symlink",
+    () => {
+      // Arrange
+      const { repo } = fixture();
+      writeConfig(repo, [plainConfigEntry()]);
+      const link = join(repo, "dotfiles", "linux", "stray.txt");
+      mkdirSync(dirname(link), { recursive: true });
+      symlinkSync("nowhere", link);
 
-    // Act
-    const loaded = loadConfig(repo);
+      // Act
+      const loaded = loadConfig(repo);
 
-    // Assert
-    expect(loaded.ok).toBe(false);
-    if (loaded.ok) {
-      throw new Error("the stray symlink was accepted");
-    }
-    expect(loaded.error).toEqual(unsafePathError("dotfiles/linux/stray.txt"));
-  });
+      // Assert
+      expect(loaded.ok).toBe(false);
+      if (loaded.ok) {
+        throw new Error("the stray symlink was accepted");
+      }
+      expect(loaded.error).toEqual(unsafePathError("dotfiles/linux/stray.txt"));
+    },
+  );
 
   test("should accept a repo with no symlink under dotfiles", () => {
     // Arrange
@@ -645,225 +673,251 @@ describe("loadConfig path safety", () => {
 });
 
 describe("readSnapshot path safety", () => {
-  test("should skip a symlink under dotfiles in the repo tree", () => {
-    // Arrange
-    const { home, repo } = fixture();
-    const target = join(repo, "target.txt");
-    writeFixture(target, "x\n");
-    const link = join(repo, "dotfiles", "linux", "x.txt");
-    mkdirSync(dirname(link), { recursive: true });
-    symlinkSync(target, link);
+  test.skipIf(process.platform === "win32")(
+    "should skip a symlink under dotfiles in the repo tree",
+    () => {
+      // Arrange
+      const { home, repo } = fixture();
+      const target = join(repo, "target.txt");
+      writeFixture(target, "x\n");
+      const link = join(repo, "dotfiles", "linux", "x.txt");
+      mkdirSync(dirname(link), { recursive: true });
+      symlinkSync(target, link);
 
-    // Act
-    const snapshot = snapshotOf(repo, home, []);
+      // Act
+      const snapshot = snapshotOf(repo, home, []);
 
-    // Assert
-    expect(snapshot.repoFiles.has("dotfiles/linux/x.txt")).toBe(false);
-    expect(snapshot.repoFiles.size).toBe(0);
-  });
+      // Assert
+      expect(snapshot.repoFiles.has("dotfiles/linux/x.txt")).toBe(false);
+      expect(snapshot.repoFiles.size).toBe(0);
+    },
+  );
 });
 
 describe("runPlan", () => {
-  test("should write a repo file, creating its folder first", () => {
-    // Arrange
-    const { home, repo } = fixture();
-    const plan = planOf([
-      stepOf([
-        actionOf({ kind: "mkdir", path: "dotfiles/linux/shell" }),
-        actionOf({
-          kind: "writeRepo",
-          path: "dotfiles/linux/shell/bashrc",
-          bytes: bytesOf("export A=1\n"),
-        }),
-      ]),
-    ]);
+  test.skipIf(process.platform === "win32")(
+    "should write a repo file, creating its folder first",
+    () => {
+      // Arrange
+      const { home, repo } = fixture();
+      const plan = planOf([
+        stepOf([
+          actionOf({ kind: "mkdir", path: "dotfiles/linux/shell" }),
+          actionOf({
+            kind: "writeRepo",
+            path: "dotfiles/linux/shell/bashrc",
+            bytes: bytesOf("export A=1\n"),
+          }),
+        ]),
+      ]);
 
-    // Act
-    const outcome = runPlan(plan, runContext(home, repo));
+      // Act
+      const outcome = runPlan(plan, runContext(home, repo));
 
-    // Assert
-    expect(outcome.failed.size).toBe(0);
-    expect(
-      readFileSync(join(repo, "dotfiles", "linux", "shell", "bashrc"), "utf8"),
-    ).toBe("export A=1\n");
-  });
-
-  test("should run a dconf load with the context's environment", () => {
-    // Arrange
-    const { home, repo } = fixture();
-    const bin = tempFolder();
-    const argsFile = join(tempFolder(), "args");
-    const markerFile = join(tempFolder(), "marker");
-    writeStub(
-      bin,
-      "dconf",
-      `cat > /dev/null\nprintf '%s\\n' "$*" > '${argsFile}'\nprintf '%s' "$MKSYNC_TEST_MARKER" > '${markerFile}'`,
-    );
-    const plan = planOf([
-      stepOf([
-        actionOf(
-          { kind: "dconfLoad", path: DCONF_PATH, text: DCONF_TEXT },
-          "dconf load failed",
+      // Assert
+      expect(outcome.failed.size).toBe(0);
+      expect(
+        readFileSync(
+          join(repo, "dotfiles", "linux", "shell", "bashrc"),
+          "utf8",
         ),
-      ]),
-    ]);
-    const context: RunContext = {
-      ...runContext(home, repo),
-      env: {
-        PATH: `${bin}:${SYSTEM_PATH}`,
-        MKSYNC_TEST_MARKER: ENV_MARKER,
-      },
-    };
+      ).toBe("export A=1\n");
+    },
+  );
 
-    // Act
-    const outcome = runPlan(plan, context);
+  test.skipIf(process.platform === "win32")(
+    "should run a dconf load with the context's environment",
+    () => {
+      // Arrange
+      const { home, repo } = fixture();
+      const bin = tempFolder();
+      const argsFile = join(tempFolder(), "args");
+      const markerFile = join(tempFolder(), "marker");
+      writeStub(
+        bin,
+        "dconf",
+        `cat > /dev/null\nprintf '%s\\n' "$*" > '${argsFile}'\nprintf '%s' "$MKSYNC_TEST_MARKER" > '${markerFile}'`,
+      );
+      const plan = planOf([
+        stepOf([
+          actionOf(
+            { kind: "dconfLoad", path: DCONF_PATH, text: DCONF_TEXT },
+            "dconf load failed",
+          ),
+        ]),
+      ]);
+      const context: RunContext = {
+        ...runContext(home, repo),
+        env: {
+          PATH: `${bin}:${SYSTEM_PATH}`,
+          MKSYNC_TEST_MARKER: ENV_MARKER,
+        },
+      };
 
-    // Assert
-    expect(outcome.failed.size).toBe(0);
-    expect(readFileSync(argsFile, "utf8").trim()).toBe(`load ${DCONF_PATH}`);
-    expect(readFileSync(markerFile, "utf8")).toBe(ENV_MARKER);
-  });
+      // Act
+      const outcome = runPlan(plan, context);
 
-  test("should write a profile layer file under the state folder", () => {
-    // Arrange
-    const { home, repo } = fixture();
-    const plan = planOf([
-      stepOf([
-        actionOf({ kind: "mkdir", path: "profiles/work-1" }),
-        actionOf({
-          kind: "writeRepo",
-          path: "profiles/work-1/x.json",
-          bytes: bytesOf('{"a":3}\n'),
-        }),
-      ]),
-    ]);
+      // Assert
+      expect(outcome.failed.size).toBe(0);
+      expect(readFileSync(argsFile, "utf8").trim()).toBe(`load ${DCONF_PATH}`);
+      expect(readFileSync(markerFile, "utf8")).toBe(ENV_MARKER);
+    },
+  );
 
-    // Act
-    const outcome = runPlan(plan, runContext(home, repo));
+  test.skipIf(process.platform === "win32")(
+    "should write a profile layer file under the state folder",
+    () => {
+      // Arrange
+      const { home, repo } = fixture();
+      const plan = planOf([
+        stepOf([
+          actionOf({ kind: "mkdir", path: "profiles/work-1" }),
+          actionOf({
+            kind: "writeRepo",
+            path: "profiles/work-1/x.json",
+            bytes: bytesOf('{"a":3}\n'),
+          }),
+        ]),
+      ]);
 
-    // Assert
-    expect(outcome.failed.size).toBe(0);
-    expect(
-      readFileSync(
-        join(stateFolder("linux", home, {}), "profiles", "work-1", "x.json"),
-        "utf8",
-      ),
-    ).toBe('{"a":3}\n');
-    expect(existsSync(join(repo, "profiles", "work-1", "x.json"))).toBe(false);
-  });
+      // Act
+      const outcome = runPlan(plan, runContext(home, repo));
 
-  test("should resolve machine and profile layer writes under the clone with a pointer", () => {
-    // Arrange
-    const { home, repo } = fixture();
-    const plan = planOf([
-      stepOf([
-        actionOf({ kind: "mkdir", path: "machines/wk1-laptop/parity" }),
-        actionOf({
-          kind: "writeRepo",
-          path: "machines/wk1-laptop/parity/settings.json",
-          bytes: bytesOf('{"machine":1}\n'),
-        }),
-        actionOf({ kind: "mkdir", path: "profiles/work-1/parity" }),
-        actionOf({
-          kind: "writeRepo",
-          path: "profiles/work-1/parity/settings.json",
-          bytes: bytesOf('{"profile":1}\n'),
-        }),
-      ]),
-    ]);
+      // Assert
+      expect(outcome.failed.size).toBe(0);
+      expect(
+        readFileSync(
+          join(stateFolder("linux", home, {}), "profiles", "work-1", "x.json"),
+          "utf8",
+        ),
+      ).toBe('{"a":3}\n');
+      expect(existsSync(join(repo, "profiles", "work-1", "x.json"))).toBe(
+        false,
+      );
+    },
+  );
 
-    // Act
-    const outcome = runPlan(plan, repoRunContext(home, repo));
+  test.skipIf(process.platform === "win32")(
+    "should resolve machine and profile layer writes under the clone with a pointer",
+    () => {
+      // Arrange
+      const { home, repo } = fixture();
+      const plan = planOf([
+        stepOf([
+          actionOf({ kind: "mkdir", path: "machines/wk1-laptop/parity" }),
+          actionOf({
+            kind: "writeRepo",
+            path: "machines/wk1-laptop/parity/settings.json",
+            bytes: bytesOf('{"machine":1}\n'),
+          }),
+          actionOf({ kind: "mkdir", path: "profiles/work-1/parity" }),
+          actionOf({
+            kind: "writeRepo",
+            path: "profiles/work-1/parity/settings.json",
+            bytes: bytesOf('{"profile":1}\n'),
+          }),
+        ]),
+      ]);
 
-    // Assert
-    expect(outcome.failed.size).toBe(0);
-    expect(
-      readFileSync(
-        join(repo, "machines", "wk1-laptop", "parity", "settings.json"),
-        "utf8",
-      ),
-    ).toBe('{"machine":1}\n');
-    expect(
-      readFileSync(
-        join(repo, "profiles", "work-1", "parity", "settings.json"),
-        "utf8",
-      ),
-    ).toBe('{"profile":1}\n');
-    const state = stateFolder("linux", home, {});
-    expect(existsSync(join(state, "machines"))).toBe(false);
-    expect(existsSync(join(state, "profiles"))).toBe(false);
-  });
+      // Act
+      const outcome = runPlan(plan, repoRunContext(home, repo));
 
-  test("should resolve machine and profile layer writes under the state folder with a local store", () => {
-    // Arrange
-    const { home, repo } = fixture();
-    const state = stateFolder("linux", home, {});
-    const plan = planOf([
-      stepOf([
-        actionOf({ kind: "mkdir", path: "machines/wk1-laptop/parity" }),
-        actionOf({
-          kind: "writeRepo",
-          path: "machines/wk1-laptop/parity/settings.json",
-          bytes: bytesOf('{"machine":1}\n'),
-        }),
-        actionOf({ kind: "mkdir", path: "profiles/work-1/parity" }),
-        actionOf({
-          kind: "writeRepo",
-          path: "profiles/work-1/parity/settings.json",
-          bytes: bytesOf('{"profile":1}\n'),
-        }),
-      ]),
-    ]);
+      // Assert
+      expect(outcome.failed.size).toBe(0);
+      expect(
+        readFileSync(
+          join(repo, "machines", "wk1-laptop", "parity", "settings.json"),
+          "utf8",
+        ),
+      ).toBe('{"machine":1}\n');
+      expect(
+        readFileSync(
+          join(repo, "profiles", "work-1", "parity", "settings.json"),
+          "utf8",
+        ),
+      ).toBe('{"profile":1}\n');
+      const state = stateFolder("linux", home, {});
+      expect(existsSync(join(state, "machines"))).toBe(false);
+      expect(existsSync(join(state, "profiles"))).toBe(false);
+    },
+  );
 
-    // Act
-    const outcome = runPlan(plan, runContext(home, repo));
+  test.skipIf(process.platform === "win32")(
+    "should resolve machine and profile layer writes under the state folder with a local store",
+    () => {
+      // Arrange
+      const { home, repo } = fixture();
+      const state = stateFolder("linux", home, {});
+      const plan = planOf([
+        stepOf([
+          actionOf({ kind: "mkdir", path: "machines/wk1-laptop/parity" }),
+          actionOf({
+            kind: "writeRepo",
+            path: "machines/wk1-laptop/parity/settings.json",
+            bytes: bytesOf('{"machine":1}\n'),
+          }),
+          actionOf({ kind: "mkdir", path: "profiles/work-1/parity" }),
+          actionOf({
+            kind: "writeRepo",
+            path: "profiles/work-1/parity/settings.json",
+            bytes: bytesOf('{"profile":1}\n'),
+          }),
+        ]),
+      ]);
 
-    // Assert
-    expect(outcome.failed.size).toBe(0);
-    expect(
-      readFileSync(
-        join(state, "machines", "wk1-laptop", "parity", "settings.json"),
-        "utf8",
-      ),
-    ).toBe('{"machine":1}\n');
-    expect(
-      readFileSync(
-        join(state, "profiles", "work-1", "parity", "settings.json"),
-        "utf8",
-      ),
-    ).toBe('{"profile":1}\n');
-    expect(existsSync(join(repo, "machines"))).toBe(false);
-    expect(existsSync(join(repo, "profiles"))).toBe(false);
-  });
+      // Act
+      const outcome = runPlan(plan, runContext(home, repo));
 
-  test("should keep the old state file in the run folder before overwriting it", () => {
-    // Arrange
-    const { home, repo } = fixture();
-    const state = stateFolder("linux", home, {});
-    const stateFile = join(state, "profiles", "work-1", "x.json");
-    writeFixture(stateFile, '{"a":1}\n');
-    const runFolder = join(state, "backups", RUN_NAME);
-    const plan = planOf([
-      stepOf([
-        actionOf({
-          kind: "writeRepo",
-          path: "profiles/work-1/x.json",
-          bytes: bytesOf('{"a":2}\n'),
-        }),
-      ]),
-    ]);
+      // Assert
+      expect(outcome.failed.size).toBe(0);
+      expect(
+        readFileSync(
+          join(state, "machines", "wk1-laptop", "parity", "settings.json"),
+          "utf8",
+        ),
+      ).toBe('{"machine":1}\n');
+      expect(
+        readFileSync(
+          join(state, "profiles", "work-1", "parity", "settings.json"),
+          "utf8",
+        ),
+      ).toBe('{"profile":1}\n');
+      expect(existsSync(join(repo, "machines"))).toBe(false);
+      expect(existsSync(join(repo, "profiles"))).toBe(false);
+    },
+  );
 
-    // Act
-    const outcome = runPlan(plan, runContext(home, repo));
+  test.skipIf(process.platform === "win32")(
+    "should keep the old state file in the run folder before overwriting it",
+    () => {
+      // Arrange
+      const { home, repo } = fixture();
+      const state = stateFolder("linux", home, {});
+      const stateFile = join(state, "profiles", "work-1", "x.json");
+      writeFixture(stateFile, '{"a":1}\n');
+      const runFolder = join(state, "backups", RUN_NAME);
+      const plan = planOf([
+        stepOf([
+          actionOf({
+            kind: "writeRepo",
+            path: "profiles/work-1/x.json",
+            bytes: bytesOf('{"a":2}\n'),
+          }),
+        ]),
+      ]);
 
-    // Assert
-    expect(outcome.failed.size).toBe(0);
-    expect(outcome.backups).toBe(runFolder);
-    expect(
-      readFileSync(join(runFolder, "profiles", "work-1", "x.json"), "utf8"),
-    ).toBe('{"a":1}\n');
-    expect(readFileSync(stateFile, "utf8")).toBe('{"a":2}\n');
-  });
+      // Act
+      const outcome = runPlan(plan, runContext(home, repo));
+
+      // Assert
+      expect(outcome.failed.size).toBe(0);
+      expect(outcome.backups).toBe(runFolder);
+      expect(
+        readFileSync(join(runFolder, "profiles", "work-1", "x.json"), "utf8"),
+      ).toBe('{"a":1}\n');
+      expect(readFileSync(stateFile, "utf8")).toBe('{"a":2}\n');
+    },
+  );
 
   test("should fail a state path that resolves outside the state folder", () => {
     // Arrange
@@ -996,34 +1050,37 @@ describe("runPlan", () => {
     expect(existsSync(join(repo, "..", "x"))).toBe(false);
   });
 
-  test("should make no backup folder when a state write creates a new file", () => {
-    // Arrange
-    const { home, repo } = fixture();
-    const state = stateFolder("linux", home, {});
-    const plan = planOf([
-      stepOf([
-        actionOf({ kind: "mkdir", path: "profiles/work-1" }),
-        actionOf({
-          kind: "writeRepo",
-          path: "profiles/work-1/new.json",
-          bytes: bytesOf('{"b":1}\n'),
-        }),
-      ]),
-    ]);
+  test.skipIf(process.platform === "win32")(
+    "should make no backup folder when a state write creates a new file",
+    () => {
+      // Arrange
+      const { home, repo } = fixture();
+      const state = stateFolder("linux", home, {});
+      const plan = planOf([
+        stepOf([
+          actionOf({ kind: "mkdir", path: "profiles/work-1" }),
+          actionOf({
+            kind: "writeRepo",
+            path: "profiles/work-1/new.json",
+            bytes: bytesOf('{"b":1}\n'),
+          }),
+        ]),
+      ]);
 
-    // Act
-    const outcome = runPlan(plan, runContext(home, repo));
+      // Act
+      const outcome = runPlan(plan, runContext(home, repo));
 
-    // Assert
-    expect(outcome.failed.size).toBe(0);
-    expect(outcome.backups).toBeUndefined();
-    expect(existsSync(join(state, "backups"))).toBe(false);
-    expect(
-      readFileSync(join(state, "profiles", "work-1", "new.json"), "utf8"),
-    ).toBe('{"b":1}\n');
-  });
+      // Assert
+      expect(outcome.failed.size).toBe(0);
+      expect(outcome.backups).toBeUndefined();
+      expect(existsSync(join(state, "backups"))).toBe(false);
+      expect(
+        readFileSync(join(state, "profiles", "work-1", "new.json"), "utf8"),
+      ).toBe('{"b":1}\n');
+    },
+  );
 
-  test("should remove a repo file", () => {
+  test.skipIf(process.platform === "win32")("should remove a repo file", () => {
     // Arrange
     const { home, repo } = fixture();
     const repoFile = join(repo, "dotfiles", "common", "git", "config");
@@ -1042,107 +1099,119 @@ describe("runPlan", () => {
     expect(existsSync(repoFile)).toBe(false);
   });
 
-  test("should prune every folder a removed repo file empties", () => {
-    // Arrange
-    const { home, repo } = fixture();
-    const repoDir = join(repo, "dotfiles", "common", "parity", "dir");
-    const repoFile = join(repoDir, "a", "b", "c.txt");
-    writeFixture(repoFile, "x\n");
-    const plan = planOf([
-      stepOf([
-        actionOf({
-          kind: "removeRepo",
-          path: "dotfiles/common/parity/dir/a/b/c.txt",
-          pruneUpTo: "dotfiles/common/parity/dir",
-        }),
-      ]),
-    ]);
+  test.skipIf(process.platform === "win32")(
+    "should prune every folder a removed repo file empties",
+    () => {
+      // Arrange
+      const { home, repo } = fixture();
+      const repoDir = join(repo, "dotfiles", "common", "parity", "dir");
+      const repoFile = join(repoDir, "a", "b", "c.txt");
+      writeFixture(repoFile, "x\n");
+      const plan = planOf([
+        stepOf([
+          actionOf({
+            kind: "removeRepo",
+            path: "dotfiles/common/parity/dir/a/b/c.txt",
+            pruneUpTo: "dotfiles/common/parity/dir",
+          }),
+        ]),
+      ]);
 
-    // Act
-    const outcome = runPlan(plan, runContext(home, repo));
+      // Act
+      const outcome = runPlan(plan, runContext(home, repo));
 
-    // Assert
-    expect(outcome.failed.size).toBe(0);
-    expect(existsSync(repoFile)).toBe(false);
-    expect(existsSync(join(repoDir, "a", "b"))).toBe(false);
-    expect(existsSync(join(repoDir, "a"))).toBe(false);
-  });
+      // Assert
+      expect(outcome.failed.size).toBe(0);
+      expect(existsSync(repoFile)).toBe(false);
+      expect(existsSync(join(repoDir, "a", "b"))).toBe(false);
+      expect(existsSync(join(repoDir, "a"))).toBe(false);
+    },
+  );
 
-  test("should keep a pruned file's parent folder that still holds a file", () => {
-    // Arrange
-    const { home, repo } = fixture();
-    const repoDir = join(repo, "dotfiles", "common", "parity", "dir");
-    const repoFile = join(repoDir, "a", "b", "c.txt");
-    const keptFile = join(repoDir, "a", "keep.txt");
-    writeFixture(repoFile, "x\n");
-    writeFixture(keptFile, "y\n");
-    const plan = planOf([
-      stepOf([
-        actionOf({
-          kind: "removeRepo",
-          path: "dotfiles/common/parity/dir/a/b/c.txt",
-          pruneUpTo: "dotfiles/common/parity/dir",
-        }),
-      ]),
-    ]);
+  test.skipIf(process.platform === "win32")(
+    "should keep a pruned file's parent folder that still holds a file",
+    () => {
+      // Arrange
+      const { home, repo } = fixture();
+      const repoDir = join(repo, "dotfiles", "common", "parity", "dir");
+      const repoFile = join(repoDir, "a", "b", "c.txt");
+      const keptFile = join(repoDir, "a", "keep.txt");
+      writeFixture(repoFile, "x\n");
+      writeFixture(keptFile, "y\n");
+      const plan = planOf([
+        stepOf([
+          actionOf({
+            kind: "removeRepo",
+            path: "dotfiles/common/parity/dir/a/b/c.txt",
+            pruneUpTo: "dotfiles/common/parity/dir",
+          }),
+        ]),
+      ]);
 
-    // Act
-    const outcome = runPlan(plan, runContext(home, repo));
+      // Act
+      const outcome = runPlan(plan, runContext(home, repo));
 
-    // Assert
-    expect(outcome.failed.size).toBe(0);
-    expect(existsSync(join(repoDir, "a", "b"))).toBe(false);
-    expect(existsSync(keptFile)).toBe(true);
-  });
+      // Assert
+      expect(outcome.failed.size).toBe(0);
+      expect(existsSync(join(repoDir, "a", "b"))).toBe(false);
+      expect(existsSync(keptFile)).toBe(true);
+    },
+  );
 
-  test("should keep the entry's own folder when pruning leaves it empty", () => {
-    // Arrange
-    const { home, repo } = fixture();
-    const repoDir = join(repo, "dotfiles", "common", "parity", "dir");
-    const repoFile = join(repoDir, "c.txt");
-    writeFixture(repoFile, "x\n");
-    const plan = planOf([
-      stepOf([
-        actionOf({
-          kind: "removeRepo",
-          path: "dotfiles/common/parity/dir/c.txt",
-          pruneUpTo: "dotfiles/common/parity/dir",
-        }),
-      ]),
-    ]);
+  test.skipIf(process.platform === "win32")(
+    "should keep the entry's own folder when pruning leaves it empty",
+    () => {
+      // Arrange
+      const { home, repo } = fixture();
+      const repoDir = join(repo, "dotfiles", "common", "parity", "dir");
+      const repoFile = join(repoDir, "c.txt");
+      writeFixture(repoFile, "x\n");
+      const plan = planOf([
+        stepOf([
+          actionOf({
+            kind: "removeRepo",
+            path: "dotfiles/common/parity/dir/c.txt",
+            pruneUpTo: "dotfiles/common/parity/dir",
+          }),
+        ]),
+      ]);
 
-    // Act
-    const outcome = runPlan(plan, runContext(home, repo));
+      // Act
+      const outcome = runPlan(plan, runContext(home, repo));
 
-    // Assert
-    expect(outcome.failed.size).toBe(0);
-    expect(existsSync(repoFile)).toBe(false);
-    expect(existsSync(repoDir)).toBe(true);
-  });
+      // Assert
+      expect(outcome.failed.size).toBe(0);
+      expect(existsSync(repoFile)).toBe(false);
+      expect(existsSync(repoDir)).toBe(true);
+    },
+  );
 
-  test("should remove only the file when no prune folder is set", () => {
-    // Arrange
-    const { home, repo } = fixture();
-    const repoDir = join(repo, "dotfiles", "common", "parity", "dir");
-    const repoFile = join(repoDir, "a", "b", "c.txt");
-    writeFixture(repoFile, "x\n");
-    const plan = planOf([
-      stepOf([
-        actionOf({
-          kind: "removeRepo",
-          path: "dotfiles/common/parity/dir/a/b/c.txt",
-        }),
-      ]),
-    ]);
+  test.skipIf(process.platform === "win32")(
+    "should remove only the file when no prune folder is set",
+    () => {
+      // Arrange
+      const { home, repo } = fixture();
+      const repoDir = join(repo, "dotfiles", "common", "parity", "dir");
+      const repoFile = join(repoDir, "a", "b", "c.txt");
+      writeFixture(repoFile, "x\n");
+      const plan = planOf([
+        stepOf([
+          actionOf({
+            kind: "removeRepo",
+            path: "dotfiles/common/parity/dir/a/b/c.txt",
+          }),
+        ]),
+      ]);
 
-    // Act
-    const outcome = runPlan(plan, runContext(home, repo));
+      // Act
+      const outcome = runPlan(plan, runContext(home, repo));
 
-    // Assert
-    expect(outcome.failed.size).toBe(0);
-    expect(existsSync(repoFile)).toBe(false);
-    expect(existsSync(join(repoDir, "a", "b"))).toBe(true);
-  });
+      // Assert
+      expect(outcome.failed.size).toBe(0);
+      expect(existsSync(repoFile)).toBe(false);
+      expect(existsSync(join(repoDir, "a", "b"))).toBe(true);
+    },
+  );
 
   test("should write a local file named by an absolute path", () => {
     // Arrange
@@ -1166,136 +1235,151 @@ describe("runPlan", () => {
     expect(readFileSync(localFile, "utf8")).toBe("name = user\n");
   });
 
-  test("should write through a local symlink and back up its target", () => {
-    // Arrange
-    const { home, repo } = fixture();
-    const target = join(home, ".config", "git", "config.real");
-    writeFixture(target, "old\n");
-    const localFile = join(home, ".config", "git", "config");
-    symlinkSync(target, localFile);
-    const plan = planOf([
-      stepOf([
-        actionOf({
-          kind: "backup",
-          path: localFile,
-          repoPath: "dotfiles/common/git/config",
-        }),
-        actionOf({
-          kind: "writeLocal",
-          path: localFile,
-          bytes: bytesOf("new\n"),
-        }),
-      ]),
-    ]);
+  test.skipIf(process.platform === "win32")(
+    "should write through a local symlink and back up its target",
+    () => {
+      // Arrange
+      const { home, repo } = fixture();
+      const target = join(home, ".config", "git", "config.real");
+      writeFixture(target, "old\n");
+      const localFile = join(home, ".config", "git", "config");
+      symlinkSync(target, localFile);
+      const plan = planOf([
+        stepOf([
+          actionOf({
+            kind: "backup",
+            path: localFile,
+            repoPath: "dotfiles/common/git/config",
+          }),
+          actionOf({
+            kind: "writeLocal",
+            path: localFile,
+            bytes: bytesOf("new\n"),
+          }),
+        ]),
+      ]);
 
-    // Act
-    const outcome = runPlan(plan, runContext(home, repo));
+      // Act
+      const outcome = runPlan(plan, runContext(home, repo));
 
-    // Assert
-    expect(outcome.failed.size).toBe(0);
-    expect(readFileSync(target, "utf8")).toBe("new\n");
-    expect(lstatSync(localFile).isSymbolicLink()).toBe(true);
-    expect(readFileSync(`${localFile}.bak`, "utf8")).toBe("old\n");
-  });
+      // Assert
+      expect(outcome.failed.size).toBe(0);
+      expect(readFileSync(target, "utf8")).toBe("new\n");
+      expect(lstatSync(localFile).isSymbolicLink()).toBe(true);
+      expect(readFileSync(`${localFile}.bak`, "utf8")).toBe("old\n");
+    },
+  );
 
-  test("should keep an existing target's mode when writing", () => {
-    // Arrange
-    const { home, repo } = fixture();
-    const repoFile = join(repo, "dotfiles", "common", "git", "config");
-    writeFixture(repoFile, "old\n", BACKUP_MODE);
-    const plan = planOf([
-      stepOf([
-        actionOf({
-          kind: "writeRepo",
-          path: "dotfiles/common/git/config",
-          bytes: bytesOf("new\n"),
-        }),
-      ]),
-    ]);
+  test.skipIf(process.platform === "win32")(
+    "should keep an existing target's mode when writing",
+    () => {
+      // Arrange
+      const { home, repo } = fixture();
+      const repoFile = join(repo, "dotfiles", "common", "git", "config");
+      writeFixture(repoFile, "old\n", BACKUP_MODE);
+      const plan = planOf([
+        stepOf([
+          actionOf({
+            kind: "writeRepo",
+            path: "dotfiles/common/git/config",
+            bytes: bytesOf("new\n"),
+          }),
+        ]),
+      ]);
 
-    // Act
-    const outcome = runPlan(plan, runContext(home, repo));
+      // Act
+      const outcome = runPlan(plan, runContext(home, repo));
 
-    // Assert
-    expect(outcome.failed.size).toBe(0);
-    expect(readFileSync(repoFile, "utf8")).toBe("new\n");
-    expect(statSync(repoFile).mode & 0o7777).toBe(BACKUP_MODE);
-  });
+      // Assert
+      expect(outcome.failed.size).toBe(0);
+      expect(readFileSync(repoFile, "utf8")).toBe("new\n");
+      expect(statSync(repoFile).mode & 0o7777).toBe(BACKUP_MODE);
+    },
+  );
 
-  test("should give a new repo file the umask's mode", () => {
-    // Arrange
-    const { home, repo } = fixture();
-    const repoFile = join(repo, "dotfiles", "common", "git", "config");
-    mkdirSync(dirname(repoFile), { recursive: true });
-    const plan = planOf([
-      stepOf([
-        actionOf({
-          kind: "writeRepo",
-          path: "dotfiles/common/git/config",
-          bytes: bytesOf("new\n"),
-        }),
-      ]),
-    ]);
+  test.skipIf(process.platform === "win32")(
+    "should give a new repo file the umask's mode",
+    () => {
+      // Arrange
+      const { home, repo } = fixture();
+      const repoFile = join(repo, "dotfiles", "common", "git", "config");
+      mkdirSync(dirname(repoFile), { recursive: true });
+      const plan = planOf([
+        stepOf([
+          actionOf({
+            kind: "writeRepo",
+            path: "dotfiles/common/git/config",
+            bytes: bytesOf("new\n"),
+          }),
+        ]),
+      ]);
 
-    // Act
-    const outcome = runPlan(plan, runContext(home, repo));
+      // Act
+      const outcome = runPlan(plan, runContext(home, repo));
 
-    // Assert
-    expect(outcome.failed.size).toBe(0);
-    expect(readFileSync(repoFile, "utf8")).toBe("new\n");
-    expect(statSync(repoFile).mode & 0o7777).toBe(0o666 & ~process.umask());
-  });
+      // Assert
+      expect(outcome.failed.size).toBe(0);
+      expect(readFileSync(repoFile, "utf8")).toBe("new\n");
+      expect(statSync(repoFile).mode & 0o7777).toBe(0o666 & ~process.umask());
+    },
+  );
 
-  test("should refuse a symlinked repo file and leave its target unchanged", () => {
-    // Arrange
-    const { home, repo } = fixture();
-    const target = join(repo, "target.txt");
-    writeFixture(target, "old\n");
-    const repoFile = join(repo, "dotfiles", "common", "git", "config");
-    mkdirSync(dirname(repoFile), { recursive: true });
-    symlinkSync(target, repoFile);
-    const plan = planOf([
-      stepOf([
-        actionOf({
-          kind: "writeRepo",
-          path: "dotfiles/common/git/config",
-          bytes: bytesOf("new\n"),
-        }),
-      ]),
-    ]);
+  test.skipIf(process.platform === "win32")(
+    "should refuse a symlinked repo file and leave its target unchanged",
+    () => {
+      // Arrange
+      const { home, repo } = fixture();
+      const target = join(repo, "target.txt");
+      writeFixture(target, "old\n");
+      const repoFile = join(repo, "dotfiles", "common", "git", "config");
+      mkdirSync(dirname(repoFile), { recursive: true });
+      symlinkSync(target, repoFile);
+      const plan = planOf([
+        stepOf([
+          actionOf({
+            kind: "writeRepo",
+            path: "dotfiles/common/git/config",
+            bytes: bytesOf("new\n"),
+          }),
+        ]),
+      ]);
 
-    // Act
-    const outcome = runPlan(plan, runContext(home, repo));
+      // Act
+      const outcome = runPlan(plan, runContext(home, repo));
 
-    // Assert
-    expect(outcome.refused).toBe(`ERROR: ${repoFile} is a symlink.`);
-    expect(readFileSync(target, "utf8")).toBe("old\n");
-    expect(lstatSync(repoFile).isSymbolicLink()).toBe(true);
-  });
+      // Assert
+      expect(outcome.refused).toBe(`ERROR: ${repoFile} is a symlink.`);
+      expect(readFileSync(target, "utf8")).toBe("old\n");
+      expect(lstatSync(repoFile).isSymbolicLink()).toBe(true);
+    },
+  );
 
-  test("should copy a backup with its mode and times, replacing an older one", () => {
-    // Arrange
-    const { home, repo } = fixture();
-    const localFile = join(home, ".gitconfig");
-    writeFixture(localFile, "old\n", BACKUP_MODE);
-    const when = new Date("2026-01-02T03:04:05Z");
-    utimesSync(localFile, when, when);
-    const source = statSync(localFile);
-    const backup = `${localFile}.bak`;
-    writeFixture(backup, "older\n", PRIVATE_MODE);
-    const plan = planOf([
-      stepOf([actionOf({ kind: "backup", path: localFile })]),
-    ]);
+  test.skipIf(process.platform === "win32")(
+    "should copy a backup with its mode and times, replacing an older one",
+    () => {
+      // Arrange
+      const { home, repo } = fixture();
+      const localFile = join(home, ".gitconfig");
+      writeFixture(localFile, "old\n", BACKUP_MODE);
+      const when = new Date("2026-01-02T03:04:05Z");
+      utimesSync(localFile, when, when);
+      const source = statSync(localFile);
+      const backup = `${localFile}.bak`;
+      writeFixture(backup, "older\n", PRIVATE_MODE);
+      const plan = planOf([
+        stepOf([actionOf({ kind: "backup", path: localFile })]),
+      ]);
 
-    // Act
-    const outcome = runPlan(plan, runContext(home, repo));
+      // Act
+      const outcome = runPlan(plan, runContext(home, repo));
 
-    // Assert
-    expect(outcome.failed.size).toBe(0);
-    expect(readFileSync(backup, "utf8")).toBe("old\n");
-    expect(statSync(backup).mode & 0o7777).toBe(BACKUP_MODE);
-    expect(statSync(backup).mtime.getTime()).toBe(source.mtime.getTime());
-  });
+      // Assert
+      expect(outcome.failed.size).toBe(0);
+      expect(readFileSync(backup, "utf8")).toBe("old\n");
+      expect(statSync(backup).mode & 0o7777).toBe(BACKUP_MODE);
+      expect(statSync(backup).mtime.getTime()).toBe(source.mtime.getTime());
+    },
+  );
 
   test("should create a folder and its parents", () => {
     // Arrange
@@ -1311,56 +1395,62 @@ describe("runPlan", () => {
     expect(statSync(folder).isDirectory()).toBe(true);
   });
 
-  test("should set a mode on a repo file", () => {
-    // Arrange
-    const { home, repo } = fixture();
-    const repoFile = join(repo, "dotfiles", "common", "git", "config");
-    writeFixture(repoFile, "x\n", FILE_MODE);
-    const plan = planOf([
-      stepOf([
-        actionOf({
-          kind: "chmod",
-          path: "dotfiles/common/git/config",
-          mode: PRIVATE_MODE,
-        }),
-      ]),
-    ]);
+  test.skipIf(process.platform === "win32")(
+    "should set a mode on a repo file",
+    () => {
+      // Arrange
+      const { home, repo } = fixture();
+      const repoFile = join(repo, "dotfiles", "common", "git", "config");
+      writeFixture(repoFile, "x\n", FILE_MODE);
+      const plan = planOf([
+        stepOf([
+          actionOf({
+            kind: "chmod",
+            path: "dotfiles/common/git/config",
+            mode: PRIVATE_MODE,
+          }),
+        ]),
+      ]);
 
-    // Act
-    const outcome = runPlan(plan, runContext(home, repo));
+      // Act
+      const outcome = runPlan(plan, runContext(home, repo));
 
-    // Assert
-    expect(outcome.failed.size).toBe(0);
-    expect(statSync(repoFile).mode & 0o7777).toBe(PRIVATE_MODE);
-  });
+      // Assert
+      expect(outcome.failed.size).toBe(0);
+      expect(statSync(repoFile).mode & 0o7777).toBe(PRIVATE_MODE);
+    },
+  );
 
-  test("should write the state file and create its folder", () => {
-    // Arrange
-    const { home, repo } = fixture();
-    const stateFile = join(
-      home,
-      ".local",
-      "state",
-      "sync-settings",
-      "last-sync",
-    );
-    const plan = planOf([
-      stepOf([
-        actionOf({
-          kind: "writeState",
-          path: stateFile,
-          text: "0123456789abcdef\n",
-        }),
-      ]),
-    ]);
+  test.skipIf(process.platform === "win32")(
+    "should write the state file and create its folder",
+    () => {
+      // Arrange
+      const { home, repo } = fixture();
+      const stateFile = join(
+        home,
+        ".local",
+        "state",
+        "sync-settings",
+        "last-sync",
+      );
+      const plan = planOf([
+        stepOf([
+          actionOf({
+            kind: "writeState",
+            path: stateFile,
+            text: "0123456789abcdef\n",
+          }),
+        ]),
+      ]);
 
-    // Act
-    const outcome = runPlan(plan, runContext(home, repo));
+      // Act
+      const outcome = runPlan(plan, runContext(home, repo));
 
-    // Assert
-    expect(outcome.failed.size).toBe(0);
-    expect(readFileSync(stateFile, "utf8")).toBe("0123456789abcdef\n");
-  });
+      // Assert
+      expect(outcome.failed.size).toBe(0);
+      expect(readFileSync(stateFile, "utf8")).toBe("0123456789abcdef\n");
+    },
+  );
 
   test("should record a failing action's reason and run the next step", () => {
     // Arrange
@@ -1478,157 +1568,176 @@ describe("runPlan", () => {
     expect(outcome.failedFinish).toEqual([action]);
   });
 
-  test("should report no failed finish actions when the write succeeds", () => {
-    // Arrange
-    const { home, repo } = fixture();
-    const stateFile = join(tempFolder(), "sync-settings", "last-sync");
-    const plan = planOf(
-      [],
-      [{ kind: "writeState", path: stateFile, text: "0123456789abcdef\n" }],
-    );
+  test.skipIf(process.platform === "win32")(
+    "should report no failed finish actions when the write succeeds",
+    () => {
+      // Arrange
+      const { home, repo } = fixture();
+      const stateFile = join(tempFolder(), "sync-settings", "last-sync");
+      const plan = planOf(
+        [],
+        [{ kind: "writeState", path: stateFile, text: "0123456789abcdef\n" }],
+      );
 
-    // Act
-    const outcome = runPlan(plan, runContext(home, repo));
+      // Act
+      const outcome = runPlan(plan, runContext(home, repo));
 
-    // Assert
-    expect(outcome.failedFinish).toEqual([]);
-    expect(readFileSync(stateFile, "utf8")).toBe("0123456789abcdef\n");
-  });
+      // Assert
+      expect(outcome.failedFinish).toEqual([]);
+      expect(readFileSync(stateFile, "utf8")).toBe("0123456789abcdef\n");
+    },
+  );
 
-  test("should refuse a symlinked values file and leave its target unchanged", () => {
-    // Arrange
-    const { home, repo } = fixture();
-    const valuesLink = join(repo, ".user-values.json");
-    const target = join(home, "values-target.json");
-    writeFixture(target, '{"name": "old"}\n');
-    symlinkSync(target, valuesLink);
-    const stepFile = join(repo, "dotfiles", "linux", "x.txt");
-    const plan: RunPlan = {
-      prepare: [{ kind: "writeValues", text: '{"name": "new"}\n' }],
-      steps: [
+  test.skipIf(process.platform === "win32")(
+    "should refuse a symlinked values file and leave its target unchanged",
+    () => {
+      // Arrange
+      const { home, repo } = fixture();
+      const valuesLink = join(repo, ".user-values.json");
+      const target = join(home, "values-target.json");
+      writeFixture(target, '{"name": "old"}\n');
+      symlinkSync(target, valuesLink);
+      const stepFile = join(repo, "dotfiles", "linux", "x.txt");
+      const plan: RunPlan = {
+        prepare: [{ kind: "writeValues", text: '{"name": "new"}\n' }],
+        steps: [
+          stepOf([
+            actionOf({
+              kind: "writeRepo",
+              path: "dotfiles/linux/x.txt",
+              bytes: bytesOf("x\n"),
+            }),
+          ]),
+        ],
+        finish: [],
+        lines: [],
+        summary: { kind: "none" },
+        code: 0,
+      };
+
+      // Act
+      const outcome = runPlan(plan, runContext(home, repo));
+
+      // Assert
+      expect(outcome.refused).toBe(`ERROR: ${valuesLink} is a symlink.`);
+      expect(readFileSync(target, "utf8")).toBe('{"name": "old"}\n');
+      expect(lstatSync(valuesLink).isSymbolicLink()).toBe(true);
+      expect(existsSync(stepFile)).toBe(false);
+    },
+  );
+
+  test.skipIf(process.platform === "win32")(
+    "should refuse a symlinked sync point and leave its target unchanged",
+    () => {
+      // Arrange
+      const { home, repo } = fixture();
+      const context = runContext(home, repo);
+      const syncPoint = join(context.stateFolder, "last-sync");
+      mkdirSync(context.stateFolder, { recursive: true });
+      const target = join(home, "sync-point-target");
+      writeFixture(target, "0123456789abcdef\n");
+      symlinkSync(target, syncPoint);
+      const plan = planOf(
+        [],
+        [{ kind: "writeState", path: syncPoint, text: "fedcba9876543210\n" }],
+      );
+
+      // Act
+      const outcome = runPlan(plan, context);
+
+      // Assert
+      expect(outcome.refused).toBe(`ERROR: ${syncPoint} is a symlink.`);
+      expect(readFileSync(target, "utf8")).toBe("0123456789abcdef\n");
+      expect(lstatSync(syncPoint).isSymbolicLink()).toBe(true);
+    },
+  );
+
+  test.skipIf(process.platform === "win32")(
+    "should keep a dated copy under the run folder with mode and times",
+    () => {
+      // Arrange
+      const { home, repo } = fixture();
+      const localFile = join(home, ".gitconfig");
+      writeFixture(localFile, "old\n", BACKUP_MODE);
+      const when = new Date("2026-01-02T03:04:05Z");
+      utimesSync(localFile, when, when);
+      const source = statSync(localFile);
+      const runFolder = join(
+        stateFolder("linux", home, {}),
+        "backups",
+        RUN_NAME,
+      );
+      const dated = join(runFolder, "dotfiles", "common", "git", "config");
+      const plan = planOf([
         stepOf([
           actionOf({
-            kind: "writeRepo",
-            path: "dotfiles/linux/x.txt",
-            bytes: bytesOf("x\n"),
+            kind: "backup",
+            path: localFile,
+            repoPath: "dotfiles/common/git/config",
           }),
         ]),
-      ],
-      finish: [],
-      lines: [],
-      summary: { kind: "none" },
-      code: 0,
-    };
+      ]);
 
-    // Act
-    const outcome = runPlan(plan, runContext(home, repo));
+      // Act
+      const outcome = runPlan(plan, runContext(home, repo));
 
-    // Assert
-    expect(outcome.refused).toBe(`ERROR: ${valuesLink} is a symlink.`);
-    expect(readFileSync(target, "utf8")).toBe('{"name": "old"}\n');
-    expect(lstatSync(valuesLink).isSymbolicLink()).toBe(true);
-    expect(existsSync(stepFile)).toBe(false);
-  });
+      // Assert
+      expect(outcome.failed.size).toBe(0);
+      expect(outcome.backups).toBe(runFolder);
+      expect(readFileSync(dated, "utf8")).toBe("old\n");
+      expect(statSync(dated).mode & 0o7777).toBe(BACKUP_MODE);
+      expect(statSync(dated).mtime.getTime()).toBe(source.mtime.getTime());
+    },
+  );
 
-  test("should refuse a symlinked sync point and leave its target unchanged", () => {
-    // Arrange
-    const { home, repo } = fixture();
-    const context = runContext(home, repo);
-    const syncPoint = join(context.stateFolder, "last-sync");
-    mkdirSync(context.stateFolder, { recursive: true });
-    const target = join(home, "sync-point-target");
-    writeFixture(target, "0123456789abcdef\n");
-    symlinkSync(target, syncPoint);
-    const plan = planOf(
-      [],
-      [{ kind: "writeState", path: syncPoint, text: "fedcba9876543210\n" }],
-    );
+  test.skipIf(process.platform === "win32")(
+    "should keep each import run's own dated backup folder",
+    () => {
+      // Arrange
+      const { home, repo } = fixture();
+      writeFixture(
+        join(repo, "dotfiles", "common", "git", "config"),
+        "name = repo\n",
+      );
+      const localFile = join(home, ".config", "git", "config");
+      writeFixture(localFile, "name = first\n");
+      const state = stateFolder("linux", home, {});
+      const firstFolder = join(state, "backups", RUN_NAME);
+      const secondFolder = join(state, "backups", SECOND_RUN_NAME);
+      const entries = [localFileEntry("~/.config/git/config")];
+      const firstPlan = planImport(snapshotOf(repo, home, entries), []);
+      runPlan(firstPlan, runContext(home, repo));
+      writeFixture(localFile, "name = second\n");
+      const secondPlan = planImport(snapshotOf(repo, home, entries), []);
 
-    // Act
-    const outcome = runPlan(plan, context);
+      // Act
+      const outcome = runPlan(secondPlan, {
+        ...runContext(home, repo),
+        now: () => SECOND_RUN_TIME,
+      });
 
-    // Assert
-    expect(outcome.refused).toBe(`ERROR: ${syncPoint} is a symlink.`);
-    expect(readFileSync(target, "utf8")).toBe("0123456789abcdef\n");
-    expect(lstatSync(syncPoint).isSymbolicLink()).toBe(true);
-  });
-
-  test("should keep a dated copy under the run folder with mode and times", () => {
-    // Arrange
-    const { home, repo } = fixture();
-    const localFile = join(home, ".gitconfig");
-    writeFixture(localFile, "old\n", BACKUP_MODE);
-    const when = new Date("2026-01-02T03:04:05Z");
-    utimesSync(localFile, when, when);
-    const source = statSync(localFile);
-    const runFolder = join(stateFolder("linux", home, {}), "backups", RUN_NAME);
-    const dated = join(runFolder, "dotfiles", "common", "git", "config");
-    const plan = planOf([
-      stepOf([
-        actionOf({
-          kind: "backup",
-          path: localFile,
-          repoPath: "dotfiles/common/git/config",
-        }),
-      ]),
-    ]);
-
-    // Act
-    const outcome = runPlan(plan, runContext(home, repo));
-
-    // Assert
-    expect(outcome.failed.size).toBe(0);
-    expect(outcome.backups).toBe(runFolder);
-    expect(readFileSync(dated, "utf8")).toBe("old\n");
-    expect(statSync(dated).mode & 0o7777).toBe(BACKUP_MODE);
-    expect(statSync(dated).mtime.getTime()).toBe(source.mtime.getTime());
-  });
-
-  test("should keep each import run's own dated backup folder", () => {
-    // Arrange
-    const { home, repo } = fixture();
-    writeFixture(
-      join(repo, "dotfiles", "common", "git", "config"),
-      "name = repo\n",
-    );
-    const localFile = join(home, ".config", "git", "config");
-    writeFixture(localFile, "name = first\n");
-    const state = stateFolder("linux", home, {});
-    const firstFolder = join(state, "backups", RUN_NAME);
-    const secondFolder = join(state, "backups", SECOND_RUN_NAME);
-    const entries = [localFileEntry("~/.config/git/config")];
-    const firstPlan = planImport(snapshotOf(repo, home, entries), []);
-    runPlan(firstPlan, runContext(home, repo));
-    writeFixture(localFile, "name = second\n");
-    const secondPlan = planImport(snapshotOf(repo, home, entries), []);
-
-    // Act
-    const outcome = runPlan(secondPlan, {
-      ...runContext(home, repo),
-      now: () => SECOND_RUN_TIME,
-    });
-
-    // Assert
-    expect(outcome.failed.size).toBe(0);
-    expect(outcome.backups).toBe(secondFolder);
-    expect(readdirSync(join(state, "backups")).sort()).toEqual([
-      RUN_NAME,
-      SECOND_RUN_NAME,
-    ]);
-    expect(
-      readFileSync(
-        join(firstFolder, "dotfiles", "common", "git", "config"),
-        "utf8",
-      ),
-    ).toBe("name = first\n");
-    expect(
-      readFileSync(
-        join(secondFolder, "dotfiles", "common", "git", "config"),
-        "utf8",
-      ),
-    ).toBe("name = second\n");
-    expect(readFileSync(localFile, "utf8")).toBe("name = repo\n");
-  });
+      // Assert
+      expect(outcome.failed.size).toBe(0);
+      expect(outcome.backups).toBe(secondFolder);
+      expect(readdirSync(join(state, "backups")).sort()).toEqual([
+        RUN_NAME,
+        SECOND_RUN_NAME,
+      ]);
+      expect(
+        readFileSync(
+          join(firstFolder, "dotfiles", "common", "git", "config"),
+          "utf8",
+        ),
+      ).toBe("name = first\n");
+      expect(
+        readFileSync(
+          join(secondFolder, "dotfiles", "common", "git", "config"),
+          "utf8",
+        ),
+      ).toBe("name = second\n");
+      expect(readFileSync(localFile, "utf8")).toBe("name = repo\n");
+    },
+  );
 
   test("should make no backup folder when an import changes nothing", () => {
     // Arrange
@@ -1722,48 +1831,22 @@ describe("runPlan", () => {
     expect(existsSync(join(state, "backups", RUN_NAME))).toBe(false);
   });
 
-  test("should keep only the newest 20 run folders", () => {
-    // Arrange
-    const { home, repo } = fixture();
-    const localFile = join(home, ".gitconfig");
-    writeFixture(localFile, "old\n");
-    const backups = join(stateFolder("linux", home, {}), "backups");
-    const olderRuns = Array.from(
-      { length: KEPT_BACKUP_RUNS },
-      (_, index) => `202601${String(index + 1).padStart(2, "0")}-000000-1`,
-    );
-    for (const name of olderRuns) {
-      mkdirSync(join(backups, name), { recursive: true });
-    }
-    const plan = planOf([
-      stepOf([
-        actionOf({
-          kind: "backup",
-          path: localFile,
-          repoPath: "dotfiles/common/git/config",
-        }),
-      ]),
-    ]);
-
-    // Act
-    const outcome = runPlan(plan, runContext(home, repo));
-
-    // Assert
-    expect(outcome.failed.size).toBe(0);
-    const kept = readdirSync(backups).sort();
-    expect(kept).toHaveLength(KEPT_BACKUP_RUNS);
-    expect(kept).not.toContain(olderRuns[0]);
-    expect(kept).toContain(RUN_NAME);
-  });
-
-  test("should put a run that overwrites this machine's changes in a kept- folder", () => {
-    // Arrange
-    const { home, repo } = fixture();
-    const localFile = join(home, ".gitconfig");
-    writeFixture(localFile, "old\n");
-    const backups = join(stateFolder("linux", home, {}), "backups");
-    const plan: RunPlan = {
-      ...planOf([
+  test.skipIf(process.platform === "win32")(
+    "should keep only the newest 20 run folders",
+    () => {
+      // Arrange
+      const { home, repo } = fixture();
+      const localFile = join(home, ".gitconfig");
+      writeFixture(localFile, "old\n");
+      const backups = join(stateFolder("linux", home, {}), "backups");
+      const olderRuns = Array.from(
+        { length: KEPT_BACKUP_RUNS },
+        (_, index) => `202601${String(index + 1).padStart(2, "0")}-000000-1`,
+      );
+      for (const name of olderRuns) {
+        mkdirSync(join(backups, name), { recursive: true });
+      }
+      const plan = planOf([
         stepOf([
           actionOf({
             kind: "backup",
@@ -1771,17 +1854,49 @@ describe("runPlan", () => {
             repoPath: "dotfiles/common/git/config",
           }),
         ]),
-      ]),
-      keepBackups: true,
-    };
+      ]);
 
-    // Act
-    const outcome = runPlan(plan, runContext(home, repo));
+      // Act
+      const outcome = runPlan(plan, runContext(home, repo));
 
-    // Assert
-    expect(readdirSync(backups)).toEqual([`kept-${RUN_NAME}`]);
-    expect(outcome.backups).toBe(join(backups, `kept-${RUN_NAME}`));
-  });
+      // Assert
+      expect(outcome.failed.size).toBe(0);
+      const kept = readdirSync(backups).sort();
+      expect(kept).toHaveLength(KEPT_BACKUP_RUNS);
+      expect(kept).not.toContain(olderRuns[0]);
+      expect(kept).toContain(RUN_NAME);
+    },
+  );
+
+  test.skipIf(process.platform === "win32")(
+    "should put a run that overwrites this machine's changes in a kept- folder",
+    () => {
+      // Arrange
+      const { home, repo } = fixture();
+      const localFile = join(home, ".gitconfig");
+      writeFixture(localFile, "old\n");
+      const backups = join(stateFolder("linux", home, {}), "backups");
+      const plan: RunPlan = {
+        ...planOf([
+          stepOf([
+            actionOf({
+              kind: "backup",
+              path: localFile,
+              repoPath: "dotfiles/common/git/config",
+            }),
+          ]),
+        ]),
+        keepBackups: true,
+      };
+
+      // Act
+      const outcome = runPlan(plan, runContext(home, repo));
+
+      // Assert
+      expect(readdirSync(backups)).toEqual([`kept-${RUN_NAME}`]);
+      expect(outcome.backups).toBe(join(backups, `kept-${RUN_NAME}`));
+    },
+  );
 
   test.skipIf(process.platform === "win32")(
     "should make the run folder open to its owner only when it holds a dated copy",
@@ -1811,65 +1926,71 @@ describe("runPlan", () => {
     },
   );
 
-  test("should never count or remove a kept- folder when pruning", () => {
-    // Arrange
-    const { home, repo } = fixture();
-    const localFile = join(home, ".gitconfig");
-    writeFixture(localFile, "old\n");
-    const backups = join(stateFolder("linux", home, {}), "backups");
-    const keptRun = "kept-20250101-000000-1";
-    const olderRuns = Array.from(
-      { length: KEPT_BACKUP_RUNS },
-      (_, index) => `202601${String(index + 1).padStart(2, "0")}-000000-1`,
-    );
-    for (const name of [keptRun, ...olderRuns]) {
-      mkdirSync(join(backups, name), { recursive: true });
-    }
-    const plan = planOf([
-      stepOf([
-        actionOf({
-          kind: "backup",
-          path: localFile,
-          repoPath: "dotfiles/common/git/config",
-        }),
-      ]),
-    ]);
+  test.skipIf(process.platform === "win32")(
+    "should never count or remove a kept- folder when pruning",
+    () => {
+      // Arrange
+      const { home, repo } = fixture();
+      const localFile = join(home, ".gitconfig");
+      writeFixture(localFile, "old\n");
+      const backups = join(stateFolder("linux", home, {}), "backups");
+      const keptRun = "kept-20250101-000000-1";
+      const olderRuns = Array.from(
+        { length: KEPT_BACKUP_RUNS },
+        (_, index) => `202601${String(index + 1).padStart(2, "0")}-000000-1`,
+      );
+      for (const name of [keptRun, ...olderRuns]) {
+        mkdirSync(join(backups, name), { recursive: true });
+      }
+      const plan = planOf([
+        stepOf([
+          actionOf({
+            kind: "backup",
+            path: localFile,
+            repoPath: "dotfiles/common/git/config",
+          }),
+        ]),
+      ]);
 
-    // Act
-    runPlan(plan, runContext(home, repo));
+      // Act
+      runPlan(plan, runContext(home, repo));
 
-    // Assert
-    const kept = readdirSync(backups);
-    expect(kept).toContain(keptRun);
-    expect(kept).not.toContain(olderRuns[0]);
-    expect(kept).toContain(olderRuns[1] ?? "");
-    expect(kept).toHaveLength(KEPT_BACKUP_RUNS + 1);
-  });
+      // Assert
+      const kept = readdirSync(backups);
+      expect(kept).toContain(keptRun);
+      expect(kept).not.toContain(olderRuns[0]);
+      expect(kept).toContain(olderRuns[1] ?? "");
+      expect(kept).toHaveLength(KEPT_BACKUP_RUNS + 1);
+    },
+  );
 
-  test("should copy the repo file's mode when creating a local file", () => {
-    // Arrange
-    const { home, repo } = fixture();
-    const repoFile = join(repo, "dotfiles", "common", "git", "config");
-    writeFixture(repoFile, "name = repo\n", PRIVATE_MODE);
-    const localFile = join(home, ".gitconfig");
-    const plan = planOf([
-      stepOf([
-        actionOf({
-          kind: "writeLocal",
-          path: localFile,
-          bytes: bytesOf("name = repo\n"),
-          modeFrom: "dotfiles/common/git/config",
-        }),
-      ]),
-    ]);
+  test.skipIf(process.platform === "win32")(
+    "should copy the repo file's mode when creating a local file",
+    () => {
+      // Arrange
+      const { home, repo } = fixture();
+      const repoFile = join(repo, "dotfiles", "common", "git", "config");
+      writeFixture(repoFile, "name = repo\n", PRIVATE_MODE);
+      const localFile = join(home, ".gitconfig");
+      const plan = planOf([
+        stepOf([
+          actionOf({
+            kind: "writeLocal",
+            path: localFile,
+            bytes: bytesOf("name = repo\n"),
+            modeFrom: "dotfiles/common/git/config",
+          }),
+        ]),
+      ]);
 
-    // Act
-    const outcome = runPlan(plan, runContext(home, repo));
+      // Act
+      const outcome = runPlan(plan, runContext(home, repo));
 
-    // Assert
-    expect(outcome.failed.size).toBe(0);
-    expect(statSync(localFile).mode & 0o7777).toBe(PRIVATE_MODE);
-  });
+      // Assert
+      expect(outcome.failed.size).toBe(0);
+      expect(statSync(localFile).mode & 0o7777).toBe(PRIVATE_MODE);
+    },
+  );
 });
 
 describe("paths", () => {
@@ -1921,88 +2042,97 @@ describe("paths", () => {
 });
 
 describe("runPlan values file", () => {
-  test("should write .user-values.json in the repo readable by the user only", () => {
-    // Arrange
-    const { home, repo } = fixture();
-    const text = '{\n  "<YOUR_NAME>": "Parity User"\n}\n';
-    const plan: RunPlan = {
-      ...planOf([]),
-      prepare: [{ kind: "writeValues", text }],
-    };
+  test.skipIf(process.platform === "win32")(
+    "should write .user-values.json in the repo readable by the user only",
+    () => {
+      // Arrange
+      const { home, repo } = fixture();
+      const text = '{\n  "<YOUR_NAME>": "Parity User"\n}\n';
+      const plan: RunPlan = {
+        ...planOf([]),
+        prepare: [{ kind: "writeValues", text }],
+      };
 
-    // Act
-    runPlan(plan, runContext(home, repo));
+      // Act
+      runPlan(plan, runContext(home, repo));
 
-    // Assert
-    const path = join(repo, ".user-values.json");
-    expect(readFileSync(path, "utf8")).toBe(text);
-    expect(statSync(path).mode & 0o777).toBe(PRIVATE_MODE);
-  });
+      // Assert
+      const path = join(repo, ".user-values.json");
+      expect(readFileSync(path, "utf8")).toBe(text);
+      expect(statSync(path).mode & 0o777).toBe(PRIVATE_MODE);
+    },
+  );
 
-  test("should tighten an existing readable values file", () => {
-    // Arrange
-    const { home, repo } = fixture();
-    const path = join(repo, ".user-values.json");
-    writeFixture(path, "{}\n", FILE_MODE);
-    const plan: RunPlan = {
-      ...planOf([]),
-      prepare: [{ kind: "writeValues", text: "{}\n" }],
-    };
+  test.skipIf(process.platform === "win32")(
+    "should tighten an existing readable values file",
+    () => {
+      // Arrange
+      const { home, repo } = fixture();
+      const path = join(repo, ".user-values.json");
+      writeFixture(path, "{}\n", FILE_MODE);
+      const plan: RunPlan = {
+        ...planOf([]),
+        prepare: [{ kind: "writeValues", text: "{}\n" }],
+      };
 
-    // Act
-    runPlan(plan, runContext(home, repo));
+      // Act
+      runPlan(plan, runContext(home, repo));
 
-    // Assert
-    expect(statSync(path).mode & 0o777).toBe(PRIVATE_MODE);
-  });
+      // Assert
+      expect(statSync(path).mode & 0o777).toBe(PRIVATE_MODE);
+    },
+  );
 });
 
 describe("runPlan machine values", () => {
-  test("should write the record and profile with their merged values", () => {
-    // Arrange
-    const { home, repo } = fixture();
-    const record: MachineRecord = {
-      name: "wk1-laptop",
-      profile: "work-1",
-      os: "linux",
-      hostname: "wk1-laptop",
-      domain: null,
-      claude: "claude",
-      pullOnly: false,
-      modules: { add: [], remove: [] },
-      values: { "<HOME>": "/home/user" },
-      replaced: [],
-      retired: false,
-    };
-    const profile: Profile = {
-      name: "work-1",
-      modules: ["shell"],
-      values: { "<YOUR_NAME>": "Parity User" },
-      destinations: {},
-      retired: false,
-    };
-    const plan: RunPlan = {
-      ...planOf([]),
-      prepare: [{ kind: "writeMachineValues", record, profile }],
-    };
+  test.skipIf(process.platform === "win32")(
+    "should write the record and profile with their merged values",
+    () => {
+      // Arrange
+      const { home, repo } = fixture();
+      const record: MachineRecord = {
+        name: "wk1-laptop",
+        profile: "work-1",
+        os: "linux",
+        hostname: "wk1-laptop",
+        domain: null,
+        claude: "claude",
+        pullOnly: false,
+        modules: { add: [], remove: [] },
+        values: { "<HOME>": "/home/user" },
+        replaced: [],
+        retired: false,
+      };
+      const profile: Profile = {
+        name: "work-1",
+        modules: ["shell"],
+        values: { "<YOUR_NAME>": "Parity User" },
+        destinations: {},
+        retired: false,
+      };
+      const plan: RunPlan = {
+        ...planOf([]),
+        prepare: [{ kind: "writeMachineValues", record, profile }],
+      };
 
-    // Act
-    const outcome = runPlan(plan, runContext(home, repo));
+      // Act
+      const outcome = runPlan(plan, runContext(home, repo));
 
-    // Assert
-    expect(outcome.failed.size).toBe(0);
-    const state = stateFolder("linux", home, {});
-    const machinePath = join(state, "machine.json");
-    const profilePath = join(state, "profiles", "work-1.json");
-    expect(readFileSync(machinePath, "utf8")).toContain(
-      '"<HOME>": "/home/user"',
-    );
-    expect(readFileSync(profilePath, "utf8")).toContain(
-      '"<YOUR_NAME>": "Parity User"',
-    );
-    expect(statSync(machinePath).mode & 0o777).toBe(PRIVATE_MODE);
-    expect(statSync(profilePath).mode & 0o777).toBe(PRIVATE_MODE);
-  });
+      // Assert
+      expect(outcome.failed.size).toBe(0);
+      const state = stateFolder("linux", home, {});
+      const machinePath = join(state, "machine.json");
+      const profilePath = join(state, "profiles", "work-1.json");
+      expect(readFileSync(machinePath, "utf8")).toContain(
+        '"<HOME>": "/home/user"',
+      );
+      expect(readFileSync(profilePath, "utf8")).toContain(
+        '"<YOUR_NAME>": "Parity User"',
+      );
+      expect(statSync(machinePath).mode & 0o777).toBe(PRIVATE_MODE);
+      expect(statSync(profilePath).mode & 0o777).toBe(PRIVATE_MODE);
+    },
+  );
 
   test("should write the record and profile under the clone with a pointer", () => {
     // Arrange

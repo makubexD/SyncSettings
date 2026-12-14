@@ -498,28 +498,31 @@ describe("readSnapshot with layers", () => {
     );
   });
 
-  test("should add a record's machine layer file under machines/<name>/", () => {
-    // Arrange
-    const fixture = stateFixture();
-    writeFixture(
-      join(fixture.state, "machine.json"),
-      recordText(MACHINE_NAME, PROFILE_NAME),
-    );
-    writeFixture(
-      join(fixture.state, "profiles", `${PROFILE_NAME}.json`),
-      PROFILE_TEXT,
-    );
-    writeFixture(join(fixture.state, MACHINE_LAYER_FILE), LAYER_BYTES);
-    const layers = layersOf(fixture);
+  test.skipIf(process.platform === "win32")(
+    "should add a record's machine layer file under machines/<name>/",
+    () => {
+      // Arrange
+      const fixture = stateFixture();
+      writeFixture(
+        join(fixture.state, "machine.json"),
+        recordText(MACHINE_NAME, PROFILE_NAME),
+      );
+      writeFixture(
+        join(fixture.state, "profiles", `${PROFILE_NAME}.json`),
+        PROFILE_TEXT,
+      );
+      writeFixture(join(fixture.state, MACHINE_LAYER_FILE), LAYER_BYTES);
+      const layers = layersOf(fixture);
 
-    // Act
-    const snapshot = snapshotOf(fixture, layers);
+      // Act
+      const snapshot = snapshotOf(fixture, layers);
 
-    // Assert
-    expect(textOfBytes(snapshot.repoFiles.get(MACHINE_LAYER_FILE))).toBe(
-      LAYER_BYTES,
-    );
-  });
+      // Assert
+      expect(textOfBytes(snapshot.repoFiles.get(MACHINE_LAYER_FILE))).toBe(
+        LAYER_BYTES,
+      );
+    },
+  );
 
   test("should carry the record into the snapshot", () => {
     // Arrange
@@ -541,34 +544,37 @@ describe("readSnapshot with layers", () => {
     expect(snapshot.record?.name).toBe(MACHINE_NAME);
   });
 
-  test("should read a pointer's layer files from the clone", () => {
-    // Arrange
-    const fixture = stateFixture();
-    writeFixture(join(fixture.state, "machine.json"), POINTER_TEXT);
-    writeFixture(
-      join(fixture.repo, "machines", `${MACHINE_NAME}.json`),
-      recordText(MACHINE_NAME, PROFILE_NAME),
-    );
-    writeFixture(
-      join(fixture.repo, "profiles", `${PROFILE_NAME}.json`),
-      PROFILE_TEXT,
-    );
-    writeFixture(join(fixture.repo, PROFILE_LAYER_FILE), LAYER_BYTES);
-    writeFixture(join(fixture.repo, MACHINE_LAYER_FILE), LAYER_BYTES);
-    const layers = layersOf(fixture);
+  test.skipIf(process.platform === "win32")(
+    "should read a pointer's layer files from the clone",
+    () => {
+      // Arrange
+      const fixture = stateFixture();
+      writeFixture(join(fixture.state, "machine.json"), POINTER_TEXT);
+      writeFixture(
+        join(fixture.repo, "machines", `${MACHINE_NAME}.json`),
+        recordText(MACHINE_NAME, PROFILE_NAME),
+      );
+      writeFixture(
+        join(fixture.repo, "profiles", `${PROFILE_NAME}.json`),
+        PROFILE_TEXT,
+      );
+      writeFixture(join(fixture.repo, PROFILE_LAYER_FILE), LAYER_BYTES);
+      writeFixture(join(fixture.repo, MACHINE_LAYER_FILE), LAYER_BYTES);
+      const layers = layersOf(fixture);
 
-    // Act
-    const snapshot = snapshotOf(fixture, layers);
+      // Act
+      const snapshot = snapshotOf(fixture, layers);
 
-    // Assert
-    expect(layers.location).toEqual(repoLocation(fixture));
-    expect(textOfBytes(snapshot.repoFiles.get(PROFILE_LAYER_FILE))).toBe(
-      LAYER_BYTES,
-    );
-    expect(textOfBytes(snapshot.repoFiles.get(MACHINE_LAYER_FILE))).toBe(
-      LAYER_BYTES,
-    );
-  });
+      // Assert
+      expect(layers.location).toEqual(repoLocation(fixture));
+      expect(textOfBytes(snapshot.repoFiles.get(PROFILE_LAYER_FILE))).toBe(
+        LAYER_BYTES,
+      );
+      expect(textOfBytes(snapshot.repoFiles.get(MACHINE_LAYER_FILE))).toBe(
+        LAYER_BYTES,
+      );
+    },
+  );
 });
 
 describe("buildSnapshot's skip list", () => {

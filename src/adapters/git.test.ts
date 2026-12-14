@@ -627,7 +627,7 @@ describe("readSyncPoint", () => {
   });
 });
 
-describe("git archive of dotfiles", () => {
+describe.skipIf(process.platform === "win32")("git archive of dotfiles", () => {
   test.each(AUTOCRLF_VALUES)(
     "should keep the committed bytes with core.autocrlf %s",
     (autocrlf) => {

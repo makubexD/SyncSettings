@@ -117,57 +117,66 @@ afterEach(() => {
 });
 
 describe("release adapter over gh", () => {
-  test("should read the tag and asset through gh when signed in", async () => {
-    // Arrange
-    const { dirLog } = signedInStub();
-    const base = releaseBase({});
+  test.skipIf(process.platform === "win32")(
+    "should read the tag and asset through gh when signed in",
+    async () => {
+      // Arrange
+      const { dirLog } = signedInStub();
+      const base = releaseBase({});
 
-    // Act
-    const viaGh = await useGh({});
-    const tag = await latestTag(base, viaGh);
-    const asset = await download(base, TAG, ASSET, viaGh);
+      // Act
+      const viaGh = await useGh({});
+      const tag = await latestTag(base, viaGh);
+      const asset = await download(base, TAG, ASSET, viaGh);
 
-    // Assert
-    expect(tag).toEqual({ ok: true, value: TAG });
-    expect(asset.ok).toBe(true);
-    if (asset.ok) {
-      expect(decode(asset.value)).toBe(ASSET_BYTES);
-    }
-    const folder = readFileSync(dirLog, "utf8").trim();
-    expect(folder).not.toBe("");
-    expect(existsSync(folder)).toBe(false);
-  });
+      // Assert
+      expect(tag).toEqual({ ok: true, value: TAG });
+      expect(asset.ok).toBe(true);
+      if (asset.ok) {
+        expect(decode(asset.value)).toBe(ASSET_BYTES);
+      }
+      const folder = readFileSync(dirLog, "utf8").trim();
+      expect(folder).not.toBe("");
+      expect(existsSync(folder)).toBe(false);
+    },
+  );
 
-  test("should report the gh stderr line when the release download fails", async () => {
-    // Arrange
-    installStub(
-      () => `if [ "$1" = "auth" ]; then exit 0; fi
+  test.skipIf(process.platform === "win32")(
+    "should report the gh stderr line when the release download fails",
+    async () => {
+      // Arrange
+      installStub(
+        () => `if [ "$1" = "auth" ]; then exit 0; fi
 if [ "$1" = "release" ] && [ "$2" = "view" ]; then printf '%s\\n' '${TAG}'; exit 0; fi
 if [ "$1" = "release" ] && [ "$2" = "download" ]; then printf '%s\\n' '${NOT_FOUND}' >&2; exit 1; fi
 exit 1`,
-    );
-    const base = releaseBase({});
+      );
+      const base = releaseBase({});
 
-    // Act
-    const result = await download(base, TAG, ASSET, await useGh({}));
+      // Act
+      const result = await download(base, TAG, ASSET, await useGh({}));
 
-    // Assert
-    expect(result).toEqual({ ok: false, error: NOT_FOUND });
-  });
+      // Assert
+      expect(result).toEqual({ ok: false, error: NOT_FOUND });
+    },
+  );
 
-  test("should not use gh when gh is signed out", async () => {
-    // Arrange
-    const { log } = installStub(
-      () => 'if [ "$1" = "auth" ]; then exit 1; fi\nexit 1',
-    );
+  test.skipIf(process.platform === "win32")(
+    "should not use gh when gh is signed out",
+    async () => {
+      // Arrange
+      const { log } = installStub(
+        () => 'if [ "$1" = "auth" ]; then exit 1; fi\nexit 1',
+      );
 
-    // Act
-    const use = await useGh({});
+      // Act
+      const use = await useGh({});
 
-    // Assert
-    expect(use).toBe(false);
-    expect(readFileSync(log, "utf8").trim()).toBe("auth status");
-  });
+      // Assert
+      expect(use).toBe(false);
+      expect(readFileSync(log, "utf8").trim()).toBe("auth status");
+    },
+  );
 
   test("should keep the file:// fetch path and never run gh", async () => {
     // Arrange

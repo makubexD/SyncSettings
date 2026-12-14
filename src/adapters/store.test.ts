@@ -223,7 +223,7 @@ describe("readStore", () => {
     ]);
   });
 
-  test.skipIf(process.getuid?.() === 0)(
+  test.skipIf(process.getuid?.() === 0 || process.platform === "win32")(
     "should report the profile can't-be-read line and code 2 when the profile file can't be read",
     () => {
       // Arrange
@@ -689,22 +689,25 @@ describe("writeRecord and writeProfile", () => {
     expect(text.endsWith('"label": "acme"\n}\n')).toBe(true);
   });
 
-  test("should write both files for the current user only", () => {
-    // Arrange
-    const fixture = storeFixture();
+  test.skipIf(process.platform === "win32")(
+    "should write both files for the current user only",
+    () => {
+      // Arrange
+      const fixture = storeFixture();
 
-    // Act
-    writeRecord(fixture.state, recordOf());
-    writeProfile(fixture.state, profileOf());
-    const recordMode = statSync(join(fixture.state, "machine.json")).mode;
-    const profileMode = statSync(
-      join(fixture.state, "profiles", `${PROFILE_NAME}.json`),
-    ).mode;
+      // Act
+      writeRecord(fixture.state, recordOf());
+      writeProfile(fixture.state, profileOf());
+      const recordMode = statSync(join(fixture.state, "machine.json")).mode;
+      const profileMode = statSync(
+        join(fixture.state, "profiles", `${PROFILE_NAME}.json`),
+      ).mode;
 
-    // Assert
-    expect(recordMode & 0o777).toBe(PRIVATE_MODE);
-    expect(profileMode & 0o777).toBe(PRIVATE_MODE);
-  });
+      // Assert
+      expect(recordMode & 0o777).toBe(PRIVATE_MODE);
+      expect(profileMode & 0o777).toBe(PRIVATE_MODE);
+    },
+  );
 
   test.skipIf(process.platform === "win32")(
     "should tighten an existing readable record file when it writes it",
@@ -723,24 +726,27 @@ describe("writeRecord and writeProfile", () => {
     },
   );
 
-  test("should refuse a record file that is a symlink and leave its target unchanged", () => {
-    // Arrange
-    const fixture = storeFixture();
-    const target = join(tempFolder(), "record.json");
-    writeFixture(target, "old\n");
-    const link = join(fixture.state, "machine.json");
-    symlinkSync(target, link);
+  test.skipIf(process.platform === "win32")(
+    "should refuse a record file that is a symlink and leave its target unchanged",
+    () => {
+      // Arrange
+      const fixture = storeFixture();
+      const target = join(tempFolder(), "record.json");
+      writeFixture(target, "old\n");
+      const link = join(fixture.state, "machine.json");
+      symlinkSync(target, link);
 
-    // Act
-    const refusal = (): void => {
-      writeRecord(fixture.state, recordOf());
-    };
+      // Act
+      const refusal = (): void => {
+        writeRecord(fixture.state, recordOf());
+      };
 
-    // Assert
-    expect(refusal).toThrow(`ERROR: ${link} is a symlink.`);
-    expect(readFileSync(target, "utf8")).toBe("old\n");
-    expect(readdirSync(fixture.state)).toEqual(["machine.json"]);
-  });
+      // Assert
+      expect(refusal).toThrow(`ERROR: ${link} is a symlink.`);
+      expect(readFileSync(target, "utf8")).toBe("old\n");
+      expect(readdirSync(fixture.state)).toEqual(["machine.json"]);
+    },
+  );
 });
 
 describe("writeStoreRecord and writeStoreProfile", () => {
@@ -974,22 +980,25 @@ describe("readLinkedFolders", () => {
     expect(result).toEqual([]);
   });
 
-  test("should skip a symlinked folder", () => {
-    // Arrange
-    const home = linkedHome();
-    writeFixture(join(home, ".bashrc"), SQUATTER_BASHRC);
-    symlinkSync(join(home, "scripts"), join(home, "squatter"));
+  test.skipIf(process.platform === "win32")(
+    "should skip a symlinked folder",
+    () => {
+      // Arrange
+      const home = linkedHome();
+      writeFixture(join(home, ".bashrc"), SQUATTER_BASHRC);
+      symlinkSync(join(home, "scripts"), join(home, "squatter"));
 
-    // Act
-    const result = readLinkedFolders(
-      home,
-      "linux",
-      linkedConfig([linkedBashrc()]),
-    );
+      // Act
+      const result = readLinkedFolders(
+        home,
+        "linux",
+        linkedConfig([linkedBashrc()]),
+      );
 
-    // Assert
-    expect(result).toEqual([]);
-  });
+      // Assert
+      expect(result).toEqual([]);
+    },
+  );
 
   test("should skip the home, dot and dot-dot folders", () => {
     // Arrange
@@ -1165,39 +1174,42 @@ describe("readBackupSides", () => {
     expect(sides).toBeUndefined();
   });
 
-  test("should stop with the symlink line when a state layer file is a symlink", () => {
-    // Arrange
-    const fixture = storeFixture();
-    writeFixture(
-      join(fixture.state, "machine.json"),
-      recordText(MACHINE_NAME, PROFILE_NAME),
-    );
-    writeFixture(
-      join(fixture.state, "profiles", `${PROFILE_NAME}.json`),
-      PROFILE_TEXT,
-    );
-    const target = join(tempFolder(), "settings.json");
-    writeFixture(target, LAYER_TEXT);
-    const link = join(
-      fixture.state,
-      "profiles",
-      PROFILE_NAME,
-      PROFILE_LAYER_FILE,
-    );
-    mkdirSync(dirname(link), { recursive: true });
-    symlinkSync(target, link);
+  test.skipIf(process.platform === "win32")(
+    "should stop with the symlink line when a state layer file is a symlink",
+    () => {
+      // Arrange
+      const fixture = storeFixture();
+      writeFixture(
+        join(fixture.state, "machine.json"),
+        recordText(MACHINE_NAME, PROFILE_NAME),
+      );
+      writeFixture(
+        join(fixture.state, "profiles", `${PROFILE_NAME}.json`),
+        PROFILE_TEXT,
+      );
+      const target = join(tempFolder(), "settings.json");
+      writeFixture(target, LAYER_TEXT);
+      const link = join(
+        fixture.state,
+        "profiles",
+        PROFILE_NAME,
+        PROFILE_LAYER_FILE,
+      );
+      mkdirSync(dirname(link), { recursive: true });
+      symlinkSync(target, link);
 
-    // Act
-    const error = expectError(
-      readBackupSides(fixture.state, fixture.repo, baseConfig()),
-    );
+      // Act
+      const error = expectError(
+        readBackupSides(fixture.state, fixture.repo, baseConfig()),
+      );
 
-    // Assert
-    expect(error.code).toBe(2);
-    expect(error.message).toBe(
-      `ERROR: first backup stopped at ${link}: a symlink.`,
-    );
-  });
+      // Assert
+      expect(error.code).toBe(2);
+      expect(error.message).toBe(
+        `ERROR: first backup stopped at ${link}: a symlink.`,
+      );
+    },
+  );
 
   test("should stop with the not-UTF-8 line when a state layer file isn't UTF-8 text", () => {
     // Arrange
@@ -1324,41 +1336,44 @@ describe("firstBackupFiles", () => {
 });
 
 describe("writeFirstBackup", () => {
-  test("should write the files and then make machine.json the pointer", () => {
-    // Arrange
-    const fixture = storeFixture();
-    writeFixture(
-      join(fixture.state, "machine.json"),
-      recordText(MACHINE_NAME, PROFILE_NAME),
-    );
-    const files = firstBackupFiles(fixture.repo, backupWrites());
+  test.skipIf(process.platform === "win32")(
+    "should write the files and then make machine.json the pointer",
+    () => {
+      // Arrange
+      const fixture = storeFixture();
+      writeFixture(
+        join(fixture.state, "machine.json"),
+        recordText(MACHINE_NAME, PROFILE_NAME),
+      );
+      const files = firstBackupFiles(fixture.repo, backupWrites());
 
-    // Act
-    const written = writeFirstBackup(
-      fixture.state,
-      fixture.repo,
-      MACHINE_NAME,
-      files,
-    );
+      // Act
+      const written = writeFirstBackup(
+        fixture.state,
+        fixture.repo,
+        MACHINE_NAME,
+        files,
+      );
 
-    // Assert
-    expect(written.ok).toBe(true);
-    expect(
-      JSON.parse(readFileSync(join(fixture.state, "machine.json"), "utf8")),
-    ).toEqual({ name: MACHINE_NAME, home: "repo" });
-    expect(
-      readFileSync(
-        join(fixture.repo, "profiles", `${PROFILE_NAME}.json`),
-        "utf8",
-      ),
-    ).toBe(
-      files.find((file) => file.path === `profiles/${PROFILE_NAME}.json`)
-        ?.text ?? "",
-    );
-    expect(statSync(join(fixture.state, "machine.json")).mode & 0o777).toBe(
-      PRIVATE_MODE,
-    );
-  });
+      // Assert
+      expect(written.ok).toBe(true);
+      expect(
+        JSON.parse(readFileSync(join(fixture.state, "machine.json"), "utf8")),
+      ).toEqual({ name: MACHINE_NAME, home: "repo" });
+      expect(
+        readFileSync(
+          join(fixture.repo, "profiles", `${PROFILE_NAME}.json`),
+          "utf8",
+        ),
+      ).toBe(
+        files.find((file) => file.path === `profiles/${PROFILE_NAME}.json`)
+          ?.text ?? "",
+      );
+      expect(statSync(join(fixture.state, "machine.json")).mode & 0o777).toBe(
+        PRIVATE_MODE,
+      );
+    },
+  );
 
   test("should leave machine.json as it was when a write fails", () => {
     // Arrange
@@ -1388,57 +1403,63 @@ describe("writeFirstBackup", () => {
     );
   });
 
-  test("should refuse a machines folder that is a symlink and write nothing through it", () => {
-    // Arrange
-    const fixture = storeFixture();
-    const elsewhere = tempFolder();
-    symlinkSync(elsewhere, join(fixture.repo, "machines"));
-    const files = firstBackupFiles(fixture.repo, backupWrites());
+  test.skipIf(process.platform === "win32")(
+    "should refuse a machines folder that is a symlink and write nothing through it",
+    () => {
+      // Arrange
+      const fixture = storeFixture();
+      const elsewhere = tempFolder();
+      symlinkSync(elsewhere, join(fixture.repo, "machines"));
+      const files = firstBackupFiles(fixture.repo, backupWrites());
 
-    // Act
-    const failed = expectError(
-      writeFirstBackup(fixture.state, fixture.repo, MACHINE_NAME, files),
-    );
+      // Act
+      const failed = expectError(
+        writeFirstBackup(fixture.state, fixture.repo, MACHINE_NAME, files),
+      );
 
-    // Assert
-    expect(failed.code).toBe(1);
-    expect(failed.message).toBe(
-      `ERROR: first backup stopped at machines/${MACHINE_NAME}.json: a symlink.`,
-    );
-    expect(readdirSync(elsewhere)).toEqual([]);
-    expect(existsSync(join(fixture.state, "machine.json"))).toBe(false);
-  });
+      // Assert
+      expect(failed.code).toBe(1);
+      expect(failed.message).toBe(
+        `ERROR: first backup stopped at machines/${MACHINE_NAME}.json: a symlink.`,
+      );
+      expect(readdirSync(elsewhere)).toEqual([]);
+      expect(existsSync(join(fixture.state, "machine.json"))).toBe(false);
+    },
+  );
 
-  test("should refuse a layer file that is a symlink and leave its target unchanged", () => {
-    // Arrange
-    const fixture = storeFixture();
-    const target = join(tempFolder(), "settings.json");
-    writeFixture(target, EMPTY_PROFILE_TEXT);
-    const link = join(
-      fixture.repo,
-      "profiles",
-      PROFILE_NAME,
-      PROFILE_LAYER_FILE,
-    );
-    mkdirSync(dirname(link), { recursive: true });
-    symlinkSync(target, link);
-    const files = firstBackupFiles(fixture.repo, backupWrites());
+  test.skipIf(process.platform === "win32")(
+    "should refuse a layer file that is a symlink and leave its target unchanged",
+    () => {
+      // Arrange
+      const fixture = storeFixture();
+      const target = join(tempFolder(), "settings.json");
+      writeFixture(target, EMPTY_PROFILE_TEXT);
+      const link = join(
+        fixture.repo,
+        "profiles",
+        PROFILE_NAME,
+        PROFILE_LAYER_FILE,
+      );
+      mkdirSync(dirname(link), { recursive: true });
+      symlinkSync(target, link);
+      const files = firstBackupFiles(fixture.repo, backupWrites());
 
-    // Act
-    const failed = expectError(
-      writeFirstBackup(fixture.state, fixture.repo, MACHINE_NAME, files),
-    );
+      // Act
+      const failed = expectError(
+        writeFirstBackup(fixture.state, fixture.repo, MACHINE_NAME, files),
+      );
 
-    // Assert
-    expect(failed.code).toBe(1);
-    expect(failed.message).toBe(
-      `ERROR: first backup stopped at profiles/${PROFILE_NAME}/${PROFILE_LAYER_FILE}: a symlink.`,
-    );
-    expect(readFileSync(target, "utf8")).toBe(EMPTY_PROFILE_TEXT);
-    expect(
-      existsSync(join(fixture.repo, "machines", `${MACHINE_NAME}.json`)),
-    ).toBe(false);
-  });
+      // Assert
+      expect(failed.code).toBe(1);
+      expect(failed.message).toBe(
+        `ERROR: first backup stopped at profiles/${PROFILE_NAME}/${PROFILE_LAYER_FILE}: a symlink.`,
+      );
+      expect(readFileSync(target, "utf8")).toBe(EMPTY_PROFILE_TEXT);
+      expect(
+        existsSync(join(fixture.repo, "machines", `${MACHINE_NAME}.json`)),
+      ).toBe(false);
+    },
+  );
 
   test("should remove a file the backup added when a later write fails", () => {
     // Arrange
@@ -1468,40 +1489,47 @@ describe("writeFirstBackup", () => {
     expect(existsSync(profilePath)).toBe(false);
   });
 
-  test("should undo the repo files and leave machine.json as it was when the pointer can't be written", () => {
-    // Arrange
-    const fixture = storeFixture();
-    const profilePath = join(fixture.repo, "profiles", `${PROFILE_NAME}.json`);
-    writeFixture(profilePath, EMPTY_PROFILE_TEXT);
-    // A folder where machine.json goes makes the pointer write fail.
-    mkdirSync(join(fixture.state, "machine.json"));
-    const files = [
-      backupFile(relativeProfilePath(), PROFILE_TEXT, "MODIFIED"),
-      backupFile(
-        relativeMachinePath(),
-        recordText(MACHINE_NAME, PROFILE_NAME),
-        "ADDED",
-      ),
-    ];
+  test.skipIf(process.platform === "win32")(
+    "should undo the repo files and leave machine.json as it was when the pointer can't be written",
+    () => {
+      // Arrange
+      const fixture = storeFixture();
+      const profilePath = join(
+        fixture.repo,
+        "profiles",
+        `${PROFILE_NAME}.json`,
+      );
+      writeFixture(profilePath, EMPTY_PROFILE_TEXT);
+      // A folder where machine.json goes makes the pointer write fail.
+      mkdirSync(join(fixture.state, "machine.json"));
+      const files = [
+        backupFile(relativeProfilePath(), PROFILE_TEXT, "MODIFIED"),
+        backupFile(
+          relativeMachinePath(),
+          recordText(MACHINE_NAME, PROFILE_NAME),
+          "ADDED",
+        ),
+      ];
 
-    // Act
-    const failed = expectError(
-      writeFirstBackup(fixture.state, fixture.repo, MACHINE_NAME, files),
-    );
+      // Act
+      const failed = expectError(
+        writeFirstBackup(fixture.state, fixture.repo, MACHINE_NAME, files),
+      );
 
-    // Assert
-    expect(failed.code).toBe(1);
-    expect(failed.message).toBe(
-      "ERROR: first backup stopped at machine.json: a folder in its place.",
-    );
-    expect(readFileSync(profilePath, "utf8")).toBe(EMPTY_PROFILE_TEXT);
-    expect(
-      existsSync(join(fixture.repo, "machines", `${MACHINE_NAME}.json`)),
-    ).toBe(false);
-    expect(statSync(join(fixture.state, "machine.json")).isDirectory()).toBe(
-      true,
-    );
-  });
+      // Assert
+      expect(failed.code).toBe(1);
+      expect(failed.message).toBe(
+        "ERROR: first backup stopped at machine.json: a folder in its place.",
+      );
+      expect(readFileSync(profilePath, "utf8")).toBe(EMPTY_PROFILE_TEXT);
+      expect(
+        existsSync(join(fixture.repo, "machines", `${MACHINE_NAME}.json`)),
+      ).toBe(false);
+      expect(statSync(join(fixture.state, "machine.json")).isDirectory()).toBe(
+        true,
+      );
+    },
+  );
 
   test("should restore a file the backup modified when a later write fails", () => {
     // Arrange

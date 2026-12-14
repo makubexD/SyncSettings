@@ -778,66 +778,69 @@ describe("planImport file steps", () => {
     });
   });
 
-  test("imports through a file entry's local symlink instead of skipping it", () => {
-    // Arrange
-    const config = configOf("import-updated-backup");
-    if (!config.ok) {
-      throw new Error("import-updated-backup has an invalid config");
-    }
-    const root = mkdtempSync(join(tmpdir(), "mksync-import-link-"));
-    try {
-      const home = join(root, "home");
-      const repo = join(root, "repo");
-      const repoFile = join(repo, "dotfiles", "common", "parity", "a.conf");
-      mkdirSync(dirname(repoFile), { recursive: true });
-      writeFileSync(repoFile, "repo\n");
-      const target = join(home, ".config", "parity", "a.conf.real");
-      mkdirSync(dirname(target), { recursive: true });
-      writeFileSync(target, "local\n");
-      const localFile = join(home, ".config", "parity", "a.conf");
-      symlinkSync(target, localFile);
-      const snapshot = readSnapshot({
-        repoRoot: repo,
-        config: config.value,
-        os: "linux",
-        home,
-        cwd: home,
-        values: {},
-        env: {},
-        only: [],
-        force: true,
-      });
+  test.skipIf(process.platform === "win32")(
+    "imports through a file entry's local symlink instead of skipping it",
+    () => {
+      // Arrange
+      const config = configOf("import-updated-backup");
+      if (!config.ok) {
+        throw new Error("import-updated-backup has an invalid config");
+      }
+      const root = mkdtempSync(join(tmpdir(), "mksync-import-link-"));
+      try {
+        const home = join(root, "home");
+        const repo = join(root, "repo");
+        const repoFile = join(repo, "dotfiles", "common", "parity", "a.conf");
+        mkdirSync(dirname(repoFile), { recursive: true });
+        writeFileSync(repoFile, "repo\n");
+        const target = join(home, ".config", "parity", "a.conf.real");
+        mkdirSync(dirname(target), { recursive: true });
+        writeFileSync(target, "local\n");
+        const localFile = join(home, ".config", "parity", "a.conf");
+        symlinkSync(target, localFile);
+        const snapshot = readSnapshot({
+          repoRoot: repo,
+          config: config.value,
+          os: "linux",
+          home,
+          cwd: home,
+          values: {},
+          env: {},
+          only: [],
+          force: true,
+        });
 
-      // Act
-      const plan = planImport(snapshot, []);
+        // Act
+        const plan = planImport(snapshot, []);
 
-      // Assert
-      expect(plan.lines).toContain(
-        formatLine(
-          "UPDATED",
-          "dotfiles/common/parity/a.conf",
-          "backup saved as a.conf.bak",
-        ),
-      );
-      const step = plan.steps.find(
-        (entry) => entry.label === "dotfiles/common/parity/a.conf",
-      );
-      expect(step?.actions.map((entry) => entry.action.kind)).toEqual([
-        "backup",
-        "writeLocal",
-      ]);
-      expect(step?.actions[0]?.action).toMatchObject({
-        kind: "backup",
-        path: localFile,
-      });
-      expect(step?.actions[1]?.action).toMatchObject({
-        kind: "writeLocal",
-        path: localFile,
-      });
-    } finally {
-      rmSync(root, { recursive: true, force: true });
-    }
-  });
+        // Assert
+        expect(plan.lines).toContain(
+          formatLine(
+            "UPDATED",
+            "dotfiles/common/parity/a.conf",
+            "backup saved as a.conf.bak",
+          ),
+        );
+        const step = plan.steps.find(
+          (entry) => entry.label === "dotfiles/common/parity/a.conf",
+        );
+        expect(step?.actions.map((entry) => entry.action.kind)).toEqual([
+          "backup",
+          "writeLocal",
+        ]);
+        expect(step?.actions[0]?.action).toMatchObject({
+          kind: "backup",
+          path: localFile,
+        });
+        expect(step?.actions[1]?.action).toMatchObject({
+          kind: "writeLocal",
+          path: localFile,
+        });
+      } finally {
+        rmSync(root, { recursive: true, force: true });
+      }
+    },
+  );
 
   test("keeps skipping a dir entry's local symlink", () => {
     // Arrange

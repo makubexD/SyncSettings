@@ -111,25 +111,28 @@ describe("writeAtomic", () => {
     },
   );
 
-  test("should refuse a symlink and leave its target unchanged", () => {
-    // Arrange
-    const folder = tempFolder();
-    const target = join(folder, "target.json");
-    writeFixture(target, OLD_TEXT);
-    const link = join(folder, "values.json");
-    symlinkSync(target, link);
+  test.skipIf(process.platform === "win32")(
+    "should refuse a symlink and leave its target unchanged",
+    () => {
+      // Arrange
+      const folder = tempFolder();
+      const target = join(folder, "target.json");
+      writeFixture(target, OLD_TEXT);
+      const link = join(folder, "values.json");
+      symlinkSync(target, link);
 
-    // Act
-    const refusal = (): void => {
-      writeAtomic(link, NEW_TEXT, PRIVATE_MODE);
-    };
+      // Act
+      const refusal = (): void => {
+        writeAtomic(link, NEW_TEXT, PRIVATE_MODE);
+      };
 
-    // Assert
-    expect(refusal).toThrow(SymlinkRefusal);
-    expect(refusal).toThrow(`ERROR: ${link} is a symlink.`);
-    expect(readFileSync(target, "utf8")).toBe(OLD_TEXT);
-    expect(existsSync(tempFileOf(link))).toBe(false);
-  });
+      // Assert
+      expect(refusal).toThrow(SymlinkRefusal);
+      expect(refusal).toThrow(`ERROR: ${link} is a symlink.`);
+      expect(readFileSync(target, "utf8")).toBe(OLD_TEXT);
+      expect(existsSync(tempFileOf(link))).toBe(false);
+    },
+  );
 
   test("should leave the old file and no temp file when the rename fails", () => {
     // Arrange

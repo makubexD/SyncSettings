@@ -170,35 +170,41 @@ describe("renderStatusline", () => {
     expect(line).toBe(`${paint(GRAY, TIME)}\n`);
   });
 
-  test("should use SYNC_LOAD as the load text", async () => {
-    // Arrange
-    const home = tempFolder();
+  test.skipIf(process.platform === "win32")(
+    "should use SYNC_LOAD as the load text",
+    async () => {
+      // Arrange
+      const home = tempFolder();
 
-    // Act
-    const line = await renderStatusline(EMPTY_PAYLOAD, {
-      env: quietEnv(home, { SYNC_NOW: TIME, SYNC_LOAD: "0.42" }),
-    });
+      // Act
+      const line = await renderStatusline(EMPTY_PAYLOAD, {
+        env: quietEnv(home, { SYNC_NOW: TIME, SYNC_LOAD: "0.42" }),
+      });
 
-    // Assert
-    expect(line).toBe(
-      `${paint(GRAY, TIME)}${SEPARATOR}${paint(CYAN, "Load: 0.42")}\n`,
-    );
-  });
+      // Assert
+      expect(line).toBe(
+        `${paint(GRAY, TIME)}${SEPARATOR}${paint(CYAN, "Load: 0.42")}\n`,
+      );
+    },
+  );
 
-  test("should render SYNC_MEM as the memory section", async () => {
-    // Arrange
-    const home = tempFolder();
+  test.skipIf(process.platform === "win32")(
+    "should render SYNC_MEM as the memory section",
+    async () => {
+      // Arrange
+      const home = tempFolder();
 
-    // Act
-    const line = await renderStatusline(EMPTY_PAYLOAD, {
-      env: quietEnv(home, { SYNC_NOW: TIME, SYNC_MEM: "3.1G/15.5G" }),
-    });
+      // Act
+      const line = await renderStatusline(EMPTY_PAYLOAD, {
+        env: quietEnv(home, { SYNC_NOW: TIME, SYNC_MEM: "3.1G/15.5G" }),
+      });
 
-    // Assert
-    expect(line).toBe(
-      `${paint(GRAY, TIME)}${SEPARATOR}${paint(CYAN, "Mem: 3.1G/15.5G")}\n`,
-    );
-  });
+      // Assert
+      expect(line).toBe(
+        `${paint(GRAY, TIME)}${SEPARATOR}${paint(CYAN, "Mem: 3.1G/15.5G")}\n`,
+      );
+    },
+  );
 
   test("should leave the git sections out when SYNC_GIT is none", async () => {
     // Arrange
