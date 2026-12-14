@@ -1,0 +1,12 @@
+Changes on wk1-laptop (profile personal):
+
+All machines
+  1  M  parity  settings.json  baseKey: 1 -> "~/.config/parity/hook.sh"
+Linux machines
+     (none)
+Profile personal
+     (none)
+This machine only
+     (none)
+
+ERROR: change 1 names ~/.config/parity/hook.sh, which only Linux machines gets; send it to Linux machines or narrower.

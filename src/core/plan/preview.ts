@@ -14,6 +14,7 @@ import {
 } from "./newsettings.ts";
 import type { SettingAsk } from "./newsettings.ts";
 import { profileValueHits, refusedLines } from "./profilevalues.ts";
+import { referenceHits, referenceRefusedLines } from "./refcheck.ts";
 import { renderRun } from "./run.ts";
 import { NO_FAILURES } from "./types.ts";
 import type {
@@ -376,9 +377,24 @@ export function planPreview(
   const block = [...grouped, ...kept];
   // Contract "Profile values (program only)": a hit stops the preview with the
   // refused lines after the block, instead of the summary and exit 0.
+  // The reference check stops it the same way (contract "New settings", A
+  // setting sent wider than its file).
   const hits = profileValueHits(plan, scoped, lines);
   const profileName = snapshot.record?.profile ?? snapshot.profile?.name;
-  if (hits.length > 0 && profileName !== undefined) {
+  const references =
+    profileName === undefined
+      ? []
+      : referenceRefusedLines(
+          referenceHits(
+            plan,
+            scoped,
+            lines,
+            asks === undefined ? [] : settings,
+          ),
+          snapshot.os,
+          profileName,
+        );
+  if ((hits.length > 0 || references.length > 0) && profileName !== undefined) {
     return {
       actions: [],
       lines: [
@@ -387,6 +403,7 @@ export function planPreview(
         "",
         ...block,
         ...refusedLines(hits, profileName, snapshot.os),
+        ...references,
       ],
       code: 1,
     };

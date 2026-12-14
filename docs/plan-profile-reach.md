@@ -118,7 +118,8 @@ suggestion is `4` (this machine). Nothing stops: the setting may name a file the
 **As built.** PR 3 lands in two parts. 3a: the `names` lines and the suggestion. The suggestion stays `3` when the
 profile fits, as D1 wants, and is the widest fitting group otherwise (decided 2026-12-14). `--yes` prints no `names`
 line. 3b: the stop, one check after the last move, beside the profile-value rule, over every write bound for the
-base, an OS layer or the profile (decided 2026-12-14).
+base, an OS layer or the profile (decided 2026-12-14). Only a path the layer's file didn't name before the run stops, so
+a setting already in the repo doesn't block a push; when no shared group fits, the line ends `keep it on this machine.`
 
 ### Cases
 

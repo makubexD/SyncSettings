@@ -84,6 +84,7 @@ import {
   reachedGroup,
   refusedLines,
 } from "../core/plan/profilevalues.ts";
+import { referenceHits, referenceRefusedLines } from "../core/plan/refcheck.ts";
 import { renderRun } from "../core/plan/run.ts";
 import type {
   ChangeLine,
@@ -563,13 +564,25 @@ function exportRefusal(
   plan: RunPlan,
   snapshot: Snapshot,
   lines: readonly ChangeLine[],
+  settings: readonly NewSettingLine[] = [],
 ): readonly string[] | undefined {
-  const hits = profileValueHits(plan, snapshot, lines);
   const profileName = snapshot.record?.profile ?? snapshot.profile?.name;
-  if (hits.length === 0 || profileName === undefined) {
+  if (profileName === undefined) {
     return undefined;
   }
-  return refusedLines(hits, profileName, snapshot.os);
+  const refused = [
+    ...refusedLines(
+      profileValueHits(plan, snapshot, lines),
+      profileName,
+      snapshot.os,
+    ),
+    ...referenceRefusedLines(
+      referenceHits(plan, snapshot, lines, settings),
+      snapshot.os,
+      profileName,
+    ),
+  ];
+  return refused.length === 0 ? undefined : refused;
 }
 
 /**
@@ -971,7 +984,7 @@ function runExportPlan(
   insidePush = false,
 ): ExportRun {
   const lines = withoutNewSettings(changeLines(plan, snapshot), settings);
-  const refused = exportRefusal(plan, snapshot, lines);
+  const refused = exportRefusal(plan, snapshot, lines, settings);
   if (refused !== undefined) {
     const block =
       blockPrinted || (lines.length === 0 && settings.length === 0)
@@ -1714,7 +1727,7 @@ export async function executeExport(
         blockPrinted = removed.blockPrinted;
       }
       const lines = withoutNewSettings(changeLines(plan, snapshot), settings);
-      const refused = exportRefusal(plan, snapshot, lines);
+      const refused = exportRefusal(plan, snapshot, lines, settings);
       let answers: ReadonlyMap<string, BackupSide> | undefined;
       if (refused === undefined && backup !== undefined) {
         // The block comes before the first-backup questions (decision 2).
@@ -1803,6 +1816,7 @@ export async function executeExport(
       plan,
       snapshot,
       withoutNewSettings(changeLines(plan, snapshot), settings),
+      settings,
     );
     if (refused !== undefined) {
       return { code: 1, stdout: writeLines(["", ...refused]), stderr: "" };
