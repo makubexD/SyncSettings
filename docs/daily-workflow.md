@@ -352,8 +352,18 @@ a group that all have it:
      Where does it go? 1) all machines  2) Linux machines  3) profile personal  4) this machine [2]
 ```
 
-A file mksync doesn't sync says `which mksync doesn't sync` and suggests `4`. If you then answer `N` at `Open a PR with these changes?`, the
-answers are forgotten and the next push asks them again. If you pick or move a setting to a
+A file mksync doesn't sync says `which mksync doesn't sync` and suggests `4`.
+
+Several new items of one key (two `autoMode` lines, say) share one question, which names them: `Where do 8 and 9 go?`.
+A pick wider than the suggestion asks once more, so a typo doesn't send a setting to more machines than you meant:
+
+```text
+     Where do 8 and 9 go? 1) all machines  2) Linux machines  3) profile personal  4) this machine [4] 2
+     That's wider than the suggestion (this machine). Send it to Linux machines? [y/N]
+```
+
+Enter asks the question again. If you then answer `N` at `Open a PR with these changes?`, the answers are forgotten
+and the next push asks them again. If you pick or move a setting to a
 group wider than its file reaches, push stops before writing anything and names the group to use instead.
 
 ### A shared change reaches every machine by itself

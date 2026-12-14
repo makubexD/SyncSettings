@@ -12,7 +12,7 @@ This machine only
 New settings
   2  +  parity  settings.json  delta[]: "new item"
      Where does it go? 1) all machines  2) Linux machines  3) profile work-1  4) this machine [3] Pick 1 to 4.
-     Where does it go? 1) all machines  2) Linux machines  3) profile work-1  4) this machine [3]   MODIFIED   dotfiles/common/parity/settings.json
+     Where does it go? 1) all machines  2) Linux machines  3) profile work-1  4) this machine [3]      That's wider than the suggestion (profile work-1). Send it to Linux machines? [y/N]   MODIFIED   dotfiles/common/parity/settings.json
   MODIFIED   dotfiles/linux/parity/settings.json
 
   --------------------------------------------------
