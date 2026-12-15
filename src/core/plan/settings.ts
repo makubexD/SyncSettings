@@ -122,7 +122,7 @@ function compareText(left: string, right: string): number {
 }
 
 /** A value's compact text, cut past the listing's 40 characters. */
-function cutValue(text: string): string {
+export function cutValue(text: string): string {
   return text.length > VALUE_LIMIT
     ? `${text.slice(0, KEPT_VALUE_LENGTH)}${ELLIPSIS}`
     : text;
@@ -161,7 +161,7 @@ function collectPaths(
   }
 }
 
-function valueAt(
+export function valueAt(
   value: JsonValue,
   keyPath: readonly string[],
 ): JsonValue | undefined {

@@ -1,0 +1,49 @@
+{
+  "description": "profile compare with every profile in the repo: a key all three profiles set alike is suggested for the base, keys and files the two Windows profiles share for the OS layer, a profile's setting the layers below already give for the layer that gives it, the rest counted; a profile no record names is not compared and a retired one is left out, exit 0, nothing written (mksync profile compare).",
+  "env": {
+    "SYNC_HOSTNAME": "wk1-laptop",
+    "SYNC_DOMAIN": "",
+    "MKSYNC_VISIBILITY": "private"
+  },
+  "git": "committed",
+  "configV2": {
+    "schemaVersion": 2,
+    "modules": {
+      "parity": {
+        "description": "Parity case files"
+      }
+    },
+    "entries": [
+      {
+        "file": "parity/settings.json",
+        "module": "parity",
+        "merge": "json",
+        "localPath": "~/.config/parity/settings.json",
+        "description": "Parity json"
+      },
+      {
+        "file": "parity/notes.txt",
+        "module": "parity",
+        "merge": "whole",
+        "localPath": "~/.config/parity/notes.txt",
+        "description": "Parity notes"
+      },
+      {
+        "file": "parity/tool.conf",
+        "module": "parity",
+        "merge": "gitconfig",
+        "localPath": "~/.config/parity/tool.conf",
+        "description": "Parity gitconfig"
+      }
+    ]
+  },
+  "commands": [
+    {
+      "command": "args",
+      "argv": [
+        "profile",
+        "compare"
+      ]
+    }
+  ]
+}

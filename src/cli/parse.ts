@@ -139,6 +139,12 @@ export interface ProfileShowCommand {
   readonly target?: string;
 }
 
+/** `profile compare`: what the profiles could share, exit 0 (contract
+ * "mksync profile compare"). */
+export interface ProfileCompareCommand {
+  readonly kind: "profile-compare";
+}
+
 /** `setting list [--profile <p>]`: the settings above the base, for the
  * record's profile or the one `--profile` names (contract "mksync setting"). */
 export interface SettingListCommand {
@@ -223,6 +229,7 @@ export type ParsedCommand =
   | ProfileRetireCommand
   | ProfileShowCommand
   | ProfileSetCommand
+  | ProfileCompareCommand
   | SettingListCommand
   | SettingMoveCommand
   | CommitCommand
@@ -242,6 +249,8 @@ const MACHINE_SHOW_VERB = "show";
 const PROFILE_SHOW_VERB = "show";
 
 const PROFILE_SET_VERB = "set";
+
+const PROFILE_COMPARE_VERB = "compare";
 
 /** The one profile field `profile set` changes. */
 const REACH_FIELD = "reach";
@@ -285,7 +294,7 @@ const HELP_OPTIONS: readonly string[] = ["--help", "-h"];
 /** Each group's verbs, in the order its errors name them (decision 5). */
 const GROUP_VERBS = {
   machine: ["show", "retire"],
-  profile: ["show", "set", "retire"],
+  profile: ["show", "set", "compare", "retire"],
   setting: ["list", "move"],
 } as const;
 
@@ -1296,6 +1305,12 @@ export function parseArgs(argv: readonly string[]): ParsedCommand {
     }
     if (verb === PROFILE_SET_VERB) {
       return parseProfileSet(argv);
+    }
+    if (verb === PROFILE_COMPARE_VERB) {
+      const extra = argv[2];
+      return extra === undefined
+        ? { kind: "profile-compare" }
+        : error(`${UNKNOWN_OPTION_PREFIX}${escapeControl(extra)}`);
     }
     return isOption(verb)
       ? error(`${UNKNOWN_OPTION_PREFIX}${escapeControl(verb)}`)

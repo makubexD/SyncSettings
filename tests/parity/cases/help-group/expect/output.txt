@@ -17,6 +17,7 @@ usage: mksync profile <command>
 Commands:
   show          print a profile: label, modules, value keys, layer files
   set           change where a profile's changes go by default
+  compare       what the profiles could share, as setting move commands
   retire        retire a profile, so a first run won't offer it
 
 Run mksync profile <command> --help for its options.

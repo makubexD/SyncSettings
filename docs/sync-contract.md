@@ -1116,7 +1116,7 @@ that isn't the recorded one: `Repo      : <path>  (using this folder's clone; yo
 | `mksync check`, `mksync preview`                   | The [import check](#import-check) and the [export preview](#export-preview); neither writes anything                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              | 0, 3 from a check that found changes, or 1 on an error                  |
 | `mksync setup [--yes] [--bootstrap] …`             | Doctor first: a `MISSING` line stops setup with exit 1, before the import check or any question. Then the scan, the profiles, the machine record's questions with the import check's and diff's summary above question 4, and on Ubuntu with an executable `bootstrap/linux.sh` `Also restore apps and packages … [y/N]` (`--bootstrap` chooses it). Then the summary, the guard block and `Save these choices and copy the settings?` ([`mksync setup`](#mksync-setup)); only a yes writes anything. The bootstrap runs question 4's choice as its import step; without it, setup acts on question 4. macOS and Windows never ask, and `--bootstrap` there is `ERROR: --bootstrap is Ubuntu only.`, exit 1, before the doctor. Ctrl-C at a question or the review cancels (exit 130); during the run it starts nothing more (exit 130).                                                                                                                                                                                                          | 0, 1 on an error, 2 on a usage error, 130 when cancelled or interrupted |
 | `mksync update`                                    | Replaces the installed program with a newer release, checked as the installers check ([Update](#update))                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          | 0, 1 on a failed download or check, 2 run from the clone                |
-| `mksync machine …`, `mksync profile …`             | The machine record, a profile (`mksync profile show`, `mksync profile set`) and retiring a machine or profile ([Machines](#machines))                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   | as there                                                                |
+| `mksync machine …`, `mksync profile …`             | The machine record, a profile (`mksync profile show`, `mksync profile set`, `mksync profile compare`) and retiring a machine or profile ([Machines](#machines))                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   | as there                                                                |
 | `mksync setting list`, `mksync setting move …`     | Lists the settings the layers above the base set, and moves one setting into another layer ([`mksync setting`](#mksync-setting))                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  | as there                                                                |
 
 `mksync pull` protects this machine's own changes: when the import check finds changes and `--force` isn't given, it
@@ -1781,7 +1781,7 @@ directly; they run and answer `--help`, but stay off the top-level help
   ```text
   ERROR: machine needs show or retire
   ERROR: unknown machine command <verb>
-  ERROR: profile needs show or retire
+  ERROR: profile needs show, set, compare or retire
   ERROR: unknown profile command <verb>
   ERROR: setting needs list or move
   ERROR: unknown setting command <verb>
@@ -2047,6 +2047,7 @@ usage: mksync profile <command>
 Commands:
   show          print a profile: label, modules, value keys, layer files
   set           change where a profile's changes go by default
+  compare       what the profiles could share, as setting move commands
   retire        retire a profile, so a first run won't offer it
 
 Run mksync profile <command> --help for its options.
@@ -2120,6 +2121,18 @@ Arguments:
   all|profile   its new value
 
 Exits 0, 1 when there is no such profile, or 2 on a usage error.
+```
+
+`mksync profile compare --help`:
+
+```text
+usage: mksync profile compare
+
+Compares the profiles this machine can see and suggests what they could
+share: a setting the same in every profile, in every profile of one OS, or
+the same as the layers below. Moves nothing.
+
+Exits 0, or 2 on a usage error.
 ```
 
 `mksync profile retire --help`:
@@ -3006,6 +3019,76 @@ and undone by setting it back.
 - A profile not in the store: `ERROR: profile <name> not found: <path>`, exit 1, as `profile show`.
 - Writing the profile writes its other fields as they read, so a file without `reach` gets it with the rest
   unchanged. A file that can't be written: `ERROR: cannot write profile <name>: <reason>`, exit 1.
+
+#### `mksync profile compare`
+
+```text
+mksync profile compare
+```
+
+Compares the profile layers and suggests what could move to a shared [layer](#layers), exit 0. It suggests only: it
+never writes or asks, and every profile stays as it is until you run a suggested `setting move`.
+
+```text
+Profiles compared: personal (linux), work1 (windows), work2 (windows)
+
+Same in every profile (personal, work1, work2):
+  claude  settings.json  model: "opus"
+    mksync setting move claude/settings.json model --to base --dry-run
+
+Same in every Windows profile (work1, work2):
+  git  .gitconfig.local  core.autocrlf: true
+    mksync setting move git/.gitconfig.local core.autocrlf --to os --dry-run
+
+Same as the layers below:
+  work2  vscode  settings.json  editor.tabSize: 2
+    mksync setting move vscode/settings.json editor.tabSize --to base --dry-run
+
+Different per profile: 14 setting(s), kept as they are.
+
+Run each command on a machine of each profile named; drop --dry-run to move.
+```
+
+- **Profiles.** Every profile the store holds (the store [`profile show`](#mksync-profile-show) reads) that isn't
+  retired and that a machine record the store holds names, unless that record is retired. A profile's OSes are its
+  records' `os`, in the order `linux`, `windows`, `macos`. The first line names them in code-unit order, each with
+  its OSes: `Profiles compared: <p> (<os>, …), …`, or `Profiles compared: none`. A profile left out because no record
+  names it adds `Not compared (no machine record here): <p>, …` right after. While the repo is public the store holds
+  only this machine's record, so only its profile is compared.
+- **Settings.** What a profile layer sets, as [`setting list`](#mksync-setting-list) names it: a `json` key path (an
+  array as one `[]` path), a `gitconfig` key, or a `whole` entry's file. A `mksync:remove` marker is no setting here.
+  Only those three kinds are compared, as the ones `setting move` names: a `dir`, `import` or `dconf` entry and a
+  profile's linked folders are left out. A profile **gets** an entry on an OS when the
+  entry runs on that OS, the profile runs on it, and the entry's module is on for the profile there.
+- **Same value.** Compared as the repo holds the files, so the same placeholder (`<WORK_EMAIL>`) is the same value: a
+  `json` value by its compact JSON, an array by its items in any order, a `gitconfig` key by its values in order, a
+  whole file by its bytes.
+- **The sections**, in this order. A setting goes in the first of sections 1 and 2 that fits and in no other; section 3
+  lists a profile's copy only when neither of those covers that profile:
+  1. `Same in every profile (<p>, …):`, printed with two or more compared profiles. A setting that two or more
+     profiles set, when every compared profile that gets its entry sets it to the same value. Suggests `--to base`.
+  2. `Same in every <OS> profile (<p>, …):`, one per OS that two or more compared profiles run on, `<OS>` as the
+     change block writes it (`Linux`, `Windows`, `macOS`). A setting that two or more of them set, when every compared
+     profile that gets its entry on that OS sets it to the same value and runs on that OS only: the profile layer is
+     read on every OS a profile runs, so an OS move would take the setting from its other OSes. Suggests `--to os`.
+  3. `Same as the layers below:` A profile's setting that the base and OS layers already give it on each OS it gets
+     the entry on: merged as an import merges them (removal markers included), the base and OS layers hold the same
+     value there with the profile layer as without it. Moving it to the layer that gives it changes nothing for any
+     machine and takes it out of the profile. Its lines start with the profile's
+     name. Suggests `--to base` when the base alone gives the same value, else `--to os`.
+  4. `Different per profile: <n> setting(s), kept as they are.` The settings no section lists, counted once each.
+- **Lines.** A section lists its settings in the config's entry order, then by key path or name in code-unit order
+  (section 3 by profile name first): `  [<profile>  ]<module>  <file>  <key>: <value>`, or `<name>  (whole file)` for
+  a file. The value prints as `setting list` prints a cell: compact JSON with every value of the compared profiles and
+  of this machine's record as its placeholder, cut past 40 characters, an array as `<n> item(s)`. Under each, the
+  command: `    mksync setting move <file> [<key>] --to base|os --dry-run`, `<file>` the entry's `file` and `<key>` in
+  single quotes when it holds anything but letters, digits and `._-[]`. A key that holds a single quote or a
+  character `setting list` escapes can't be written on that line, so it is only counted.
+  An empty section prints `  (none)`. A blank line goes between sections.
+- **The end.** `Run each command on a machine of each profile named; drop --dry-run to move.` when a section lists
+  anything. While the repo is public, then a blank line and `Other profiles: unknown while the repo is public.`
+- **Usage.** Any argument after `compare`: `Unknown option: <arg>`, exit 2. It reads no network but the visibility
+  lookup `setting list` makes.
 
 #### Retire
 

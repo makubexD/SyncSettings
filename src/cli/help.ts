@@ -23,6 +23,7 @@ export type HelpTopic =
   | "machine retire"
   | "profile show"
   | "profile set"
+  | "profile compare"
   | "profile retire"
   | "setting list"
   | "setting move"
@@ -203,6 +204,7 @@ Run mksync machine <command> --help for its options.
 Commands:
   show          print a profile: label, modules, value keys, layer files
   set           change where a profile's changes go by default
+  compare       what the profiles could share, as setting move commands
   retire        retire a profile, so a first run won't offer it
 
 Run mksync profile <command> --help for its options.
@@ -256,6 +258,14 @@ Arguments:
   all|profile   its new value
 
 Exits 0, 1 when there is no such profile, or 2 on a usage error.
+`,
+  "profile compare": `usage: mksync profile compare
+
+Compares the profiles this machine can see and suggests what they could
+share: a setting the same in every profile, in every profile of one OS, or
+the same as the layers below. Moves nothing.
+
+Exits 0, or 2 on a usage error.
 `,
   "profile retire": `usage: mksync profile retire <name> [--yes]
 

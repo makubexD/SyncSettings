@@ -46,6 +46,7 @@ import { configuredLocal } from "./core/plan/pick.ts";
 import { executeRetire } from "./app/retire.ts";
 import { executeSetup } from "./app/setup.ts";
 import {
+  runProfileCompare,
   runProfileShow,
   runSettingList,
   runSettingMove,
@@ -74,6 +75,7 @@ import type {
   DoctorCommand,
   MachineShowCommand,
   ProfileSetCommand,
+  ProfileCompareCommand,
   ProfileShowCommand,
   PullCommand,
   PushCommand,
@@ -291,6 +293,7 @@ type Resolved =
   | RetireCommand
   | ProfileShowCommand
   | ProfileSetCommand
+  | ProfileCompareCommand
   | SettingListCommand
   | SettingMoveCommand
   | CommitCommand
@@ -309,6 +312,7 @@ type ExecutableCommand =
   | RetireCommand
   | ProfileShowCommand
   | ProfileSetCommand
+  | ProfileCompareCommand
   | SettingListCommand
   | SettingMoveCommand
   | CommitCommand
@@ -629,6 +633,7 @@ async function execute(
     case "doctor":
     case "machine-show":
     case "profile-show":
+    case "profile-compare":
     case "setting-list":
     case "setting-move":
     case "run":
@@ -684,6 +689,15 @@ async function execute(
       });
     case "profile-show":
       return runProfileShow(command, {
+        repoRoot,
+        config: config.value,
+        os: os.value,
+        home,
+        state,
+        layers: layers.value,
+      });
+    case "profile-compare":
+      return runProfileCompare({
         repoRoot,
         config: config.value,
         os: os.value,
@@ -814,6 +828,7 @@ export function run(argv: readonly string[]): Resolved {
     case "profile-retire":
     case "profile-set":
     case "profile-show":
+    case "profile-compare":
     case "setting-list":
     case "setting-move":
       return parsed;
