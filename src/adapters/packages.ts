@@ -49,6 +49,9 @@ const ARCH_SEPARATOR = ":";
 /** `snap list` rows whose `Notes` name one of these are infrastructure. */
 const SNAP_INFRASTRUCTURE = /(^|,)(base|snapd)(,|$)/;
 
+/** `snap connections` names a content interface `content` or `content[<tag>]`. */
+const CONTENT_INTERFACE = /^content(\[.*\])?$/;
+
 /** The list files under `packages/linux/`, keyed as `PackageListTexts` names them. */
 const LIST_TEXTS = [
   ["apt", "apt.txt"],
@@ -365,9 +368,41 @@ async function aptInstalled(run: Run): Promise<AptResult> {
   return { present, chosen };
 }
 
-/** `snap list`, without the header and the base/snapd rows. */
+/**
+ * The snaps that lend a `content` slot to another snap, from
+ * `snap connections`: shared runtimes such as GNOME or Mesa, installed for
+ * the snap that plugs them. A failed or missing call names none, so chosen
+ * stays as `snap list` gives it.
+ */
+function contentProviders(result: RunResult): ReadonlySet<string> {
+  if (result.kind !== "ok") {
+    return new Set();
+  }
+  const providers = new Set<string>();
+  for (const line of result.stdout.split("\n").slice(1)) {
+    const [iface, plug, slot] = line.trim().split(/\s+/);
+    if (iface === undefined || plug === undefined || slot === undefined) {
+      continue;
+    }
+    if (!CONTENT_INTERFACE.test(iface)) {
+      continue;
+    }
+    const plugSnap = plug.split(":")[0];
+    const slotSnap = slot.split(":")[0];
+    if (slotSnap !== undefined && slotSnap !== "" && slotSnap !== plugSnap) {
+      providers.add(slotSnap);
+    }
+  }
+  return providers;
+}
+
+/** `snap list`, without the header and the base/snapd rows; chosen also
+ * leaves out the content providers (`contentProviders`). */
 async function snapInstalled(run: Run): Promise<ManagerResult> {
-  const result = await run("snap", ["list"]);
+  const [result, connections] = await Promise.all([
+    run("snap", ["list"]),
+    run("snap", ["connections"]),
+  ]);
   if (result.kind === "missing") {
     return skipped("snap not installed");
   }
@@ -388,7 +423,8 @@ async function snapInstalled(run: Run): Promise<ManagerResult> {
       return SNAP_INFRASTRUCTURE.test(notes) ? [] : [name];
     }),
   );
-  return { present, chosen: present };
+  const providers = contentProviders(connections);
+  return { present, chosen: present.filter((name) => !providers.has(name)) };
 }
 
 /** The newest nvm version's `lib/node_modules` folders; a missing nvm folder

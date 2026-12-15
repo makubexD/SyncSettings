@@ -212,6 +212,60 @@ describe("readInstalled: snap", () => {
     });
   });
 
+  test("should keep a snap that lends a content slot to another snap out of chosen only", async () => {
+    const snapList = ok(
+      [
+        "Name          Version  Rev  Tracking       Publisher  Notes",
+        "firefox       133.0    5000 latest/stable  mozilla    -",
+        "gnome-core26  0+git    40   latest/stable  canonical  -",
+        "mesa-2604     26.0.3   123  latest/stable  canonical  -",
+        "",
+      ].join("\n"),
+    );
+    const connections = ok(
+      [
+        "Interface              Plug                  Slot                       Notes",
+        "content[gnome-core26]  firefox:gnome-core26  gnome-core26:gnome-core26  -",
+        "content[gpu-2604]      firefox:gpu-2604      mesa-2604:gpu-2604         -",
+        "home                   firefox:home          :home                      -",
+        "",
+      ].join("\n"),
+    );
+    const installed = await readInstalled({
+      home: tempFolder(),
+      root: tempFolder(),
+      run: async (cmd, args) =>
+        cmd !== "snap" ? MISSING : args[0] === "connections" ? connections : snapList,
+    });
+
+    expect(installed.snap).toEqual({
+      present: ["firefox", "gnome-core26", "mesa-2604"],
+      chosen: ["firefox"],
+    });
+  });
+
+  test("should keep every snap chosen when snap connections fails", async () => {
+    const snapList = ok(
+      [
+        "Name          Version  Rev  Tracking       Publisher  Notes",
+        "firefox       133.0    5000 latest/stable  mozilla    -",
+        "gnome-core26  0+git    40   latest/stable  canonical  -",
+        "",
+      ].join("\n"),
+    );
+    const installed = await readInstalled({
+      home: tempFolder(),
+      root: tempFolder(),
+      run: async (cmd, args) =>
+        cmd !== "snap" ? MISSING : args[0] === "connections" ? FAILED : snapList,
+    });
+
+    expect(installed.snap).toEqual({
+      present: ["firefox", "gnome-core26"],
+      chosen: ["firefox", "gnome-core26"],
+    });
+  });
+
   test("should report a missing snap", async () => {
     const installed = await readInstalled({
       home: tempFolder(),

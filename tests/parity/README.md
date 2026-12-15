@@ -175,7 +175,8 @@ a dconf load.
 
 With `"stubs": ["packages"]`, `dpkg-query`, `apt-mark`, `snap`, `pipx` and `code` first on `PATH` stand in for the
 package managers of the [drift report](../../docs/sync-contract.md#package-drift): each prints the case's
-`tools/<name>.txt` (`tools/dpkg-query.txt`), nothing when it's missing, and exits 0 whatever its arguments. `npm`,
+`tools/<name>.txt` (`tools/dpkg-query.txt`), nothing when it's missing, and exits 0 whatever its arguments;
+`snap connections` prints `tools/snap-connections.txt` instead. `npm`,
 fonts and GNOME extensions are folders under the case's `home/`, so they need no stub. `DRIFT_ROOT` points at an empty
 folder in the case, so the apt-source and apt-key rows never read the machine's `/etc/apt`. Both runners refuse a case
 whose `repo/` holds `packages/` without this stub, since export and preview would ask the real managers; so does a

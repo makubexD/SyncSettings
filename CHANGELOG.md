@@ -6,6 +6,7 @@ Newest first. Each release is a `v<x.y.z>` tag on `master`; update a machine wit
 
 ### Changed
 
+- Package drift no longer lists snaps that only lend shared files to another snap (GNOME and Mesa runtimes such as `gnome-core26` or `mesa-2604`, found with `snap connections`), so they need no line in `drift-ignore.txt`.
 - `mksync` works from any folder: `pull`, `push` and `setup` run in the clone record its folder on this machine, and every command uses it when the folder you're in isn't a clone. Without one recorded, the error says to run `mksync` from the clone once.
 - `mksync diff` is written for people: each changed file under `Changed in the repo`, `Changed on this machine` or `Changed on both sides`, named by its path on this machine, with its changed lines and the commands you can run next. Pull, push, setup and status read the same verdicts as before.
 - `mksync` (status) asks you to review with `mksync diff` before it suggests a push or a `pull --force`; with files changed on both sides it says `mksync diff to review; it lists the command for each file.`

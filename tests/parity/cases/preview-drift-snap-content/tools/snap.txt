@@ -1,0 +1,6 @@
+Name          Version        Rev    Tracking       Publisher   Notes
+core24        20240920       609    latest/stable  canonical   base
+firefox       133.0          5000   latest/stable  mozilla     -
+gnome-core26  0+git.d122561  40     latest/stable  canonical   -
+mesa-2604     26.0.3-snap278 123    latest/stable  canonical   -
+snapd         2.66           23000  latest/stable  canonical   snapd
