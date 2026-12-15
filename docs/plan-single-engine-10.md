@@ -241,6 +241,57 @@ Test: the yaml parse above on both files, then step 12's PR. Its run shows the m
 
 Test: `pr-ready <n>` exits 0 after the user's label; the merge lands.
 
+## Part E: `mksync profile compare`, before the switch (`engine/profile-compare`)
+
+Added 2026-12-15 (the user): every feature lands before the switch, which comes last. Part B is merged (2026-11-20).
+
+The goal: a read-only report that says, across the profiles, what could move to a shared layer (DRY, KISS) while
+each profile stays independent. It suggests; it never moves anything.
+
+### Decided
+
+1. **Command.** `mksync profile compare`, no options. It writes nothing and asks nothing: exit 0, or 2 on a usage
+   error (`Unknown option: <arg>`).
+2. **What it reads.** Every profile it can see: the profile files in local state (`profiles/<p>.json` and
+   `profiles/<p>/…`) and, once the repo holds them, the repo's `profiles/`. A profile's OSes are those of the machine
+   records that name it (this machine's record, and `machines/` when the repo holds it). While the repo is public a
+   machine sees only its own profile, so the report says `Other profiles: unknown while the repo is public.`, as
+   `setting list` does, and prints only what one profile can show (section 3).
+3. **What it compares.** For each entry, the profile layer of each profile that has the entry's module on and runs on
+   one of the entry's OSes. A `json` or `gitconfig` entry compares key paths (as `setting list` names them); every
+   other kind compares the whole file. Values are compared and printed sanitized, as `setting list` prints them.
+4. **Four sections, in this order, each line ending with the command to run on a machine of that profile:**
+   - `Same in every profile (<p>, <p>, …)`: two or more profiles set it to the same value, and every profile that
+     gets the entry is among them. Suggest `mksync setting move <file> [<key>] --to base --dry-run`.
+   - `Same in every <OS> profile (<p>, …)`: the same, for the profiles whose machines all run one OS, two or more of
+     them. Suggest `--to os`.
+   - `Same as the layers below (<p>)`: a profile sets what the base and OS layers already give it. Moving it to the
+     base changes nothing for anyone and empties the profile's line. Suggest `--to base`.
+   - `Different per profile: <n> setting(s), kept as they are.` A count, no lines.
+   A section with nothing in it prints `(none)`. A setting appears in the first section that fits.
+5. **Independence.** A profile that sets something no other profile sets is never a suggestion: it's counted under
+   "Different per profile". No suggestion widens a setting beyond the profiles that already agree on it.
+
+### Step 18: Contract and cases `[inline: contract wording needs judgment]`
+
+- `docs/sync-contract.md`: a `#### mksync profile compare` section under `mksync profile`, with the help text, the four
+  sections, an example and the usage errors.
+- Shared cases (`tests/parity/cases/profile-compare-*`), expect written from the contract: one profile only (public
+  note, `Same as the layers below`); three profiles in state with records on two OSes (all four sections); a `whole`
+  entry; a value hidden by its placeholder; an unknown option (exit 2).
+
+### Step 19: The report `[worker]`
+
+- Core: `src/core/plan/profile-compare.ts` builds the sections from a snapshot of every visible profile; unit tests.
+- App and CLI: `mksync profile compare` reads the profiles and records, prints the report; `--help`.
+
+Test: `bun test src`, the new cases, `tests/all.sh`.
+
+### Step 20: Docs and PR `[inline: user-facing docs]`
+
+- `docs/daily-workflow.md`: "Tidy up your profiles" with an example; `CHANGELOG.md`.
+- PR, review, merge. No workflow file, so Claude may label it.
+
 ## Part C: the switch (the user)
 
 ## Step 13: Update every machine, then make the repo private `[inline: the user's machines and the user's switch]`
