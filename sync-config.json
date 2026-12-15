@@ -467,7 +467,8 @@
       "merge": "whole",
       "localPath": "~/.claude/hooks/context-mode-cache-heal.mjs",
       "os": [
-        "linux"
+        "linux",
+        "windows"
       ],
       "description": "Hook: heals the context-mode plugin cache"
     },
