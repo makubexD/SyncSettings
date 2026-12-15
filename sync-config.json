@@ -533,6 +533,26 @@
       "description": "Hook: guards the model a reviewer agent runs on"
     },
     {
+      "file": "claude/hooks/route-trailer-guard.sh",
+      "module": "claude-worker",
+      "merge": "whole",
+      "localPath": "~/.claude/hooks/route-trailer-guard.sh",
+      "os": [
+        "linux"
+      ],
+      "description": "Hook: denies a git commit with an inline message and no Route line"
+    },
+    {
+      "file": "claude/hooks/subagent-rules.sh",
+      "module": "claude-worker",
+      "merge": "whole",
+      "localPath": "~/.claude/hooks/subagent-rules.sh",
+      "os": [
+        "linux"
+      ],
+      "description": "Hook: tells every subagent not to call the advisor"
+    },
+    {
       "file": "claude/skills/mk-delegate",
       "module": "claude-worker",
       "merge": "dir",
