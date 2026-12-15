@@ -55,10 +55,7 @@ snap canonical-livepatch
 snap desktop-security-center
 snap firefox
 snap firmware-updater
-snap gnome-46-2404
-snap gtk-common-themes
 snap hwctl
-snap mesa-2404
 snap prompting-client
 snap snap-store
 snap snapd-desktop-integration
