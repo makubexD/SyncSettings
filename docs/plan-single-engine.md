@@ -280,6 +280,12 @@ Installs and updates already work on a private repo (phase 9's private-prep foll
 moved to `docs/archive/`, README and `CHANGELOG.md`. The `v1.0.2` release checked out (SHA256, `--version`, attestation
 still made), and a real `v1.0.1` updated to `1.0.2` with and without `gh`.
 
+**Part B done 2026-11-20**: CI minutes rule (macOS and Windows only when engine or installer files change) and the
+review-gate comment listing a PR's new settings.
+
+**Part E** (added 2026-12-15, before the switch): `mksync profile compare`, a read-only report of what the profiles
+could share. Every feature lands before the switch; the switch and the steps after it come last.
+
 - Make the repo private and rewrite `docs/decision-private-repo.md` to say what may be committed now. Lift the guard,
   so profiles, records and values are committed on the next push.
 - CI minutes rule: Linux on every PR; macOS and Windows when engine or installer files change, on `master`, or on
