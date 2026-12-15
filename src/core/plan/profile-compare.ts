@@ -5,31 +5,33 @@
  * out. It suggests only; nothing here plans a write.
  */
 
-import type { ConfigV2, Os } from "../config/types.ts";
+import { escapeControl } from "../answer.ts";
+import type { ConfigV2, ConfigV2Entry, Os } from "../config/types.ts";
 import type { Profile } from "../config/profile.ts";
 import { parseJson } from "../json/value.ts";
 import type { JsonValue } from "../json/value.ts";
 import { selectEntries } from "../layers/select.ts";
-import type { Layer, SelectedEntry } from "../layers/select.ts";
+import type { Layer, LayerName, SelectedEntry } from "../layers/select.ts";
 import { machineScope } from "../machine/scope.ts";
 import { parseText, readKeys } from "../merge/gitconfig.ts";
-import type { GitKeys } from "../merge/gitconfig.ts";
 import { REMOVE_MARKER } from "../merge/json.ts";
+import { strategyFor } from "../merge/strategy.ts";
 import type { Values } from "../values/sanitize.ts";
 import { compactJson, fileLabel } from "./changes.ts";
 import { OS_TITLES } from "./groups.ts";
-import {
-  gitCellValue,
-  gitListedKey,
-  jsonCellText,
-  listedPaths,
-  valueAt,
-} from "./settings.ts";
+import { cutValue, hideValues, listedPaths, valueAt } from "./settings.ts";
 import type { RepoVisibility } from "./settings.ts";
 import type { RepoFiles } from "./types.ts";
 
 /** The OSes in the order the report names them. */
 const OS_ORDER: readonly Os[] = ["linux", "windows", "macos"];
+
+/** The kinds the report compares: those `setting move` can name. */
+const COMPARED_KINDS: ReadonlySet<ConfigV2Entry["merge"]> = new Set([
+  "json",
+  "gitconfig",
+  "whole",
+]);
 
 const WHOLE_FILE = "(whole file)";
 
@@ -42,8 +44,11 @@ const RUN_HINT =
 
 const PUBLIC_LAST_LINE = "Other profiles: unknown while the repo is public.";
 
-/** A key path that needs no quotes on the suggested command line. */
+/** A key the suggested command line can carry as it is. */
 const PLAIN_KEY = /^[A-Za-z0-9._\-[\]]+$/u;
+
+/** A key that single quotes can't carry, or that `setting list` escapes. */
+const UNQUOTABLE_KEY = /['\p{Cc}\p{Cf}]/u;
 
 /** One profile the report compares, with the OSes its records run. */
 export interface ComparedProfile {
@@ -67,26 +72,23 @@ export interface CompareInput {
 /** The layer a suggestion moves a setting to. */
 type Target = "base" | "os";
 
-/** One profile's value of one setting. */
-interface HeldValue {
-  /** What two profiles compare by. */
+/** One setting a file holds: what two copies compare by, and how it prints
+ * before any value is hidden. */
+interface HeldSetting {
   readonly same: string;
-  /** The value as the line prints it, with the profile's values hidden. */
-  readonly shown: string;
+  readonly text: string;
 }
 
-/** One setting: a key path of an entry, or one of its whole files. */
+/** One setting: a key path of an entry, or the entry's whole file. */
 interface Setting {
   readonly entryIndex: number;
   readonly module: string;
-  /** The name the line prints after the module. */
   readonly file: string;
-  /** The `<file>` the suggested `setting move` takes. */
   readonly moveFile: string;
+  /** The key as the entry's reader names it; absent for a whole file. */
   readonly key?: string;
-  /** The id the entry's reader keys this setting by. */
-  readonly readerId: string;
-  readonly held: Map<string, HeldValue>;
+  /** Per profile name, what its layer holds. */
+  readonly held: Map<string, HeldSetting>;
 }
 
 /** One printed suggestion. */
@@ -94,25 +96,15 @@ interface Suggestion {
   readonly setting: Setting;
   readonly profile?: string;
   readonly target: Target;
-  readonly shown: string;
+  readonly text: string;
 }
 
-/** How a kind of entry reads its settings from one layer's bytes. */
-type Reader = (
-  entry: SelectedEntry,
-  layer: Layer,
-  files: RepoFiles,
-) => ReadonlyMap<string, LayerSetting>;
-
-/** One setting a layer holds: its compare text and how it prints. */
-interface LayerSetting {
-  readonly same: string;
-  readonly shown: (values: Values) => string;
-  /** An array's items, by compact JSON, for the "already below" check. */
-  readonly items?: readonly string[];
-  readonly name: string;
-  readonly moveFile: string;
-  readonly key?: string;
+/** The sections' suggestions, for the renderer. */
+interface Sections {
+  readonly everyProfile: readonly Suggestion[];
+  readonly osTitles: readonly Os[];
+  readonly perOs: ReadonlyMap<Os, readonly Suggestion[]>;
+  readonly below: readonly Suggestion[];
 }
 
 function textOf(bytes: Uint8Array): string {
@@ -126,120 +118,128 @@ function compareText(left: string, right: string): number {
   return left < right ? -1 : 1;
 }
 
-function withoutMarker(value: JsonValue): JsonValue {
-  if (value.kind !== "object") {
-    return value;
-  }
-  const entries = new Map(
-    [...value.entries].filter(([key]) => key !== REMOVE_MARKER),
-  );
-  return { kind: "object", entries };
-}
-
-function jsonLayer(bytes: Uint8Array | undefined): JsonValue | undefined {
-  if (bytes === undefined) {
-    return undefined;
-  }
+/** A json file's settings, keyed by the path `setting list` prints. A
+ * `mksync:remove` marker is no setting. */
+function jsonSettings(bytes: Uint8Array): ReadonlyMap<string, HeldSetting> {
+  const read = new Map<string, HeldSetting>();
   const parsed = parseJson(textOf(bytes));
-  return parsed.ok ? withoutMarker(parsed.value) : undefined;
-}
-
-function itemsOf(value: JsonValue): readonly string[] {
-  return value.kind === "array" ? value.items.map(compactJson) : [];
-}
-
-/** A json layer's settings: each key path `setting list` names. */
-const readJson: Reader = (entry, layer, files) => {
-  const value = jsonLayer(files.get(layer.repoPath));
-  const read = new Map<string, LayerSetting>();
-  if (value === undefined) {
+  if (!parsed.ok || parsed.value.kind !== "object") {
     return read;
   }
+  const value: JsonValue = {
+    kind: "object",
+    entries: new Map(
+      [...parsed.value.entries].filter(([key]) => key !== REMOVE_MARKER),
+    ),
+  };
   for (const [path, listed] of listedPaths(value)) {
     const found = valueAt(value, listed.keyPath);
     if (found === undefined) {
       continue;
     }
-    const items = listed.array ? itemsOf(found) : undefined;
-    read.set(path, {
-      same:
-        items === undefined ? compactJson(found) : [...items].sort().join("\n"),
-      shown: (values) => jsonCellText(value, listed, values) ?? "",
-      ...(items === undefined ? {} : { items }),
-      name: fileLabel(entry.entry.file),
-      moveFile: entry.entry.file,
-      key: path,
-    });
+    if (listed.array && found.kind === "array") {
+      read.set(path, {
+        same: found.items.map(compactJson).sort().join("\n"),
+        text: `${found.items.length} item(s)`,
+      });
+    } else {
+      read.set(path, { same: compactJson(found), text: compactJson(found) });
+    }
   }
   return read;
-};
+}
 
-function gitKeys(bytes: Uint8Array | undefined): GitKeys | undefined {
-  if (bytes === undefined) {
+/** A gitconfig file's keys, each by its values in order; `undefined` when git
+ * can't read it. */
+function gitSettings(
+  bytes: Uint8Array,
+): ReadonlyMap<string, HeldSetting> | undefined {
+  const parsed = parseText(bytes);
+  if (!parsed.ok) {
     return undefined;
   }
-  const parsed = parseText(bytes);
-  return parsed.ok ? readKeys(parsed.lines) : undefined;
-}
-
-/** A gitconfig layer's settings: each key, its values in order. */
-const readGit: Reader = (entry, layer, files) => {
-  const keys = gitKeys(files.get(layer.repoPath));
-  const read = new Map<string, LayerSetting>();
-  for (const [key, found] of keys ?? []) {
-    read.set(key, {
-      same: JSON.stringify(found),
-      shown: (values) => gitCellValue(found, values),
-      name: fileLabel(entry.entry.file),
-      moveFile: entry.entry.file,
-      key,
-    });
+  const read = new Map<string, HeldSetting>();
+  for (const [key, found] of readKeys(parsed.lines)) {
+    const [first] = found;
+    let text = `${found.length} value(s)`;
+    if (found.length === 1 && first !== undefined) {
+      text =
+        first === true
+          ? "true"
+          : compactJson({ kind: "string", value: first }).slice(1, -1);
+    }
+    read.set(key, { same: JSON.stringify(found), text });
   }
   return read;
-};
-
-/** Every other kind: each file the layer holds, by its bytes. */
-const readWhole: Reader = (entry, layer, files) => {
-  const read = new Map<string, LayerSetting>();
-  const paths =
-    entry.entry.merge === "dir"
-      ? [...files.keys()].filter((path) =>
-          path.startsWith(`${layer.repoPath}/`),
-        )
-      : [layer.repoPath];
-  for (const path of paths) {
-    const bytes = files.get(path);
-    if (bytes === undefined) {
-      continue;
-    }
-    const moveFile = path.slice(layer.root.length);
-    read.set(moveFile, {
-      same: textOf(bytes),
-      shown: () => "",
-      name: fileLabel(moveFile),
-      moveFile,
-    });
-  }
-  return read;
-};
-
-function readerFor(entry: SelectedEntry, files: RepoFiles): Reader {
-  if (entry.entry.merge === "json") {
-    return readJson;
-  }
-  if (entry.entry.merge === "gitconfig") {
-    const profile = entry.layers.find((layer) => layer.name === "profile");
-    const bytes =
-      profile === undefined ? undefined : files.get(profile.repoPath);
-    // shortcut: a gitconfig layer git can't read compares as a whole file.
-    if (bytes === undefined || gitKeys(bytes) !== undefined) {
-      return readGit;
-    }
-  }
-  return readWhole;
 }
 
-/** The entries one profile gets on one OS, by config index. */
+/** A file's settings by the entry's kind: a whole file is one setting keyed
+ * by the entry's `file`. */
+function settingsOf(
+  entry: ConfigV2Entry,
+  bytes: Uint8Array | undefined,
+): ReadonlyMap<string, HeldSetting> {
+  if (bytes === undefined) {
+    return new Map();
+  }
+  if (entry.merge === "json") {
+    return jsonSettings(bytes);
+  }
+  if (entry.merge === "gitconfig") {
+    // shortcut: a gitconfig layer git can't read has no keys to compare.
+    return gitSettings(bytes) ?? new Map();
+  }
+  return new Map([[entry.file, { same: textOf(bytes), text: WHOLE_FILE }]]);
+}
+
+/** The merged bytes of the named layers, as an import merges them. */
+function mergedOf(
+  entry: SelectedEntry,
+  names: readonly LayerName[],
+  files: RepoFiles,
+): Uint8Array | undefined {
+  const layers = entry.layers.flatMap((layer: Layer) => {
+    const bytes = files.get(layer.repoPath);
+    return names.includes(layer.name) && bytes !== undefined
+      ? [{ repoPath: layer.repoPath, bytes, label: layer.label }]
+      : [];
+  });
+  if (layers.length === 0) {
+    return undefined;
+  }
+  const merged = strategyFor(entry.entry.merge)?.merge(layers, {
+    eol: "\n",
+    localOnlyKeys: [],
+  });
+  return merged?.ok === true ? merged.value : undefined;
+}
+
+/**
+ * Whether the layers below the profile already give its setting `key` on this
+ * OS: the merge with the profile and the merge without it hold the same value
+ * there, removal markers included. The base when the base alone gives it,
+ * else the OS layer; `undefined` when the profile's copy changes the result.
+ */
+function givenBelow(
+  entry: SelectedEntry,
+  key: string,
+  files: RepoFiles,
+): Target | undefined {
+  const settingIn = (names: readonly LayerName[]): HeldSetting | undefined =>
+    settingsOf(entry.entry, mergedOf(entry, names, files)).get(key);
+  const below = settingIn(["base", "os"]);
+  if (below === undefined) {
+    return undefined;
+  }
+  if (settingIn(["base", "os", "profile"])?.same !== below.same) {
+    return undefined;
+  }
+  return settingIn(["base"])?.same === below.same ? "base" : "os";
+}
+
+/** The entries one profile gets on one OS, by config index. A linked folder
+ * the profile adds isn't a config entry, and a `dir`, `import` or `dconf`
+ * entry isn't a kind `setting move` names, so neither is compared. */
 function entriesOn(
   config: ConfigV2,
   profile: Profile,
@@ -256,47 +256,74 @@ function entriesOn(
     return byIndex;
   }
   for (const entry of selected.value) {
-    byIndex.set(config.entries.indexOf(entry.entry), entry);
+    const index = config.entries.indexOf(entry.entry);
+    if (index !== -1 && COMPARED_KINDS.has(entry.entry.merge)) {
+      byIndex.set(index, entry);
+    }
   }
   return byIndex;
 }
 
-/** Whether the layers below the profile already give `held`, and from which:
- * the base alone, or only with the OS layer. */
-function givenBelow(
-  entry: SelectedEntry,
-  id: string,
-  held: LayerSetting,
-  files: RepoFiles,
-): Target | undefined {
-  const reader = readerFor(entry, files);
-  const below = entry.layers.filter(
-    (layer) => layer.name === "base" || layer.name === "os",
-  );
-  const base = below.find((layer) => layer.name === "base");
-  const os = below.find((layer) => layer.name === "os");
-  const fromBase =
-    base === undefined ? undefined : reader(entry, base, files).get(id);
-  const fromOs =
-    os === undefined ? undefined : reader(entry, os, files).get(id);
-  if (held.items !== undefined) {
-    const baseItems = new Set(fromBase?.items ?? []);
-    if (held.items.every((item) => baseItems.has(item))) {
-      return "base";
-    }
-    const allItems = new Set([...baseItems, ...(fromOs?.items ?? [])]);
-    return held.items.every((item) => allItems.has(item)) ? "os" : undefined;
-  }
-  // The OS layer wins over the base, as the merge reads them.
-  const merged = fromOs ?? fromBase;
-  if (merged?.same !== held.same) {
-    return undefined;
-  }
-  return fromOs === undefined ? "base" : "os";
+function settingId(entryIndex: number, key: string): string {
+  return `${entryIndex}\u0000${key}`;
 }
 
-function settingId(entryIndex: number, id: string): string {
-  return `${entryIndex}\u0000${id}`;
+/** `text` with every value of the record and of every compared profile
+ * hidden: one profile's values can sit in another profile's file. */
+function hideAll(text: string, hiders: readonly Values[]): string {
+  return hiders.reduce(hideValues, text);
+}
+
+/** Every setting the compared profiles' layers hold, in the config's entry
+ * order, then by key in code-unit order. */
+function collectSettings(
+  compared: readonly ComparedProfile[],
+  gets: ReadonlyMap<
+    string,
+    ReadonlyMap<Os, ReadonlyMap<number, SelectedEntry>>
+  >,
+  files: RepoFiles,
+): readonly (readonly [string, Setting])[] {
+  const settings = new Map<string, Setting>();
+  for (const { profile, oses } of compared) {
+    const read = new Set<number>();
+    for (const os of oses) {
+      const entries: ReadonlyMap<number, SelectedEntry> =
+        gets.get(profile.name)?.get(os) ?? new Map();
+      for (const [entryIndex, entry] of entries) {
+        if (read.has(entryIndex)) {
+          continue;
+        }
+        read.add(entryIndex);
+        const layer = entry.layers.find((held) => held.name === "profile");
+        if (layer === undefined) {
+          continue;
+        }
+        const whole = entry.entry.merge === "whole";
+        for (const [key, value] of settingsOf(
+          entry.entry,
+          files.get(layer.repoPath),
+        )) {
+          const id = settingId(entryIndex, key);
+          const setting = settings.get(id) ?? {
+            entryIndex,
+            module: entry.entry.module,
+            file: fileLabel(entry.entry.file),
+            moveFile: entry.entry.file,
+            ...(whole ? {} : { key }),
+            held: new Map<string, HeldSetting>(),
+          };
+          setting.held.set(profile.name, value);
+          settings.set(id, setting);
+        }
+      }
+    }
+  }
+  return [...settings.entries()].sort(([, left], [, right]) =>
+    left.entryIndex === right.entryIndex
+      ? compareText(left.key ?? "", right.key ?? "")
+      : left.entryIndex - right.entryIndex,
+  );
 }
 
 /** The report's lines (contract "mksync profile compare"). */
@@ -305,140 +332,109 @@ export function profileCompare(input: CompareInput): readonly string[] {
   const compared = [...input.profiles].sort((left, right) =>
     compareText(left.profile.name, right.profile.name),
   );
-  // Per profile and OS, the entries it gets there.
+  const hiders = [
+    input.recordValues,
+    ...compared.map(({ profile }) => profile.values),
+  ];
   const gets = new Map<string, Map<Os, ReadonlyMap<number, SelectedEntry>>>();
   for (const { profile, oses } of compared) {
-    const byOs = new Map<Os, ReadonlyMap<number, SelectedEntry>>();
-    for (const os of oses) {
-      byOs.set(os, entriesOn(config, profile, os, files));
-    }
-    gets.set(profile.name, byOs);
+    gets.set(
+      profile.name,
+      new Map(
+        oses.map((os) => [os, entriesOn(config, profile, os, files)] as const),
+      ),
+    );
   }
+  const ordered = collectSettings(compared, gets, files);
 
-  const settings = new Map<string, Setting>();
-  const layerSettings = new Map<string, Map<string, LayerSetting>>();
-  for (const { profile, oses } of compared) {
-    const values = { ...profile.values, ...input.recordValues };
-    const seen = new Set<number>();
-    for (const os of oses) {
-      for (const [entryIndex, entry] of gets.get(profile.name)?.get(os) ?? []) {
-        if (seen.has(entryIndex)) {
-          continue;
-        }
-        seen.add(entryIndex);
-        const layer = entry.layers.find((held) => held.name === "profile");
-        if (layer === undefined) {
-          continue;
-        }
-        for (const [id, held] of readerFor(entry, files)(entry, layer, files)) {
-          const key = settingId(entryIndex, id);
-          const setting = settings.get(key) ?? {
-            entryIndex,
-            module: entry.entry.module,
-            file: held.name,
-            moveFile: held.moveFile,
-            readerId: id,
-            ...(held.key === undefined
-              ? {}
-              : { key: gitListedKey(held.key, values) }),
-            held: new Map<string, HeldValue>(),
-          };
-          setting.held.set(profile.name, {
-            same: held.same,
-            shown: held.shown(values),
-          });
-          settings.set(key, setting);
-          const byProfile =
-            layerSettings.get(key) ?? new Map<string, LayerSetting>();
-          byProfile.set(profile.name, held);
-          layerSettings.set(key, byProfile);
-        }
-      }
-    }
-  }
+  /** The compared profiles that get the entry, on `os` when given. */
+  const getters = (entryIndex: number, os?: Os): readonly ComparedProfile[] =>
+    compared.filter(({ profile, oses }) =>
+      oses.some(
+        (held) =>
+          (os === undefined || held === os) &&
+          gets.get(profile.name)?.get(held)?.has(entryIndex) === true,
+      ),
+    );
 
-  const ordered = [...settings.entries()].sort(([, left], [, right]) =>
-    left.entryIndex === right.entryIndex
-      ? compareText(left.key ?? left.file, right.key ?? right.file)
-      : left.entryIndex - right.entryIndex,
-  );
-
-  const getters = (entryIndex: number, os?: Os): readonly string[] =>
-    compared
-      .filter(({ profile, oses }) =>
-        (os === undefined ? oses : oses.filter((held) => held === os)).some(
-          (held) => gets.get(profile.name)?.get(held)?.has(entryIndex) === true,
-        ),
+  const allAlike = (
+    setting: Setting,
+    who: readonly ComparedProfile[],
+  ): boolean => {
+    const first = setting.held.get(who[0]?.profile.name ?? "");
+    return (
+      who.length >= 2 &&
+      first !== undefined &&
+      who.every(
+        ({ profile }) => setting.held.get(profile.name)?.same === first.same,
       )
-      .map(({ profile }) => profile.name);
-
-  const allAlike = (setting: Setting, names: readonly string[]): boolean => {
-    if (names.length < 2) {
-      return false;
-    }
-    const first = setting.held.get(names[0] ?? "");
-    return names.every(
-      (name) =>
-        setting.held.get(name)?.same === first?.same && first !== undefined,
     );
   };
 
-  const listed = new Set<string>();
-  // The profiles sections 1 and 2 already cover, per setting.
-  const covered = new Map<string, ReadonlySet<string>>();
+  const shownFor = (setting: Setting, name: string): string =>
+    cutValue(hideAll(setting.held.get(name)?.text ?? "", hiders));
+
+  // A key a command line can't carry is counted, never suggested.
+  const usable = ordered.filter(
+    ([, setting]) =>
+      setting.key === undefined ||
+      !UNQUOTABLE_KEY.test(hideAll(setting.key, hiders)),
+  );
+
   const everyProfile: Suggestion[] = [];
   const osTitles = OS_ORDER.filter(
     (os) => compared.filter(({ oses }) => oses.includes(os)).length >= 2,
   );
   const perOs = new Map<Os, Suggestion[]>(osTitles.map((os) => [os, []]));
   const below: Suggestion[] = [];
+  const listed = new Set<string>();
+  // The profiles sections 1 and 2 already cover, per setting.
+  const covered = new Map<string, ReadonlySet<string>>();
 
-  for (const [key, setting] of ordered) {
-    const firstShown = (names: readonly string[]): string =>
-      setting.held.get(names[0] ?? "")?.shown ?? "";
-    if (compared.length >= 2) {
-      const names = getters(setting.entryIndex);
-      if (allAlike(setting, names)) {
-        everyProfile.push({
-          setting,
-          target: "base",
-          shown: firstShown(names),
-        });
-        listed.add(key);
-        covered.set(key, new Set(names));
-        continue;
-      }
+  for (const [id, setting] of usable) {
+    const all = getters(setting.entryIndex);
+    if (compared.length >= 2 && allAlike(setting, all)) {
+      everyProfile.push({
+        setting,
+        target: "base",
+        text: shownFor(setting, all[0]?.profile.name ?? ""),
+      });
+      listed.add(id);
+      covered.set(id, new Set(all.map(({ profile }) => profile.name)));
+      continue;
     }
-    const os = osTitles.find((held) =>
-      allAlike(setting, getters(setting.entryIndex, held)),
-    );
+    // An OS move takes the setting out of the profile layer, which every OS
+    // of the profile reads: only profiles on that one OS qualify.
+    const os = osTitles.find((held) => {
+      const who = getters(setting.entryIndex, held);
+      return (
+        who.every(({ oses }) => oses.length === 1) && allAlike(setting, who)
+      );
+    });
     if (os !== undefined) {
-      covered.set(key, new Set(getters(setting.entryIndex, os)));
+      const who = getters(setting.entryIndex, os);
       perOs.get(os)?.push({
         setting,
         target: "os",
-        shown: firstShown(getters(setting.entryIndex, os)),
+        text: shownFor(setting, who[0]?.profile.name ?? ""),
       });
-      listed.add(key);
+      listed.add(id);
+      covered.set(id, new Set(who.map(({ profile }) => profile.name)));
     }
   }
 
-  // Section 3 reads only the profiles sections 1 and 2 didn't cover.
   for (const { profile, oses } of compared) {
-    for (const [key, setting] of ordered) {
-      if (covered.get(key)?.has(profile.name) === true) {
+    for (const [id, setting] of usable) {
+      if (
+        covered.get(id)?.has(profile.name) === true ||
+        !setting.held.has(profile.name)
+      ) {
         continue;
       }
-      const held = layerSettings.get(key)?.get(profile.name);
-      const value = setting.held.get(profile.name);
-      if (held === undefined || value === undefined) {
-        continue;
-      }
+      const key = setting.key ?? setting.moveFile;
       const targets = oses.flatMap((os) => {
         const entry = gets.get(profile.name)?.get(os)?.get(setting.entryIndex);
-        return entry === undefined
-          ? []
-          : [givenBelow(entry, setting.readerId, held, files)];
+        return entry === undefined ? [] : [givenBelow(entry, key, files)];
       });
       if (targets.length === 0 || targets.includes(undefined)) {
         continue;
@@ -447,51 +443,53 @@ export function profileCompare(input: CompareInput): readonly string[] {
         setting,
         profile: profile.name,
         target: targets.every((target) => target === "base") ? "base" : "os",
-        shown: value.shown,
+        text: shownFor(setting, profile.name),
       });
-      listed.add(key);
+      listed.add(id);
     }
   }
 
-  const different = ordered.filter(([key]) => !listed.has(key)).length;
+  const different = ordered.filter(([id]) => !listed.has(id)).length;
   return renderCompare(
     input,
     compared,
-    everyProfile,
-    osTitles,
-    perOs,
-    below,
+    hiders,
+    { everyProfile, osTitles, perOs, below },
     different,
   );
 }
 
-function quoteKey(key: string): string {
-  return PLAIN_KEY.test(key) ? key : `'${key}'`;
-}
-
-function suggestionLines(suggestion: Suggestion): readonly string[] {
+function suggestionLines(
+  suggestion: Suggestion,
+  hiders: readonly Values[],
+): readonly string[] {
   const { setting } = suggestion;
   const who = suggestion.profile === undefined ? "" : `${suggestion.profile}  `;
-  const what =
+  const key =
     setting.key === undefined
-      ? WHOLE_FILE
-      : `${setting.key}: ${suggestion.shown}`;
-  const key = setting.key === undefined ? "" : ` ${quoteKey(setting.key)}`;
+      ? undefined
+      : escapeControl(hideAll(setting.key, hiders));
+  const what = key === undefined ? WHOLE_FILE : `${key}: ${suggestion.text}`;
+  let argument = "";
+  if (key !== undefined) {
+    argument = PLAIN_KEY.test(key) ? ` ${key}` : ` '${key}'`;
+  }
   return [
     `  ${who}${setting.module}  ${setting.file}  ${what}`,
-    `${COMMAND_INDENT}mksync setting move ${setting.moveFile}${key} --to ${suggestion.target} --dry-run`,
+    `${COMMAND_INDENT}mksync setting move ${setting.moveFile}${argument} --to ${suggestion.target} --dry-run`,
   ];
 }
 
 function sectionLines(
   header: string,
   suggestions: readonly Suggestion[],
+  hiders: readonly Values[],
 ): readonly string[] {
   return [
     header,
     ...(suggestions.length === 0
       ? [NOTHING_LISTED]
-      : suggestions.flatMap(suggestionLines)),
+      : suggestions.flatMap((held) => suggestionLines(held, hiders))),
     "",
   ];
 }
@@ -499,10 +497,8 @@ function sectionLines(
 function renderCompare(
   input: CompareInput,
   compared: readonly ComparedProfile[],
-  everyProfile: readonly Suggestion[],
-  osTitles: readonly Os[],
-  perOs: ReadonlyMap<Os, readonly Suggestion[]>,
-  below: readonly Suggestion[],
+  hiders: readonly Values[],
+  sections: Sections,
   different: number,
 ): readonly string[] {
   const names = compared.map(({ profile }) => profile.name);
@@ -525,31 +521,33 @@ function renderCompare(
     lines.push(
       ...sectionLines(
         `Same in every profile (${names.join(", ")}):`,
-        everyProfile,
+        sections.everyProfile,
+        hiders,
       ),
     );
   }
-  for (const os of osTitles) {
+  for (const os of sections.osTitles) {
     const onOs = compared
       .filter(({ oses }) => oses.includes(os))
       .map(({ profile }) => profile.name);
     lines.push(
       ...sectionLines(
         `Same in every ${OS_TITLES[os]} profile (${onOs.join(", ")}):`,
-        perOs.get(os) ?? [],
+        sections.perOs.get(os) ?? [],
+        hiders,
       ),
     );
   }
   if (compared.length > 0) {
-    lines.push(...sectionLines("Same as the layers below:", below));
     lines.push(
+      ...sectionLines("Same as the layers below:", sections.below, hiders),
       `Different per profile: ${different} setting(s), kept as they are.`,
     );
   }
   const anything =
-    everyProfile.length > 0 ||
-    below.length > 0 ||
-    [...perOs.values()].some((list) => list.length > 0);
+    sections.everyProfile.length > 0 ||
+    sections.below.length > 0 ||
+    [...sections.perOs.values()].some((list) => list.length > 0);
   if (anything) {
     lines.push("", RUN_HINT);
   }

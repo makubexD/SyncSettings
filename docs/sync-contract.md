@@ -3056,8 +3056,9 @@ Run each command on a machine of each profile named; drop --dry-run to move.
   names it adds `Not compared (no machine record here): <p>, …` right after. While the repo is public the store holds
   only this machine's record, so only its profile is compared.
 - **Settings.** What a profile layer sets, as [`setting list`](#mksync-setting-list) names it: a `json` key path (an
-  array as one `[]` path), a `gitconfig` key, or for every other kind each whole file (a `dir` entry's as
-  `<file>/<name inside>`). A `mksync:remove` marker is no setting here. A profile **gets** an entry on an OS when the
+  array as one `[]` path), a `gitconfig` key, or a `whole` entry's file. A `mksync:remove` marker is no setting here.
+  Only those three kinds are compared, as the ones `setting move` names: a `dir`, `import` or `dconf` entry and a
+  profile's linked folders are left out. A profile **gets** an entry on an OS when the
   entry runs on that OS, the profile runs on it, and the entry's module is on for the profile there.
 - **Same value.** Compared as the repo holds the files, so the same placeholder (`<WORK_EMAIL>`) is the same value: a
   `json` value by its compact JSON, an array by its items in any order, a `gitconfig` key by its values in order, a
@@ -3068,19 +3069,21 @@ Run each command on a machine of each profile named; drop --dry-run to move.
      profiles set, when every compared profile that gets its entry sets it to the same value. Suggests `--to base`.
   2. `Same in every <OS> profile (<p>, …):`, one per OS that two or more compared profiles run on, `<OS>` as the
      change block writes it (`Linux`, `Windows`, `macOS`). A setting that two or more of them set, when every compared
-     profile that gets its entry on that OS sets it to the same value. Suggests `--to os`.
+     profile that gets its entry on that OS sets it to the same value and runs on that OS only: the profile layer is
+     read on every OS a profile runs, so an OS move would take the setting from its other OSes. Suggests `--to os`.
   3. `Same as the layers below:` A profile's setting that the base and OS layers already give it on each OS it gets
-     the entry on: the same `json` value (an array: every item is already in the base or OS layer), the same `gitconfig`
-     values, or a whole file the same as the OS layer's file or, without one, the base's. Moving it to the layer that
-     gives it changes nothing for any machine and takes it out of the profile. Its lines start with the profile's
-     name. Suggests `--to os` when an OS layer gives it, else `--to base`.
+     the entry on: merged as an import merges them (removal markers included), the base and OS layers hold the same
+     value there with the profile layer as without it. Moving it to the layer that gives it changes nothing for any
+     machine and takes it out of the profile. Its lines start with the profile's
+     name. Suggests `--to base` when the base alone gives the same value, else `--to os`.
   4. `Different per profile: <n> setting(s), kept as they are.` The settings no section lists, counted once each.
 - **Lines.** A section lists its settings in the config's entry order, then by key path or name in code-unit order
   (section 3 by profile name first): `  [<profile>  ]<module>  <file>  <key>: <value>`, or `<name>  (whole file)` for
   a file. The value prints as `setting list` prints a cell: compact JSON with every value of the compared profiles and
   of this machine's record as its placeholder, cut past 40 characters, an array as `<n> item(s)`. Under each, the
-  command: `    mksync setting move <file> [<key>] --to base|os --dry-run`, `<file>` the entry's `file` (a `dir`
-  entry's `<file>/<name inside>`) and `<key>` in single quotes when it holds anything but letters, digits and `._-[]`.
+  command: `    mksync setting move <file> [<key>] --to base|os --dry-run`, `<file>` the entry's `file` and `<key>` in
+  single quotes when it holds anything but letters, digits and `._-[]`. A key that holds a single quote or a
+  character `setting list` escapes can't be written on that line, so it is only counted.
   An empty section prints `  (none)`. A blank line goes between sections.
 - **The end.** `Run each command on a machine of each profile named; drop --dry-run to move.` when a section lists
   anything. While the repo is public, then a blank line and `Other profiles: unknown while the repo is public.`

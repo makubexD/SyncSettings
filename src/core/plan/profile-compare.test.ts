@@ -209,4 +209,128 @@ describe("profileCompare", () => {
       "Different per profile: 1 setting(s), kept as they are.",
     ]);
   });
+
+  test("should not suggest a key the OS layer removes, as the merge reads it", () => {
+    const lines = profileCompare(
+      makeInput([compared("p", ["linux"])], {
+        [`dotfiles/common/${SETTINGS}`]: json({ a: 1 }),
+        [`dotfiles/linux/${SETTINGS}`]: json({
+          "mksync:remove": [{ key: ["a"] }],
+        }),
+        [`profiles/p/${SETTINGS}`]: json({ a: 1 }),
+      }),
+    );
+
+    expect(lines).toContain(
+      "Different per profile: 1 setting(s), kept as they are.",
+    );
+  });
+
+  test("should not suggest a nested key the OS layer replaces", () => {
+    const lines = profileCompare(
+      makeInput([compared("p", ["linux"])], {
+        [`dotfiles/common/${SETTINGS}`]: json({ a: { b: 1 } }),
+        [`dotfiles/linux/${SETTINGS}`]: json({ a: 5 }),
+        [`profiles/p/${SETTINGS}`]: json({ a: { b: 1 } }),
+      }),
+    );
+
+    expect(lines).toContain(
+      "Different per profile: 1 setting(s), kept as they are.",
+    );
+  });
+
+  test("should not suggest an empty array nothing below gives", () => {
+    const lines = profileCompare(
+      makeInput([compared("p", ["linux"])], {
+        [`profiles/p/${SETTINGS}`]: json({ a: [] }),
+      }),
+    );
+
+    expect(lines).toContain(
+      "Different per profile: 1 setting(s), kept as they are.",
+    );
+  });
+
+  test("should not suggest an OS move a profile on two OSes would lose elsewhere", () => {
+    const lines = profileCompare(
+      makeInput(
+        [
+          compared("p", ["linux", "windows"]),
+          compared("q", ["windows"]),
+          compared("r", ["linux"]),
+        ],
+        {
+          [`profiles/p/${SETTINGS}`]: json({ x: 1 }),
+          [`profiles/q/${SETTINGS}`]: json({ x: 1 }),
+          [`profiles/r/${SETTINGS}`]: json({ x: 2 }),
+        },
+      ),
+    );
+
+    expect(lines.join("\n")).not.toContain("--to os");
+    expect(lines).toContain(
+      "Different per profile: 1 setting(s), kept as they are.",
+    );
+  });
+
+  test("should hide a value that belongs to a profile other than the first", () => {
+    const lines = profileCompare(
+      makeInput(
+        [
+          compared("a", ["linux"]),
+          compared("w", ["windows"], { "<WORK_EMAIL>": "a@corp.example" }),
+        ],
+        {
+          [`profiles/a/${SETTINGS}`]: json({ email: "a@corp.example" }),
+          [`profiles/w/${SETTINGS}`]: json({ email: "a@corp.example" }),
+        },
+      ),
+    );
+
+    expect(lines).toContain('  parity  settings.json  email: "<WORK_EMAIL>"');
+  });
+
+  test("should count a key with a single quote instead of suggesting it", () => {
+    const lines = profileCompare(
+      makeInput([compared("a", ["linux"]), compared("b", ["linux"])], {
+        [`profiles/a/${SETTINGS}`]: json({ "it's": 1 }),
+        [`profiles/b/${SETTINGS}`]: json({ "it's": 1 }),
+      }),
+    );
+
+    expect(lines.join("\n")).not.toContain("it's");
+    expect(lines).toContain(
+      "Different per profile: 1 setting(s), kept as they are.",
+    );
+  });
+
+  test("should leave a dir entry out, as setting move can't name its files", () => {
+    const config: ConfigV2 = {
+      ...CONFIG,
+      entries: [
+        {
+          file: "parity/d",
+          module: "parity",
+          merge: "dir",
+          localPath: "~/.config/parity/d",
+          description: "Parity folder",
+        },
+      ],
+    };
+    const lines = profileCompare(
+      makeInput(
+        [compared("a", ["linux"]), compared("b", ["linux"])],
+        {
+          "profiles/a/parity/d/x.conf": bytes("same\n"),
+          "profiles/b/parity/d/x.conf": bytes("same\n"),
+        },
+        { config },
+      ),
+    );
+
+    expect(lines).toContain(
+      "Different per profile: 0 setting(s), kept as they are.",
+    );
+  });
 });
