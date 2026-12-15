@@ -16,19 +16,25 @@
 # with <task-notification> gets one plain line telling it to commit, alert the user and
 # stop. A PostToolUse Bash command that is a git commit carrying a "Plan-Step:" trailer
 # gets one JSON object whose hookSpecificOutput.additionalContext says the step is
-# committed and to stop for /clear unless no steps are left. /next --force, MK_WORKER=1,
-# other prompts and commands, and any problem (bad JSON, missing transcript, no usage)
-# print nothing. Always exits 0 and fails open; writes nothing to disk.
+# committed and to stop for /clear unless no steps are left.
+# Any other prompt that is not a slash command, and any other git commit, gets an advisory
+# additionalContext note (never a block): finish, record the handoff, ask for /clear. It
+# fires once at the threshold and again every 50k above it; the last band is kept in
+# ${CTX_GATE_DIR:-$HOME/.claude/state/context-gate}/<session_id> and removed once the
+# size is under the threshold. An unsafe session_id keeps no state, so the note repeats.
+# /next --force, MK_WORKER=1, slash commands, other commands, and any problem (bad JSON,
+# missing transcript, no usage) print nothing. Always exits 0 and fails open; the state
+# file is the only thing it writes.
 CONTEXT_CLEAR_AT=${CONTEXT_CLEAR_AT:-200000}
 TAIL_BYTES=262144
+NOTE_EVERY=50000
 
 input=$(cat) || exit 0
 
 [[ ${MK_WORKER:-} == 1 ]] && exit 0
 
-# Cheap prefilter: a payload with no /next, task notification or Plan-Step trailer
-# cannot act. PostToolUse commit payloads carry "Plan-Step:" in the command.
-[[ $input == *'/next'* || $input == *'<task-notification>'* || $input == *'Plan-Step:'* ]] || exit 0
+# Cheap prefilter: of the PostToolUse payloads, only a git commit can act.
+[[ $input == *'UserPromptSubmit'* || $input == *'git commit'* ]] || exit 0
 
 prompt=
 tp=
@@ -45,10 +51,11 @@ sid=
     IFS= read -r -d '' sid
 } < <(
     printf '%s' "$input" |
-        jq -j '(.prompt // ""), "\u0000", (.transcript_path // ""), "\u0000",
-            (.hook_event_name // ""), "\u0000", (.tool_name // ""), "\u0000",
-            (.tool_input.command // ""), "\u0000",
-            (.session_id // ""), "\u0000"' 2>/dev/null
+        jq -j 'def c: (. // "") | tostring | gsub("\u0000"; "");
+            (.prompt | c), "\u0000", (.transcript_path | c), "\u0000",
+            (.hook_event_name | c), "\u0000", (.tool_name | c), "\u0000",
+            (.tool_input.command | c), "\u0000",
+            (.session_id | c), "\u0000"' 2>/dev/null
 )
 
 mode=
@@ -63,10 +70,15 @@ case $prompt in
         ;;
     '<task-notification>'*) mode=notification ;;
     *)
-        # PostToolUse commit gate: only a Bash git commit with the Plan-Step trailer.
-        if [[ $event == PostToolUse && $tool == Bash &&
-            $cmd == *'git commit'* && $cmd == *'Plan-Step:'* ]]; then
-            mode=post
+        if [[ $event == PostToolUse && $tool == Bash && $cmd == *'git commit'* ]]; then
+            if [[ $cmd == *'Plan-Step:'* ]]; then
+                mode=post
+            else
+                mode=note
+            fi
+        elif [[ $event == UserPromptSubmit && -n $prompt &&
+            ! $prompt =~ ^/[A-Za-z0-9_:-]+([[:space:]]|$) ]]; then
+            mode=note
         else
             exit 0
         fi
@@ -93,6 +105,11 @@ size=$(
 
 [[ $size =~ ^[0-9]+$ ]] || exit 0
 
+state_file=
+if [[ $sid =~ ^[A-Za-z0-9_-]+$ ]]; then
+    state_file="${CTX_GATE_DIR:-$HOME/.claude/state/context-gate}/$sid"
+fi
+
 # Auto-compact arrives near 83% of the model's window; stop earlier on a small window.
 if [[ $sid =~ ^[A-Za-z0-9_-]+$ ]]; then
     window_file="${CTX_WINDOW_DIR:-$HOME/.claude/state/ctx-window}/$sid"
@@ -105,12 +122,28 @@ if [[ $sid =~ ^[A-Za-z0-9_-]+$ ]]; then
     fi
 fi
 
-(( size < CONTEXT_CLEAR_AT )) && exit 0
+if (( size < CONTEXT_CLEAR_AT )); then
+    # Back under the limit: the next crossing speaks again.
+    [[ -n $state_file && -f $state_file ]] && rm -f -- "$state_file" 2>/dev/null
+    exit 0
+fi
 
 k=$((size / 1000))
 limit=$((CONTEXT_CLEAR_AT / 1000))
 
-if [[ $mode == notification ]]; then
+if [[ $mode == note ]]; then
+    if [[ -n $state_file ]]; then
+        band=$(((size - CONTEXT_CLEAR_AT) / NOTE_EVERY))
+        last=
+        [[ -r $state_file ]] && last=$(<"$state_file")
+        [[ $last =~ ^[0-9]+$ ]] && (( band <= last )) && exit 0
+        mkdir -p -- "${state_file%/*}" 2>/dev/null &&
+            { printf '%s\n' "$band" >"$state_file"; } 2>/dev/null
+    fi
+    jq -cn --arg k "${k}k" --arg event "$event" \
+        '{hookSpecificOutput: {hookEventName: $event,
+            additionalContext: ("context-gate: context is \($k) tokens: finish what you\u0027re doing, record the handoff, and ask for /clear.")}}'
+elif [[ $mode == notification ]]; then
     printf 'Context is %sk tokens: when this worker step is reviewed, commit it, send the user a push notification, and stop with "/clear, then /next". Do not start the next step.\n' "$k"
 elif [[ $mode == post ]]; then
     jq -cn --arg k "${k}k" \

@@ -2,7 +2,8 @@
 """Keep a zstd copy of every Claude Code transcript and worker stream.
 
 Usage: metrics-archive [--claude-dir DIR] [--dest DIR] [--dry-run | --verify]
-Sources: <claude-dir>/projects/**/*.jsonl and <claude-dir>/state/mk-worker-logs/*/stream.jsonl
+Sources: <claude-dir>/projects/**/*.jsonl, <claude-dir>/state/mk-worker-logs/*/stream.jsonl and
+<claude-dir>/state/metrics/*.jsonl
 (regular files only; symlinks and everything else are ignored). Each copy lands at
 <dest>/<YYYY-MM>/<rel>.zst, with <rel> relative to <claude-dir>, and is tracked in
 <dest>/index.json. Defaults: --claude-dir ~/.claude, --dest <claude-dir>/state/metrics/archive.
@@ -54,6 +55,16 @@ def sources(claude_dir, on_error):
     for entry in entries:
         if entry.is_dir(follow_symlinks=False):
             add_if_regular(os.path.join(entry.path, "stream.jsonl"))
+
+    # The hook events the report's coverage block reads.
+    metrics = os.path.join(claude_dir, "state", "metrics")
+    try:
+        with os.scandir(metrics) as it:
+            for entry in it:
+                if entry.name.endswith(".jsonl"):
+                    add_if_regular(entry.path)
+    except OSError as e:
+        report(e)
 
     return sorted(found.items())
 
