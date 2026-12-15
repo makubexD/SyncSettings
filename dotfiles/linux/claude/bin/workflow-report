@@ -2,8 +2,11 @@
 """Review a plan → delegate → review run: what the orchestrator did per step and what each worker run did.
 
 Usage: workflow-report [repo-dir, default .] [--since YYYY-MM-DD] [--json]
+       workflow-report --all [--since YYYY-MM-DD]
+--all prints one row per repo over every transcript on this machine.
 --json prints only the Claude model counts, as {"repo", "since", "claude"}.
-Read-only. Sources: orchestrator transcripts (~/.claude/projects/<repo>/), mk-exec logs
+Read-only. Sources: orchestrator transcripts (~/.claude/projects/ folders of the repo and its worktrees,
+removed <repo>-wt/ ones included), mk-exec logs
 (~/.claude/state/mk-worker-logs/*/meta.json), legacy OpenCode runs (opencode.db + opencode.log), git log.
 """
 import datetime as dt, glob, json, os, re, sqlite3, subprocess, sys
@@ -12,6 +15,10 @@ HOME = os.path.expanduser("~")
 STEP_RE = re.compile(r"(execute|do|run) steps? [\d ,and+]+|/mk-delegate|step \d+ of", re.I)
 WHATS_NEXT_RE = re.compile(r"what'?s next", re.I)
 REVIEW_RE = re.compile(r"(code-reviewer|security-auditor|architecture-reviewer)$")
+REVIEW_DESC_RE = re.compile(r"\b(re-?)?(review|audit|re-?check)", re.I)
+REREVIEW_RE = re.compile(r"re-?review|re-?check", re.I)
+NOT_COVERED = ("Not covered: the Windows work machines, cloud sessions and claude.ai chats; "
+               "their transcripts are not on this disk.")
 TOKEN_KEYS = (("input", "input_tokens"), ("output", "output_tokens"),
               ("cache_read", "cache_read_input_tokens"), ("cache_write", "cache_creation_input_tokens"))
 
@@ -29,16 +36,80 @@ def money(x):
     return "-" if x is None else f"${x:.4f}"
 
 
+def git_out(repo, *args):
+    return subprocess.run(["git", "-C", repo, *args], capture_output=True, text=True).stdout.strip()
+
+
+def main_repo(path):
+    """The main checkout of the repo holding path, so a worktree reports as its repo."""
+    common = git_out(path, "rev-parse", "--path-format=absolute", "--git-common-dir")
+    if os.path.basename(common) == ".git":
+        return os.path.dirname(common)
+    return git_out(path, "rev-parse", "--show-toplevel") or os.path.abspath(path)
+
+
+def worktrees(repo):
+    """The repo path and every worktree git still knows."""
+    listed = [line[len("worktree "):] for line in git_out(repo, "worktree", "list", "--porcelain").splitlines()
+              if line.startswith("worktree ")]
+    return list(dict.fromkeys([repo, *listed]))
+
+
+def slug(path):
+    return re.sub(r"[^A-Za-z0-9]", "-", path)
+
+
+def in_repo(path, roots):
+    """path relative to the worktree holding it, removed <repo>-wt/ ones included; else None."""
+    for root in sorted(roots, key=len, reverse=True):
+        if path.startswith(root + os.sep):
+            return path[len(root) + 1:]
+    gone = re.match(re.escape(roots[0]) + r"-wt/[^/]+/(.*)", path)
+    return gone.group(1) if gone else None
+
+
+def is_repo_path(path, roots):
+    return path in roots or bool(re.fullmatch(re.escape(roots[0]) + r"-wt/[^/]+", path or ""))
+
+
 def transcripts(repo, since):
-    d = os.path.join(HOME, ".claude/projects", re.sub(r"[^A-Za-z0-9]", "-", repo))
+    base = os.path.join(HOME, ".claude/projects")
+    main = slug(repo)
+    dirs = {os.path.join(base, slug(r)) for r in worktrees(repo)}
+    # Removed worktrees are gone from git but their sessions are not.
+    for prefix in (main + "-wt-", main + "--claude-worktrees-"):
+        dirs.update(glob.glob(os.path.join(base, glob.escape(prefix) + "*")))
     out = []
-    for f in sorted(glob.glob(d + "/*.jsonl")):
-        if dt.datetime.fromtimestamp(os.path.getmtime(f)).astimezone() >= since:
-            out.append(f)
-    return out
+    for d in dirs:
+        for f in glob.glob(glob.escape(d) + "/*.jsonl"):
+            if dt.datetime.fromtimestamp(os.path.getmtime(f)).astimezone() >= since:
+                out.append(f)
+    return sorted(out)
 
 
-def session_steps(path, repo):
+def prompt_text(ev):
+    """The text of a user prompt, a typed /next included; None for anything else."""
+    if ev.get("type") != "user" or ev.get("isMeta") or ev.get("isCompactSummary"):
+        return None
+    content = (ev.get("message") or {}).get("content")
+    if isinstance(content, list):
+        if any(isinstance(b, dict) and b.get("type") == "tool_result" for b in content):
+            return None
+        content = "\n".join(b.get("text", "") for b in content if isinstance(b, dict) and b.get("type") == "text")
+    if not isinstance(content, str) or not content.strip():
+        return None
+    text = content.strip()
+    if "<command-name>/next</command-name>" in text:
+        args = re.search(r"<command-args>(.*?)</command-args>", text, re.S)
+        return ("/next " + (args.group(1) if args else "")).strip()
+    if text.startswith("<") and not text.startswith("<pasted_content"):
+        return None
+    if text.startswith(("Another Claude session", "[Request interrupted")):
+        return None
+    return text
+
+
+def session_steps(path, roots):
     """Split an orchestrator session into segments, one per real user prompt."""
     steps, cur = [], None
     for line in open(path, errors="replace"):
@@ -48,10 +119,9 @@ def session_steps(path, repo):
             continue
         msg, when = ev.get("message") or {}, ev.get("timestamp")
         content = msg.get("content")
-        if ev.get("type") == "user" and isinstance(content, str) and when:
-            if content.startswith("<") or content.startswith("Another Claude session"):
-                continue
-            cur = {"start": ts(when), "prompt": content, "edits": set(), "spawns": [], "mk_exec": 0,
+        prompt = prompt_text(ev)
+        if prompt is not None and when:
+            cur = {"start": ts(when), "prompt": prompt, "edits": set(), "spawns": [], "mk_exec": 0,
                    "commits": 0, "out_tokens": 0}
             steps.append(cur)
             continue
@@ -63,8 +133,8 @@ def session_steps(path, repo):
             if b.get("type") != "tool_use":
                 continue
             name, inp = b.get("name"), b.get("input") or {}
-            if name in ("Edit", "Write", "MultiEdit") and str(inp.get("file_path", "")).startswith(repo):
-                cur["edits"].add(os.path.relpath(inp["file_path"], repo))
+            if name in ("Edit", "Write", "MultiEdit") and in_repo(str(inp.get("file_path", "")), roots):
+                cur["edits"].add(in_repo(inp["file_path"], roots))
             elif name == "Agent":
                 cur["spawns"].append(f"{inp.get('subagent_type', '?')}: {short(inp.get('description', ''), 40)}")
             elif name == "Bash":
@@ -103,15 +173,12 @@ def session_stats(path, since):
         if ev.get("type") == "system" and ev.get("subtype") == "compact_boundary":
             st["compactions"] += 1
             continue
-        if ev.get("type") == "user" and isinstance(content, str):
-            text = content.strip()
-            via_next = text.startswith("/next") or "<command-name>/next</command-name>" in text
-            if (text.startswith("<") and not via_next) or text.startswith("Another Claude session"):
-                continue
+        prompt = prompt_text(ev)
+        if prompt is not None:
             st["prompts"] += 1
-            if not text.startswith("<") and WHATS_NEXT_RE.search(text):
+            if WHATS_NEXT_RE.search(prompt):
                 st["whats_next"] += 1
-            if via_next and st["next_at"] is None:
+            if prompt.startswith("/next") and st["next_at"] is None:
                 st["next_at"] = t
             continue
         if not isinstance(content, list):
@@ -211,7 +278,7 @@ def claude_models(files, since):
     out = {"main": {}, "subagents": {}, "advisor": {"calls": 0, "models": {}}}
     spawns, ran = [], {}
     for f in files:
-        parts = [(f, False)] + [(x, True) for x in sorted(glob.glob(f[:-len(".jsonl")] + "/subagents/agent-*.jsonl"))]
+        parts = [(f, False)] + [(x, True) for x in subagent_files(f)]
         for path, is_sub in parts:
             u = model_usage(path, since)
             merge_tokens(out["subagents" if is_sub else "main"], u["models"])
@@ -258,14 +325,14 @@ def print_claude(c):
     print(f"- review not on opus: {c['review_not_on_opus']}")
 
 
-def mk_exec_runs(repo, since):
+def mk_exec_runs(roots, since):
     runs = []
     for f in glob.glob(os.path.join(HOME, ".claude/state/mk-worker-logs/*/meta.json")):
         try:
             m = json.load(open(f))
         except (ValueError, OSError):
             continue
-        if m.get("repo") == repo and ts(m["started"]) >= since:
+        if is_repo_path(m.get("repo"), roots) and ts(m["started"]) >= since:
             # Old logs kept these settings notices in errors; they are warnings, not failures.
             m["errors"] = [x for x in m.get("errors") or []
                            if not (str(x).startswith("Ignoring ") and "permissions.allow" in str(x))]
@@ -331,6 +398,172 @@ def opencode_runs(repo, since):
     return runs
 
 
+def subagent_files(path):
+    return sorted(glob.glob(glob.escape(path[:-len(".jsonl")]) + "/subagents/**/agent-*.jsonl", recursive=True))
+
+
+def agent_meta(path):
+    try:
+        with open(path[:-len(".jsonl")] + ".meta.json") as f:
+            return json.load(f)
+    except (ValueError, OSError):
+        return {}
+
+
+def scan(path, since):
+    """One transcript's activity since `since`: prompts, commands, context sizes, unreadable lines."""
+    st = {"events": 0, "next": 0, "clear": 0, "start": None, "peak": 0, "compactions": 0, "bad": 0}
+    for line in open(path, errors="replace"):
+        try:
+            ev = json.loads(line)
+            when = ev.get("timestamp")
+            if not when or ts(when) < since:
+                continue
+        except (ValueError, AttributeError, TypeError):
+            st["bad"] += 1
+            continue
+        st["events"] += 1
+        if ev.get("type") == "system" and ev.get("subtype") == "compact_boundary":
+            st["compactions"] += 1
+        prompt = prompt_text(ev)
+        if prompt is not None and prompt.startswith("/next"):
+            st["next"] += 1
+        msg = ev.get("message") or {}
+        if ev.get("type") == "user" and "<command-name>/clear</command-name>" in str(msg.get("content")):
+            st["clear"] += 1
+        usage = msg.get("usage") if ev.get("type") == "assistant" else None
+        if usage:
+            ctx = sum(usage.get(k) or 0 for k in (
+                "input_tokens", "cache_read_input_tokens", "cache_creation_input_tokens"))
+            if ctx:
+                st["start"] = st["start"] or ctx
+                st["peak"] = max(st["peak"], ctx)
+    return st
+
+
+def folder_repo(folder, files):
+    """The repo a project folder's sessions belong to, else the folder's own name."""
+    name = os.path.basename(folder)
+    for f in files:
+        for line in open(f, errors="replace"):
+            found = re.search(r'"cwd":"((?:[^"\\]|\\.)*)"', line)
+            if not found or slug(found.group(1)) != name:
+                continue
+            cwd = found.group(1)
+            gone = re.match(r"(.+?)(?:-wt/|/\.claude/worktrees/)[^/]+", cwd)
+            if gone and os.path.isdir(gone.group(1)):
+                cwd = gone.group(1)
+            if os.path.isdir(cwd) and git_out(cwd, "rev-parse", "--git-dir"):
+                return main_repo(cwd)
+            return name
+    return name
+
+
+def coverage(sessions, since):
+    """What the report could not see or what has no second copy. sessions: main transcripts."""
+    state = os.path.join(HOME, ".claude/state/metrics")
+    logged = set()
+    for f in glob.glob(state + "/*.jsonl"):
+        for line in open(f, errors="replace"):
+            found = re.search(r'"session":\s*"([^"]+)"', line)
+            if found:
+                logged.add(found.group(1))
+    index_path = os.path.join(state, "archive/index.json")
+    try:
+        with open(index_path) as f:
+            index = json.load(f)
+        age = f"{(dt.datetime.now().timestamp() - os.path.getmtime(index_path)) / 3600:.0f}h ago"
+    except (ValueError, OSError):
+        index, age = {}, "never"
+    every = [x for f in sessions for x in [f, *subagent_files(f)]]
+    claude_dir = os.path.join(HOME, ".claude")
+    return {"sessions": len(sessions), "subagents": len(every) - len(sessions),
+            "no_events": sum(os.path.basename(f)[:-6] not in logged for f in sessions),
+            "not_archived": sum(os.path.relpath(f, claude_dir) not in index for f in every),
+            "unreadable": sum(scan(f, since)["bad"] for f in every), "archive_age": age}
+
+
+def print_coverage(c):
+    print("\n## Coverage\n")
+    print(f"- transcripts: {c['sessions']} sessions, {c['subagents']} subagents")
+    print(f"- sessions with no hook events: {c['no_events']}")
+    print(f"- transcripts not in the archive: {c['not_archived']}")
+    print(f"- unreadable lines: {c['unreadable']}")
+    print(f"- last archive run: {c['archive_age']}")
+    print(f"\n{NOT_COVERED}")
+
+
+def family(model):
+    return next((f for f in ("opus", "sonnet", "haiku", "fable") if f in model), "other")
+
+
+def report_all(since, since_s):
+    groups, sessions = {}, []
+    for folder in sorted(glob.glob(os.path.join(glob.escape(HOME), ".claude/projects/*"))):
+        files = [f for f in sorted(glob.glob(glob.escape(folder) + "/*.jsonl"))
+                 if dt.datetime.fromtimestamp(os.path.getmtime(f)).astimezone() >= since]
+        if files:
+            groups.setdefault(folder_repo(folder, files), []).extend(files)
+    activity, models = [], []
+    for name, files in sorted(groups.items()):
+        stats, out, spawns, advisor = [], {"main": {}, "subagents": {}}, [], {"main": 0, "review": 0, "other": 0}
+        for f in files:
+            st = scan(f, since)
+            subs = subagent_files(f)
+            if not st["events"] and not any(scan(x, since)["events"] for x in subs):
+                continue
+            sessions.append(f)
+            stats.append(st)
+            for path, is_sub in [(f, False)] + [(x, True) for x in subs]:
+                u = model_usage(path, since)
+                for model, row in u["models"].items():
+                    bucket = out["subagents" if is_sub else "main"]
+                    bucket[family(model)] = bucket.get(family(model), 0) + row["output"]
+                who = "main"
+                if is_sub and u["models"]:
+                    meta = agent_meta(path)
+                    desc = str(meta.get("description", ""))
+                    review = bool(REVIEW_RE.search(str(meta.get("agentType", ""))) or REVIEW_DESC_RE.search(desc))
+                    who = "review" if review else "other"
+                    if review:
+                        spawns.append(desc)
+                advisor[who] += u["advisor_calls"]
+        if not stats:
+            continue
+
+        def share(bucket):
+            total = sum(bucket.values())
+            return f"{round(bucket.get('opus', 0) / total * 100)}%" if total else "-"
+
+        def size(values):
+            return f"{median(values) / 1000:.0f}k" if values else "-"
+
+        tokens = {}
+        for bucket in out.values():
+            for fam, n in bucket.items():
+                tokens[fam] = tokens.get(fam, 0) + n
+        label = name.replace(HOME, "~")
+        activity.append(f"| {label} | {len(stats)} | {sum(s['next'] for s in stats)} | "
+                        f"{sum(s['clear'] for s in stats)} | {size([s['start'] for s in stats if s['start']])} | "
+                        f"{size([s['peak'] for s in stats if s['peak']])} | "
+                        f"{sum(s['peak'] > 200000 for s in stats)} | {sum(s['compactions'] for s in stats)} |")
+        per_model = ", ".join(f"{k} {v / 1000:.0f}k" for k, v in sorted(tokens.items())) or "-"
+        models.append(f"| {label} | {per_model} | {share(out['main'])} | {share(out['subagents'])} | {len(spawns)} | "
+                      f"{sum(bool(REREVIEW_RE.search(d)) for d in spawns)} | {advisor['main']} | "
+                      f"{advisor['review']} | {advisor['other']} |")
+    print(f"# Workflow report: all repos (since {since_s})\n")
+    print("## Sessions\n")
+    print("| repo | sessions | /next | /clear | median start | median peak | over 200k | compactions |")
+    print("|---|---|---|---|---|---|---|---|")
+    print("\n".join(activity))
+    print("\n## Models and reviews\n")
+    print("| repo | output tokens | opus main | opus subagents | reviews | re-reviews | advisor main | "
+          "advisor reviewers | advisor other |")
+    print("|---|---|---|---|---|---|---|---|---|")
+    print("\n".join(models))
+    print_coverage(coverage(sessions, since))
+
+
 def main():
     args = sys.argv[1:]
     since_s = (dt.date.today() - dt.timedelta(days=1)).isoformat()
@@ -338,10 +571,15 @@ def main():
         i = args.index("--since")
         since_s = args[i + 1] if i + 1 < len(args) else ""
         del args[i:i + 2]
-    as_json = "--json" in args
-    args = [a for a in args if a != "--json"]
+    as_json, every = "--json" in args, "--all" in args
+    args = [a for a in args if a not in ("--json", "--all")]
     if len(args) > 1 or args[:1] in (["-h"], ["--help"]) or not re.fullmatch(r"\d{4}-\d{2}-\d{2}", since_s):
         sys.exit(__doc__.strip())
+    if every:
+        if args or as_json:
+            sys.exit(__doc__.strip())
+        report_all(dt.datetime.fromisoformat(since_s).astimezone(), since_s)
+        return
     repo_arg = args[0] if args else "."
     if not os.path.isdir(repo_arg):
         # A bare repo name ("sigil") typed from inside that repo means the current repo.
@@ -350,11 +588,12 @@ def main():
             repo_arg = here
         else:
             sys.exit(f"workflow-report: {repo_arg} is not a directory; pass a repo path, or . for the current repo")
-    repo = subprocess.run(["git", "-C", repo_arg, "rev-parse", "--show-toplevel"], capture_output=True,
-                          text=True).stdout.strip() or os.path.abspath(repo_arg)
+    repo = main_repo(repo_arg)
+    roots = worktrees(repo)
     since = dt.datetime.fromisoformat(since_s).astimezone()
 
-    runs = sorted(mk_exec_runs(repo, since) + opencode_runs(repo, since), key=lambda r: ts(r["started"]))
+    runs = sorted(mk_exec_runs(roots, since) + [r for root in roots for r in opencode_runs(root, since)],
+                  key=lambda r: ts(r["started"]))
     files = transcripts(repo, since)
     claude = claude_models(files, since)
     if as_json:
@@ -363,7 +602,7 @@ def main():
     stats = [session_stats(f, since) for f in files]
     steps = []
     for f in files:
-        for s in session_steps(f, repo):
+        for s in session_steps(f, roots):
             s["session"] = os.path.basename(f)[:8]
             steps.append(s)
     steps = [s for s in steps if s["start"] >= since]
@@ -377,7 +616,8 @@ def main():
     print("| time | session | prompt | worker runs | files edited inline | spawns | orch out-tok |")
     print("|---|---|---|---|---|---|---|")
     for s in steps:
-        if not (s["edits"] or s["runs"] or s["spawns"] or STEP_RE.search(s["prompt"])):
+        if not (s["edits"] or s["runs"] or s["spawns"] or STEP_RE.search(s["prompt"])
+                or s["prompt"].startswith("/next")):
             continue
         rs = ", ".join(f"{r['model']}→{r['exit']}" for r in s["runs"]) or "-"
         print(f"| {s['start']:%m-%d %H:%M} | {s['session']} | {short(s['prompt'], 50)} | {rs} | "
@@ -396,11 +636,11 @@ def main():
     print_claude(claude)
 
     ok = [r for r in runs if r["exit"] == 0]
-    seg = [s for s in steps if s["edits"] or s["runs"] or STEP_RE.search(s["prompt"])]
+    seg = [s for s in steps if s["edits"] or s["runs"] or STEP_RE.search(s["prompt"]) or s["prompt"].startswith("/next")]
     delegated = sum(1 for s in seg if s["runs"])
     # Split per commit (NUL separator), carrying each commit time (epoch seconds, SOH-separated)
     # so a high run can be matched against one commit's trailers and time.
-    log = subprocess.run(["git", "-C", repo, "log", f"--since={since_s} 00:00", "--format=%ct%x01%B%x00"],
+    log = subprocess.run(["git", "-C", repo, "log", "--all", f"--since={since_s} 00:00", "--format=%ct%x01%B%x00"],
                          capture_output=True, text=True).stdout
     commits = []
     for rec in log.split("\x00"):
@@ -461,8 +701,9 @@ def main():
     share = claude["opus_output_share_pct"]
     print("- opus share of output tokens: " + ("-" if share is None else f"{share}%"))
     print("\n## Commits\n")
-    print(subprocess.run(["git", "-C", repo, "log", f"--since={since_s} 00:00", "--format=- %h %ad %s", "--date=format:%m-%d %H:%M"],
+    print(subprocess.run(["git", "-C", repo, "log", "--all", f"--since={since_s} 00:00", "--format=- %h %ad %s", "--date=format:%m-%d %H:%M"],
                          capture_output=True, text=True).stdout.strip() or "(none)")
+    print_coverage(coverage(files, since))
 
 
 if __name__ == "__main__":

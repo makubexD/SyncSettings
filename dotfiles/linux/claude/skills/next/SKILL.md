@@ -10,7 +10,8 @@ disable-model-invocation: true
 Arguments from the user: $ARGUMENTS
 
 `--force` only matters to the `context-gate` hook, which has already run; drop it. If a `context-gate:` note says the
-context is over the limit, do only what it says and stop. Then run `plan-next --body [plan path]`
+context is over the limit, do only what it says and stop, unless a finish is already running (it has its own 250k limit,
+below); then the note is advice. Then run `plan-next --body [plan path]`
 from the repo and act on its JSON. Name the plan and step in your first line, e.g. `docs/plan-x.md, step 4: <title>`.
 Work from `body`, the step's own text. Read the full plan only when the body refers to other parts of it.
 
@@ -35,26 +36,60 @@ with `/clear, then /next`, so a fresh session runs the whole finish. Once starte
 context; over that, push-notify and stop with `/clear, then /next`.
 
 1. Run `workflow-report .` and note anything wrong it shows: errors, rework, steps done inline without a reason.
-2. Review the whole feature, once. If the repo's `.claude/agents/` has a `*code-reviewer.md`, run it: prefer a
+2. Review the whole feature, once, at the tier **Review tiers** (below) gives its diff. On the docs tier, read the diff
+   yourself and spawn no agent. Otherwise: if the repo's `.claude/agents/` has a `*code-reviewer.md`, run it: prefer a
    language-prefixed one (`py-code-reviewer.md`) over the shared `code-reviewer.md`, and on a diff in several languages
-   run one per language touched. Also run the `*security-auditor.md` for that language, when there is one and the diff
-   touches input handling, auth, secrets or subprocess calls. With no `*code-reviewer.md`, spawn
+   run one per language touched. On the full tier, also run the `*security-auditor.md` for that language, when there is
+   one and the diff touches input handling, auth, secrets or subprocess calls. With no `*code-reviewer.md`, spawn
    `agent-skills:code-reviewer`; don't run `/agent-skills:review`, which reviews inline on the main model. Never both
-   a repo reviewer and `agent-skills:code-reviewer`. Spawn every reviewer and auditor with `model: opus`,
-   `effort: high`: the `reviewer-model-guard` hook denies any other model. End each of their prompts with
-   `Don't call the advisor.` Fix their findings on the same branch, in
-   one round only. If you can't settle a finding, alert the user and stop.
+   a repo reviewer and `agent-skills:code-reviewer`. Spawn every reviewer and auditor with `model: opus` (the
+   `reviewer-model-guard` hook denies any other model) and the tier's effort. End each of their prompts with
+   `Don't call the advisor.` Fix their findings on the same branch, in one round only, then re-review as **Review
+   tiers** says. If you can't settle a finding, alert the user and stop.
 3. Run the repo's full test suite once. A failure is a finding: fix it on the branch, or alert the user and stop.
 4. Mark the phase done in the roadmap (`docs/plan-<topic>.md`) if there is one, and update the project memory with
    what's done and what comes next. Delete finished plan files only if the roadmap or the repo's rules say so.
    Commit this with a `Plan-Done: <plan path>` trailer (above `Route: unplanned`), so `plan-next` reports `finished`.
 5. **No PR** (the work is committed on the default branch, as in `~/.claude`): skip to step 8.
-6. Push the branch and open the PR if there isn't one. If the repo has a `review-gate` workflow, add the `reviewed`
+6. Push the branch and open the PR if there isn't one. Put the tier line from **Review tiers** in its body. If the repo has a `review-gate` workflow, add the `reviewed`
    label, but only after the review covered the final commit: `gh pr edit <n> --add-label reviewed`.
 7. Wait for checks with `gh pr checks <n> --watch` in the background, then run `pr-ready <n>`.
    - Exit 0: merge with `gh pr merge <n> --merge --delete-branch`, written as one plain command.
    - Exit 1: send the reasons and the PR link, and stop. Don't merge, and don't try another route.
 8. Send a push notification: the plan finished, plus the PR or merge result. Reply in a few lines.
+
+## Review tiers
+
+For every PR, plan or not.
+
+| Diff                                                         | Review                                    |
+| ------------------------------------------------------------ | ----------------------------------------- |
+| Docs only: `*.md` files, excluding instruction files (below) | no agent; the main session reads the diff |
+| At most 100 changed lines, and not sensitive (below)         | light: one code reviewer, Opus, medium    |
+| Tests-only, 400 lines at most, not sensitive (bullet below)  | light: one code reviewer, Opus, medium    |
+| Anything else                                                | full: Opus, high, auditor when due        |
+
+- A plan file (`docs/plan-*.md`) is reviewed at high when it is written; a PR holding only plan files stays on the docs row.
+- **Instruction files** are never docs: `CLAUDE*.md`, `AGENTS.md`, any file they `@`-import (e.g. `RTK.md`), memory
+  files, and anything under `skills/`, `agents/`, `commands/`, `output-styles/` or `.claude/`. Code and config under
+  `docs/` (scripts, `*.html`, `*.json`) are not docs either. All of these get at least the light tier.
+- **Tests-only rule** (rows are matched top to bottom, first match wins): every changed file is under `tests/` (helpers,
+  fixtures and data there count; test-like files elsewhere don't) or is a non-instruction `*.md`, the diff has at most
+  400 changed lines, and it is not sensitive. Sensitive is judged by the changed paths, as the evidence was. PR body line:
+  `Review: light (tests)`, so the recheck can find these. Evidence: second Results section of
+  `docs/routing-criteria-proposal.md`: in 17 invoice-bot PRs (101-400 lines) it lost no `behavior` or `contract` High,
+  but it would likely miss test and doc Highs (PRs 208, 335); only 2 of the 17 had a High. Larger diffs are untested.
+  Recheck after about 50 more PRs.
+- **Sensitive**, so never light: auth, secrets, user or external input, subprocess calls, money or payments, database
+  migrations, CI and release files, hooks and permissions. User-facing work (UI, copy, API design) is never light
+  either. A repo's own stricter rule wins.
+- **Changed lines**: additions plus deletions of `git diff --numstat <base>...HEAD`, with lockfiles and generated
+  files filtered out. Without a PR, `<base>` is the plan's commit.
+- **After fixes**: one re-review at medium effort, given the findings and only the fix diff. None when every finding fixed
+  was Optional or Nit.
+- **One agent review per PR**: a coordinator doesn't review again a PR labelled `reviewed` that covers its final commit.
+- **`reviewed`** means the final commit is covered, by the rows above.
+- The PR body records the tier in one line: `Review: docs`, `Review: light` (or `Review: light (tests)`) or `Review: full`.
 
 ## `state: finished`
 
