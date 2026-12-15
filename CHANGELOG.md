@@ -2,6 +2,12 @@
 
 Newest first. Each release is a `v<x.y.z>` tag on `master`; update a machine with `mksync update`.
 
+## Unreleased
+
+### Added
+
+- `mksync profile compare` suggests what your profiles could share, without moving anything: settings every profile sets alike (move to all machines), settings every profile of one OS shares (move to that OS), and settings a profile repeats from the shared layers. Each suggestion is a `mksync setting move … --dry-run` command; a setting only one profile has is never suggested.
+
 ## v1.15.0 (2026-12-14)
 
 ### Changed

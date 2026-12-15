@@ -117,6 +117,7 @@ describe("parseArgs help", () => {
     [["setting", "move", "a", "b", "--to", "base", "--help"], "setting move"],
     [["machine", "retire", "wk1", "--help"], "machine retire"],
     [["profile", "show", "--help"], "profile show"],
+    [["profile", "compare", "--help"], "profile compare"],
     [["export", "--help"], "export"],
     [["commit", "-m", "x", "--help"], "commit"],
   ] as const)("should print help for %j", (argv, topic) => {
@@ -582,7 +583,7 @@ describe("parseArgs", () => {
 
   test("should ask for show or retire when profile has no verb", () => {
     expect(parseArgs(["profile"])).toEqual(
-      groupError("ERROR: profile needs show, set or retire", "profile"),
+      groupError("ERROR: profile needs show, set, compare or retire", "profile"),
     );
   });
 
@@ -614,6 +615,21 @@ describe("parseArgs", () => {
       unknownOption("--yes"),
     );
   });
+
+  test("should parse profile compare", () => {
+    expect(parseArgs(["profile", "compare"])).toEqual({
+      kind: "profile-compare",
+    });
+  });
+
+  test.each([["x"], ["--yes"]])(
+    "should refuse %s after profile compare",
+    (extra) => {
+      expect(parseArgs(["profile", "compare", extra])).toEqual(
+        unknownOption(extra),
+      );
+    },
+  );
 
   test("should ask for a name when profile retire has none", () => {
     expect(parseArgs(["profile", "retire"])).toEqual(

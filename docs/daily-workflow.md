@@ -435,8 +435,25 @@ git config syncsettings.machine desktop
 A setting that one machine's profile or system sets often belongs to every machine, or the other way round. To sort
 them out:
 
-1. On each machine, `mksync setting list` shows what its OS, profile and machine layers set above the shared base,
-   side by side. While the repo is public it can't see other machines' profiles, so it says so.
+1. `mksync profile compare` suggests what the profiles could share. It never moves anything:
+
+   ```text
+   Profiles compared: personal (linux), work1 (windows), work2 (windows)
+
+   Same in every profile (personal, work1, work2):
+     claude  settings.json  model: "opus"
+       mksync setting move claude/settings.json model --to base --dry-run
+
+   Same as the layers below:
+     work2  vscode  settings.json  editor.tabSize: 2
+       mksync setting move vscode/settings.json editor.tabSize --to base --dry-run
+
+   Different per profile: 14 setting(s), kept as they are.
+   ```
+
+   A setting only one profile has is never suggested, so each profile keeps its own settings. While the repo is
+   public a machine sees only its own profile, so it lists only what that profile repeats from the shared layers.
+   `mksync setting list` shows one machine's layers side by side.
 2. Pick one setting and try the move: `mksync setting move vscode/settings.json editor.fontSize --to base --dry-run`.
    It prints the files it would write and runs every check (a profile value, a profile-only placeholder, this
    machine's home folder, the leak scan) without writing.

@@ -1,0 +1,10 @@
+{
+  "modules": [
+    "parity"
+  ],
+  "values": {
+    "<YOUR_EMAIL>": "jane@work2.example.com"
+  },
+  "destinations": {},
+  "retired": false
+}

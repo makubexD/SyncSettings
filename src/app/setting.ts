@@ -35,6 +35,8 @@ import { layerWords } from "../core/plan/newsettings.ts";
 import { scopeFor } from "../core/plan/pick.ts";
 import { renderRun } from "../core/plan/run.ts";
 import { settingMoveRefusals } from "../core/plan/setting-checks.ts";
+import { profileCompare } from "../core/plan/profile-compare.ts";
+import type { ComparedProfile } from "../core/plan/profile-compare.ts";
 import { planSettingMove } from "../core/plan/setting-move.ts";
 import {
   profileLayerFiles,
@@ -254,6 +256,67 @@ export async function runProfileShow(
     stdout: writeLines(renderProfileShow(profile, layerFiles)),
     stderr: "",
   };
+}
+
+/** The OS order `profile compare` names a profile's OSes in. */
+const COMPARE_OS_ORDER: readonly Os[] = ["linux", "windows", "macos"];
+
+/**
+ * `mksync profile compare` (contract "mksync profile compare"): every profile
+ * the store holds that a record names, each with its records' OSes, compared
+ * by the layer files a snapshot reads for it. Reads only.
+ */
+export async function runProfileCompare(
+  input: SettingListInput,
+): Promise<Result> {
+  // `usedBy` reads every record in the repo's machines/ once the local record
+  // is a pointer; with a state record only this machine's is known.
+  const store = readStore(input.state, input.repoRoot, input.config, {
+    usedBy: true,
+  });
+  if (!store.ok) {
+    return failure(store.error.message, store.error.code);
+  }
+  const records = store.value.records.filter((record) => !record.retired);
+  const live = store.value.profiles.filter((profile) => !profile.retired);
+  const profiles: ComparedProfile[] = [];
+  const notCompared: string[] = [];
+  for (const profile of live) {
+    const named = new Set(
+      records
+        .filter((record) => record.profile === profile.name)
+        .map((record) => record.os),
+    );
+    const oses = COMPARE_OS_ORDER.filter((os) => named.has(os));
+    if (oses.length === 0) {
+      notCompared.push(profile.name);
+    } else {
+      profiles.push({ profile, oses });
+    }
+  }
+  const files = new Map<string, Uint8Array>();
+  const snapshots = await Promise.all(
+    profiles.map(({ profile }) =>
+      readLayerSnapshot(input, { location: input.layers.location, profile }),
+    ),
+  );
+  for (const read of snapshots) {
+    if (!read.ok) {
+      return read.result;
+    }
+    for (const [path, bytes] of read.snapshot.repoFiles) {
+      files.set(path, bytes);
+    }
+  }
+  const lines = profileCompare({
+    config: input.config,
+    profiles,
+    notCompared,
+    files,
+    recordValues: input.layers.record?.values ?? {},
+    visibility: await repoVisibility(input.repoRoot),
+  });
+  return { code: 0, stdout: writeLines(lines), stderr: "" };
 }
 
 /** The plan a move starts from: nothing written yet. */

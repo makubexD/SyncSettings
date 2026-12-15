@@ -161,7 +161,7 @@ function collectPaths(
   }
 }
 
-function valueAt(
+export function valueAt(
   value: JsonValue,
   keyPath: readonly string[],
 ): JsonValue | undefined {

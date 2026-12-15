@@ -1,0 +1,16 @@
+{
+  "name": "wk2-desk",
+  "profile": "work-2",
+  "os": "windows",
+  "hostname": "wk2-desk",
+  "domain": null,
+  "claude": "none",
+  "pullOnly": false,
+  "modules": {
+    "add": [],
+    "remove": []
+  },
+  "values": {},
+  "replaced": [],
+  "retired": false
+}

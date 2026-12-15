@@ -1,0 +1,26 @@
+Profiles compared: personal (linux), work-1 (windows), work-2 (windows)
+Not compared (no machine record here): old
+
+Same in every profile (personal, work-1, work-2):
+  parity  settings.json  model: "opus"
+    mksync setting move parity/settings.json model --to base --dry-run
+
+Same in every Windows profile (work-1, work-2):
+  parity  settings.json  theme: "dark"
+    mksync setting move parity/settings.json theme --to os --dry-run
+  parity  notes.txt  (whole file)
+    mksync setting move parity/notes.txt --to os --dry-run
+  parity  tool.conf  user.email: <YOUR_EMAIL>
+    mksync setting move parity/tool.conf user.email --to os --dry-run
+
+Same as the layers below:
+  personal  parity  settings.json  base: 1
+    mksync setting move parity/settings.json base --to base --dry-run
+  personal  parity  notes.txt  (whole file)
+    mksync setting move parity/notes.txt --to base --dry-run
+  work-1  parity  settings.json  winKey: "w"
+    mksync setting move parity/settings.json winKey --to os --dry-run
+
+Different per profile: 2 setting(s), kept as they are.
+
+Run each command on a machine of each profile named; drop --dry-run to move.
