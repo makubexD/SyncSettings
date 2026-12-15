@@ -740,8 +740,9 @@ write_packages_stub() {
         printf -v connections '%q' "$dir/tools/$tool-connections.txt"
         printf '%s\n' \
             '#!/bin/bash' \
-            "if [ \"\$1\" = connections ]; then listing=$connections; else listing=$listing; fi" \
-            'if [ -f "$listing" ]; then cat "$listing"; fi' \
+            "if [ \"\$1\" = connections ]; then" \
+            "    if [ -f $connections ]; then cat $connections; fi" \
+            "elif [ -f $listing ]; then cat $listing; fi" \
             'exit 0' > "$temp/bin/$tool" || die "writing the $tool stub failed"
         chmod +x "$temp/bin/$tool" || die "making the $tool stub executable failed"
     done
