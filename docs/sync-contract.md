@@ -664,7 +664,7 @@ counted, and neither are its `SKIPPED` lines, so the "file(s) skipped" note keep
 | Manager      | Present: is a listed name installed?                                                                                | Chosen: is an installed name listed?                                             |
 | ------------ | ------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
 | `apt`        | `dpkg-query`, status `installed`, for `apt.txt` and `deb.txt`                                                       | `apt-mark showmanual`, against both lists                                        |
-| `snap`       | `snap list`, without rows whose `Notes` has `base` or `snapd`                                                       | Same                                                                             |
+| `snap`       | `snap list`, without rows whose `Notes` has `base` or `snapd`                                                       | Same, without content providers (below)                                          |
 | `npm`        | Folders in the newest `$HOME/.nvm/versions/node/*/lib/node_modules` by `sort -V`, with `@scope/name` as one package | Same                                                                             |
 | `pipx`       | `pipx list --short`, first field                                                                                    | Same                                                                             |
 | `vscode`     | `code --list-extensions`                                                                                            | Same                                                                             |
@@ -675,6 +675,10 @@ counted, and neither are its `SKIPPED` lines, so the "file(s) skipped" note keep
 
 - **Two sources for apt.** "Present" and "chosen" differ on purpose. A listed package marked auto, such as `dconf-cli`, stays
   quiet, and a dependency never counts as extra. `apt-mark` names lose any `:arch` suffix.
+- **Snap content providers.** A snap that lends a `content` slot to another installed snap (`snap connections`: the
+  interface is `content` or `content[<tag>]`, and the slot's snap isn't the plug's) is a shared runtime, such as GNOME or
+  Mesa, that snap installed for the app. It still counts as present, but not as chosen, so it never prints
+  `installed, not in packages/linux/snap.txt`. If `snap connections` fails, no snap is left out.
 - **npm reads folders.** `npm` isn't called, because which `npm` runs depends on the shell, and the wrong one lists a
   different tree with no error.
 - **`drift-ignore.txt`.** `<manager> <name>` lines. They take a name out of the "chosen" check for that manager only. Lint

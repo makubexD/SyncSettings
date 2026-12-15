@@ -729,16 +729,20 @@ write_dconf_stub() {
 
 # Write the package manager stubs into $temp/bin: dpkg-query, apt-mark, snap,
 # pipx and code each print the case's tools/<name>.txt (nothing when it is
-# missing) and exit 0, whatever their arguments.
+# missing) and exit 0, whatever their arguments; `snap connections` prints
+# tools/snap-connections.txt instead.
 write_packages_stub() {
-    local temp=$1 dir=$2 tool listing
+    local temp=$1 dir=$2 tool listing connections
     mkdir -p "$temp/bin" "$temp/drift-root" || die 'creating the packages stub folder failed'
     for tool in dpkg-query apt-mark snap pipx code; do
         # %q quotes the path for bash, so a quote in a case path can't break the stub.
         printf -v listing '%q' "$dir/tools/$tool.txt"
+        printf -v connections '%q' "$dir/tools/$tool-connections.txt"
         printf '%s\n' \
             '#!/bin/bash' \
-            "if [ -f $listing ]; then cat $listing; fi" \
+            "if [ \"\$1\" = connections ]; then" \
+            "    if [ -f $connections ]; then cat $connections; fi" \
+            "elif [ -f $listing ]; then cat $listing; fi" \
             'exit 0' > "$temp/bin/$tool" || die "writing the $tool stub failed"
         chmod +x "$temp/bin/$tool" || die "making the $tool stub executable failed"
     done
