@@ -1375,25 +1375,25 @@ mksync setting move <file> [<key>] --to base|os|profile|machine [--dry-run | --y
 other kind. Usage errors, on stderr, exit 2, before anything is read or written:
 
 ```text
-ERROR: setting needs list or move
+ERROR: setting needs list or move.
 Run mksync setting --help for its commands.
-ERROR: unknown setting command <verb>
+ERROR: unknown setting command <verb>.
 Run mksync setting --help for its commands.
-ERROR: missing --to
-ERROR: --to takes base, os, profile or machine
-ERROR: --dry-run and --yes can't be used together
+ERROR: missing --to.
+ERROR: --to takes base, os, profile or machine.
+ERROR: --dry-run and --yes can't be used together.
 ERROR: no entry <file> in sync-config.json
-ERROR: <file> is a json entry; name a key
-ERROR: <file> is a gitconfig entry; name a key
-ERROR: <file> is not a json entry; it moves as a whole file, with no key
+ERROR: <file> is a json entry; name a key.
+ERROR: <file> is a gitconfig entry; name a key.
+ERROR: <file> is not a json entry; it moves as a whole file, with no key.
 ```
 
-So are `ERROR: setting move needs a file` (no `<file>`), `ERROR: --profile needs a value.` and
-`ERROR: --to needs a value.` (the flag last, or followed by another option), and `ERROR: <flag> is repeated.` (`--profile`,
-`--to`, `--dry-run` or `--yes` given twice). The flags go anywhere after the verb. The first two lines are each followed by the hint line, and
-every group names itself the same way ([The program](#the-program)): `machine` and `profile` too. An option in the verb's place, a third positional
-argument, or any argument after `setting list` other than `--profile <p>` is `Unknown option: <arg>`, exit 2, as
-everywhere else.
+So are `ERROR: setting move needs a file.` (no `<file>`), `ERROR: --profile needs a value.` and
+`ERROR: --to needs a value.` (the flag last, or followed by another option), and `ERROR: <flag> is repeated.` (`--profile` or
+`--to` given twice; `--dry-run` and `--yes` may repeat). The flags go anywhere after the verb. The first two lines are each followed by the hint line, and
+every group names itself the same way ([The program](#the-program)): `machine` and `profile` too. An option in the verb's place, or an option after `setting list` other than
+`--profile <p>`, is `Unknown option: <arg>`, and a third positional argument, or a word after `setting list`, is
+`ERROR: unexpected argument <arg>.`, both exit 2, as everywhere else.
 
 #### `mksync setting list`
 
@@ -1453,7 +1453,7 @@ Other profiles: unknown while the repo is public.
 - No record: header `Settings above the base on this machine:`, the OS layer only.
 - `--profile <p>` lists that profile's layer and this machine's OS layer instead of the record's, under the header
   `Settings above the base in profile <p>:`, with no machine layer. A profile this machine doesn't hold is
-  `ERROR: unknown profile <p>`, exit 2.
+  `ERROR: unknown profile <p>.`, exit 2.
 - While the repo is public the last line is `Other profiles: unknown while the repo is public.`, never "none": this
   machine holds only its own profile ([Public-repo guard](#public-repo-guard)). Once private, `--profile` can name
   every profile in the repo and the line goes.
@@ -1553,7 +1553,7 @@ Move it? [y/N]
 - The question is `[y/N]`, as push's PR question, because a move changes what other machines receive. An empty
   answer, `n` or end of input prints `Nothing moved.`, exit 1, as `machine retire`'s decline. After a `y` the
   dirty check below runs again before the writes, since the clone may have changed while the question waited. No terminal and no
-  `--yes`: `ERROR: setting move needs a terminal or --yes`, exit 2.
+  `--yes`: `ERROR: setting move needs a terminal or --yes.`, exit 2.
 - `--dry-run` runs the checks (a refusal still exits 1), prints the preview and `Nothing written (--dry-run).`, exit 0. `--yes` writes without asking.
 - After the writes: `Moved. mksync push sends it to the other machines.` when a base or OS file changed, else
   `Moved.`: profile and machine layers take effect at once while the repo is public. Exit 0.
@@ -1762,11 +1762,20 @@ directly; they run and answer `--help`, but stay off the top-level help
 
 - Exit codes, status words, labels, notes and `ERROR:` lines are this contract's. Where they differ between systems,
   [Known differences](#known-differences) says so.
-- An unknown option prints `Unknown option: <arg>` on stderr and exits 2, as do clashing flags and a repeated flag (setup's
-  `--value`, `--linked-folder` and `--value-layer` may repeat)
-  ([design, "Decided in phase 9"](design-layers.md#decided-in-phase-9), decision 7). `Unknown option:` gets no hint
-  line. Run with no command, it is `mksync status`: the same output and exit. `--help` and `-h` print help, exit 0
-  ([Help](#help)).
+- An unknown option prints `Unknown option: <arg>` on stderr and exits 2, as do clashing flags and a repeated option
+  that takes a value (setup's `--value`, `--linked-folder` and `--value-layer` may repeat)
+  ([design, "Decided in phase 9"](design-layers.md#decided-in-phase-9), decision 7). A flag that takes no value
+  (`--yes`, `--force`, `--dry-run`, `--bootstrap`, …) may be given twice in any command and counts once. `Unknown option:` gets no hint
+  line. `--version` prints `mksync <version>`, exit 0, also after a command (`mksync pull --version`) when the
+  rest of the line is valid; otherwise the line's own error, so `mksync foo --version` is still an unknown command.
+  `--help` wins when both are given. As an option's value (`-m --version`, `--reach --version`) it is that value, not
+  the option; `mksync --version` with an argument after it is a usage error, exit 2,
+  as that argument would be after a command that takes none. Every `ERROR:` line `mksync` prints ends with a period, except one that ends in something to copy, where the
+  period would be copied too: a path or file name (a last word holding `/`, `\`, `.` or `=`), or a command (a last
+  clause, after the final `: ` or `; `, starting with `run`, `mksync`, `git` or `gh`). A line ending in `:` introduces
+  the lines below it and keeps it. A word a command doesn't take where an argument would go (a second name, a word after a command that takes
+  none) is `ERROR: unexpected argument <arg>.` on stderr, exit 2, also with no hint line. Run with no command, it is `mksync status`:
+  the same output and exit. `--help` and `-h` print help, exit 0 ([Help](#help)).
 - An option that takes a value also takes it joined by `=`: `--profile=work-1` is `--profile work-1`, and
   `--message=` gives an empty message. Only those options split: `--yes=1` is `Unknown option: --yes=1`. `-m` takes
   its value as the next argument only. The argument after `-m` or `--message` is the message as typed, even one that
@@ -1778,7 +1787,7 @@ directly; they run and answer `--help`, but stay off the top-level help
 - An unknown command, a first word that is no command and doesn't start with `-`, prints on stderr, exit 2:
 
   ```text
-  ERROR: unknown command <word>
+  ERROR: unknown command <word>.
   Run mksync --help for the list of commands.
   ```
 
@@ -1788,12 +1797,12 @@ directly; they run and answer `--help`, but stay off the top-level help
   `Run mksync <group> --help for its commands.`:
 
   ```text
-  ERROR: machine needs list, show or retire
-  ERROR: unknown machine command <verb>
-  ERROR: profile needs list, show, set, compare or retire
-  ERROR: unknown profile command <verb>
-  ERROR: setting needs list or move
-  ERROR: unknown setting command <verb>
+  ERROR: machine needs list, show or retire.
+  ERROR: unknown machine command <verb>.
+  ERROR: profile needs list, show, set, compare or retire.
+  ERROR: unknown profile command <verb>.
+  ERROR: setting needs list or move.
+  ERROR: unknown setting command <verb>.
   ```
 
   An option in the verb's place stays `Unknown option: <arg>`.
@@ -1802,7 +1811,7 @@ directly; they run and answer `--help`, but stay off the top-level help
   or ref given on the command line, and the name and path in `ERROR: profile <name> not found: <path>`) shows each
   control or format character as `\u{<hex>}`, lowercase, no padding: C0 and C1 controls, the soft hyphen, the Arabic letter mark, bidi marks, overrides and isolates, zero-width and invisible characters, line and paragraph separators, the deprecated format controls (U+206A to U+206F), the BOM and the tag characters (U+E0000 to U+E007F). So `mksync status $'--x\e[2J'` prints
   `Unknown option: --x\u{1b}[2J` and `mksync setup --value $'K\e[2J='` prints `ERROR: --value <K\u{1b}[2J>: empty
-value`; neither can clear the screen. Everything else prints as typed. A value, a typed answer and a suggestion
+value.`; neither can clear the screen. Everything else prints as typed. A value, a typed answer and a suggestion
   holding a character of the same class are refused, as their sections say.
 
 - It reads the config as [Config](#config) says, `.user-values.json` next to it, and the state folder
@@ -1810,8 +1819,8 @@ value`; neither can clear the screen. Everything else prints as typed. A value, 
 - Flag errors, each a usage error, exit 2, before anything runs: `ERROR: --only needs a path.`,
   `ERROR: --diff cannot be combined with --preview or --yes.`, `ERROR: --check cannot be combined with
 --reset-values.`, `ERROR: --preview and --yes can't be used together.`, and for a `-m` with nothing after it
-  `Missing value for -m` (`push`) or `ERROR: -m needs a value.` (`commit`); push's `--message` with nothing after it
-  is `ERROR: --message needs a value.` `--preview` with `--reset-values` is
+  `ERROR: -m needs a value.` (`push` and `commit`); push's `--message` with nothing after it is
+  `ERROR: --message needs a value.` `--preview` with `--reset-values` is
   `Unknown option: --reset-values`, exit 2. `--preview` with `--only` is the export's own refusal, exit 1
   ([Picking files](#picking-files)).
 
@@ -2164,20 +2173,21 @@ Exits 0, 1 when there is no such profile, or 2 on a usage error.
 `mksync profile set --help`:
 
 ```text
-usage: mksync profile set <name> reach all|profile
+usage: mksync profile set <name> --reach all|profile
 
 Changes where a profile's changes go by default: all sends a change to the
 layer that holds it, profile keeps changes to shared settings in the profile
 unless you move them.
 
 Arguments:
-  <name>        the profile
-  reach         the setting to change (the only one so far)
-  all|profile   its new value
+  <name>               the profile
+
+Options:
+  --reach all|profile  its new default
 
 Examples:
   mksync profile list
-  mksync profile set work1 reach all
+  mksync profile set work1 --reach all
 
 Exits 0, 1 when there is no such profile, or 2 on a usage error.
 ```
@@ -2704,7 +2714,7 @@ Profiles on this machine:
   with its import.
 - **Answers.** A question takes its flag; without one, it's asked on stdin, and an empty answer takes the suggestion
   in brackets. End of input takes it too, except at the confirm, where end of input is no (see below), and at a value
-  question, which stops with `ERROR: missing value for <KEY>`, exit 1, nothing written; so does an empty answer to a
+  question, which stops with `ERROR: missing value for <KEY>.`, exit 1, nothing written; so does an empty answer to a
   value question with no guess, or whose guess holds placeholder text. A typed value is checked as `--value` is: one
   holding placeholder text or a control character prints `  That value holds placeholder text; type it again.` (or
   `holds a control character`) and asks again. A choice is digits only (`0x2` or `2.0`
@@ -2726,18 +2736,18 @@ Profiles on this machine:
   `; other machines' profiles can't be seen while the repo is public, so check the number` in place of the full stop.
   The guess is question 1's suggestion: `[<n>]` for a listed profile, `[<name>]` for a new one.
 - **`--yes`** asks nothing and takes every suggestion, with two limits. It takes the profile guess only when the guess
-  is `work<n>` and the repo is private; otherwise, after the guess line, it stops with `ERROR: missing --profile`,
+  is `work<n>` and the repo is private; otherwise, after the guess line, it stops with `ERROR: missing --profile.`,
   exit 2 (a wrong `personal` would put a work machine's settings in the shared layers; a wrong `work<n>` only keeps
   them out). It takes every value guess; a value with no guess and no `--value` stops before anything is written with
   `ERROR: missing value for <KEY>; pass --value KEY=<value>`, exit 2. `install.sh --yes` runs `setup --yes`, so on a
   personal machine it stops and asks for `--profile`.
 - **No suggestion.** End of input on a question with no suggestion, or `--yes` without its flag, stops with
-  `ERROR: missing --<flag>`, exit 2, before anything is written.
+  `ERROR: missing --<flag>.`, exit 2, before anything is written.
 - **Label.** When setup creates a profile other than `personal`, it asks after question 1, also when `--profile`
   answers question 1 (`--mode pull-only` with `--existing keep` stops before it, exit 1):
   `Label for <profile>, to find it in lists (optional):`. An empty answer or end of input leaves none; `--yes`
   doesn't ask. `--label <text>` sets it without asking; with a profile that already exists it stops with
-  `ERROR: --label names a new profile; <profile> already exists`, exit 2. A label is 1 to 30 letters, digits, spaces
+  `ERROR: --label names a new profile; <profile> already exists.`, exit 2. A label is 1 to 30 letters, digits, spaces
   and `.-_&` with no placeholder text, else `ERROR: --label: use 1 to 30 letters, digits, spaces or .-_&`, exit 2 (a
   typed answer is asked again). It is saved as the profile's `label` key, after the others, and shows in the profile
   list (`  2) work1  (acme)`) and the summary (`profile work1 (acme)`). It is private: it never goes into a branch name,
@@ -2747,7 +2757,7 @@ Profiles on this machine:
   `y` or `yes` saves [reach](#profile-reach) `all`, `n` or `no` saves `profile`, an empty answer or end of input takes
   the suggestion (the default for the name: `all` for `personal`, `profile` otherwise), anything else is asked again
   with `Answer y or n.`. `--reach all|profile` answers it without asking, and `--yes` takes the suggestion; any other
-  value is `ERROR: --reach takes all or profile`, exit 2. An existing profile, or a replaced record's, keeps its reach
+  value is `ERROR: --reach takes all or profile.`, exit 2. An existing profile, or a replaced record's, keeps its reach
   and isn't asked; `--reach` with it changes nothing (`mksync profile set` does).
 - **Public name.** Setup doesn't ask it: it guesses `<profile>-<os>` in alias form, as [the PR](#checks-before-pushing)
   does, and `--alias <name>` sets it, checked as a typed public name is, before any question (its refusal, exit 2). On
@@ -2757,10 +2767,10 @@ Profiles on this machine:
 - **`--value KEY=VALUE`**, repeatable, answers a value question without asking. `KEY` is the placeholder with or
   without its `<` `>` (`--value YOUR_NAME=Jane` and `--value '<YOUR_NAME>=Jane'` are the same), since a bare `<` is a
   shell redirect. It also replaces a saved value. Refused before any question, exit 2:
-  `ERROR: --value <KEY>: no rule uses this placeholder`, `ERROR: --value <KEY>: empty value`,
-  `ERROR: --value <KEY>: value holds a control character` (a value is one line, as a typed answer is; a replace guess
+  `ERROR: --value <KEY>: no rule uses this placeholder.`, `ERROR: --value <KEY>: empty value.`,
+  `ERROR: --value <KEY>: value holds a control character.` (a value is one line, as a typed answer is; a replace guess
   from `defaultEnv` holding one is no guess), and a value holding placeholder text,
-  `ERROR: missing value for <KEY>`. A typed value meets the same check and is asked again (see Answers).
+  `ERROR: missing value for <KEY>.`. A typed value meets the same check and is asked again (see Answers).
 - **`--linked-folder PATH=WHERE`**, repeatable, answers one [linked folder](#linked-folders)'s question without
   asking: `profile` is answer `1`, `machine` is `2`, `no` is `3`. The text is split at its last `=`, so a path may hold
   one. `PATH` is read as a linked file's folder is read (`~/`, `$HOME/`, `%USERPROFILE%\`, a drive folder, `\` or `/`,
@@ -2769,7 +2779,7 @@ Profiles on this machine:
   `ERROR: --linked-folder needs PATH=profile|machine|no.`; another choice,
   `ERROR: --linked-folder must be one of profile, machine, no.` Refused after the checks block, before the scan (as
   `--value`'s rule check), exit 2, nothing written: a path that names no folder a `linked` entry's file names and that exists here
-  (answered before or not), `ERROR: --linked-folder <path>: no linked folder here`, `<path>` as given. A flag for a
+  (answered before or not), `ERROR: --linked-folder <path>: no linked folder here.`, `<path>` as given. A flag for a
   folder found here that this run doesn't ask about (an entry syncs it, or the profile answered it) changes nothing.
   `--yes` without one takes each folder's suggestion.
 - **`--value-layer KEY=WHERE`**, repeatable, answers one kept-on question
@@ -2778,8 +2788,8 @@ Profiles on this machine:
   exit 2, nothing on stdout: no `=` or an empty key, `ERROR: --value-layer needs KEY=profile|machine.`; another
   choice, `ERROR: --value-layer must be one of profile, machine.` Refused after the checks block, before the scan (as
   `--value`'s rule check, with the same rules), exit 2, nothing written: a key no config rule uses,
-  `ERROR: --value-layer <KEY>: no rule uses this placeholder`; a key the value table places,
-  `ERROR: --value-layer <KEY>: the value table keeps it on profile` (or `machine`). A key this run doesn't ask about
+  `ERROR: --value-layer <KEY>: no rule uses this placeholder.`; a key the value table places,
+  `ERROR: --value-layer <KEY>: the value table keeps it on profile.` (or `machine`). A key this run doesn't ask about
   (the profile or record already holds it, or `.user-values.json` doesn't have it) changes nothing. `--yes` without
   one takes `1`.
 - **Name.** `--name`, else the hostname up to its first dot (macOS reports `<name>.local`; the record keeps the
@@ -2933,7 +2943,7 @@ Profiles on this machine:
 - **Bootstrap.** On Ubuntu with an executable `bootstrap/linux.sh`, after question 4 and before the summary:
   `Also restore apps and packages from packages/linux (uses sudo)? [y/N] `; `y` chooses it, while an empty answer or
   end of input skips it. `--bootstrap` chooses it without asking, and `--no-bootstrap` or `--yes` alone skips it
-  without asking; both flags together stop with `ERROR: --bootstrap and --no-bootstrap can't be used together`, exit 2. Off Ubuntu `--no-bootstrap` is accepted and does nothing. The `stop` answer to question 4 never asks it. After
+  without asking; both flags together stop with `ERROR: --bootstrap and --no-bootstrap can't be used together.`, exit 2. Off Ubuntu `--no-bootstrap` is accepted and does nothing. The `stop` answer to question 4 never asks it. After
   the confirm and the record and profile are written, with `keep` setup runs keep's export as "Then" describes (and
   prints `Pushed into the repo folder; commit it with mksync push.`) before the script, while setup's terminal is still
   open; a failed export stops setup before the script with the export's code, the record and profile staying written.
@@ -3003,7 +3013,8 @@ Prints the name of every machine record that isn't retired, one per line on stdo
 nothing when there is none. With [the repo store](#retire) it lists every record under the clone's `machines/`. While
 the store is the state folder it knows only this machine's record, and stderr ends with
 `Other machines: unknown until the repo is private and backed up.` A store that can't be read stops it as it stops
-`machine show`. Any argument after `list`: `Unknown option: <arg>`, exit 2. It reads; it never writes or asks, and it
+`machine show`. Any argument after `list` is exit 2: an option is `Unknown option: <arg>`, a word
+`ERROR: unexpected argument <arg>.`. It reads; it never writes or asks, and it
 reads no network.
 
 #### `mksync machine show`
@@ -3060,7 +3071,8 @@ Prints the name of every profile in the store `profile show` reads that isn't re
 code-unit order, exit 0; nothing when there is none. While the store is the state folder it knows only the profiles
 made on this machine, and stderr ends with
 `Profiles made on other machines: unknown until the repo is private and backed up.` A store that can't be read stops
-it as it stops `profile show`. Any argument after `list`: `Unknown option: <arg>`, exit 2. It reads; it never writes
+it as it stops `profile show`. Any argument after `list` is exit 2: an option is `Unknown option: <arg>`, a word
+`ERROR: unexpected argument <arg>.`. It reads; it never writes
 or asks, and it reads no network.
 
 #### `mksync profile show`
@@ -3093,13 +3105,14 @@ layer     2 file(s): claude/settings.json, vscode/settings.json
 - No `<name>` and no record: `ERROR: no machine record here; run mksync setup, or name a profile.`, exit 1. A
   profile not in the store: `ERROR: profile <name> not found: <path>`, exit 1, as retire's: `<path>` is
   `<state>/profiles/<name>.json` (the platform's separators) for the state store and `profiles/<name>.json` for
-  [the repo store](#retire). A second positional or an option: `Unknown option: <arg>`, exit 2.
+  [the repo store](#retire). An option is `Unknown option: <arg>` and a second positional
+  `ERROR: unexpected argument <arg>.`, both exit 2.
 - It reads; it never writes or asks, and it reads no network.
 
 #### `mksync profile set`
 
 ```text
-mksync profile set <name> reach all|profile
+mksync profile set <name> --reach all|profile
 ```
 
 Writes a profile's [reach](#profile-reach) into the store `profile show` reads, and prints
@@ -3107,13 +3120,19 @@ Writes a profile's [reach](#profile-reach) into the store `profile show` reads, 
 and undone by setting it back.
 
 - The same value again writes nothing and prints `Profile <name>: reach is already <value>.`, exit 0.
-- Missing arguments: `ERROR: profile set needs a profile, a field and a value: mksync profile set <name> reach
-  all|profile`, exit 2. A field other than `reach`: `ERROR: profile set can only change reach`, exit 2. A value other
-  than `all` or `profile`: `ERROR: reach must be all or profile`, exit 2. An option where `<name>` goes, or a fifth
-  argument: `Unknown option: <arg>`, exit 2.
+- No `<name>` or no `--reach`: `ERROR: profile set needs a profile and --reach: mksync profile set <name> --reach
+  all|profile`, exit 2. `--reach` with nothing after it: `ERROR: --reach needs a value.`, exit 2; with a value other
+  than `all` or `profile`: `ERROR: --reach takes all or profile.`, exit 2, as setup's; given twice:
+  `ERROR: --reach is repeated.`, exit 2. An option other than `--reach` is
+  `Unknown option: <arg>` and a second positional `ERROR: unexpected argument <arg>.`, both exit 2.
+- **The old form** `mksync profile set <name> reach <value>` still works as before and prints on stderr first
+  `warning: 'mksync profile set <name> reach <value>' is deprecated and will be removed. Use 'mksync profile set <name>
+  --reach <value>'.` (the name and value as typed, escaped as error lines are). Its own errors keep their words: a
+  field other than `reach` is `ERROR: profile set can only change reach.`, a value other than `all` or `profile` is
+  `ERROR: reach must be all or profile.`, both exit 2 with no warning.
 - A profile not in the store: `ERROR: profile <name> not found: <path>`, exit 1, as `profile show`.
 - Writing the profile writes its other fields as they read, so a file without `reach` gets it with the rest
-  unchanged. A file that can't be written: `ERROR: cannot write profile <name>: <reason>`, exit 1.
+  unchanged. A file that can't be written: `ERROR: cannot write profile <name>: <reason>.`, exit 1.
 
 #### `mksync profile compare`
 
@@ -3182,7 +3201,8 @@ Run each command on a machine of each profile named; drop --dry-run to move.
   An empty section prints `  (none)`. A blank line goes between sections.
 - **The end.** `Run each command on a machine of each profile named; drop --dry-run to move.` when a section lists
   anything. While the repo is public, then a blank line and `Other profiles: unknown while the repo is public.`
-- **Usage.** Any argument after `compare`: `Unknown option: <arg>`, exit 2. It reads no network but the visibility
+- **Usage.** Any argument after `compare` is exit 2: an option is `Unknown option: <arg>`, a word
+  `ERROR: unexpected argument <arg>.`. It reads no network but the visibility
   lookup `setting list` makes.
 
 #### Retire

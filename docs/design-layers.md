@@ -1533,6 +1533,26 @@ install").
 
 ## Open
 
+### CLI migrations (approved 2026-12-18, `docs/plan-cli-wizard.md` phases 3 and 4)
+
+Each changes what a script or a habit may rely on, so each keeps its old form working with a warning where it has one,
+and is written into the contract before its code.
+
+- **CLI-1, `profile set <name> --reach all|profile`.** The field and value were positionals, unlike setup's `--reach`;
+  `profile set work --reach all` was refused as `can only change reach`. The old `profile set <name> reach <v>` keeps
+  working and prints `warning: 'mksync profile set <name> reach <v>' is deprecated and will be removed. Use 'mksync
+  profile set <name> --reach <v>'.` on stderr; it goes, with its own yes, no sooner than phase 10 is done and every
+  machine runs the new version.
+- **CLI-3, error wording.** A stray positional was `Unknown option: <arg>`; it becomes `ERROR: unexpected argument
+  <arg>.` An unknown option keeps `Unknown option: <arg>`. Push's missing `-m` value becomes `ERROR: -m needs a value.`,
+  as commit's; every `ERROR:` line ends with a period.
+- **CLI-4, global options.** `--version` with anything after it is a usage error; `--version` after a command prints
+  the version as `--help` prints help; a repeated boolean flag is accepted by every command.
+- **CLI-2, one no-terminal rule (phase 4).** A command that asks a question, with stdin not a terminal, that reaches end
+  of input before any answer stops with `ERROR: <command> needs a terminal or --yes.`, exit 2. Reverses
+  `docs/plan-setup-hotfix.md` decision 3 and pull/push's "end of input is a no, exit 0": a run with no terminal still
+  writes nothing, but now says so and names `--yes`.
+
 ### Design
 
 - **A module-owned settings fragment (profile isolation phase 2, Decided 4's alternative).** The worker's settings went

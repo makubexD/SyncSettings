@@ -1,5 +1,5 @@
 {
-  "description": "profile set <p> reach all|profile writes the profile's reach and says so; the same value again writes nothing and says it already is; a value other than all or profile, a field other than reach, or missing arguments are exit 2; an unknown profile is exit 1 (Machines (program only), mksync profile set; Profile reach).",
+  "description": "profile set <p> --reach all|profile writes the profile reach and says so, --reach=all too; the same value again writes nothing and says it already is; a bad --reach value, or no --reach, is exit 2; an unknown profile is exit 1; the old form profile set <p> reach <v> still works with a deprecation warning on stderr, and its own errors keep their words with no warning (Machines (program only), mksync profile set; Profile reach).",
   "os": [
     "linux"
   ],
@@ -42,7 +42,7 @@
         "profile",
         "set",
         "work-1",
-        "reach",
+        "--reach",
         "all"
       ],
       "stderr": true
@@ -53,8 +53,7 @@
         "profile",
         "set",
         "work-1",
-        "reach",
-        "all"
+        "--reach=all"
       ],
       "stderr": true
     },
@@ -64,8 +63,39 @@
         "profile",
         "set",
         "work-1",
-        "reach",
+        "--reach",
         "wide"
+      ],
+      "stderr": true
+    },
+    {
+      "command": "args",
+      "argv": [
+        "profile",
+        "set",
+        "work-1"
+      ],
+      "stderr": true
+    },
+    {
+      "command": "args",
+      "argv": [
+        "profile",
+        "set",
+        "work9",
+        "--reach",
+        "all"
+      ],
+      "stderr": true
+    },
+    {
+      "command": "args",
+      "argv": [
+        "profile",
+        "set",
+        "work-1",
+        "reach",
+        "profile"
       ],
       "stderr": true
     },
@@ -85,18 +115,9 @@
       "argv": [
         "profile",
         "set",
-        "work-1"
-      ],
-      "stderr": true
-    },
-    {
-      "command": "args",
-      "argv": [
-        "profile",
-        "set",
-        "work9",
+        "work-1",
         "reach",
-        "all"
+        "wide"
       ],
       "stderr": true
     }

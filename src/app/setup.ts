@@ -8,6 +8,7 @@
  * never imports `main.ts`.
  */
 
+import { endErrorLines } from "../core/error-line.ts";
 import { accessSync, constants as fsConstants, statSync } from "node:fs";
 import { join } from "node:path";
 import { SymlinkRefusal } from "../adapters/atomic.ts";
@@ -557,7 +558,7 @@ async function doctorFirst(
     insideSetup: true,
   });
   process.stdout.write(doctor.stdout);
-  process.stderr.write(doctor.stderr);
+  process.stderr.write(endErrorLines(doctor.stderr));
   return doctor.code === 0 ? undefined : { code: 1, stdout: "", stderr: "" };
 }
 
@@ -919,7 +920,7 @@ export async function executeSetup(
                 // Hotfix decision 2: the script inherits stdout, so the
                 // export's output and the Pushed line go out first.
                 process.stdout.write(pushed.stdout);
-                process.stderr.write(pushed.stderr);
+                process.stderr.write(endErrorLines(pushed.stderr));
                 return NO_OUTPUT;
               },
             } satisfies RunStep,

@@ -1,1 +1,1 @@
-ERROR: --value <YOUR_NAME>: value holds a control character
+ERROR: --value <YOUR_NAME>: value holds a control character.

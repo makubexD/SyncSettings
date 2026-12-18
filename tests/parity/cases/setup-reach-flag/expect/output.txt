@@ -31,4 +31,4 @@ Same as: mksync setup --profile work-1 --reach all --name wk1-laptop --claude cl
   --------------------------------------------------
 
 Done. Next: mksync status any time; mksync push after you change a setting.
-ERROR: --reach takes all or profile
+ERROR: --reach takes all or profile.

@@ -1,10 +1,10 @@
-ERROR: unknown machine command edit
+ERROR: unknown machine command edit.
 Run mksync machine --help for its commands.
-ERROR: machine needs list, show or retire
+ERROR: machine needs list, show or retire.
 Run mksync machine --help for its commands.
-ERROR: unknown profile command edit
+ERROR: unknown profile command edit.
 Run mksync profile --help for its commands.
-ERROR: profile needs list, show, set, compare or retire
+ERROR: profile needs list, show, set, compare or retire.
 Run mksync profile --help for its commands.
-ERROR: unknown setting command copy
+ERROR: unknown setting command copy.
 Run mksync setting --help for its commands.

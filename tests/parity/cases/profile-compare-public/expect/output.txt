@@ -9,4 +9,4 @@ Different per profile: 1 setting(s), kept as they are.
 Run each command on a machine of each profile named; drop --dry-run to move.
 
 Other profiles: unknown while the repo is public.
-Unknown option: x
+ERROR: unexpected argument x.

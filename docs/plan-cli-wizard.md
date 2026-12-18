@@ -109,6 +109,11 @@ form of an option another command takes is reported under the split name (`pull 
 `Unknown option: --profile`), since the split doesn't know the command; and push's options keep their wider column
 for `-m, --message <msg>`.
 
+Phase 3's validation pass (2026-12-18, `cli-auditor`, ids local to that pass): `--version` after an unknown command
+or as an option's value no longer prints the version (fixed); a repeated `--version` counts once; with the user's yes,
+an `ERROR:` line that ends in a path or a command gets no period, since it would be copied with it. Not added: a shared
+case for `--version` after a command, since the runner doesn't mask the version (unit tests cover it).
+
 ## Plan (tasks; the live checklist)
 
 Each task is test-first: the contract line or test, run red, the code, the whole suite, the docs, one commit. Each
@@ -142,12 +147,12 @@ a change `git revert` alone can't undo on a machine.
 
 **Phase 3, CLI BREAKING wording and syntax** (first: the three "Open" migration entries in `docs/design-layers.md`)
 
-- [ ] 3.1 CLI-1: `profile set <name> --reach`, the old form with its warning (case `profile-set-reach` both ways).
+- [x] 3.1 CLI-1: `profile set <name> --reach`, the old form with its warning (case `profile-set-reach` both ways).
       Docs: contract, help, daily-workflow, design "Open".
-- [ ] 3.2 CLI-3a: `ERROR: unexpected argument <arg>.` for stray positionals, every parser. Docs: contract, cases.
-- [ ] 3.3 CLI-3b: push's `ERROR: -m needs a value.`; every `ERROR:` line ends with a period. Docs: contract, cases.
-- [ ] 3.4 CLI-4: `--version` strictness and position; repeated booleans accepted everywhere. Docs: contract.
-- [ ] 3.5 `cli-auditor` on the phase; CHANGELOG (BREAKING section). Docs: CHANGELOG.
+- [x] 3.2 CLI-3a: `ERROR: unexpected argument <arg>.` for stray positionals, every parser. Docs: contract, cases.
+- [x] 3.3 CLI-3b: push's `ERROR: -m needs a value.`; every `ERROR:` line ends with a period. Docs: contract, cases.
+- [x] 3.4 CLI-4: `--version` strictness and position; repeated booleans accepted everywhere. Docs: contract.
+- [x] 3.5 `cli-auditor` on the phase; CHANGELOG (BREAKING section). Docs: CHANGELOG.
 
 **Phase 4, CLI-2 the no-terminal rule**
 

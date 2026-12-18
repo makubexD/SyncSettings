@@ -285,20 +285,21 @@ Arguments:
 
 Exits 0, 1 when there is no such profile, or 2 on a usage error.
 `,
-  "profile set": `usage: mksync profile set <name> reach all|profile
+  "profile set": `usage: mksync profile set <name> --reach all|profile
 
 Changes where a profile's changes go by default: all sends a change to the
 layer that holds it, profile keeps changes to shared settings in the profile
 unless you move them.
 
 Arguments:
-  <name>        the profile
-  reach         the setting to change (the only one so far)
-  all|profile   its new value
+  <name>               the profile
+
+Options:
+  --reach all|profile  its new default
 
 Examples:
   mksync profile list
-  mksync profile set work1 reach all
+  mksync profile set work1 --reach all
 
 Exits 0, 1 when there is no such profile, or 2 on a usage error.
 `,

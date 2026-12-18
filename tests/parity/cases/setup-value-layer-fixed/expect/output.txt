@@ -4,4 +4,4 @@
   WARN     1 value(s) not set; mksync setup asks for them
   OK       bash
   Ready.
-ERROR: --value-layer <HOME>: the value table keeps it on machine
+ERROR: --value-layer <HOME>: the value table keeps it on machine.

@@ -17,4 +17,4 @@ Guess: personal (Linux, no domain).
 Profiles on this machine:
   1) personal
 
-ERROR: missing --profile
+ERROR: missing --profile.

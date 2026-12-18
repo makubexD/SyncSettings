@@ -75,6 +75,14 @@ function unknownOption(arg: string): {
   return usageError(`Unknown option: ${arg}`);
 }
 
+function unexpectedArgument(arg: string): {
+  kind: "error";
+  message: string;
+  code: number;
+} {
+  return usageError(`ERROR: unexpected argument ${arg}.`);
+}
+
 /** Every usage error exits 2 (decision 7). */
 function usageError(message: string): {
   kind: "error";
@@ -182,12 +190,6 @@ describe("parseArgs", () => {
       ...EXPORT,
       yes: true,
     });
-  });
-
-  test("should refuse --yes given twice after export", () => {
-    expect(parseArgs(["export", "--yes", "--yes"])).toEqual(
-      usageError("ERROR: --yes is repeated."),
-    );
   });
 
   test("should refuse export --preview --yes", () => {
@@ -308,7 +310,7 @@ describe("parseArgs", () => {
 
   test("should refuse a stray argument as an unknown option", () => {
     expect(parseArgs(["export", "dotfiles/a"])).toEqual(
-      unknownOption("dotfiles/a"),
+      unexpectedArgument("dotfiles/a"),
     );
   });
 
@@ -333,7 +335,7 @@ describe("parseArgs", () => {
   });
 
   test("should refuse a stray argument after status", () => {
-    expect(parseArgs(["status", "extra"])).toEqual(unknownOption("extra"));
+    expect(parseArgs(["status", "extra"])).toEqual(unexpectedArgument("extra"));
   });
 
   test("should parse doctor", () => {
@@ -345,7 +347,7 @@ describe("parseArgs", () => {
   });
 
   test("should refuse a stray argument after doctor", () => {
-    expect(parseArgs(["doctor", "extra"])).toEqual(unknownOption("extra"));
+    expect(parseArgs(["doctor", "extra"])).toEqual(unexpectedArgument("extra"));
   });
 
   test("should parse update", () => {
@@ -357,7 +359,7 @@ describe("parseArgs", () => {
   });
 
   test("should refuse a stray argument after update", () => {
-    expect(parseArgs(["update", "extra"])).toEqual(unknownOption("extra"));
+    expect(parseArgs(["update", "extra"])).toEqual(unexpectedArgument("extra"));
   });
 
   test("should parse a bare diff", () => {
@@ -410,7 +412,7 @@ describe("parseArgs", () => {
 
   test("should refuse a stray argument after preview", () => {
     expect(parseArgs(["preview", "dotfiles/a"])).toEqual(
-      unknownOption("dotfiles/a"),
+      unexpectedArgument("dotfiles/a"),
     );
   });
 
@@ -493,7 +495,7 @@ describe("parseArgs", () => {
 
   test("should refuse push -m with no value", () => {
     expect(parseArgs(["push", "-m"])).toEqual(
-      usageError("Missing value for -m"),
+      usageError("ERROR: -m needs a value."),
     );
   });
 
@@ -535,7 +537,7 @@ describe("parseArgs", () => {
 
   test("should refuse a stray argument after machine show", () => {
     expect(parseArgs(["machine", "show", "extra"])).toEqual(
-      unknownOption("extra"),
+      unexpectedArgument("extra"),
     );
   });
 
@@ -563,12 +565,6 @@ describe("parseArgs", () => {
     });
   });
 
-  test("should refuse --yes given twice after machine retire", () => {
-    expect(
-      parseArgs(["machine", "retire", "wk1-laptop", "--yes", "--yes"]),
-    ).toEqual(usageError("ERROR: --yes is repeated."));
-  });
-
   test("should refuse an unknown option after machine retire", () => {
     expect(parseArgs(["machine", "retire", "--force"])).toEqual(
       unknownOption("--force"),
@@ -577,7 +573,7 @@ describe("parseArgs", () => {
 
   test("should refuse a stray argument after the machine retire name", () => {
     expect(parseArgs(["machine", "retire", "wk1-laptop", "extra"])).toEqual(
-      unknownOption("extra"),
+      unexpectedArgument("extra"),
     );
   });
 
@@ -606,7 +602,7 @@ describe("parseArgs", () => {
 
   test("should refuse a second positional after profile show", () => {
     expect(parseArgs(["profile", "show", "work1", "x"])).toEqual(
-      unknownOption("x"),
+      unexpectedArgument("x"),
     );
   });
 
@@ -622,14 +618,12 @@ describe("parseArgs", () => {
     });
   });
 
-  test.each([["x"], ["--yes"]])(
-    "should refuse %s after profile compare",
-    (extra) => {
-      expect(parseArgs(["profile", "compare", extra])).toEqual(
-        unknownOption(extra),
-      );
-    },
-  );
+  test.each([
+    ["x", unexpectedArgument("x")],
+    ["--yes", unknownOption("--yes")],
+  ])("should refuse %s after profile compare", (extra, refusal) => {
+    expect(parseArgs(["profile", "compare", extra])).toEqual(refusal);
+  });
 
   test("should ask for a name when profile retire has none", () => {
     expect(parseArgs(["profile", "retire"])).toEqual(
@@ -671,7 +665,7 @@ describe("parseArgs", () => {
   });
 
   test("should refuse a stray argument after setting list", () => {
-    expect(parseArgs(["setting", "list", "x"])).toEqual(unknownOption("x"));
+    expect(parseArgs(["setting", "list", "x"])).toEqual(unexpectedArgument("x"));
   });
 
   test("should refuse setting list --profile with no value", () => {
@@ -842,7 +836,7 @@ describe("parseArgs", () => {
         "--to",
         "base",
       ]),
-    ).toEqual(unknownOption("b"));
+    ).toEqual(unexpectedArgument("b"));
   });
 
   test("should refuse setting list --profile followed by an option", () => {
@@ -863,15 +857,6 @@ describe("parseArgs", () => {
       ]),
     ).toEqual(usageError("ERROR: --to needs a value."));
   });
-
-  test.each(["--dry-run", "--yes"])(
-    "should refuse %s given twice after setting move",
-    (flag) => {
-      expect(
-        parseArgs(["setting", "move", "f", "--to", "base", flag, flag]),
-      ).toEqual(usageError(`ERROR: ${flag} is repeated.`));
-    },
-  );
 
   test("should refuse an unknown option after setting move", () => {
     expect(
@@ -928,23 +913,11 @@ describe("parseArgs", () => {
     });
   });
 
-  test("should refuse --bootstrap given twice", () => {
-    expect(parseArgs(["setup", "--bootstrap", "--bootstrap"])).toEqual(
-      usageError("ERROR: --bootstrap is repeated."),
-    );
-  });
-
   test("should parse setup --no-bootstrap", () => {
     expect(parseArgs(["setup", "--no-bootstrap"])).toEqual({
       kind: "setup",
       noBootstrap: true,
     });
-  });
-
-  test("should refuse --no-bootstrap given twice", () => {
-    expect(parseArgs(["setup", "--no-bootstrap", "--no-bootstrap"])).toEqual(
-      usageError("ERROR: --no-bootstrap is repeated."),
-    );
   });
 
   test("should refuse --bootstrap with --no-bootstrap in either order", () => {
@@ -1233,18 +1206,12 @@ describe("parseArgs", () => {
     ).toEqual(usageError("ERROR: --profile is repeated."));
   });
 
-  test("should refuse --yes given twice", () => {
-    expect(parseArgs(["setup", "--yes", "--yes"])).toEqual(
-      usageError("ERROR: --yes is repeated."),
-    );
-  });
-
   test("should refuse an unknown option after setup", () => {
     expect(parseArgs(["setup", "--bogus"])).toEqual(unknownOption("--bogus"));
   });
 
   test("should refuse a stray argument after setup", () => {
-    expect(parseArgs(["setup", "work-1"])).toEqual(unknownOption("work-1"));
+    expect(parseArgs(["setup", "work-1"])).toEqual(unexpectedArgument("work-1"));
   });
 
   test("should parse commit with no options", () => {
@@ -1284,7 +1251,7 @@ describe("parseArgs", () => {
   });
 
   test("should refuse a stray argument after commit", () => {
-    expect(parseArgs(["commit", "work-1"])).toEqual(unknownOption("work-1"));
+    expect(parseArgs(["commit", "work-1"])).toEqual(unexpectedArgument("work-1"));
   });
 
   test("should treat shadow as an unknown command", () => {
@@ -1323,15 +1290,27 @@ describe("usage errors exit 2", () => {
 });
 
 describe("parseArgs profile set", () => {
-  test("should read a profile, reach and its value", () => {
-    // Act
-    const parsed = parseArgs(["profile", "set", "work-1", "reach", "all"]);
+  const NEEDS =
+    "ERROR: profile set needs a profile and --reach: mksync profile set <name> --reach all|profile";
 
-    // Assert
-    expect(parsed).toEqual({
+  test.each([
+    [["profile", "set", "work-1", "--reach", "all"]],
+    [["profile", "set", "--reach", "all", "work-1"]],
+    [["profile", "set", "work-1", "--reach=all"]],
+  ])("should read a profile and --reach for %j", (argv) => {
+    expect(parseArgs(argv)).toEqual({
       kind: "profile-set",
       target: "work-1",
       reach: "all",
+    });
+  });
+
+  test("should read the old positional form and mark it", () => {
+    expect(parseArgs(["profile", "set", "work-1", "reach", "profile"])).toEqual({
+      kind: "profile-set",
+      target: "work-1",
+      reach: "profile",
+      oldForm: true,
     });
   });
 
@@ -1339,20 +1318,20 @@ describe("parseArgs profile set", () => {
     [["profile", "set"]],
     [["profile", "set", "work-1"]],
     [["profile", "set", "work-1", "reach"]],
-  ])("should name the missing arguments for %j", (argv) => {
-    // Act
-    const parsed = parseArgs(argv);
-
-    // Assert
-    expect(parsed).toEqual({
-      kind: "error",
-      code: 2,
-      message:
-        "ERROR: profile set needs a profile, a field and a value: mksync profile set <name> reach all|profile",
-    });
+    [["profile", "set", "--reach", "all"]],
+  ])("should name what is missing for %j", (argv) => {
+    expect(parseArgs(argv)).toEqual({ kind: "error", code: 2, message: NEEDS });
   });
 
   test.each([
+    [["profile", "set", "work-1", "--reach"], "ERROR: --reach needs a value."],
+    [["profile", "set", "work-1", "--reach", "--yes"], "ERROR: --reach needs a value."],
+    [["profile", "set", "work-1", "--reach", "wide"], "ERROR: --reach takes all or profile"],
+    [
+      ["profile", "set", "work-1", "--reach", "all", "--reach", "all"],
+      "ERROR: --reach is repeated.",
+    ],
+    [["profile", "set", "work-1", "x", "--reach", "all"], "ERROR: unexpected argument x."],
     [
       ["profile", "set", "work-1", "label", "x"],
       "ERROR: profile set can only change reach",
@@ -1361,14 +1340,10 @@ describe("parseArgs profile set", () => {
       ["profile", "set", "work-1", "reach", "wide"],
       "ERROR: reach must be all or profile",
     ],
-    [["profile", "set", "work-1", "reach", "all", "x"], "Unknown option: x"],
+    [["profile", "set", "work-1", "reach", "all", "x"], "ERROR: unexpected argument x."],
     [["profile", "set", "--yes", "reach", "all"], "Unknown option: --yes"],
   ])("should refuse %j", (argv, message) => {
-    // Act
-    const parsed = parseArgs(argv);
-
-    // Assert
-    expect(parsed).toEqual({ kind: "error", code: 2, message });
+    expect(parseArgs(argv)).toEqual({ kind: "error", code: 2, message });
   });
 });
 
@@ -1454,7 +1429,7 @@ describe("parseArgs list verbs", () => {
       expect(parseArgs([group, "list", "x"])).toEqual({
         kind: "error",
         code: 2,
-        message: "Unknown option: x",
+        message: "ERROR: unexpected argument x.",
       });
     },
   );
@@ -1473,5 +1448,84 @@ describe("parseArgs help around --", () => {
       kind: "diff",
       paths: ["--help"],
     });
+  });
+});
+
+describe("parseArgs --version and repeated flags", () => {
+  test.each([
+    [["status", "--version"]],
+    [["pull", "x", "--version"]],
+    [["setting", "list", "--version"]],
+  ])("should print the version for %j", (argv) => {
+    expect(parseArgs(argv)).toEqual({ kind: "version" });
+  });
+
+  test("should count a repeated --version once", () => {
+    expect(parseArgs(["--version", "--version"])).toEqual({ kind: "version" });
+  });
+
+  test("should let --help win over --version", () => {
+    expect(parseArgs(["pull", "--version", "--help"])).toEqual({
+      kind: "help",
+      topic: "pull",
+    });
+  });
+
+  test("should not read a --version after -- as the option", () => {
+    expect(parseArgs(["diff", "--", "--version"])).toMatchObject({
+      kind: "diff",
+      paths: ["--version"],
+    });
+  });
+
+  test.each([
+    [["--version", "x"], "ERROR: unexpected argument x."],
+    [["--version", "--yes"], "Unknown option: --yes"],
+    [["--version", "--version", "x"], "ERROR: unexpected argument x."],
+  ])("should refuse %j", (argv, message) => {
+    expect(parseArgs(argv)).toEqual({ kind: "error", code: 2, message });
+  });
+
+  test.each([
+    [["setup", "--yes", "--yes"]],
+    [["setup", "--bootstrap", "--bootstrap"]],
+    [["setup", "--no-bootstrap", "--no-bootstrap"]],
+    [["setting", "move", "a", "b", "--to", "base", "--dry-run", "--dry-run"]],
+    [["setting", "move", "a", "b", "--to", "base", "--yes", "--yes"]],
+    [["machine", "retire", "x", "--yes", "--yes"]],
+    [["profile", "retire", "x", "--yes", "--yes"]],
+    [["export", "--yes", "--yes"]],
+  ])("should accept a repeated flag in %j", (argv) => {
+    expect(parseArgs(argv)).not.toMatchObject({ kind: "error" });
+  });
+
+  test("should still refuse a repeated value option", () => {
+    expect(parseArgs(["setup", "--mode", "push", "--mode", "push"])).toEqual({
+      kind: "error",
+      code: 2,
+      message: "ERROR: --mode is repeated.",
+    });
+  });
+});
+
+describe("parseArgs --version among other arguments", () => {
+  test.each([
+    [["foo", "--version"], "ERROR: unknown command foo"],
+    [["machine", "bogus", "--version"], "ERROR: unknown machine command bogus"],
+    [["profile", "set", "w", "--reach", "--version"], "ERROR: --reach needs a value."],
+    [["setup", "--label", "--version"], "ERROR: --label needs a value."],
+    [["setting", "move", "--version"], "ERROR: setting move needs a file"],
+    [["pull", "--bogus", "--version"], "Unknown option: --bogus"],
+  ])("should keep the error for %j", (argv, start) => {
+    const parsed = parseArgs(argv);
+    expect(parsed.kind).toBe("error");
+    expect(parsed.kind === "error" ? parsed.message : "").toStartWith(start);
+  });
+
+  test.each([
+    [["commit", "-m", "--version"], { kind: "commit", message: "--version" }],
+    [["push", "-m", "--version"], { kind: "push", message: "--version" }],
+  ])("should read --version after -m as the message for %j", (argv, shape) => {
+    expect(parseArgs(argv)).toMatchObject(shape);
   });
 });

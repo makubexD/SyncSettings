@@ -124,12 +124,15 @@ export interface ProfileRetireCommand {
 /** Either retire command. */
 export type RetireCommand = MachineRetireCommand | ProfileRetireCommand;
 
-/** `profile set <name> reach all|profile`: write a profile's reach (contract
- * "Profile reach"). */
+/** `profile set <name> --reach all|profile`: write a profile's reach
+ * (contract "Profile reach"). */
 export interface ProfileSetCommand {
   readonly kind: "profile-set";
   readonly target: string;
   readonly reach: Reach;
+  /** Given as the deprecated `profile set <name> reach <value>`, which
+   * prints a warning (contract "mksync profile set", The old form). */
+  readonly oldForm?: true;
 }
 
 /** `profile show [<name>]`: print a profile, this machine's when `target` is
@@ -253,6 +256,17 @@ const MACHINE_COMMAND = "machine";
 
 const MACHINE_SHOW_VERB = "show";
 
+/**
+ * Contract "Front door": an argument a command doesn't take is
+ * `Unknown option: <arg>` when it is an option and
+ * `ERROR: unexpected argument <arg>.` when it is a word.
+ */
+function unexpected(arg: string): ParseError {
+  return isOption(arg)
+    ? error(`${UNKNOWN_OPTION_PREFIX}${escapeControl(arg)}`)
+    : error(`ERROR: unexpected argument ${escapeControl(arg)}.`);
+}
+
 /** `machine list` and `profile list`. */
 const LIST_VERB = "list";
 
@@ -266,7 +280,10 @@ const PROFILE_COMPARE_VERB = "compare";
 const REACH_FIELD = "reach";
 
 const PROFILE_SET_NEEDS_ARGUMENTS =
-  "ERROR: profile set needs a profile, a field and a value: mksync profile set <name> reach all|profile";
+  "ERROR: profile set needs a profile and --reach: mksync profile set <name> --reach all|profile";
+
+/** `profile set`'s option, spelled as setup's. */
+const REACH_OPTION = "--reach";
 
 const PROFILE_SET_ONLY_REACH = "ERROR: profile set can only change reach";
 
@@ -380,7 +397,7 @@ const PUSH_YES = "--yes";
 const PUSH_FORCE = "--force";
 
 /** `front_push`'s missing `-m` value, before any child runs. */
-const MESSAGE_NEEDS_VALUE = "Missing value for -m";
+const MESSAGE_NEEDS_VALUE = "ERROR: -m needs a value.";
 
 /** Push's `--message` with nothing after it. */
 const MESSAGE_LONG_NEEDS_VALUE = "ERROR: --message needs a value.";
@@ -654,15 +671,12 @@ function parseRetire(
       break;
     }
     if (arg === SETUP_YES) {
-      if (yes) {
-        return repeatedFlag(arg);
-      }
       yes = true;
       index++;
       continue;
     }
     if (isOption(arg) || target !== undefined) {
-      return error(`${UNKNOWN_OPTION_PREFIX}${escapeControl(arg)}`);
+      return unexpected(arg);
     }
     target = arg;
     index++;
@@ -687,7 +701,7 @@ function parsePaths(
       break;
     }
     if (isOption(arg)) {
-      return error(`${UNKNOWN_OPTION_PREFIX}${escapeControl(arg)}`);
+      return unexpected(arg);
     }
     paths.push(arg);
   }
@@ -728,7 +742,7 @@ function parseDiff(argv: readonly string[]): DiffCommand | ParseError {
 function parsePreview(argv: readonly string[]): RunCommand | ParseError {
   const extra = argv[1];
   if (extra !== undefined) {
-    return error(`${UNKNOWN_OPTION_PREFIX}${escapeControl(extra)}`);
+    return unexpected(extra);
   }
   return {
     kind: "run",
@@ -768,7 +782,7 @@ function parsePull(argv: readonly string[]): PullCommand | ParseError {
     } else if (arg === PULL_FORCE) {
       force = true;
     } else if (isOption(arg)) {
-      return error(`${UNKNOWN_OPTION_PREFIX}${escapeControl(arg)}`);
+      return unexpected(arg);
     } else {
       paths.push(arg);
     }
@@ -822,7 +836,7 @@ function parsePush(argv: readonly string[]): PushCommand | ParseError {
       continue;
     }
     if (isOption(arg)) {
-      return error(`${UNKNOWN_OPTION_PREFIX}${escapeControl(arg)}`);
+      return unexpected(arg);
     }
     paths.push(arg);
     index++;
@@ -865,31 +879,22 @@ function parseSetup(argv: readonly string[]): SetupCommand | ParseError {
       break;
     }
     if (arg === SETUP_YES) {
-      if (yes) {
-        return repeatedFlag(arg);
-      }
       yes = true;
       index++;
       continue;
     }
     if (arg === SETUP_BOOTSTRAP) {
-      if (bootstrap) {
-        return repeatedFlag(arg);
-      }
       bootstrap = true;
       index++;
       continue;
     }
     if (arg === SETUP_NO_BOOTSTRAP) {
-      if (noBootstrap) {
-        return repeatedFlag(arg);
-      }
       noBootstrap = true;
       index++;
       continue;
     }
     if (!isSetupValueFlag(arg)) {
-      return error(`${UNKNOWN_OPTION_PREFIX}${escapeControl(arg)}`);
+      return unexpected(arg);
     }
     const value = argv[index + 1];
     if (value === undefined || isOption(value)) {
@@ -1047,12 +1052,12 @@ function parseProfileShow(
     return { kind: "profile-show" };
   }
   if (isOption(name)) {
-    return error(`${UNKNOWN_OPTION_PREFIX}${escapeControl(name)}`);
+    return unexpected(name);
   }
   const extra = argv[3];
   return extra === undefined
     ? { kind: "profile-show", target: name }
-    : error(`${UNKNOWN_OPTION_PREFIX}${escapeControl(extra)}`);
+    : unexpected(extra);
 }
 
 /** Parse `machine list` or `profile list`: no arguments; any argument after
@@ -1064,7 +1069,7 @@ function parseList(
   const extra = argv[2];
   return extra === undefined
     ? { kind }
-    : error(`${UNKNOWN_OPTION_PREFIX}${escapeControl(extra)}`);
+    : unexpected(extra);
 }
 
 /**
@@ -1077,26 +1082,54 @@ function parseProfileCompare(
   const extra = argv[2];
   return extra === undefined
     ? { kind: "profile-compare" }
-    : error(`${UNKNOWN_OPTION_PREFIX}${escapeControl(extra)}`);
+    : unexpected(extra);
 }
 
 /**
- * Parse `profile set <name> reach all|profile`. Missing arguments, a field
- * other than reach and a value other than all or profile are usage errors; an
- * option where the name goes, or a fifth argument, is an unknown option.
+ * Parse `profile set <name> --reach all|profile` (contract "mksync profile
+ * set"). Without `--reach`, exactly three positionals are the deprecated
+ * `<name> reach <value>`, marked `oldForm`; its own errors keep their words.
  */
 function parseProfileSet(
   argv: readonly string[],
 ): ProfileSetCommand | ParseError {
-  const [name, field, value, extra] = argv.slice(2);
-  if (name !== undefined && isOption(name)) {
-    return error(`${UNKNOWN_OPTION_PREFIX}${escapeControl(name)}`);
+  const positionals: string[] = [];
+  let reach: string | undefined;
+  for (let index = 2; index < argv.length; index++) {
+    const arg = argv[index] ?? "";
+    if (arg === REACH_OPTION) {
+      const value = argv[index + 1];
+      if (value === undefined || isOption(value)) {
+        return error(`ERROR: ${REACH_OPTION} needs a value.`);
+      }
+      if (reach !== undefined) {
+        return error(`ERROR: ${REACH_OPTION} is repeated.`);
+      }
+      reach = value;
+      index++;
+    } else if (isOption(arg)) {
+      return unexpected(arg);
+    } else {
+      positionals.push(arg);
+    }
+  }
+  const [name, field, value, extra] = positionals;
+  if (reach !== undefined) {
+    if (name === undefined) {
+      return error(PROFILE_SET_NEEDS_ARGUMENTS);
+    }
+    if (field !== undefined) {
+      return unexpected(field);
+    }
+    return isReach(reach)
+      ? { kind: "profile-set", target: name, reach }
+      : error(SETUP_REACH_REFUSAL);
   }
   if (name === undefined || field === undefined || value === undefined) {
     return error(PROFILE_SET_NEEDS_ARGUMENTS);
   }
   if (extra !== undefined) {
-    return error(`${UNKNOWN_OPTION_PREFIX}${escapeControl(extra)}`);
+    return unexpected(extra);
   }
   if (field !== REACH_FIELD) {
     return error(PROFILE_SET_ONLY_REACH);
@@ -1104,7 +1137,7 @@ function parseProfileSet(
   if (!isReach(value)) {
     return error(`ERROR: ${REACH_REFUSAL}`);
   }
-  return { kind: "profile-set", target: name, reach: value };
+  return { kind: "profile-set", target: name, reach: value, oldForm: true };
 }
 
 /**
@@ -1137,7 +1170,7 @@ function parseCommit(argv: readonly string[]): CommitCommand | ParseError {
       index++;
       continue;
     }
-    return error(`${UNKNOWN_OPTION_PREFIX}${escapeControl(arg)}`);
+    return unexpected(arg);
   }
 
   return {
@@ -1163,7 +1196,7 @@ function parseSettingList(
       break;
     }
     if (arg !== SETTING_PROFILE) {
-      return error(`${UNKNOWN_OPTION_PREFIX}${escapeControl(arg)}`);
+      return unexpected(arg);
     }
     if (profile !== undefined) {
       return repeatedFlag(arg);
@@ -1212,23 +1245,17 @@ function parseSettingMove(
       continue;
     }
     if (arg === SETTING_DRY_RUN) {
-      if (dryRun) {
-        return repeatedFlag(arg);
-      }
       dryRun = true;
       index++;
       continue;
     }
     if (arg === SETTING_YES) {
-      if (yes) {
-        return repeatedFlag(arg);
-      }
       yes = true;
       index++;
       continue;
     }
     if (isOption(arg) || positionals.length === 2) {
-      return error(`${UNKNOWN_OPTION_PREFIX}${escapeControl(arg)}`);
+      return unexpected(arg);
     }
     positionals.push(arg);
     index++;
@@ -1273,7 +1300,7 @@ function parseSetting(
     return parseSettingMove(argv);
   }
   return isOption(verb)
-    ? error(`${UNKNOWN_OPTION_PREFIX}${escapeControl(verb)}`)
+    ? unexpected(verb)
     : groupUnknownVerb("setting", verb);
 }
 
@@ -1299,8 +1326,11 @@ function splitJoinedValues(argv: readonly string[]): {
    * them when there is none. A `--` that is a value option's value doesn't
    * end them. */
   readonly optionCount: number;
+  /** The indexes in `args` that are an option's value, not an option. */
+  readonly valueAt: ReadonlySet<number>;
 } {
   const split: string[] = [];
+  const valueAt = new Set<number>();
   let optionCount: number | undefined;
   for (let index = 0; index < argv.length; index++) {
     const arg = argv[index] ?? "";
@@ -1310,29 +1340,36 @@ function splitJoinedValues(argv: readonly string[]): {
       break;
     }
     if (VALUE_OPTIONS.has(arg) || arg === MESSAGE_OPTION) {
-      split.push(...argv.slice(index, index + 2));
+      split.push(arg);
+      const value = argv[index + 1];
+      if (value !== undefined) {
+        valueAt.add(split.length);
+        split.push(value);
+      }
       index++;
       continue;
     }
     const equals = arg.indexOf("=");
     const name = arg.slice(0, equals);
     if (equals > 0 && VALUE_OPTIONS.has(name)) {
-      split.push(name, arg.slice(equals + 1));
+      split.push(name);
+      valueAt.add(split.length);
+      split.push(arg.slice(equals + 1));
       continue;
     }
     split.push(arg);
   }
-  return { args: split, optionCount: optionCount ?? split.length };
+  return { args: split, optionCount: optionCount ?? split.length, valueAt };
 }
 
 /**
  * Parse argv into the program's command, its help, the version or an
  * option error. An argument that starts with `-` and isn't a valid flag for
- * the verb is `Unknown option: <arg>`, as the entry points print it; a stray
- * positional argument gets the same message, as the bash entry points do.
+ * the verb is `Unknown option: <arg>`; a stray word is
+ * `ERROR: unexpected argument <arg>.` (contract "Front door").
  */
 export function parseArgs(typed: readonly string[]): ParsedCommand {
-  const { args: argv, optionCount } = splitJoinedValues(typed);
+  const { args: argv, optionCount, valueAt } = splitJoinedValues(typed);
   const options = argv.slice(0, optionCount);
   if (options.some((arg) => HELP_OPTIONS.includes(arg))) {
     return parseHelp(options);
@@ -1342,31 +1379,43 @@ export function parseArgs(typed: readonly string[]): ParsedCommand {
     return { kind: "status" };
   }
   if (command === VERSION_OPTION) {
-    return { kind: "version" };
+    // A repeated --version counts once, as any flag without a value does.
+    const extra = argv.slice(1).find((arg) => arg !== VERSION_OPTION);
+    return extra === undefined ? { kind: "version" } : unexpected(extra);
+  }
+  // Contract "Front door": after a command, --version prints the version as
+  // --help prints help, once the rest parses: an unknown command stays an
+  // error, and an option's value that reads --version is that value.
+  const versionAt = options.flatMap((arg, index) =>
+    arg === VERSION_OPTION && !valueAt.has(index) ? [index] : [],
+  );
+  if (versionAt.length > 0) {
+    const rest = parseArgs(argv.filter((_, index) => !versionAt.includes(index)));
+    return rest.kind === "error" ? rest : { kind: "version" };
   }
   if (command === STATUSLINE_COMMAND) {
     const extra = argv[1];
     return extra === undefined
       ? { kind: "statusline" }
-      : error(`${UNKNOWN_OPTION_PREFIX}${escapeControl(extra)}`);
+      : unexpected(extra);
   }
   if (command === UPDATE_COMMAND) {
     const extra = argv[1];
     return extra === undefined
       ? { kind: "update" }
-      : error(`${UNKNOWN_OPTION_PREFIX}${escapeControl(extra)}`);
+      : unexpected(extra);
   }
   if (command === STATUS_COMMAND) {
     const extra = argv[1];
     return extra === undefined
       ? { kind: "status" }
-      : error(`${UNKNOWN_OPTION_PREFIX}${escapeControl(extra)}`);
+      : unexpected(extra);
   }
   if (command === DOCTOR_COMMAND) {
     const extra = argv[1];
     return extra === undefined
       ? { kind: "doctor" }
-      : error(`${UNKNOWN_OPTION_PREFIX}${escapeControl(extra)}`);
+      : unexpected(extra);
   }
   if (command === DIFF_COMMAND) {
     return parseDiff(argv);
@@ -1396,13 +1445,13 @@ export function parseArgs(typed: readonly string[]): ParsedCommand {
     }
     if (verb !== MACHINE_SHOW_VERB) {
       return isOption(verb)
-        ? error(`${UNKNOWN_OPTION_PREFIX}${escapeControl(verb)}`)
+        ? unexpected(verb)
         : groupUnknownVerb("machine", verb);
     }
     const extra = argv[2];
     return extra === undefined
       ? { kind: "machine-show" }
-      : error(`${UNKNOWN_OPTION_PREFIX}${escapeControl(extra)}`);
+      : unexpected(extra);
   }
   if (command === PROFILE_COMMAND) {
     const verb = argv[1];
@@ -1425,7 +1474,7 @@ export function parseArgs(typed: readonly string[]): ParsedCommand {
       return parseList(argv, "profile-list");
     }
     return isOption(verb)
-      ? error(`${UNKNOWN_OPTION_PREFIX}${escapeControl(verb)}`)
+      ? unexpected(verb)
       : groupUnknownVerb("profile", verb);
   }
   if (command === SETTING_COMMAND) {
@@ -1439,7 +1488,7 @@ export function parseArgs(typed: readonly string[]): ParsedCommand {
   }
   if (isOption(command) || !isCommandName(command)) {
     return isOption(command)
-      ? error(`${UNKNOWN_OPTION_PREFIX}${escapeControl(command)}`)
+      ? unexpected(command)
       : unknownCommand(command);
   }
 
@@ -1468,7 +1517,7 @@ export function parseArgs(typed: readonly string[]): ParsedCommand {
       continue;
     }
     if (!flags.includes(arg)) {
-      return error(`${UNKNOWN_OPTION_PREFIX}${escapeControl(arg)}`);
+      return unexpected(arg);
     }
     switch (arg) {
       case "--force":
@@ -1487,13 +1536,10 @@ export function parseArgs(typed: readonly string[]): ParsedCommand {
         resetValues = true;
         break;
       case SETUP_YES:
-        if (yes) {
-          return repeatedFlag(arg);
-        }
         yes = true;
         break;
       default:
-        return error(`${UNKNOWN_OPTION_PREFIX}${escapeControl(arg)}`);
+        return unexpected(arg);
     }
     index++;
   }

@@ -1,6 +1,7 @@
 /**
- * `profile set <name> reach all|profile` (contract "Profile reach"): write a
- * profile's reach into the store that holds the profile.
+ * `profile set <name> --reach all|profile` (contract "mksync profile set",
+ * "Profile reach"): write a profile's reach into the store that holds the
+ * profile.
  */
 
 import { SymlinkRefusal } from "../adapters/atomic.ts";
@@ -15,11 +16,33 @@ import type { ConfigV2 } from "../core/config/types.ts";
 import { failure } from "./export.ts";
 import type { Result } from "./export.ts";
 
+/** The deprecation line the old form prints first on stderr; nothing for
+ * the new form (contract "mksync profile set", The old form). */
+export function oldFormWarning(command: ProfileSetCommand): string {
+  if (command.oldForm !== true) {
+    return "";
+  }
+  const name = escapeControl(command.target);
+  return `warning: 'mksync profile set ${name} reach ${command.reach}' is deprecated and will be removed. Use 'mksync profile set ${name} --reach ${command.reach}'.
+`;
+}
+
+/** Write the reach, after the old form's warning when it was used. */
+export function executeProfileSet(
+  repoRoot: string,
+  config: ConfigV2,
+  state: string,
+  command: ProfileSetCommand,
+): Result {
+  const result = writeReach(repoRoot, config, state, command);
+  return { ...result, stderr: `${oldFormWarning(command)}${result.stderr}` };
+}
+
 /**
  * Write the reach and say so. The same value again writes nothing and says it
  * already is; an unknown profile is exit 1, as `profile show`.
  */
-export function executeProfileSet(
+function writeReach(
   repoRoot: string,
   config: ConfigV2,
   state: string,
