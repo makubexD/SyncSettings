@@ -1769,8 +1769,9 @@ directly; they run and answer `--help`, but stay off the top-level help
   ([Help](#help)).
 - An option that takes a value also takes it joined by `=`: `--profile=work-1` is `--profile work-1`, and
   `--message=` gives an empty message. Only those options split: `--yes=1` is `Unknown option: --yes=1`. `-m` takes
-  its value as the next argument only, and the argument after a value option is its value as typed, `=` or not. A
-  value option with nothing after it is `ERROR: <option> needs a value.`, exit 2 (the export's `--only` says
+  its value as the next argument only. The argument after `-m` or `--message` is the message as typed, even one that
+  starts with `-` or holds `=`; for any other value option a value starting with `-`, joined or not, counts as
+  missing. A value option with nothing after it is `ERROR: <option> needs a value.`, exit 2 (the export's `--only` says
   `needs a path`, and push's `-m` has its own line below).
 - `--` ends the options of `pull`, `push`, `diff` and `check`: every argument after it is a path, even one starting
   with `-`. Any other command takes `--` as `Unknown option: --`.
@@ -1854,7 +1855,7 @@ Set up and look after:
   doctor        check what mksync needs
   update        replace mksync with the newest release
   machine       list, show or retire machine records
-  profile       list, show, change, compare or retire a profile
+  profile       list, show, change, compare or retire profiles
   setting       list the settings above the base, or move one
   statusline    print Claude Code's status line
 

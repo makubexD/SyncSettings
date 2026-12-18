@@ -1292,11 +1292,20 @@ const VALUE_OPTIONS: ReadonlySet<string> = new Set([
  * The argument after a value option (or `-m`) is its value as typed, and
  * nothing after `--` is touched.
  */
-function splitJoinedValues(argv: readonly string[]): readonly string[] {
+function splitJoinedValues(argv: readonly string[]): {
+  /** The arguments with every joined value split. */
+  readonly args: readonly string[];
+  /** How many of `args` come before the `--` that ends the options: all of
+   * them when there is none. A `--` that is a value option's value doesn't
+   * end them. */
+  readonly optionCount: number;
+} {
   const split: string[] = [];
+  let optionCount: number | undefined;
   for (let index = 0; index < argv.length; index++) {
     const arg = argv[index] ?? "";
     if (arg === END_OF_OPTIONS) {
+      optionCount = split.length;
       split.push(...argv.slice(index));
       break;
     }
@@ -1313,7 +1322,7 @@ function splitJoinedValues(argv: readonly string[]): readonly string[] {
     }
     split.push(arg);
   }
-  return split;
+  return { args: split, optionCount: optionCount ?? split.length };
 }
 
 /**
@@ -1323,9 +1332,8 @@ function splitJoinedValues(argv: readonly string[]): readonly string[] {
  * positional argument gets the same message, as the bash entry points do.
  */
 export function parseArgs(typed: readonly string[]): ParsedCommand {
-  const argv = splitJoinedValues(typed);
-  const end = argv.indexOf(END_OF_OPTIONS);
-  const options = end === -1 ? argv : argv.slice(0, end);
+  const { args: argv, optionCount } = splitJoinedValues(typed);
+  const options = argv.slice(0, optionCount);
   if (options.some((arg) => HELP_OPTIONS.includes(arg))) {
     return parseHelp(options);
   }

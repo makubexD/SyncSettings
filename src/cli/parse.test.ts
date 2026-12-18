@@ -1459,3 +1459,19 @@ describe("parseArgs list verbs", () => {
     },
   );
 });
+
+describe("parseArgs help around --", () => {
+  test("should still find --help when -- is a value option's value", () => {
+    expect(parseArgs(["push", "-m", "--", "--help"])).toEqual({
+      kind: "help",
+      topic: "push",
+    });
+  });
+
+  test("should not look for --help after the -- that ends the options", () => {
+    expect(parseArgs(["diff", "--", "--help"])).toMatchObject({
+      kind: "diff",
+      paths: ["--help"],
+    });
+  });
+});
