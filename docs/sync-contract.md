@@ -2844,7 +2844,9 @@ Profiles on this machine:
   or unanswered confirm writes nothing, values included. This is the piped confirm; at a terminal the review is a
   menu instead (At a terminal).
 - **At a terminal.** When stdin and stdout are both terminals and `TERM` isn't `dumb`, setup asks the same questions
-  in the same words with their hint lines (The questions' words); piped runs never see this. The review is a menu,
+  in the same words with their hint lines (The questions' words); piped runs never see this. When question 1 suggests
+  a new profile, its list ends with that profile as one more numbered choice, `new: <name>`, marked as the suggestion,
+  so Enter and its number both pick it; a piped run lists only the existing profiles. The review is a menu,
   `1) Run  2) Back  3) Change an answer  4) Don't run`, default `1`, or `4` after a guard block or the replace list.
   `Run` is the confirm's yes; `Don't run` is its no (`Stopped: nothing was written.`, exit 0). `Back` restores the
   answers from before the last asked question and asks it again, with its last answer as the default; back from the

@@ -65,7 +65,10 @@ function choiceLines(
   return choices
     .map((choice, index) => {
       const number = String(index + 1);
-      const mark = number === suggestion ? pointer : " ";
+      const marked =
+        number === suggestion ||
+        (choice.answer !== undefined && choice.answer === suggestion);
+      const mark = marked ? pointer : " ";
       const hint =
         choice.hint === undefined
           ? ""
@@ -73,6 +76,15 @@ function choiceLines(
       return `${mark} ${number}) ${choice.label}${hint}\n`;
     })
     .join("");
+}
+
+/** A typed number picks its choice; a choice that answers with something
+ * else than its number (`Choice.answer`) answers with that. */
+function answerOf(question: Question, text: string): string {
+  if (!/^[0-9]+$/.test(text)) {
+    return text;
+  }
+  return question.choices?.[Number(text) - 1]?.answer ?? text;
 }
 
 /** The answer line: the step's last answer in brackets after back or a
@@ -157,7 +169,7 @@ export function terminalPrompter(
           io.write(`${paint(style.colour, "yellow", VALUE_NEEDED)}\n`);
           continue;
         }
-        return { kind: "answer", text };
+        return { kind: "answer", text: answerOf(question, text) };
       }
     },
     retry: (line) => {
