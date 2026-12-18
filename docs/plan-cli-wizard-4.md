@@ -340,3 +340,28 @@ Other docs that will need the reversal: `docs/plan-setup-hotfix.md:30` (decision
     noted only.
 14. **Two `isYes` functions** (`core/machine/retire.ts:14`, `wizard/setup-steps.ts:90`) and `yesNoAnswer`
     (`core/answer.ts:60`). A shared helper is a chance to give "EOF before any answer" one home.
+
+## Decided (2026-12-18)
+
+The user's answers:
+
+1. **Installers finish, with a hint.** When setup stops with the no-terminal line (exit 2), `install.sh` and
+   `install.ps1` print `  Setup needs a terminal. Run mksync setup when ready.` and exit 0: the program is installed.
+   Same pattern as the 130 line from phase 1.
+2. **Import's Overwrite question follows the rule.** End of input there stops with exit 2 instead of overwriting;
+   `--force` still overwrites. `bootstrap/linux.sh` under setup already passes `--force`.
+3. **Two exceptions stay.** `setting move` keeps its up-front refusal (`ERROR: setting move needs a terminal or
+   --yes.`, exit 2, also with piped answers), and push's public-name question keeps its own exit-1 line naming the flag.
+
+Technical defaults (no user decision needed; each follows the approved CLI-2 text):
+
+4. **"Before any answer" is per run.** The shared reader counts answers; only the first read can trigger the rule, so a
+   run that answered once and then hits end of input keeps today's behaviour at the later question.
+5. **The line names the command typed.** A hidden step (`export` inside push, `import` inside pull) reports the parent:
+   `ERROR: push needs a terminal or --yes.` Run directly, the hidden commands name themselves.
+6. **Work before the first question stays.** Fetch, fast-forward, doctor and scans run first, as today; the rule
+   promises no file of the user's is written, and push still puts the repo folder back before exit 2.
+7. **A piped empty line is an answer**, as today (the 20 newline-only cases keep their output).
+8. **Ctrl-C keeps 130**: the rule checks for an interrupt before end of input.
+9. **The Windows parity runner sends real end of input** for a case with no stdin, so `export-infer-ambiguous` and
+   `export-infer-disagree` match on every OS.
