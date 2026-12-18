@@ -1,0 +1,2 @@
+[alias]
+	draft-new = !echo draft

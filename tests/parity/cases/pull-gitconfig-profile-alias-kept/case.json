@@ -1,0 +1,28 @@
+{
+  "description": "No-silent-loss phase 3: a work-only alias kept in the profile layer of a gitconfig entry survives a pull. With no sync point, the home file equals an older base plus the profile layer (IN by the repo's history); pull --yes merges the new base key in place and keeps the profile's alias at the end of its section, keeps a .bak and records the sync point, exit 0 (Layers (program only), gitconfig entries; Front door, pull guard; Diff, The repo's history).",
+  "os": ["linux"],
+  "git": "remote",
+  "configV2": {
+    "schemaVersion": 2,
+    "excludePatterns": ["*.bak"],
+    "modules": {
+      "git": {
+        "description": "Git settings"
+      }
+    },
+    "entries": [
+      {
+        "file": "git/.gitconfig",
+        "module": "git",
+        "merge": "gitconfig",
+        "localPath": "~/.gitconfig",
+        "description": "Global git config"
+      }
+    ]
+  },
+  "env": {
+    "SYNC_HOSTNAME": "wk1-laptop",
+    "SYNC_DOMAIN": ""
+  },
+  "commands": [{ "command": "pull", "options": { "yes": true } }]
+}

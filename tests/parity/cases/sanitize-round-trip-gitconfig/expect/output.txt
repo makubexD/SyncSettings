@@ -1,0 +1,2 @@
+ADDED dotfiles/common/git/.gitconfig
+UNCHANGED dotfiles/common/git/.gitconfig
