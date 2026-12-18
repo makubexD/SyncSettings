@@ -458,7 +458,7 @@ function reachRow(profile: string): SetupStep {
     validator: ["y", "n"],
     question: () => ({
       asks: ` Should changes made on this machine go to all your machines by default? ${suggested === "all" ? "[Y/n]" : "[y/N]"} `,
-      title: "reach",
+      title: "sharing",
       hint: REACH_HINT,
       suggestion: suggested === "all" ? "y" : "n",
       group: QUESTIONS,
@@ -562,7 +562,7 @@ function claudeRow(ctx: SetupContext): SetupStep {
 function modeRow(ctx: SetupContext): SetupStep {
   return choiceRow(ctx, {
     id: "mode",
-    title: "mode",
+    title: "sending changes back",
     flag: "--mode",
     hint: "No never sends anything from this machine; yes shows each change before it goes.",
     question: Q3,
@@ -823,7 +823,7 @@ function valueRow(ctx: SetupContext, question: SetupValueQuestion): SetupStep {
     validator: checkValue,
     question: () => ({
       asks: question.text,
-      title: question.placeholder,
+      title: promptOf(ctx, question.placeholder),
       hint: VALUE_HINT,
       ...(question.guess === undefined
         ? {}

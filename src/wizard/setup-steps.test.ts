@@ -102,6 +102,22 @@ describe("firstRows", () => {
     }
   });
 
+  test("should title each first question in plain words", () => {
+    expect(
+      firstRows(context(), NEW_PROFILE).map(
+        (row) => row.question(NEW_PROFILE).title,
+      ),
+    ).toEqual([
+      "profile",
+      "label",
+      "sharing",
+      "Claude",
+      "sending changes back",
+      "your files",
+      "apps",
+    ]);
+  });
+
   test("should use the command's own checks as each row's validator", () => {
     const rows = new Map(
       firstRows(context(), NEW_PROFILE).map((row) => [row.id, row.validator]),
@@ -271,6 +287,35 @@ describe("setupSteps", () => {
       kind: "done",
       state: { linked: { "~/tools": 2 } },
     });
+  });
+
+  test("should title a value row by its rule's prompt when a sanitize rule names it", async () => {
+    const named: SetupContext = {
+      ...laterContext(),
+      input: {
+        ...laterContext().input,
+        config: {
+          ...CONFIG,
+          entries: [
+            {
+              file: "git/gitconfig",
+              module: "git",
+              merge: "whole",
+              localPath: "~/.gitconfig",
+              sanitize: [{ placeholder: "<EMAIL>", prompt: "Email" }],
+            },
+          ],
+        },
+      },
+    };
+    const { prompter, asked } = byTitle({
+      "folder ~/tools": "3",
+      "where <OTHER> lives": "2",
+      Email: "a@b.c",
+    });
+    await runSteps(setupSteps(named), ANSWERED, prompter);
+    expect(asked).toContain("Email");
+    expect(asked).not.toContain("<EMAIL>");
   });
 
   test("should ask the kept-on rows before the value rows", async () => {

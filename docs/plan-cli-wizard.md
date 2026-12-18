@@ -112,7 +112,7 @@ a change `git revert` alone can't undo on a machine.
       contract help block, help text.
 - [x] 1.3 WIZ-1: no `(< goes back)` on a value row that takes `<` (`prompter-terminal.ts`). Docs: none (terminal
       rendering, not contract output; `docs/plan-friendly.md` already says only hints that accept `<` name it).
-- [ ] 1.4 WIZ-6: plain step titles (`setup-steps.ts`). Docs: none (terminal rendering).
+- [x] 1.4 WIZ-6: plain step titles (`setup-steps.ts`). Docs: none (terminal rendering).
 - [ ] 1.5 WIZ-2: the suggested new profile as a marked choice at a terminal (`setup-steps.ts`, `prompter-terminal.ts`,
       the profile step's tests). Docs: contract "mksync setup" terminal note.
 - [ ] ⚠ 1.6 WIZ-3: `install.ps1` reports a cancel (130) as a cancel; contract line. Docs: contract, CHANGELOG.
