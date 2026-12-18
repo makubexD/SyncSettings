@@ -55,7 +55,11 @@ minimal CLI described there). Only `build` and `refactor` carry them out.
    report and continue. For a new app, build the minimal CLI from [`references/readiness.md`](references/readiness.md)
    first, with its tests.
 2. Pick the `references/stack-*.md` file that matches the repository. Use the project's
-   prompt library if it has one; otherwise the stack file's. If no stack file matches, map
+   prompt library if it depends on one; otherwise the stack file's. A hand-written prompter
+   (readline or raw input of the project's own) is not a library: name it in the design next to
+   the stack file's library, say what each gives (arrow-key menus, spinners, the cost of a
+   dependency), and record the choice. A deferred upgrade (a library, arrow keys) goes in the
+   project's plan with the condition that starts it and who checks it. If no stack file matches, map
    [`references/architecture.md`](references/architecture.md) to the stack yourself and say that guidance is unverified.
 3. Build in this order, each slice test-first ([`references/testing.md`](references/testing.md)): write the test, run it
    and see it fail for the expected reason, implement, run the whole suite. One slice at a time:
@@ -70,7 +74,8 @@ minimal CLI described there). Only `build` and `refactor` carry them out.
    of one scripted run (questions, review, equivalent command), and "Not verified" (at least:
    the manual check in a real terminal, with the exact command). If a fresh-context reviewer
    is available (the `wizard-auditor` agent, a subagent, or a second session), hand it the full
-   path of this skill's [`references/auditor.md`](references/auditor.md) for an independent pass.
+   path of this skill's [`references/auditor.md`](references/auditor.md) for an independent pass; otherwise run that brief
+   yourself as a separate step. The change is not done until that pass ran.
 
 ## audit
 

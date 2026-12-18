@@ -1,40 +1,8 @@
 ---
 paths:
-  - "**/wizard/**/*.ts"
-  - "**/wizard/**/*.js"
-  - "**/wizard/**/*.mjs"
-  - "**/wizard/**/*.py"
-  - "**/wizard/**/*.go"
-  - "**/wizard/**/*.rs"
-  - "**/wizard/**/*.cs"
-  - "**/*wizard*.ts"
-  - "**/*wizard*.js"
-  - "**/*wizard*.mjs"
-  - "**/*wizard*.py"
-  - "**/*wizard*.go"
-  - "**/*wizard*.rs"
-  - "**/*wizard*.cs"
-  - "**/onboarding/**/*.ts"
-  - "**/onboarding/**/*.js"
-  - "**/onboarding/**/*.mjs"
-  - "**/onboarding/**/*.py"
-  - "**/onboarding/**/*.go"
-  - "**/onboarding/**/*.rs"
-  - "**/onboarding/**/*.cs"
-  - "**/commands/init.ts"
-  - "**/commands/init.js"
-  - "**/commands/init.mjs"
-  - "**/commands/init.py"
-  - "**/commands/init.go"
-  - "**/commands/init.rs"
-  - "**/commands/init.cs"
-  - "**/commands/setup.ts"
-  - "**/commands/setup.js"
-  - "**/commands/setup.mjs"
-  - "**/commands/setup.py"
-  - "**/commands/setup.go"
-  - "**/commands/setup.rs"
-  - "**/commands/setup.cs"
+  - "src/wizard/**/*.ts"
+  - "src/app/setup*.ts"
+  - "src/app/terminal.ts"
 ---
 
 # Wizard Rules (Front End over CLI Flags)
@@ -66,5 +34,8 @@ change in the wizard, its entry point, or the commands and validators it uses.
 - **Tests:** a scripted prompter covers parity (answers → the same argv as flags), back, cancel,
   and validation; a spawned run covers the no-terminal exit and `--help`.
 
-For design, audits, and refactors, use the `wizard` skill. The path globs that load this rule
-are generic defaults; narrow them to this project's layout.
+Before adding or changing a wizard question, step, terminal prompt, or the prompt layer, load the `wizard`
+skill in full (not pieces of it) and follow its mode; the same for design, audits, and refactors.
+A change is done when the `wizard-auditor` agent, or the skill's auditor brief, has checked it.
+The path globs that load this rule are generic defaults: fit them to this project's layout with a
+`paths:` entry in `.sigil/overlays.yaml`, not by editing this file.

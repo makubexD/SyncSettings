@@ -10,6 +10,15 @@ there `tests/macos/manual-checks.sh` runs it and writes a report to `~` (the hea
       gets a `localPaths.macos`.
 - [ ] Delete this section when M4 is settled.
 
+## Arrow-key menus in `mksync setup` (deferred 2026-11-29, `docs/plan-friendly.md` phase 4)
+
+Owner: Claude proposes it, the user decides. Starts when phase 10 is done.
+
+- [ ] Windows VM check: raw keyboard mode works in the compiled `mksync.exe` (PowerShell 5.1 conhost and Windows
+      Terminal). No raw mode: close this item, phase 3's line menus stay.
+- [ ] Raw mode works: vet `@clack/prompts` with `ts-add-package`, or a small raw-mode reader of our own, behind
+      `src/wizard/prompter-terminal.ts`. Load the `wizard` skill first; show before and after side by side.
+
 ## Roll back Claude auto-approval when development is done
 
 Added 2026-10-30 to speed up development: Claude adds the `reviewed` label and merges its own PRs. When the

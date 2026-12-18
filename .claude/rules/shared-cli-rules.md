@@ -1,28 +1,9 @@
 ---
 paths:
-  - "**/cli/**/*.ts"
-  - "**/cli/**/*.js"
-  - "**/cli/**/*.mjs"
-  - "**/cli/**/*.py"
-  - "**/cli/**/*.go"
-  - "**/cli/**/*.rs"
-  - "**/cli/**/*.cs"
-  - "**/cli.ts"
-  - "**/cli.js"
-  - "**/cli.mjs"
-  - "**/cli.py"
-  - "**/cli.go"
-  - "**/cli.rs"
-  - "**/cli.cs"
-  - "**/commands/**/*.ts"
-  - "**/commands/**/*.js"
-  - "**/commands/**/*.mjs"
-  - "**/commands/**/*.py"
-  - "**/commands/**/*.go"
-  - "**/commands/**/*.rs"
-  - "**/commands/**/*.cs"
-  - "**/cmd/**/*.go"
-  - "**/bin/*"
+  - "src/main.ts"
+  - "src/cli/**/*.ts"
+  - "src/app/**/*.ts"
+  - "src/core/front/**/*.ts"
 ---
 
 # CLI Rules (Small-Language Grammar)
@@ -55,5 +36,8 @@ change in command registration, arguments, options, help, output, or errors.
 - **Tests** run the real entry point and cover help, exit codes, the stdout/stderr split,
   and each deprecation path.
 
-For design, audits, and refactors, use the `cli` skill. The path globs that load this rule are
-generic defaults; narrow them to this project's layout.
+Before adding or changing a command, an option, help, output, or an exit code, load the `cli`
+skill in full (not pieces of it) and follow its mode; the same for design, audits, and refactors.
+A change is done when the `cli-auditor` agent, or the skill's auditor brief, has checked it. The
+path globs that load this rule are generic defaults: fit them to this project's layout with a
+`paths:` entry in `.sigil/overlays.yaml`, not by editing this file.

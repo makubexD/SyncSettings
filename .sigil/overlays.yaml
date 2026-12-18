@@ -1,0 +1,8 @@
+# Where sigil's CLI and wizard rules load in this project (docs/guides/consuming.md in sigil,
+# "Replace a rule's globs"). mksync's commands live outside a cli/ folder: parsing and help in
+# src/cli, each command in src/app, the front door's verdicts in src/core/front.
+rules:
+  shared/cli-rules:
+    paths: [src/main.ts, src/cli/**/*.ts, src/app/**/*.ts, src/core/front/**/*.ts]
+  shared/wizard-rules:
+    paths: [src/wizard/**/*.ts, src/app/setup*.ts, src/app/terminal.ts]

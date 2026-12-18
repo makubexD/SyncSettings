@@ -54,7 +54,7 @@
       "files": [
         {
           "path": ".claude/rules/typescript-ts-project-layout.md",
-          "sha256": "005fb4f2a8c25035672c413bbff2523abda3d4626a4b738578cedce198ea1147"
+          "sha256": "b62750e4ed53fe7874bff7a0fe1dc174431d80679d0691fa31b416e2dca35f22"
         }
       ],
       "dependentOf": [],
@@ -84,7 +84,7 @@
       "files": [
         {
           "path": ".claude/rules/typescript-ts-dependencies.md",
-          "sha256": "c6ffd609050901dceb6aa6a296d8537a79bb74ae473ed3f2a02d60ff6867d731"
+          "sha256": "02e6fc6a90023c2141539db4f9572ce0a86f1106a6aa081248937b8aa26f1fb9"
         }
       ],
       "dependentOf": [],
@@ -99,7 +99,7 @@
       "files": [
         {
           "path": ".claude/rules/typescript-ts-code-quality.md",
-          "sha256": "a7d8f6bf6957584a65945786227c4b456542dbcf39a8c2568c907c6e04282acd"
+          "sha256": "081ebea7e5a91fbe860c6cd370642ad735f170e99d05d757c9296c2cc2d53022"
         }
       ],
       "dependentOf": [],
@@ -118,7 +118,7 @@
       "files": [
         {
           "path": ".claude/rules/shared-cli-rules.md",
-          "sha256": "43f0cb82e2d4aa43fb3b0a6394fa11eceb8a193b13590b7c7260326f13d9478c"
+          "sha256": "9406dd9d83b40442cd48ae8bde69100916a745a35a670779c93bee3fe0fdc0b3"
         }
       ],
       "dependentOf": [],
@@ -133,7 +133,7 @@
       "files": [
         {
           "path": ".claude/rules/shared-wizard-rules.md",
-          "sha256": "3d45b1589f8050a5c1c276c104e2b8594d0601ae92c52cc48b2e4d87e61c7d85"
+          "sha256": "ced0b7ca02aca2ce94f0bc78c4edce23539deaee774a6676d60bf1810b1e3b3e"
         }
       ],
       "dependentOf": [],
@@ -148,7 +148,7 @@
       "files": [
         {
           "path": ".claude/agents/ts-code-reviewer.md",
-          "sha256": "4f87fd0c0306a8cb5287a4affd3a1c534cbc846c7901b01d41fcfaa4e97c58c4"
+          "sha256": "adaa828aeccc7b104976dfaa548256345f218dfd8641b979868611761376018e"
         }
       ],
       "dependentOf": [],
@@ -163,7 +163,7 @@
       "files": [
         {
           "path": ".claude/agents/ts-architecture-reviewer.md",
-          "sha256": "0558883e7000a40993104a5ce3c567c350b01ac5ed4229c61fb2674dcb81d404"
+          "sha256": "722cfacc5b42855c235391b59358f02249b268f51d2d9b9d05958e4902d7d150"
         }
       ],
       "dependentOf": [],
@@ -178,7 +178,7 @@
       "files": [
         {
           "path": ".claude/agents/ts-debugger.md",
-          "sha256": "99440cace549f360b1fa2e137fe2f4729c28a71f13bf13cbe532a31304c26803"
+          "sha256": "5f36b9cac3b24005412d0c1100a8d8e795cebfa3cda6437d4d47b67ce2245cbb"
         }
       ],
       "dependentOf": [],
@@ -193,7 +193,7 @@
       "files": [
         {
           "path": ".claude/agents/ts-security-auditor.md",
-          "sha256": "1a99f7bead5edaac62ed7031a46a8b4200cf1a61153647eab79f7278bb8dc202"
+          "sha256": "30938ab4235ed108f92ceb7616c87fdda337aac4251e3abecfee0704830756fb"
         }
       ],
       "dependentOf": [],
@@ -283,7 +283,7 @@
       "files": [
         {
           "path": ".claude/skills/cli/SKILL.md",
-          "sha256": "05139b1077dc8aa2d74d00a90c7fa7a3a075d2028d1d313eb06b6cfee44b24eb"
+          "sha256": "80dbe717b05a5ed5ec3404e00adcf2e4059a737c47ddce2dda1eeee831341199"
         },
         {
           "path": ".claude/skills/cli/references/architecture.md",
@@ -346,7 +346,7 @@
       "files": [
         {
           "path": ".claude/skills/wizard/SKILL.md",
-          "sha256": "7d4b79a573b45fc19b3e979597c5b769462dbb0219a7e00dd8bcb77131541e99"
+          "sha256": "b636c641582c257fd550064d3de47d2b6dd8786614e1e8baf319ccde5faea2c6"
         },
         {
           "path": ".claude/skills/wizard/references/architecture.md",
@@ -354,7 +354,7 @@
         },
         {
           "path": ".claude/skills/wizard/references/auditor.md",
-          "sha256": "1e6220f38a76ffd462c9286c6e2e1aaf5f70422261a56c3888380fced7730593"
+          "sha256": "5e4cae68dc876fd377a07a5286f2e3918737ba810d4b61f8e51c99948c0dbffa"
         },
         {
           "path": ".claude/skills/wizard/references/contract.md",
@@ -418,6 +418,40 @@
       ],
       "picked": false,
       "installedAt": "2026-11-11T00:30:53.321Z"
+    },
+    {
+      "id": "shared/cli-routing",
+      "kind": "rule",
+      "target": "claude",
+      "sigilVersion": "0.11.0",
+      "files": [
+        {
+          "path": ".claude/rules/shared-cli-routing.md",
+          "sha256": "6c6f5253f69ae7f0d22a4d3ecbdbf58d7b2bb24953f85dbcb92be2edd71b637d"
+        }
+      ],
+      "dependentOf": [
+        "shared/cli"
+      ],
+      "picked": false,
+      "installedAt": "2026-12-18T00:27:32.171Z"
+    },
+    {
+      "id": "shared/wizard-routing",
+      "kind": "rule",
+      "target": "claude",
+      "sigilVersion": "0.11.0",
+      "files": [
+        {
+          "path": ".claude/rules/shared-wizard-routing.md",
+          "sha256": "39d8d6d1a749ba0593764dd162682445a346c2d6475e6636549f9d453304118d"
+        }
+      ],
+      "dependentOf": [
+        "shared/wizard"
+      ],
+      "picked": false,
+      "installedAt": "2026-12-18T00:27:32.171Z"
     }
   ]
 }

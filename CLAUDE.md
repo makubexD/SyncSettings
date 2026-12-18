@@ -34,7 +34,8 @@ layered settings (base, OS, profile, machine). The bash and PowerShell engines w
 - Toolchain approved and in place: Bun 1.4.4 (`package.json`, `bun.lock`; `bun install --frozen-lockfile`). Scripts:
   `bun run lint` (tsc), `bun test src`, `bun run build` (`dist/mksync`). `tools/` holds dev-only scripts.
 - Layout: a pure core that plans actions, OS adapters that run them, one merge strategy per file type. Command parsing
-  goes under `cli/`, the first-run flow under `wizard/`: the project's CLI and wizard rules only load there.
+  goes under `cli/`, the first-run flow under `wizard/`. Where the CLI and wizard rules load is set in
+  `.sigil/overlays.yaml` (`src/cli`, `src/app`, `src/core/front`, `src/wizard`); the routing rules load always.
 - Output is byte-exact: JSON key order, CRLF on Windows, trailing newline. Values hydrated into JSON are JSON-escaped.
 - Command names, flags and exit codes are fixed by the contract ("Front door"). Renames suggested by the `cli` or
   `wizard` skill go in "Open" as a migration.
