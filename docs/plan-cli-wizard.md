@@ -108,7 +108,7 @@ a change `git revert` alone can't undo on a machine.
 
 - [x] 1.1 WIZ-4: `--reach` in the contract's setup usage; a test that every setup value flag is in setup help. Docs:
       contract.
-- [ ] 1.2 WIZ-5 and CLI-8: setup help's `--existing` default and the `<claude-mode>`/`<push-mode>` placeholders. Docs:
+- [x] 1.2 WIZ-5 and CLI-8: setup help's `--existing` default and the `<claude-mode>`/`<push-mode>` placeholders. Docs:
       contract help block, help text.
 - [ ] 1.3 WIZ-1: no `(< goes back)` on a value row that takes `<` (`prompter-terminal.ts`). Docs: none (terminal
       rendering, not contract output; `docs/plan-friendly.md` already says only hints that accept `<` name it).

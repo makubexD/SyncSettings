@@ -1982,11 +1982,13 @@ Options:
                        profile to keep them in it (default: all for
                        personal, else profile)
   --alias <name>       the public name push branches use
-  --claude <mode>      none, claude or claude-deepseek (default: claude when
+  --claude <claude-mode>
+                       none, claude or claude-deepseek (default: claude when
                        it is installed, else none)
-  --mode <mode>        push or pull-only (default: push)
-  --existing <action>  files already here: backup, keep or stop
-                       (default: backup)
+  --mode <push-mode>   push or pull-only (default: push)
+  --existing <action>  files already here: backup, keep or stop (default:
+                       backup; keep, or stop in pull-only, when this machine
+                       has changes)
   --bootstrap          also restore apps and packages (Ubuntu only)
   --no-bootstrap       don't ask about apps and packages
   --linked-folder PATH=WHERE
