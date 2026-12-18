@@ -88,19 +88,19 @@ function answerPrompt(
 }
 
 /**
- * `<` is back when there is a step to go back to. On a `value` row it is back
- * only when the value check refuses it, so a value that may be `<` is kept.
+ * Whether `<` goes back at this question: there is a step to go back to, and
+ * on a `value` row the value check refuses `<`, so a value that may be `<` is
+ * kept. The back hint is shown exactly when this holds.
  */
-function isBack(
-  text: string,
+function backAllowed(
   question: Question,
   canGoBack: boolean,
   valueCheck: (value: string) => string | undefined,
 ): boolean {
-  if (text !== BACK || !canGoBack) {
+  if (!canGoBack) {
     return false;
   }
-  return question.kind !== "value" || valueCheck(text) !== undefined;
+  return question.kind !== "value" || valueCheck(BACK) !== undefined;
 }
 
 /**
@@ -121,7 +121,8 @@ export function terminalPrompter(
       }
       // An empty last answer took the suggestion, so it shows that again.
       const previous = place.previous === "" ? undefined : place.previous;
-      const hint = place.canGoBack
+      const canGoBack = backAllowed(question, place.canGoBack, valueCheck);
+      const hint = canGoBack
         ? `${question.hint} ${BACK_HINT}`
         : question.hint;
       io.write(
@@ -145,7 +146,7 @@ export function terminalPrompter(
         const typed = trimAnswer(line);
         // Decided 4: Enter after back or a change keeps the last answer.
         const text = typed === "" && previous !== undefined ? previous : typed;
-        if (isBack(text, question, place.canGoBack, valueCheck)) {
+        if (text === BACK && canGoBack) {
           return { kind: "back" };
         }
         if (

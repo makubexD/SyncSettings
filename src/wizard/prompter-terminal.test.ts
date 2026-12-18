@@ -80,6 +80,19 @@ describe("terminalPrompter", () => {
     expect(term.output()).not.toContain("(< goes back)");
   });
 
+  test("should show the hint alone at a value row when the value check takes <", async () => {
+    const term = scripted([""]);
+    await terminalPrompter(term.io, PLAIN).ask(NAME, SECOND);
+    expect(term.output()).toContain(`${NAME.hint}\n`);
+    expect(term.output()).not.toContain("(< goes back)");
+  });
+
+  test("should end a value row's hint with the back hint when the value check refuses <", async () => {
+    const term = scripted([""]);
+    await terminalPrompter(term.io, PLAIN, REFUSES_ALL).ask(NAME, SECOND);
+    expect(term.output()).toContain(`${NAME.hint} (< goes back)\n`);
+  });
+
   test("should go back when < is typed at a choice", async () => {
     const term = scripted(["<"]);
     const reply = await terminalPrompter(term.io, PLAIN).ask(CLAUDE, SECOND);
