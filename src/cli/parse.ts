@@ -130,6 +130,9 @@ export interface ProfileSetCommand {
   readonly kind: "profile-set";
   readonly target: string;
   readonly reach: Reach;
+  /** Given as the deprecated `profile set <name> reach <value>`, which
+   * prints a warning (contract "mksync profile set", The old form). */
+  readonly oldForm?: true;
 }
 
 /** `profile show [<name>]`: print a profile, this machine's when `target` is
@@ -266,7 +269,10 @@ const PROFILE_COMPARE_VERB = "compare";
 const REACH_FIELD = "reach";
 
 const PROFILE_SET_NEEDS_ARGUMENTS =
-  "ERROR: profile set needs a profile, a field and a value: mksync profile set <name> reach all|profile";
+  "ERROR: profile set needs a profile and --reach: mksync profile set <name> --reach all|profile";
+
+/** `profile set`'s option, spelled as setup's. */
+const REACH_OPTION = "--reach";
 
 const PROFILE_SET_ONLY_REACH = "ERROR: profile set can only change reach";
 
@@ -1081,16 +1087,44 @@ function parseProfileCompare(
 }
 
 /**
- * Parse `profile set <name> reach all|profile`. Missing arguments, a field
- * other than reach and a value other than all or profile are usage errors; an
- * option where the name goes, or a fifth argument, is an unknown option.
+ * Parse `profile set <name> --reach all|profile` (contract "mksync profile
+ * set"). Without `--reach`, exactly three positionals are the deprecated
+ * `<name> reach <value>`, marked `oldForm`; its own errors keep their words.
  */
 function parseProfileSet(
   argv: readonly string[],
 ): ProfileSetCommand | ParseError {
-  const [name, field, value, extra] = argv.slice(2);
-  if (name !== undefined && isOption(name)) {
-    return error(`${UNKNOWN_OPTION_PREFIX}${escapeControl(name)}`);
+  const positionals: string[] = [];
+  let reach: string | undefined;
+  for (let index = 2; index < argv.length; index++) {
+    const arg = argv[index] ?? "";
+    if (arg === REACH_OPTION) {
+      const value = argv[index + 1];
+      if (value === undefined || isOption(value)) {
+        return error(`ERROR: ${REACH_OPTION} needs a value.`);
+      }
+      if (reach !== undefined) {
+        return error(`ERROR: ${REACH_OPTION} is repeated.`);
+      }
+      reach = value;
+      index++;
+    } else if (isOption(arg)) {
+      return error(`${UNKNOWN_OPTION_PREFIX}${escapeControl(arg)}`);
+    } else {
+      positionals.push(arg);
+    }
+  }
+  const [name, field, value, extra] = positionals;
+  if (reach !== undefined) {
+    if (name === undefined) {
+      return error(PROFILE_SET_NEEDS_ARGUMENTS);
+    }
+    if (field !== undefined) {
+      return error(`${UNKNOWN_OPTION_PREFIX}${escapeControl(field)}`);
+    }
+    return isReach(reach)
+      ? { kind: "profile-set", target: name, reach }
+      : error(SETUP_REACH_REFUSAL);
   }
   if (name === undefined || field === undefined || value === undefined) {
     return error(PROFILE_SET_NEEDS_ARGUMENTS);
@@ -1104,7 +1138,7 @@ function parseProfileSet(
   if (!isReach(value)) {
     return error(`ERROR: ${REACH_REFUSAL}`);
   }
-  return { kind: "profile-set", target: name, reach: value };
+  return { kind: "profile-set", target: name, reach: value, oldForm: true };
 }
 
 /**

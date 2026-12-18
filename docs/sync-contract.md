@@ -2164,20 +2164,21 @@ Exits 0, 1 when there is no such profile, or 2 on a usage error.
 `mksync profile set --help`:
 
 ```text
-usage: mksync profile set <name> reach all|profile
+usage: mksync profile set <name> --reach all|profile
 
 Changes where a profile's changes go by default: all sends a change to the
 layer that holds it, profile keeps changes to shared settings in the profile
 unless you move them.
 
 Arguments:
-  <name>        the profile
-  reach         the setting to change (the only one so far)
-  all|profile   its new value
+  <name>               the profile
+
+Options:
+  --reach all|profile  its new default
 
 Examples:
   mksync profile list
-  mksync profile set work1 reach all
+  mksync profile set work1 --reach all
 
 Exits 0, 1 when there is no such profile, or 2 on a usage error.
 ```
@@ -3099,7 +3100,7 @@ layer     2 file(s): claude/settings.json, vscode/settings.json
 #### `mksync profile set`
 
 ```text
-mksync profile set <name> reach all|profile
+mksync profile set <name> --reach all|profile
 ```
 
 Writes a profile's [reach](#profile-reach) into the store `profile show` reads, and prints
@@ -3107,10 +3108,16 @@ Writes a profile's [reach](#profile-reach) into the store `profile show` reads, 
 and undone by setting it back.
 
 - The same value again writes nothing and prints `Profile <name>: reach is already <value>.`, exit 0.
-- Missing arguments: `ERROR: profile set needs a profile, a field and a value: mksync profile set <name> reach
-  all|profile`, exit 2. A field other than `reach`: `ERROR: profile set can only change reach`, exit 2. A value other
-  than `all` or `profile`: `ERROR: reach must be all or profile`, exit 2. An option where `<name>` goes, or a fifth
-  argument: `Unknown option: <arg>`, exit 2.
+- No `<name>` or no `--reach`: `ERROR: profile set needs a profile and --reach: mksync profile set <name> --reach
+  all|profile`, exit 2. `--reach` with nothing after it: `ERROR: --reach needs a value.`, exit 2; with a value other
+  than `all` or `profile`: `ERROR: --reach takes all or profile`, exit 2, as setup's; given twice:
+  `ERROR: --reach is repeated.`, exit 2. An option other than `--reach`, or a second positional:
+  `Unknown option: <arg>`, exit 2.
+- **The old form** `mksync profile set <name> reach <value>` still works as before and prints on stderr first
+  `warning: 'mksync profile set <name> reach <value>' is deprecated and will be removed. Use 'mksync profile set <name>
+  --reach <value>'.` (the name and value as typed, escaped as error lines are). Its own errors keep their words: a
+  field other than `reach` is `ERROR: profile set can only change reach`, a value other than `all` or `profile` is
+  `ERROR: reach must be all or profile`, both exit 2 with no warning.
 - A profile not in the store: `ERROR: profile <name> not found: <path>`, exit 1, as `profile show`.
 - Writing the profile writes its other fields as they read, so a file without `reach` gets it with the rest
   unchanged. A file that can't be written: `ERROR: cannot write profile <name>: <reason>`, exit 1.

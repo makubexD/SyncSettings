@@ -1323,15 +1323,27 @@ describe("usage errors exit 2", () => {
 });
 
 describe("parseArgs profile set", () => {
-  test("should read a profile, reach and its value", () => {
-    // Act
-    const parsed = parseArgs(["profile", "set", "work-1", "reach", "all"]);
+  const NEEDS =
+    "ERROR: profile set needs a profile and --reach: mksync profile set <name> --reach all|profile";
 
-    // Assert
-    expect(parsed).toEqual({
+  test.each([
+    [["profile", "set", "work-1", "--reach", "all"]],
+    [["profile", "set", "--reach", "all", "work-1"]],
+    [["profile", "set", "work-1", "--reach=all"]],
+  ])("should read a profile and --reach for %j", (argv) => {
+    expect(parseArgs(argv)).toEqual({
       kind: "profile-set",
       target: "work-1",
       reach: "all",
+    });
+  });
+
+  test("should read the old positional form and mark it", () => {
+    expect(parseArgs(["profile", "set", "work-1", "reach", "profile"])).toEqual({
+      kind: "profile-set",
+      target: "work-1",
+      reach: "profile",
+      oldForm: true,
     });
   });
 
@@ -1339,20 +1351,20 @@ describe("parseArgs profile set", () => {
     [["profile", "set"]],
     [["profile", "set", "work-1"]],
     [["profile", "set", "work-1", "reach"]],
-  ])("should name the missing arguments for %j", (argv) => {
-    // Act
-    const parsed = parseArgs(argv);
-
-    // Assert
-    expect(parsed).toEqual({
-      kind: "error",
-      code: 2,
-      message:
-        "ERROR: profile set needs a profile, a field and a value: mksync profile set <name> reach all|profile",
-    });
+    [["profile", "set", "--reach", "all"]],
+  ])("should name what is missing for %j", (argv) => {
+    expect(parseArgs(argv)).toEqual({ kind: "error", code: 2, message: NEEDS });
   });
 
   test.each([
+    [["profile", "set", "work-1", "--reach"], "ERROR: --reach needs a value."],
+    [["profile", "set", "work-1", "--reach", "--yes"], "ERROR: --reach needs a value."],
+    [["profile", "set", "work-1", "--reach", "wide"], "ERROR: --reach takes all or profile"],
+    [
+      ["profile", "set", "work-1", "--reach", "all", "--reach", "all"],
+      "ERROR: --reach is repeated.",
+    ],
+    [["profile", "set", "work-1", "x", "--reach", "all"], "Unknown option: x"],
     [
       ["profile", "set", "work-1", "label", "x"],
       "ERROR: profile set can only change reach",
@@ -1364,11 +1376,7 @@ describe("parseArgs profile set", () => {
     [["profile", "set", "work-1", "reach", "all", "x"], "Unknown option: x"],
     [["profile", "set", "--yes", "reach", "all"], "Unknown option: --yes"],
   ])("should refuse %j", (argv, message) => {
-    // Act
-    const parsed = parseArgs(argv);
-
-    // Assert
-    expect(parsed).toEqual({ kind: "error", code: 2, message });
+    expect(parseArgs(argv)).toEqual({ kind: "error", code: 2, message });
   });
 });
 

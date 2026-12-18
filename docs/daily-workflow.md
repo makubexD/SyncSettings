@@ -64,7 +64,7 @@ questions with a guess in brackets (Enter takes it), asks any value it needs, an
 profile also gets one more question: `Should changes made on this machine go to all your machines by default?` Yes
 (the guess for `personal`) shares what you change with every machine; no (the guess for a work profile) keeps changes
 to shared settings in the profile. `mksync profile show` prints the answer on its `reach` line, and
-`mksync profile set <profile> reach all` (or `profile`) changes it later:
+`mksync profile set <profile> --reach all` (or `profile`) changes it later:
 
 ```text
 Machine box1: profile personal, none, push with a preview.

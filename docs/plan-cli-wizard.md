@@ -142,7 +142,7 @@ a change `git revert` alone can't undo on a machine.
 
 **Phase 3, CLI BREAKING wording and syntax** (first: the three "Open" migration entries in `docs/design-layers.md`)
 
-- [ ] 3.1 CLI-1: `profile set <name> --reach`, the old form with its warning (case `profile-set-reach` both ways).
+- [x] 3.1 CLI-1: `profile set <name> --reach`, the old form with its warning (case `profile-set-reach` both ways).
       Docs: contract, help, daily-workflow, design "Open".
 - [ ] 3.2 CLI-3a: `ERROR: unexpected argument <arg>.` for stray positionals, every parser. Docs: contract, cases.
 - [ ] 3.3 CLI-3b: push's `ERROR: -m needs a value.`; every `ERROR:` line ends with a period. Docs: contract, cases.

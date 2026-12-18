@@ -16,6 +16,8 @@ Newest first. Each release is a `v<x.y.z>` tag on `master`; update a machine wit
 
 ### Changed
 
+- **Breaking, with the old form kept:** `mksync profile set <name> --reach all|profile`, spelled like setup's
+  `--reach`. The old `mksync profile set <name> reach <value>` still works and prints a deprecation warning.
 - `mksync --help` names `compare` in the `profile` line (`show, change, compare or retire a profile`).
 - `mksync setup` at a terminal: on a fresh machine whose suggested profile is new, the list ends with `new: <name>`,
   marked, so Enter and its number pick it, instead of the list showing only `1) personal`.
