@@ -581,6 +581,8 @@ sets that one up the same way. Quote a `~/` path, as `Same as:` does; the progra
 
 ```bash
 mksync machine show      # the record, six lines
+mksync machine list      # the machine names, one per line (before a retire)
+mksync profile list      # the profile names, one per line (before show, set or retire)
 mksync check             # what a pull would change, with the profile and machine layers
 ```
 

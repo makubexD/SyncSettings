@@ -145,6 +145,12 @@ export interface ProfileCompareCommand {
   readonly kind: "profile-compare";
 }
 
+/** `machine list` and `profile list`: the live names, one per line (contract
+ * "mksync machine list", "mksync profile list"). */
+export interface ListCommand {
+  readonly kind: "machine-list" | "profile-list";
+}
+
 /** `setting list [--profile <p>]`: the settings above the base, for the
  * record's profile or the one `--profile` names (contract "mksync setting"). */
 export interface SettingListCommand {
@@ -230,6 +236,7 @@ export type ParsedCommand =
   | ProfileShowCommand
   | ProfileSetCommand
   | ProfileCompareCommand
+  | ListCommand
   | SettingListCommand
   | SettingMoveCommand
   | CommitCommand
@@ -245,6 +252,9 @@ const VERSION_OPTION = "--version";
 const MACHINE_COMMAND = "machine";
 
 const MACHINE_SHOW_VERB = "show";
+
+/** `machine list` and `profile list`. */
+const LIST_VERB = "list";
 
 const PROFILE_SHOW_VERB = "show";
 
@@ -293,8 +303,8 @@ const HELP_OPTIONS: readonly string[] = ["--help", "-h"];
 
 /** Each group's verbs, in the order its errors name them (decision 5). */
 const GROUP_VERBS = {
-  machine: ["show", "retire"],
-  profile: ["show", "set", "compare", "retire"],
+  machine: ["list", "show", "retire"],
+  profile: ["list", "show", "set", "compare", "retire"],
   setting: ["list", "move"],
 } as const;
 
@@ -338,6 +348,13 @@ const COMMIT_COMMAND = "commit";
 
 const MESSAGE_OPTION = "-m";
 
+/** `-m`'s long form (push). */
+const MESSAGE_LONG_OPTION = "--message";
+
+/** Ends the options of the commands that take paths: every argument after it
+ * is a path (contract "Front door"). */
+const END_OF_OPTIONS = "--";
+
 const PARTIAL_OPTION = "--partial";
 
 const STATUS_COMMAND = "status";
@@ -364,6 +381,9 @@ const PUSH_FORCE = "--force";
 
 /** `front_push`'s missing `-m` value, before any child runs. */
 const MESSAGE_NEEDS_VALUE = "Missing value for -m";
+
+/** Push's `--message` with nothing after it. */
+const MESSAGE_LONG_NEEDS_VALUE = "ERROR: --message needs a value.";
 
 const STATUSLINE_COMMAND = "statusline";
 
@@ -662,6 +682,10 @@ function parsePaths(
     if (arg === undefined) {
       break;
     }
+    if (arg === END_OF_OPTIONS) {
+      paths.push(...argv.slice(index + 1));
+      break;
+    }
     if (isOption(arg)) {
       return error(`${UNKNOWN_OPTION_PREFIX}${escapeControl(arg)}`);
     }
@@ -735,6 +759,10 @@ function parsePull(argv: readonly string[]): PullCommand | ParseError {
     if (arg === undefined) {
       break;
     }
+    if (arg === END_OF_OPTIONS) {
+      paths.push(...argv.slice(index + 1));
+      break;
+    }
     if (arg === PULL_YES) {
       yes = true;
     } else if (arg === PULL_FORCE) {
@@ -768,6 +796,10 @@ function parsePush(argv: readonly string[]): PushCommand | ParseError {
     if (arg === undefined) {
       break;
     }
+    if (arg === END_OF_OPTIONS) {
+      paths.push(...argv.slice(index + 1));
+      break;
+    }
     if (arg === PUSH_YES) {
       yes = true;
       index++;
@@ -778,10 +810,12 @@ function parsePush(argv: readonly string[]): PushCommand | ParseError {
       index++;
       continue;
     }
-    if (arg === MESSAGE_OPTION) {
+    if (arg === MESSAGE_OPTION || arg === MESSAGE_LONG_OPTION) {
       const value = argv[index + 1];
       if (value === undefined) {
-        return error(MESSAGE_NEEDS_VALUE);
+        return error(
+          arg === MESSAGE_OPTION ? MESSAGE_NEEDS_VALUE : MESSAGE_LONG_NEEDS_VALUE,
+        );
       }
       message = value;
       index += 2;
@@ -1021,6 +1055,18 @@ function parseProfileShow(
     : error(`${UNKNOWN_OPTION_PREFIX}${escapeControl(extra)}`);
 }
 
+/** Parse `machine list` or `profile list`: no arguments; any argument after
+ * the verb is `Unknown option: <arg>`. */
+function parseList(
+  argv: readonly string[],
+  kind: ListCommand["kind"],
+): ListCommand | ParseError {
+  const extra = argv[2];
+  return extra === undefined
+    ? { kind }
+    : error(`${UNKNOWN_OPTION_PREFIX}${escapeControl(extra)}`);
+}
+
 /**
  * Parse `profile compare`: no arguments; any argument after the verb is
  * `Unknown option: <arg>`.
@@ -1231,15 +1277,65 @@ function parseSetting(
     : groupUnknownVerb("setting", verb);
 }
 
+/** The options that take a value, the ones `--opt=value` may join. */
+const VALUE_OPTIONS: ReadonlySet<string> = new Set([
+  ...SETUP_VALUE_FLAGS,
+  SETTING_PROFILE,
+  SETTING_TO,
+  ONLY_OPTION,
+  MESSAGE_LONG_OPTION,
+]);
+
+/**
+ * Contract "Front door": `--opt=value` is `--opt value` for an option that
+ * takes a value, split at the first `=`; any other `=` form stays as typed.
+ * The argument after a value option (or `-m`) is its value as typed, and
+ * nothing after `--` is touched.
+ */
+function splitJoinedValues(argv: readonly string[]): {
+  /** The arguments with every joined value split. */
+  readonly args: readonly string[];
+  /** How many of `args` come before the `--` that ends the options: all of
+   * them when there is none. A `--` that is a value option's value doesn't
+   * end them. */
+  readonly optionCount: number;
+} {
+  const split: string[] = [];
+  let optionCount: number | undefined;
+  for (let index = 0; index < argv.length; index++) {
+    const arg = argv[index] ?? "";
+    if (arg === END_OF_OPTIONS) {
+      optionCount = split.length;
+      split.push(...argv.slice(index));
+      break;
+    }
+    if (VALUE_OPTIONS.has(arg) || arg === MESSAGE_OPTION) {
+      split.push(...argv.slice(index, index + 2));
+      index++;
+      continue;
+    }
+    const equals = arg.indexOf("=");
+    const name = arg.slice(0, equals);
+    if (equals > 0 && VALUE_OPTIONS.has(name)) {
+      split.push(name, arg.slice(equals + 1));
+      continue;
+    }
+    split.push(arg);
+  }
+  return { args: split, optionCount: optionCount ?? split.length };
+}
+
 /**
  * Parse argv into the program's command, its help, the version or an
  * option error. An argument that starts with `-` and isn't a valid flag for
  * the verb is `Unknown option: <arg>`, as the entry points print it; a stray
  * positional argument gets the same message, as the bash entry points do.
  */
-export function parseArgs(argv: readonly string[]): ParsedCommand {
-  if (argv.some((arg) => HELP_OPTIONS.includes(arg))) {
-    return parseHelp(argv);
+export function parseArgs(typed: readonly string[]): ParsedCommand {
+  const { args: argv, optionCount } = splitJoinedValues(typed);
+  const options = argv.slice(0, optionCount);
+  if (options.some((arg) => HELP_OPTIONS.includes(arg))) {
+    return parseHelp(options);
   }
   const command = argv[0];
   if (command === undefined) {
@@ -1295,6 +1391,9 @@ export function parseArgs(argv: readonly string[]): ParsedCommand {
     if (verb === RETIRE_VERB) {
       return parseRetire(argv, "machine-retire");
     }
+    if (verb === LIST_VERB) {
+      return parseList(argv, "machine-list");
+    }
     if (verb !== MACHINE_SHOW_VERB) {
       return isOption(verb)
         ? error(`${UNKNOWN_OPTION_PREFIX}${escapeControl(verb)}`)
@@ -1321,6 +1420,9 @@ export function parseArgs(argv: readonly string[]): ParsedCommand {
     }
     if (verb === PROFILE_COMPARE_VERB) {
       return parseProfileCompare(argv);
+    }
+    if (verb === LIST_VERB) {
+      return parseList(argv, "profile-list");
     }
     return isOption(verb)
       ? error(`${UNKNOWN_OPTION_PREFIX}${escapeControl(verb)}`)

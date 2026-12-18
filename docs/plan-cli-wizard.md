@@ -102,6 +102,13 @@ fixed. **WIZ-7 kept as is (decided):** at a terminal the profile retry still say
 the `new:` line as N+1; the line is contract output for piped runs, where it is exact, and at a terminal Enter picks
 the marked suggestion.
 
+Phase 2's validation pass (2026-12-18, `cli-auditor`, ids local to that pass) found four low items: help after a `--`
+that is a value option's value (fixed), the contract's wording for a value starting with `-` (fixed to the behaviour:
+only `-m`/`--message` take one), and the top help's group lines (now both plural). **Kept as is (decided):** an `=`
+form of an option another command takes is reported under the split name (`pull --profile=x` is
+`Unknown option: --profile`), since the split doesn't know the command; and push's options keep their wider column
+for `-m, --message <msg>`.
+
 ## Plan (tasks; the live checklist)
 
 Each task is test-first: the contract line or test, run red, the code, the whole suite, the docs, one commit. Each
@@ -125,13 +132,13 @@ a change `git revert` alone can't undo on a machine.
 
 **Phase 2, CLI additive** (files: `src/cli/parse.ts`, `src/cli/help.ts`, `src/app/`, `src/main.ts`, contract, cases)
 
-- [ ] 2.1 CLI-5a: `push --message`. Docs: contract, help.
-- [ ] 2.2 CLI-5b: `--opt=value` for every value option. Docs: contract "Front door"; design "Open" `=` entry closed.
-- [ ] 2.3 CLI-5c: `--` ends options for pull, push, diff, check. Docs: contract.
-- [ ] 2.4 CLI-6a: `mksync profile list` (case, parser, store read, help). Docs: contract, help, daily-workflow.
-- [ ] 2.5 CLI-6b: `mksync machine list`. Docs: contract, help, daily-workflow.
-- [ ] 2.6 CLI-7: `Examples:` blocks and 130 in the top help. Docs: contract help blocks, help.
-- [ ] 2.7 `cli-auditor` on the phase; CHANGELOG. Docs: CHANGELOG.
+- [x] 2.1 CLI-5a: `push --message`. Docs: contract, help.
+- [x] 2.2 CLI-5b: `--opt=value` for every value option. Docs: contract "Front door"; design "Open" `=` entry closed.
+- [x] 2.3 CLI-5c: `--` ends options for pull, push, diff, check. Docs: contract.
+- [x] 2.4 CLI-6a: `mksync profile list` (case, parser, store read, help). Docs: contract, help, daily-workflow.
+- [x] 2.5 CLI-6b: `mksync machine list`. Docs: contract, help, daily-workflow.
+- [x] 2.6 CLI-7: `Examples:` blocks and 130 in the top help. Docs: contract help blocks, help.
+- [x] 2.7 `cli-auditor` on the phase; CHANGELOG. Docs: CHANGELOG.
 
 **Phase 3, CLI BREAKING wording and syntax** (first: the three "Open" migration entries in `docs/design-layers.md`)
 

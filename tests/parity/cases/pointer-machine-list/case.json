@@ -1,0 +1,44 @@
+{
+  "description": "machine list and profile list with a pointer record read the clone: every live record under machines/ (a retired one left out) and every profile, with no unknown line; nothing is written (Machines (program only), mksync machine list, mksync profile list; The repo store).",
+  "configV2": {
+    "schemaVersion": 2,
+    "modules": {
+      "parity": {
+        "description": "Parity case files"
+      }
+    },
+    "entries": [
+      {
+        "file": "parity/settings.json",
+        "module": "parity",
+        "merge": "whole",
+        "localPath": "~/.config/parity/settings.json",
+        "description": "Parity settings"
+      }
+    ]
+  },
+  "env": {
+    "SYNC_HOSTNAME": "wk1-laptop",
+    "SYNC_DOMAIN": "",
+    "MKSYNC_VISIBILITY": "private"
+  },
+  "git": "committed",
+  "commands": [
+    {
+      "command": "args",
+      "argv": [
+        "machine",
+        "list"
+      ],
+      "stderr": true
+    },
+    {
+      "command": "args",
+      "argv": [
+        "profile",
+        "list"
+      ],
+      "stderr": true
+    }
+  ]
+}

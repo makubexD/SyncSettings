@@ -130,8 +130,8 @@ describe("parseArgs help", () => {
   });
 
   test("should still name an unknown group verb given --help", () => {
-    expect(parseArgs(["machine", "list", "--help"])).toEqual(
-      groupError("ERROR: unknown machine command list", "machine"),
+    expect(parseArgs(["machine", "edit", "--help"])).toEqual(
+      groupError("ERROR: unknown machine command edit", "machine"),
     );
   });
 
@@ -505,9 +505,9 @@ describe("parseArgs", () => {
     expect(parseArgs(["machine", "show"])).toEqual(MACHINE_SHOW);
   });
 
-  test("should ask for show or retire when machine has no verb", () => {
+  test("should ask for its verbs when machine has no verb", () => {
     expect(parseArgs(["machine"])).toEqual(
-      groupError("ERROR: machine needs show or retire", "machine"),
+      groupError("ERROR: machine needs list, show or retire", "machine"),
     );
   });
 
@@ -581,15 +581,15 @@ describe("parseArgs", () => {
     );
   });
 
-  test("should ask for show or retire when profile has no verb", () => {
+  test("should ask for its verbs when profile has no verb", () => {
     expect(parseArgs(["profile"])).toEqual(
-      groupError("ERROR: profile needs show, set, compare or retire", "profile"),
+      groupError("ERROR: profile needs list, show, set, compare or retire", "profile"),
     );
   });
 
-  test("should name a profile verb that isn't show or retire", () => {
-    expect(parseArgs(["profile", "list"])).toEqual(
-      groupError("ERROR: unknown profile command list", "profile"),
+  test("should name a profile verb that isn't one of the group's", () => {
+    expect(parseArgs(["profile", "edit"])).toEqual(
+      groupError("ERROR: unknown profile command edit", "profile"),
     );
   });
 
@@ -1316,8 +1316,8 @@ describe("usage errors exit 2", () => {
   });
 
   test("should exit 2 on an unknown verb in a group", () => {
-    expect(parseArgs(["machine", "list"])).toEqual(
-      groupError("ERROR: unknown machine command list", "machine"),
+    expect(parseArgs(["machine", "edit"])).toEqual(
+      groupError("ERROR: unknown machine command edit", "machine"),
     );
   });
 });
@@ -1369,5 +1369,109 @@ describe("parseArgs profile set", () => {
 
     // Assert
     expect(parsed).toEqual({ kind: "error", code: 2, message });
+  });
+});
+
+describe("parseArgs joined values and --", () => {
+  test("should read a value option joined by = as the option and its value", () => {
+    expect(parseArgs(["setting", "list", "--profile=work-1"])).toEqual(
+      parseArgs(["setting", "list", "--profile", "work-1"]),
+    );
+  });
+
+  test("should split at the first = only", () => {
+    expect(parseArgs(["setup", "--value=KEY=a=b", "--yes"])).toEqual(
+      parseArgs(["setup", "--value", "KEY=a=b", "--yes"]),
+    );
+  });
+
+  test("should keep an = form of an option that takes no value as typed", () => {
+    expect(parseArgs(["pull", "--yes=1"])).toEqual({
+      kind: "error",
+      code: 2,
+      message: "Unknown option: --yes=1",
+    });
+  });
+
+  test("should keep the argument after a value option as typed when it holds =", () => {
+    const parsed = parseArgs(["push", "-m", "--profile=x"]);
+    expect(parsed).toMatchObject({ kind: "push", message: "--profile=x" });
+  });
+
+  test("should read push --message as -m", () => {
+    expect(parseArgs(["push", "--message", "fix"])).toEqual(
+      parseArgs(["push", "-m", "fix"]),
+    );
+    expect(parseArgs(["push", "--message=fix"])).toEqual(
+      parseArgs(["push", "-m", "fix"]),
+    );
+  });
+
+  test("should name --message when it has no value", () => {
+    expect(parseArgs(["push", "--message"])).toEqual({
+      kind: "error",
+      code: 2,
+      message: "ERROR: --message needs a value.",
+    });
+  });
+
+  test.each([
+    ["pull", { kind: "pull", paths: ["-x", "--help"] }],
+    ["push", { kind: "push", paths: ["-x", "--help"] }],
+    ["diff", { kind: "diff", paths: ["-x", "--help"] }],
+    ["check", { kind: "run", only: ["-x", "--help"] }],
+  ])("should read every argument after -- as a path for %s", (command, want) => {
+    expect(parseArgs([command, "--", "-x", "--help"])).toMatchObject(want);
+  });
+
+  test("should keep a second -- as a path", () => {
+    expect(parseArgs(["diff", "--", "--"])).toMatchObject({
+      kind: "diff",
+      paths: ["--"],
+    });
+  });
+
+  test("should refuse -- for a command without paths", () => {
+    expect(parseArgs(["status", "--"])).toEqual({
+      kind: "error",
+      code: 2,
+      message: "Unknown option: --",
+    });
+  });
+});
+
+describe("parseArgs list verbs", () => {
+  test.each([
+    ["machine", "machine-list"],
+    ["profile", "profile-list"],
+  ] as const)("should parse %s list", (group, kind) => {
+    expect(parseArgs([group, "list"])).toEqual({ kind });
+  });
+
+  test.each(["machine", "profile"])(
+    "should refuse an argument after %s list",
+    (group) => {
+      expect(parseArgs([group, "list", "x"])).toEqual({
+        kind: "error",
+        code: 2,
+        message: "Unknown option: x",
+      });
+    },
+  );
+});
+
+describe("parseArgs help around --", () => {
+  test("should still find --help when -- is a value option's value", () => {
+    expect(parseArgs(["push", "-m", "--", "--help"])).toEqual({
+      kind: "help",
+      topic: "push",
+    });
+  });
+
+  test("should not look for --help after the -- that ends the options", () => {
+    expect(parseArgs(["diff", "--", "--help"])).toMatchObject({
+      kind: "diff",
+      paths: ["--help"],
+    });
   });
 });

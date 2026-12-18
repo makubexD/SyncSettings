@@ -1,0 +1,16 @@
+{
+  "name": "wk2-desk",
+  "profile": "work-1",
+  "os": "linux",
+  "hostname": "wk2-desk",
+  "domain": null,
+  "claude": "claude-deepseek",
+  "pullOnly": false,
+  "modules": {
+    "add": [],
+    "remove": []
+  },
+  "values": {},
+  "replaced": [],
+  "retired": false
+}

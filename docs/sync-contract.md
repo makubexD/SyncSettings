@@ -1116,7 +1116,7 @@ that isn't the recorded one: `Repo      : <path>  (using this folder's clone; yo
 | `mksync check`, `mksync preview`                   | The [import check](#import-check) and the [export preview](#export-preview); neither writes anything                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              | 0, 3 from a check that found changes, or 1 on an error                  |
 | `mksync setup [--yes] [--bootstrap] …`             | Doctor first: a `MISSING` line stops setup with exit 1, before the import check or any question. Then the scan, the profiles, the machine record's questions with the import check's and diff's summary above question 4, and on Ubuntu with an executable `bootstrap/linux.sh` `Also restore apps and packages … [y/N]` (`--bootstrap` chooses it). Then the summary, the guard block and `Save these choices and copy the settings?` ([`mksync setup`](#mksync-setup)); only a yes writes anything. The bootstrap runs question 4's choice as its import step; without it, setup acts on question 4. macOS and Windows never ask, and `--bootstrap` there is `ERROR: --bootstrap is Ubuntu only.`, exit 1, before the doctor. Ctrl-C at a question or the review cancels (exit 130); during the run it starts nothing more (exit 130).                                                                                                                                                                                                          | 0, 1 on an error, 2 on a usage error, 130 when cancelled or interrupted |
 | `mksync update`                                    | Replaces the installed program with a newer release, checked as the installers check ([Update](#update))                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          | 0, 1 on a failed download or check, 2 run from the clone                |
-| `mksync machine …`, `mksync profile …`             | The machine record, a profile (`mksync profile show`, `mksync profile set`, `mksync profile compare`) and retiring a machine or profile ([Machines](#machines))                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   | as there                                                                |
+| `mksync machine …`, `mksync profile …`             | The machine record, a profile (`mksync profile show`, `mksync profile set`, `mksync profile compare`), the names (`mksync machine list`, `mksync profile list`) and retiring a machine or profile ([Machines](#machines))                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   | as there                                                                |
 | `mksync setting list`, `mksync setting move …`     | Lists the settings the layers above the base set, and moves one setting into another layer ([`mksync setting`](#mksync-setting))                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  | as there                                                                |
 
 `mksync pull` protects this machine's own changes: when the import check finds changes and `--force` isn't given, it
@@ -1767,6 +1767,14 @@ directly; they run and answer `--help`, but stay off the top-level help
   ([design, "Decided in phase 9"](design-layers.md#decided-in-phase-9), decision 7). `Unknown option:` gets no hint
   line. Run with no command, it is `mksync status`: the same output and exit. `--help` and `-h` print help, exit 0
   ([Help](#help)).
+- An option that takes a value also takes it joined by `=`: `--profile=work-1` is `--profile work-1`, and
+  `--message=` gives an empty message. Only those options split: `--yes=1` is `Unknown option: --yes=1`. `-m` takes
+  its value as the next argument only. The argument after `-m` or `--message` is the message as typed, even one that
+  starts with `-` or holds `=`; for any other value option a value starting with `-`, joined or not, counts as
+  missing. A value option with nothing after it is `ERROR: <option> needs a value.`, exit 2 (the export's `--only` says
+  `needs a path`, and push's `-m` has its own line below).
+- `--` ends the options of `pull`, `push`, `diff` and `check`: every argument after it is a path, even one starting
+  with `-`. Any other command takes `--` as `Unknown option: --`.
 - An unknown command, a first word that is no command and doesn't start with `-`, prints on stderr, exit 2:
 
   ```text
@@ -1780,9 +1788,9 @@ directly; they run and answer `--help`, but stay off the top-level help
   `Run mksync <group> --help for its commands.`:
 
   ```text
-  ERROR: machine needs show or retire
+  ERROR: machine needs list, show or retire
   ERROR: unknown machine command <verb>
-  ERROR: profile needs show, set, compare or retire
+  ERROR: profile needs list, show, set, compare or retire
   ERROR: unknown profile command <verb>
   ERROR: setting needs list or move
   ERROR: unknown setting command <verb>
@@ -1802,7 +1810,8 @@ value`; neither can clear the screen. Everything else prints as typed. A value, 
 - Flag errors, each a usage error, exit 2, before anything runs: `ERROR: --only needs a path.`,
   `ERROR: --diff cannot be combined with --preview or --yes.`, `ERROR: --check cannot be combined with
 --reset-values.`, `ERROR: --preview and --yes can't be used together.`, and for a `-m` with nothing after it
-  `Missing value for -m` (`push`) or `ERROR: -m needs a value.` (`commit`). `--preview` with `--reset-values` is
+  `Missing value for -m` (`push`) or `ERROR: -m needs a value.` (`commit`); push's `--message` with nothing after it
+  is `ERROR: --message needs a value.` `--preview` with `--reset-values` is
   `Unknown option: --reset-values`, exit 2. `--preview` with `--only` is the export's own refusal, exit 1
   ([Picking files](#picking-files)).
 
@@ -1845,8 +1854,8 @@ Set up and look after:
   setup         first run: the machine record, its values, the first sync
   doctor        check what mksync needs
   update        replace mksync with the newest release
-  machine       show or retire a machine record
-  profile       show, change, compare or retire a profile
+  machine       list, show or retire machine records
+  profile       list, show, change, compare or retire profiles
   setting       list the settings above the base, or move one
   statusline    print Claude Code's status line
 
@@ -1854,7 +1863,8 @@ Options:
   -h, --help    show this help; mksync <command> --help shows a command's
   --version     print mksync's version
 
-Exit codes: 0 done, 1 failed, 2 usage error, 3 changes found (check, diff).
+Exit codes: 0 done, 1 failed, 2 usage error, 3 changes found (check, diff),
+130 cancelled (setup).
 Saying no exits 0 for pull, push and setup, 1 for retire and setting move.
 ```
 
@@ -1883,7 +1893,7 @@ Exits 0, 1 with a MISSING line, or 2 on a usage error.
 `mksync pull --help`:
 
 ```text
-usage: mksync pull [--yes] [--force] [<path>...]
+usage: mksync pull [--yes] [--force] [--] [<path>...]
 
 Takes the repo's changes: fast-forwards the clone, shows what would change,
 asks, then applies it (each changed file keeps a .bak).
@@ -1895,24 +1905,34 @@ Options:
   --yes         apply without asking; refuses a pull with no sync point
   --force       skip the check for files changed here; asks [y/N]
 
+Examples:
+  mksync pull
+  mksync pull dotfiles/common/git/.gitconfig
+
 Exits 0 when done or declined, 1 on an error, 2 on a usage error.
 ```
 
 `mksync push --help`:
 
 ```text
-usage: mksync push [--yes] [--force] [-m <msg>] [<path>...]
+usage: mksync push [--yes] [--force] [-m <msg>] [--] [<path>...]
 
 Sends this machine's changes: exports them into the clone, shows them, asks,
 then opens a pull request from a sync/ branch. Never pushes to master.
 
 Arguments:
-  <path>...     only these repo paths; the push then records no sync point
+  <path>...            only these repo paths; the push then records no sync
+                       point
 
 Options:
-  --yes         answer every question with its suggestion
-  --force       also send files that changed on both sides
-  -m <msg>      the commit message (default: one made from the changes)
+  --yes                answer every question with its suggestion
+  --force              also send files that changed on both sides
+  -m, --message <msg>  the commit message (default: one made from the
+                       changes)
+
+Examples:
+  mksync push
+  mksync push -m 'git aliases' dotfiles/common/git/.gitconfig
 
 Exits 0 when done or declined, 1 on an error, 2 on a usage error.
 ```
@@ -1920,7 +1940,7 @@ Exits 0 when done or declined, 1 on an error, 2 on a usage error.
 `mksync diff --help`:
 
 ```text
-usage: mksync diff [<path>...]
+usage: mksync diff [--] [<path>...]
 
 Shows what differs between this machine and the repo, grouped by which side
 changed it, with the changed lines and the commands that apply. Writes
@@ -1937,7 +1957,7 @@ usage error.
 `mksync check --help`:
 
 ```text
-usage: mksync check [<path>...]
+usage: mksync check [--] [<path>...]
 
 Shows what a pull would change on this machine. Writes nothing.
 
@@ -2004,6 +2024,10 @@ Options:
 Asks only what no flag gives. At a terminal, < goes back and the review lets
 you change an answer. Scripts: pass every answer as a flag, with --yes.
 
+Examples:
+  mksync setup
+  mksync setup --profile work1 --mode pull-only --yes
+
 Exits 0 when done or stopped, 1 on an error, 2 on a usage error, 130 when
 cancelled.
 ```
@@ -2036,6 +2060,7 @@ Exits 0, or 2 on a usage error.
 usage: mksync machine <command>
 
 Commands:
+  list          the machine names, one per line
   show          print this machine's record
   retire        retire a machine record, so it can't push
 
@@ -2048,6 +2073,7 @@ Run mksync machine <command> --help for its options.
 usage: mksync profile <command>
 
 Commands:
+  list          the profile names, one per line
   show          print a profile: label, modules, value keys, layer files
   set           change where a profile's changes go by default
   compare       what the profiles could share, as setting move commands
@@ -2066,6 +2092,17 @@ Commands:
   move          move one setting, or one whole file, into another layer
 
 Run mksync setting <command> --help for its options.
+```
+
+`mksync machine list --help`:
+
+```text
+usage: mksync machine list
+
+Prints every machine record that isn't retired, one name per line. Until the
+repo is private and backed up, only this machine's record is known.
+
+Exits 0, or 2 on a usage error.
 ```
 
 `mksync machine show --help`:
@@ -2092,7 +2129,22 @@ Arguments:
 Options:
   --yes         retire without asking
 
+Examples:
+  mksync machine list
+  mksync machine retire old-laptop
+
 Exits 0 when retired, 1 when declined or on an error, 2 on a usage error.
+```
+
+`mksync profile list --help`:
+
+```text
+usage: mksync profile list
+
+Prints every profile that isn't retired, one name per line. Until the repo is
+private and backed up, only the profiles made on this machine are known.
+
+Exits 0, or 2 on a usage error.
 ```
 
 `mksync profile show --help`:
@@ -2123,6 +2175,10 @@ Arguments:
   reach         the setting to change (the only one so far)
   all|profile   its new value
 
+Examples:
+  mksync profile list
+  mksync profile set work1 reach all
+
 Exits 0, 1 when there is no such profile, or 2 on a usage error.
 ```
 
@@ -2150,6 +2206,10 @@ Arguments:
 
 Options:
   --yes         retire without asking
+
+Examples:
+  mksync profile list
+  mksync profile retire work2
 
 Exits 0 when retired, 1 when declined or on an error, 2 on a usage error.
 ```
@@ -2186,6 +2246,10 @@ Options:
   --to <layer>  base (all machines), os (this OS), profile or machine
   --dry-run     show the writes and write nothing
   --yes         move without asking
+
+Examples:
+  mksync setting list
+  mksync setting move vscode/settings.json editor.fontSize --to base --dry-run
 
 Exits 0 when moved, 1 when refused or declined, 2 on a usage error.
 ```
@@ -2929,6 +2993,19 @@ only this machine's own record, so only a moved disk can take one over). Until t
 taken-over record and its profile are written to local state; the repo's `machines/` and `profiles/` are left as they
 are.
 
+#### `mksync machine list`
+
+```text
+mksync machine list
+```
+
+Prints the name of every machine record that isn't retired, one per line on stdout, in code-unit order, exit 0;
+nothing when there is none. With [the repo store](#retire) it lists every record under the clone's `machines/`. While
+the store is the state folder it knows only this machine's record, and stderr ends with
+`Other machines: unknown until the repo is private and backed up.` A store that can't be read stops it as it stops
+`machine show`. Any argument after `list`: `Unknown option: <arg>`, exit 2. It reads; it never writes or asks, and it
+reads no network.
+
 #### `mksync machine show`
 
 Prints the record, six lines, exit 0:
@@ -2972,6 +3049,19 @@ If this is a new machine, run: mksync setup --replace wk1-laptop
 ```
 
 `export --preview` prints the same lines as `warning:` and goes on.
+
+#### `mksync profile list`
+
+```text
+mksync profile list
+```
+
+Prints the name of every profile in the store `profile show` reads that isn't retired, one per line on stdout, in
+code-unit order, exit 0; nothing when there is none. While the store is the state folder it knows only the profiles
+made on this machine, and stderr ends with
+`Profiles made on other machines: unknown until the repo is private and backed up.` A store that can't be read stops
+it as it stops `profile show`. Any argument after `list`: `Unknown option: <arg>`, exit 2. It reads; it never writes
+or asks, and it reads no network.
 
 #### `mksync profile show`
 

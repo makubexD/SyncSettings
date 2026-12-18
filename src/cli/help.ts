@@ -19,8 +19,10 @@ export type HelpTopic =
   | "machine"
   | "profile"
   | "setting"
+  | "machine list"
   | "machine show"
   | "machine retire"
+  | "profile list"
   | "profile show"
   | "profile set"
   | "profile compare"
@@ -49,8 +51,8 @@ Set up and look after:
   setup         first run: the machine record, its values, the first sync
   doctor        check what mksync needs
   update        replace mksync with the newest release
-  machine       show or retire a machine record
-  profile       show, change, compare or retire a profile
+  machine       list, show or retire machine records
+  profile       list, show, change, compare or retire profiles
   setting       list the settings above the base, or move one
   statusline    print Claude Code's status line
 
@@ -58,7 +60,8 @@ Options:
   -h, --help    show this help; mksync <command> --help shows a command's
   --version     print mksync's version
 
-Exit codes: 0 done, 1 failed, 2 usage error, 3 changes found (check, diff).
+Exit codes: 0 done, 1 failed, 2 usage error, 3 changes found (check, diff),
+130 cancelled (setup).
 Saying no exits 0 for pull, push and setup, 1 for retire and setting move.
 `,
   status: `usage: mksync status
@@ -75,7 +78,7 @@ that installs what is missing. Writes nothing.
 
 Exits 0, 1 with a MISSING line, or 2 on a usage error.
 `,
-  pull: `usage: mksync pull [--yes] [--force] [<path>...]
+  pull: `usage: mksync pull [--yes] [--force] [--] [<path>...]
 
 Takes the repo's changes: fast-forwards the clone, shows what would change,
 asks, then applies it (each changed file keeps a .bak).
@@ -87,24 +90,34 @@ Options:
   --yes         apply without asking; refuses a pull with no sync point
   --force       skip the check for files changed here; asks [y/N]
 
+Examples:
+  mksync pull
+  mksync pull dotfiles/common/git/.gitconfig
+
 Exits 0 when done or declined, 1 on an error, 2 on a usage error.
 `,
-  push: `usage: mksync push [--yes] [--force] [-m <msg>] [<path>...]
+  push: `usage: mksync push [--yes] [--force] [-m <msg>] [--] [<path>...]
 
 Sends this machine's changes: exports them into the clone, shows them, asks,
 then opens a pull request from a sync/ branch. Never pushes to master.
 
 Arguments:
-  <path>...     only these repo paths; the push then records no sync point
+  <path>...            only these repo paths; the push then records no sync
+                       point
 
 Options:
-  --yes         answer every question with its suggestion
-  --force       also send files that changed on both sides
-  -m <msg>      the commit message (default: one made from the changes)
+  --yes                answer every question with its suggestion
+  --force              also send files that changed on both sides
+  -m, --message <msg>  the commit message (default: one made from the
+                       changes)
+
+Examples:
+  mksync push
+  mksync push -m 'git aliases' dotfiles/common/git/.gitconfig
 
 Exits 0 when done or declined, 1 on an error, 2 on a usage error.
 `,
-  diff: `usage: mksync diff [<path>...]
+  diff: `usage: mksync diff [--] [<path>...]
 
 Shows what differs between this machine and the repo, grouped by which side
 changed it, with the changed lines and the commands that apply. Writes
@@ -117,7 +130,7 @@ Arguments:
 Exits 0 when nothing differs, 3 when something does, 1 on an error, 2 on a
 usage error.
 `,
-  check: `usage: mksync check [<path>...]
+  check: `usage: mksync check [--] [<path>...]
 
 Shows what a pull would change on this machine. Writes nothing.
 
@@ -176,6 +189,10 @@ Options:
 Asks only what no flag gives. At a terminal, < goes back and the review lets
 you change an answer. Scripts: pass every answer as a flag, with --yes.
 
+Examples:
+  mksync setup
+  mksync setup --profile work1 --mode pull-only --yes
+
 Exits 0 when done or stopped, 1 on an error, 2 on a usage error, 130 when
 cancelled.
 `,
@@ -196,6 +213,7 @@ Exits 0, or 2 on a usage error.
   machine: `usage: mksync machine <command>
 
 Commands:
+  list          the machine names, one per line
   show          print this machine's record
   retire        retire a machine record, so it can't push
 
@@ -204,6 +222,7 @@ Run mksync machine <command> --help for its options.
   profile: `usage: mksync profile <command>
 
 Commands:
+  list          the profile names, one per line
   show          print a profile: label, modules, value keys, layer files
   set           change where a profile's changes go by default
   compare       what the profiles could share, as setting move commands
@@ -218,6 +237,13 @@ Commands:
   move          move one setting, or one whole file, into another layer
 
 Run mksync setting <command> --help for its options.
+`,
+  "machine list": `usage: mksync machine list
+
+Prints every machine record that isn't retired, one name per line. Until the
+repo is private and backed up, only this machine's record is known.
+
+Exits 0, or 2 on a usage error.
 `,
   "machine show": `usage: mksync machine show
 
@@ -236,7 +262,18 @@ Arguments:
 Options:
   --yes         retire without asking
 
+Examples:
+  mksync machine list
+  mksync machine retire old-laptop
+
 Exits 0 when retired, 1 when declined or on an error, 2 on a usage error.
+`,
+  "profile list": `usage: mksync profile list
+
+Prints every profile that isn't retired, one name per line. Until the repo is
+private and backed up, only the profiles made on this machine are known.
+
+Exits 0, or 2 on a usage error.
 `,
   "profile show": `usage: mksync profile show [<name>]
 
@@ -259,6 +296,10 @@ Arguments:
   reach         the setting to change (the only one so far)
   all|profile   its new value
 
+Examples:
+  mksync profile list
+  mksync profile set work1 reach all
+
 Exits 0, 1 when there is no such profile, or 2 on a usage error.
 `,
   "profile compare": `usage: mksync profile compare
@@ -278,6 +319,10 @@ Arguments:
 
 Options:
   --yes         retire without asking
+
+Examples:
+  mksync profile list
+  mksync profile retire work2
 
 Exits 0 when retired, 1 when declined or on an error, 2 on a usage error.
 `,
@@ -306,6 +351,10 @@ Options:
   --to <layer>  base (all machines), os (this OS), profile or machine
   --dry-run     show the writes and write nothing
   --yes         move without asking
+
+Examples:
+  mksync setting list
+  mksync setting move vscode/settings.json editor.fontSize --to base --dry-run
 
 Exits 0 when moved, 1 when refused or declined, 2 on a usage error.
 `,

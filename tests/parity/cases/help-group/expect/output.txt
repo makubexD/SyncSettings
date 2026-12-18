@@ -8,6 +8,7 @@ Run mksync setting <command> --help for its options.
 usage: mksync machine <command>
 
 Commands:
+  list          the machine names, one per line
   show          print this machine's record
   retire        retire a machine record, so it can't push
 
@@ -15,6 +16,7 @@ Run mksync machine <command> --help for its options.
 usage: mksync profile <command>
 
 Commands:
+  list          the profile names, one per line
   show          print a profile: label, modules, value keys, layer files
   set           change where a profile's changes go by default
   compare       what the profiles could share, as setting move commands

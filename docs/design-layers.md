@@ -1921,8 +1921,9 @@ parents.` and `ERROR: cannot read <file>.` have no contract text: the entry poin
   - Settled by smart first run phase 4 (`v1.5.0`): an unknown verb in a group (`mksync machine list`) was
     `Unknown option: list`, and an unknown command printed the usage line. Both now print their own `ERROR:` line and
     a `--help` hint, exit 2 ([The program](sync-contract.md#the-program)).
-  - Settled by smart first run phase 4: `--help` and `-h` at every level ([Help](sync-contract.md#help)). Still no
-    `--name=value` form (a migration, per the `cli` skill).
+  - Settled by smart first run phase 4: `--help` and `-h` at every level ([Help](sync-contract.md#help)). The
+    `--name=value` form and `--` came with `docs/plan-cli-wizard.md` phase 2 (2026-12-18, CLI-5;
+    [The program](sync-contract.md#the-program)).
   - `--profile`, `--claude` and `--mode` given with `--replace` are ignored without a message.
   - The `wizard` skill's rules (prompts on stderr, a terminal required, `--no-input`) differ from the contract,
     which reads answers piped on stdin and prints the questions on stdout. The contract stands; adopting the skill's
