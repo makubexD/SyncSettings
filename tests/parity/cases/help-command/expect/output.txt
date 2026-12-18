@@ -10,6 +10,10 @@ Options:
   --yes         apply without asking; refuses a pull with no sync point
   --force       skip the check for files changed here; asks [y/N]
 
+Examples:
+  mksync pull
+  mksync pull dotfiles/common/git/.gitconfig
+
 Exits 0 when done or declined, 1 on an error, 2 on a usage error.
 usage: mksync status
 
@@ -32,6 +36,10 @@ Options:
   -m, --message <msg>  the commit message (default: one made from the
                        changes)
 
+Examples:
+  mksync push
+  mksync push -m 'git aliases' dotfiles/common/git/.gitconfig
+
 Exits 0 when done or declined, 1 on an error, 2 on a usage error.
 usage: mksync push [--yes] [--force] [-m <msg>] [--] [<path>...]
 
@@ -47,6 +55,10 @@ Options:
   --force              also send files that changed on both sides
   -m, --message <msg>  the commit message (default: one made from the
                        changes)
+
+Examples:
+  mksync push
+  mksync push -m 'git aliases' dotfiles/common/git/.gitconfig
 
 Exits 0 when done or declined, 1 on an error, 2 on a usage error.
 usage: mksync setting move <file> [<key>] --to base|os|profile|machine
@@ -64,6 +76,10 @@ Options:
   --to <layer>  base (all machines), os (this OS), profile or machine
   --dry-run     show the writes and write nothing
   --yes         move without asking
+
+Examples:
+  mksync setting list
+  mksync setting move vscode/settings.json editor.fontSize --to base --dry-run
 
 Exits 0 when moved, 1 when refused or declined, 2 on a usage error.
 usage: mksync export [--only <path>]... [--yes]
@@ -90,5 +106,9 @@ Arguments:
   <name>        the profile
   reach         the setting to change (the only one so far)
   all|profile   its new value
+
+Examples:
+  mksync profile list
+  mksync profile set work1 reach all
 
 Exits 0, 1 when there is no such profile, or 2 on a usage error.

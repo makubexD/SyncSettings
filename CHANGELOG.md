@@ -11,6 +11,8 @@ Newest first. Each release is a `v<x.y.z>` tag on `master`; update a machine wit
 - `mksync profile list` and `mksync machine list` print the names, one per line, so the name `show`, `set` and
   `retire` need is easy to find. Until the repo is private and backed up, they say that other machines' names aren't
   known yet.
+- Help for `pull`, `push`, `setup`, `setting move`, `profile set` and both `retire` commands ends with examples, and
+  `mksync --help` names exit code 130 (setup cancelled).
 
 ### Changed
 

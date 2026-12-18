@@ -1862,7 +1862,8 @@ Options:
   -h, --help    show this help; mksync <command> --help shows a command's
   --version     print mksync's version
 
-Exit codes: 0 done, 1 failed, 2 usage error, 3 changes found (check, diff).
+Exit codes: 0 done, 1 failed, 2 usage error, 3 changes found (check, diff),
+130 cancelled (setup).
 Saying no exits 0 for pull, push and setup, 1 for retire and setting move.
 ```
 
@@ -1903,6 +1904,10 @@ Options:
   --yes         apply without asking; refuses a pull with no sync point
   --force       skip the check for files changed here; asks [y/N]
 
+Examples:
+  mksync pull
+  mksync pull dotfiles/common/git/.gitconfig
+
 Exits 0 when done or declined, 1 on an error, 2 on a usage error.
 ```
 
@@ -1923,6 +1928,10 @@ Options:
   --force              also send files that changed on both sides
   -m, --message <msg>  the commit message (default: one made from the
                        changes)
+
+Examples:
+  mksync push
+  mksync push -m 'git aliases' dotfiles/common/git/.gitconfig
 
 Exits 0 when done or declined, 1 on an error, 2 on a usage error.
 ```
@@ -2013,6 +2022,10 @@ Options:
 
 Asks only what no flag gives. At a terminal, < goes back and the review lets
 you change an answer. Scripts: pass every answer as a flag, with --yes.
+
+Examples:
+  mksync setup
+  mksync setup --profile work1 --mode pull-only --yes
 
 Exits 0 when done or stopped, 1 on an error, 2 on a usage error, 130 when
 cancelled.
@@ -2115,6 +2128,10 @@ Arguments:
 Options:
   --yes         retire without asking
 
+Examples:
+  mksync machine list
+  mksync machine retire old-laptop
+
 Exits 0 when retired, 1 when declined or on an error, 2 on a usage error.
 ```
 
@@ -2157,6 +2174,10 @@ Arguments:
   reach         the setting to change (the only one so far)
   all|profile   its new value
 
+Examples:
+  mksync profile list
+  mksync profile set work1 reach all
+
 Exits 0, 1 when there is no such profile, or 2 on a usage error.
 ```
 
@@ -2184,6 +2205,10 @@ Arguments:
 
 Options:
   --yes         retire without asking
+
+Examples:
+  mksync profile list
+  mksync profile retire work2
 
 Exits 0 when retired, 1 when declined or on an error, 2 on a usage error.
 ```
@@ -2220,6 +2245,10 @@ Options:
   --to <layer>  base (all machines), os (this OS), profile or machine
   --dry-run     show the writes and write nothing
   --yes         move without asking
+
+Examples:
+  mksync setting list
+  mksync setting move vscode/settings.json editor.fontSize --to base --dry-run
 
 Exits 0 when moved, 1 when refused or declined, 2 on a usage error.
 ```
