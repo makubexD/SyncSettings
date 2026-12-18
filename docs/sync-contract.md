@@ -1665,7 +1665,8 @@ too):
   ours.
 - Adds the bin folder to the user `Path` if missing (new windows pick it up), then runs `mksync setup` in the clone's folder unless
   `SYNCSETTINGS_NO_SETUP=1`, on the console itself (`Start-Process -NoNewWindow -Wait`, no pipe, UTF-8 output), so
-  setup sees a terminal and asks with its terminal layout; a failed setup stops it with
+  setup sees a terminal and asks with its terminal layout; a cancelled setup (exit 130) ends it with
+  `  Setup was cancelled. Run mksync setup when ready.`, exit 130, and any other failed setup stops it with
   `ERROR: setup failed; run mksync setup to see why.`
 - The script is one function called on its last line, so a cut-off download runs nothing. It takes no parameters, since
   `iex` can't pass any; settings come from the environment.
@@ -1982,11 +1983,13 @@ Options:
                        profile to keep them in it (default: all for
                        personal, else profile)
   --alias <name>       the public name push branches use
-  --claude <mode>      none, claude or claude-deepseek (default: claude when
+  --claude <claude-mode>
+                       none, claude or claude-deepseek (default: claude when
                        it is installed, else none)
-  --mode <mode>        push or pull-only (default: push)
-  --existing <action>  files already here: backup, keep or stop
-                       (default: backup)
+  --mode <push-mode>   push or pull-only (default: push)
+  --existing <action>  files already here: backup, keep or stop (default:
+                       backup; keep, or stop in pull-only, when this machine
+                       has changes)
   --bootstrap          also restore apps and packages (Ubuntu only)
   --no-bootstrap       don't ask about apps and packages
   --linked-folder PATH=WHERE
@@ -2538,10 +2541,10 @@ A missing domain or git email shows `none`; with every tool found the `(not foun
 #### `mksync setup`
 
 ```text
-mksync setup [--name <machine>] [--profile <name>] [--replace <machine>] [--label <text>] [--alias <name>]
-             [--claude none|claude|claude-deepseek] [--mode push|pull-only] [--existing backup|keep|stop]
-             [--bootstrap | --no-bootstrap] [--linked-folder PATH=WHERE]... [--value-layer KEY=WHERE]...
-             [--value KEY=VALUE]... [--yes]
+mksync setup [--name <machine>] [--profile <name>] [--replace <machine>] [--label <text>] [--reach all|profile]
+             [--alias <name>] [--claude none|claude|claude-deepseek] [--mode push|pull-only]
+             [--existing backup|keep|stop] [--bootstrap | --no-bootstrap] [--linked-folder PATH=WHERE]...
+             [--value-layer KEY=WHERE]... [--value KEY=VALUE]... [--yes]
 ```
 
 It runs the doctor first: a `MISSING` line stops it with exit 1, before any question. Inside setup the doctor block
@@ -2842,7 +2845,9 @@ Profiles on this machine:
   or unanswered confirm writes nothing, values included. This is the piped confirm; at a terminal the review is a
   menu instead (At a terminal).
 - **At a terminal.** When stdin and stdout are both terminals and `TERM` isn't `dumb`, setup asks the same questions
-  in the same words with their hint lines (The questions' words); piped runs never see this. The review is a menu,
+  in the same words with their hint lines (The questions' words); piped runs never see this. When question 1 suggests
+  a new profile, its list ends with that profile as one more numbered choice, `new: <name>`, marked as the suggestion,
+  so Enter and its number both pick it; a piped run lists only the existing profiles. The review is a menu,
   `1) Run  2) Back  3) Change an answer  4) Don't run`, default `1`, or `4` after a guard block or the replace list.
   `Run` is the confirm's yes; `Don't run` is its no (`Stopped: nothing was written.`, exit 0). `Back` restores the
   answers from before the last asked question and asks it again, with its last answer as the default; back from the

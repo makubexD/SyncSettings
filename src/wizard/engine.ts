@@ -12,6 +12,10 @@ export type StepKind = "choice" | "text" | "yesno" | "value";
 export interface Choice {
   readonly label: string;
   readonly hint?: string;
+  /** What picking this choice by its number answers, when not the number
+   * itself: a terminal-only choice for an answer the plain list doesn't hold
+   * (the suggested new profile). */
+  readonly answer?: string;
 }
 
 /** What a step asks, for the prompter to render. */

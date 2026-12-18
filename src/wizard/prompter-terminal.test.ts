@@ -31,6 +31,19 @@ const NAME: Question = {
   group: "values",
   kind: "value",
 };
+/** The profile question with a new profile suggested (WIZ-2). */
+const NEW_GROUP: Question = {
+  asks: "1/4 Which settings group should this machine use? [work1] ",
+  title: "profile",
+  hint: "Pick a number from the list, or type a new name to start a group of settings.",
+  choices: [
+    { label: "personal" },
+    { label: "new: work1", answer: "work1", hint: "Enter starts this new group" },
+  ],
+  suggestion: "work1",
+  group: "questions",
+  kind: "choice",
+};
 const REFUSES_ALL = (): string => "holds placeholder text";
 
 /** A scripted terminal: answers in order, then end of input. */
@@ -78,6 +91,34 @@ describe("terminalPrompter", () => {
     await terminalPrompter(term.io, PLAIN).ask(CLAUDE, FIRST);
     expect(term.output()).toContain(`${CLAUDE.hint}\n`);
     expect(term.output()).not.toContain("(< goes back)");
+  });
+
+  test("should show the hint alone at a value row when the value check takes <", async () => {
+    const term = scripted([""]);
+    await terminalPrompter(term.io, PLAIN).ask(NAME, SECOND);
+    expect(term.output()).toContain(`${NAME.hint}\n`);
+    expect(term.output()).not.toContain("(< goes back)");
+  });
+
+  test("should end a value row's hint with the back hint when the value check refuses <", async () => {
+    const term = scripted([""]);
+    await terminalPrompter(term.io, PLAIN, REFUSES_ALL).ask(NAME, SECOND);
+    expect(term.output()).toContain(`${NAME.hint} (< goes back)\n`);
+  });
+
+  test("should mark a choice that answers the suggestion and answer with it when its number is typed", async () => {
+    const term = scripted(["2"]);
+    const reply = await terminalPrompter(term.io, PLAIN).ask(NEW_GROUP, FIRST);
+    expect(term.output()).toContain(
+      "  1) personal\n> 2) new: work1   Enter starts this new group\n",
+    );
+    expect(reply).toEqual({ kind: "answer", text: "work1" });
+  });
+
+  test("should keep a listed choice's number as the answer", async () => {
+    const term = scripted(["1"]);
+    const reply = await terminalPrompter(term.io, PLAIN).ask(NEW_GROUP, FIRST);
+    expect(reply).toEqual({ kind: "answer", text: "1" });
   });
 
   test("should go back when < is typed at a choice", async () => {

@@ -7,6 +7,13 @@ Newest first. Each release is a `v<x.y.z>` tag on `master`; update a machine wit
 ### Changed
 
 - `mksync --help` names `compare` in the `profile` line (`show, change, compare or retire a profile`).
+- `mksync setup` at a terminal: on a fresh machine whose suggested profile is new, the list ends with `new: <name>`,
+  marked, so Enter and its number pick it, instead of the list showing only `1) personal`.
+- `mksync setup` at a terminal: value questions no longer offer `<` to go back when `<` would be kept as the value,
+  and step titles use plain words (`sharing`, `sending changes back`, the value's prompt).
+- `mksync setup --help`: `--existing` names its real default (keep, or stop in pull-only, when this machine has
+  changes), and `--claude <claude-mode>` and `--mode <push-mode>` no longer share one placeholder.
+- The Windows installer reports a cancelled setup (Ctrl-C) as cancelled, exit 130, instead of `setup failed`.
 
 ## v1.16.0 (2026-12-14)
 

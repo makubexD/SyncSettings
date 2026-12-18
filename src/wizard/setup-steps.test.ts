@@ -102,6 +102,45 @@ describe("firstRows", () => {
     }
   });
 
+  test("should list the suggested new profile as a last choice that answers its name when the guess is new", () => {
+    const guessed: SetupContext = {
+      ...context(),
+      guess: { name: "work1", reason: "the git email.", takenByYes: false },
+    };
+    const question = firstRows(guessed, NO_ANSWERS)[0]?.question(NO_ANSWERS);
+    expect(question?.choices).toEqual([
+      { label: "personal" },
+      { label: "new: work1", answer: "work1", hint: "Enter starts this new group" },
+    ]);
+    expect(question?.suggestion).toBe("work1");
+  });
+
+  test("should list only the profiles when the suggestion is a listed one", () => {
+    const guessed: SetupContext = {
+      ...context(),
+      guess: { name: "personal", reason: "the git email.", takenByYes: false },
+    };
+    const question = firstRows(guessed, NO_ANSWERS)[0]?.question(NO_ANSWERS);
+    expect(question?.choices).toEqual([{ label: "personal" }]);
+    expect(question?.suggestion).toBe("1");
+  });
+
+  test("should title each first question in plain words", () => {
+    expect(
+      firstRows(context(), NEW_PROFILE).map(
+        (row) => row.question(NEW_PROFILE).title,
+      ),
+    ).toEqual([
+      "profile",
+      "label",
+      "sharing",
+      "Claude",
+      "sending changes back",
+      "your files",
+      "apps",
+    ]);
+  });
+
   test("should use the command's own checks as each row's validator", () => {
     const rows = new Map(
       firstRows(context(), NEW_PROFILE).map((row) => [row.id, row.validator]),
@@ -271,6 +310,35 @@ describe("setupSteps", () => {
       kind: "done",
       state: { linked: { "~/tools": 2 } },
     });
+  });
+
+  test("should title a value row by its rule's prompt when a sanitize rule names it", async () => {
+    const named: SetupContext = {
+      ...laterContext(),
+      input: {
+        ...laterContext().input,
+        config: {
+          ...CONFIG,
+          entries: [
+            {
+              file: "git/gitconfig",
+              module: "git",
+              merge: "whole",
+              localPath: "~/.gitconfig",
+              sanitize: [{ placeholder: "<EMAIL>", prompt: "Email" }],
+            },
+          ],
+        },
+      },
+    };
+    const { prompter, asked } = byTitle({
+      "folder ~/tools": "3",
+      "where <OTHER> lives": "2",
+      Email: "a@b.c",
+    });
+    await runSteps(setupSteps(named), ANSWERED, prompter);
+    expect(asked).toContain("Email");
+    expect(asked).not.toContain("<EMAIL>");
   });
 
   test("should ask the kept-on rows before the value rows", async () => {

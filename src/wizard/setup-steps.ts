@@ -29,7 +29,7 @@ import {
 import type { ClaudeMode, MachineRecord } from "../core/machine/record.ts";
 import type { ValuePlace } from "../core/machine/values.ts";
 import { holdsPlaceholder } from "../core/values/hydrate.ts";
-import type { Next, Read, Step, StepKind, Table } from "./engine.ts";
+import type { Choice, Next, Read, Step, StepKind, Table } from "./engine.ts";
 import type {
   ExistingAction,
   ProfileGuess,
@@ -356,6 +356,28 @@ function readProfile(
     : undefined;
 }
 
+/**
+ * The profile list as choices. A suggested new profile (a name, not a list
+ * number) is a last, terminal-only choice that answers its name, so Enter and
+ * its number pick it and `1` is never the obvious pick by accident (WIZ-2).
+ */
+function profileChoices(
+  names: readonly string[],
+  suggestion: string | number | undefined,
+): readonly Choice[] {
+  const listed = names.map((label) => ({ label }));
+  return typeof suggestion === "string"
+    ? [
+        ...listed,
+        {
+          label: `new: ${suggestion}`,
+          answer: suggestion,
+          hint: "Enter starts this new group",
+        },
+      ]
+    : listed;
+}
+
 const MISSING_PROFILE: Outcome = {
   stop: stop("ERROR: missing --profile", 2),
   keepGroup: true,
@@ -384,7 +406,7 @@ function profileRow(ctx: SetupContext): SetupStep {
       asks: suggestion === undefined ? `${Q1} ` : `${Q1} [${suggestion}] `,
       title: "profile",
       hint: "Pick a number from the list, or type a new name to start a group of settings.",
-      choices: ctx.names.map((label) => ({ label })),
+      choices: profileChoices(ctx.names, suggestion),
       ...(suggestion === undefined ? {} : { suggestion: String(suggestion) }),
       group: QUESTIONS,
     }),
@@ -458,7 +480,7 @@ function reachRow(profile: string): SetupStep {
     validator: ["y", "n"],
     question: () => ({
       asks: ` Should changes made on this machine go to all your machines by default? ${suggested === "all" ? "[Y/n]" : "[y/N]"} `,
-      title: "reach",
+      title: "sharing",
       hint: REACH_HINT,
       suggestion: suggested === "all" ? "y" : "n",
       group: QUESTIONS,
@@ -562,7 +584,7 @@ function claudeRow(ctx: SetupContext): SetupStep {
 function modeRow(ctx: SetupContext): SetupStep {
   return choiceRow(ctx, {
     id: "mode",
-    title: "mode",
+    title: "sending changes back",
     flag: "--mode",
     hint: "No never sends anything from this machine; yes shows each change before it goes.",
     question: Q3,
@@ -823,7 +845,7 @@ function valueRow(ctx: SetupContext, question: SetupValueQuestion): SetupStep {
     validator: checkValue,
     question: () => ({
       asks: question.text,
-      title: question.placeholder,
+      title: promptOf(ctx, question.placeholder),
       hint: VALUE_HINT,
       ...(question.guess === undefined
         ? {}
