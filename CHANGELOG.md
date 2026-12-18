@@ -16,6 +16,12 @@ Newest first. Each release is a `v<x.y.z>` tag on `master`; update a machine wit
 
 ### Changed
 
+- **Breaking:** one no-terminal rule. A command that asks, run with stdin not a terminal, that reaches end of input
+  before any answer stops with `ERROR: <command> needs a terminal or --yes.`, exit 2, and writes none of your files
+  (push puts the repo folder back). It was a silent no (pull, push, setup, exit 0), a no with exit 1 (retire, export's
+  missing values) or a yes (import's Overwrite). Piped answers work as before. `install.sh` and `install.ps1` finish
+  with `Setup needs a terminal. Run mksync setup when ready.` when setup stops this way. Input that is only a byte
+  order mark, which Windows PowerShell 5.1 sends when it pipes nothing, is end of input.
 - **Breaking, with the old form kept:** `mksync profile set <name> --reach all|profile`, spelled like setup's
   `--reach`. The old `mksync profile set <name> reach <value>` still works and prints a deprecation warning.
 - **Breaking:** a word a command doesn't take is now `ERROR: unexpected argument <arg>.` instead of

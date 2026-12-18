@@ -345,7 +345,8 @@ source, and end of input never takes a suggestion, so a suggestion can't fill a 
 still runs before the first prompt, and the run stops there as below. Each prompt is printed before its answer is read. An empty answer, or end of input after an earlier
 answer, leaves the value missing, so the run stops as below, after the prompts printed so far; with no input at all
 the first prompt follows the [no-terminal rule](#no-terminal). An answer that holds placeholder text stops the run at once with the missing-value line. Answers are read from
-stdin after a leading byte order mark (`U+FEFF`, which Windows PowerShell puts before piped text) is dropped. `--check`, `preview`, `export --preview`, `status` and `diff` never ask.
+stdin after a leading byte order mark (`U+FEFF`, which Windows PowerShell puts before piped text) is dropped; input
+that is only the mark, which PowerShell 5.1 sends when it pipes nothing, is end of input. `--check`, `preview`, `export --preview`, `status` and `diff` never ask.
 
 **Push asks.** Export (push) without `--yes` asks for each value nothing above fills, on stdin, as import does:
 the same header and ` <prompt> (<file>, …):` lines, in rule order, before the change list. It asks for every

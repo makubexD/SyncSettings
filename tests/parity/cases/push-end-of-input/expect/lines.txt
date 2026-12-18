@@ -1,1 +1,1 @@
-Nothing sent; the repo folder is as it was.
+ERROR: push needs a terminal or --yes.

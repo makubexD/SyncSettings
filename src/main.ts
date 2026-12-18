@@ -1,4 +1,5 @@
 import { unlinkSync } from "node:fs";
+import { NoTerminalStop, noTerminalLine } from "./app/terminal.ts";
 import { endErrorLines } from "./core/error-line.ts";
 import { dirname, join } from "node:path";
 import pkg from "../package.json" with { type: "json" };
@@ -881,6 +882,25 @@ export function removeOldProgram(platform: string, execPath: string): void {
 }
 
 /** The program: argv in, its output printed, its exit code out. */
+/** The command's name as typed, for the no-terminal line. */
+function typedName(command: ExecutableCommand): string {
+  return command.kind === "run" ? command.command : command.kind.replace("-", " ");
+}
+
+/** Run a command; end of input before any answer, with no terminal, is
+ * `ERROR: <command> needs a terminal or --yes.`, exit 2 (contract "No
+ * terminal"). */
+async function executeOrStop(command: ExecutableCommand): Promise<Result> {
+  try {
+    return await execute(command);
+  } catch (error) {
+    if (error instanceof NoTerminalStop) {
+      return failure(noTerminalLine(typedName(command)), 2);
+    }
+    throw error;
+  }
+}
+
 export async function main(argv: readonly string[]): Promise<number> {
   removeOldProgram(process.platform, process.execPath);
   const resolved = run(argv);
@@ -901,7 +921,7 @@ export async function main(argv: readonly string[]): Promise<number> {
     return result.code;
   }
   const result = isResolvedCommand(resolved)
-    ? await execute(resolved)
+    ? await executeOrStop(resolved)
     : resolved;
   process.stdout.write(result.stdout);
   process.stderr.write(endErrorLines(result.stderr));

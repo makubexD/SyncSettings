@@ -1,9 +1,5 @@
 {
-  "description": "Import at end of input without --force counts as yes and overwrites: UPDATED (Overwrite prompt).",
-  "os": [
-    "linux",
-    "macos"
-  ],
+  "description": "import with no --force and stdin already ended stops at the overwrite question and overwrites nothing (contract \"No terminal\": end of input before any answer stops with ERROR: <command> needs a terminal or --yes., exit 2).",
   "configV2": {
     "schemaVersion": 2,
     "excludePatterns": [

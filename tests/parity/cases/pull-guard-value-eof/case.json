@@ -1,15 +1,18 @@
 {
-  "description": "Interactive pull with a sync point asks its value question before its check; end of input saves nothing and keeps today's stop: the question's line is closed before the check's lines, the could-not-tell line, exit 1, nothing written (Front door, pull; Pull asks).",
-  "os": ["linux"],
+  "description": "pull whose first question is a value question, with stdin already ended, stops at it, nothing applied (contract \"No terminal\": end of input before any answer stops with ERROR: <command> needs a terminal or --yes., exit 2).",
   "git": "remote",
   "syncPoint": true,
-  "stubs": ["gh"],
+  "stubs": [
+    "gh"
+  ],
   "env": {
     "GIT_CONFIG_GLOBAL": "../home/gitconfig"
   },
   "configV2": {
     "schemaVersion": 2,
-    "excludePatterns": ["*.bak"],
+    "excludePatterns": [
+      "*.bak"
+    ],
     "modules": {
       "parity": {
         "description": "Parity case files"

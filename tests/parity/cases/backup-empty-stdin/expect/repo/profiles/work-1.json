@@ -5,9 +5,6 @@
   "values": {
     "<YOUR_EMAIL>": "jane@work1.example.com"
   },
-  "destinations": {
-    "parity settings.json: delta[]": "profile"
-  },
-  "reach": "profile",
+  "destinations": {},
   "retired": false
 }

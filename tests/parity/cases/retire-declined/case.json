@@ -1,6 +1,5 @@
 {
-  "description": "machine retire without --yes asks the contract's question; end of input on stdin retires nothing, prints Nothing retired. and exits 1, leaving the record as it was (Machines (program only), retire).",
-  "os": ["linux"],
+  "description": "machine retire with stdin already ended stops at its question, nothing retired (contract \"No terminal\": end of input before any answer stops with ERROR: <command> needs a terminal or --yes., exit 2).",
   "configV2": {
     "schemaVersion": 2,
     "modules": {

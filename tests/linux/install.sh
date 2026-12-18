@@ -85,6 +85,7 @@ if [ "\$1" = setup ]; then
     cp "\$HOME/SyncSettings/dotfiles/linux/plain.txt" "\$HOME/.config/fixture/plain.txt"
     cp "\$HOME/SyncSettings/dotfiles/common/shared.conf" "\$HOME/.config/fixture/shared.conf"
     printf 'Setup done.\n'
+    exit \${STUB_SETUP_EXIT:-0}
 fi
 exit 0
 EOF
@@ -540,6 +541,34 @@ case_install_runs_setup() {
     grep -Fq 'Installed. Run mksync any time.' "$out" || fail "missing the Installed line"
     # Setup runs inside the clone, so it finds the repo and records it.
     grep -Fxq "setup ran in $t/home/SyncSettings" "$t/stub/log"         || fail "setup did not run in the clone: $(grep 'setup ran in' "$t/stub/log")"
+}
+
+# Contract "No terminal": with no terminal and no --yes, setup stops with exit 2;
+# the program is installed, so the installer prints the hint and succeeds.
+case_install_setup_needs_terminal() {
+    setup_install_origin
+    make_install_stubs
+    printf 'PRETTY_NAME="Test OS"\nID=debian\n' > "$t/os-release"
+    export SYNC_OS_RELEASE="$t/os-release"
+
+    STUB_SETUP_EXIT=2 run_install "$t/stub:$PATH" /dev/null
+    (( rc == 0 )) || fail "install.sh exited $rc, want 0"
+
+    grep -Fxq '  Setup needs a terminal. Run mksync setup when ready.' "$out" || fail "missing the needs-a-terminal hint"
+    grep -Fq 'Installed. Run mksync any time.' "$out" || fail "missing the Installed line"
+}
+
+# With --yes, setup asks nothing, so its exit 2 is a real usage error and stops
+# the installer.
+case_install_setup_yes_usage_error() {
+    setup_install_origin
+    make_install_stubs
+    printf 'PRETTY_NAME="Test OS"\nID=debian\n' > "$t/os-release"
+    export SYNC_OS_RELEASE="$t/os-release"
+
+    STUB_SETUP_EXIT=2 run_install "$t/stub:$PATH" /dev/null --yes
+    (( rc == 2 )) || fail "install.sh exited $rc, want 2"
+    ! grep -Fq 'Setup needs a terminal' "$out" || fail "the hint was printed after a --yes setup"
 }
 
 case_install_partial() {

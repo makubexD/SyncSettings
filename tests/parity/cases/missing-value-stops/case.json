@@ -1,5 +1,5 @@
 {
-  "description": "Import stops with exit 1 before writing any file when a placeholder has no value at all (Sanitize and hydrate, Missing value).",
+  "description": "Import stops with exit 1 before writing any file when a placeholder has no value at all and the answer is empty (Sanitize and hydrate, Missing value; an empty answer, not end of input, see No terminal).",
   "configV2": {
     "schemaVersion": 2,
     "excludePatterns": [
@@ -31,7 +31,8 @@
       "command": "import",
       "options": {
         "force": true
-      }
+      },
+      "stdin": "\n"
     }
   ]
 }

@@ -493,6 +493,12 @@ run_setup() {
     else
         (cd "$dir" && "$bin/mksync" setup < "$tty") || rc=$?
     fi
+    # Without --yes setup gets no flags, so exit 2 can only be the no-terminal
+    # stop: the program is installed, so the install still succeeds.
+    if (( !yes && rc == 2 )); then
+        printf '  Setup needs a terminal. Run mksync setup when ready.\n'
+        return 0
+    fi
     if (( rc != 0 )); then
         exit "$rc"
     fi

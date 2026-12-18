@@ -23,6 +23,7 @@ import {
 import { constants as osConstants } from "node:os";
 import { join, posix, win32 } from "node:path";
 import { createInterface } from "node:readline";
+import { Transform } from "node:stream";
 
 /** A command that is not there, as a shell reports it and the contract prints it. */
 const MISSING_CODE = 127;
@@ -76,6 +77,49 @@ const BYTE_ORDER_MARK = "\uFEFF";
 /** `text` without a leading byte order mark. */
 export function withoutBom(text: string): string {
   return text.startsWith(BYTE_ORDER_MARK) ? text.slice(1) : text;
+}
+
+/** {@link BYTE_ORDER_MARK} as UTF-8 bytes. */
+const BYTE_ORDER_MARK_BYTES = Buffer.from([0xef, 0xbb, 0xbf]);
+
+/**
+ * `input` with a leading byte order mark dropped before it is split into
+ * lines. PowerShell 5.1 writes the mark even when it pipes nothing, so input
+ * that is only the mark is end of input, with no line (contract "No
+ * terminal"); the mark and a newline are one empty line.
+ */
+export function withoutLeadingBom(
+  input: NodeJS.ReadableStream,
+): NodeJS.ReadableStream {
+  let head = Buffer.alloc(0);
+  let decided = false;
+  return input.pipe(
+    new Transform({
+      transform(chunk: Buffer, _encoding, done) {
+        if (decided) {
+          done(null, chunk);
+          return;
+        }
+        head = Buffer.concat([head, chunk]);
+        const prefix = head.subarray(0, BYTE_ORDER_MARK_BYTES.length);
+        if (!BYTE_ORDER_MARK_BYTES.subarray(0, prefix.length).equals(prefix)) {
+          decided = true;
+          done(null, head);
+          return;
+        }
+        if (head.length < BYTE_ORDER_MARK_BYTES.length) {
+          done();
+          return;
+        }
+        decided = true;
+        done(null, head.subarray(BYTE_ORDER_MARK_BYTES.length));
+      },
+      flush(done) {
+        // Fewer bytes than a whole mark, all matching it: not a mark after all.
+        done(null, decided || head.length === 0 ? undefined : head);
+      },
+    }),
+  );
 }
 
 /** Whether a stream is captured or dropped. */
@@ -703,7 +747,7 @@ export async function* stdinLines(
   input: NodeJS.ReadableStream = process.stdin,
 ): AsyncIterableIterator<string> {
   const reader = createInterface({
-    input,
+    input: withoutLeadingBom(input),
     crlfDelay: Number.POSITIVE_INFINITY,
   });
   try {

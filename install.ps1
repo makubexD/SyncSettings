@@ -598,7 +598,11 @@ function Install-SyncSettings {
                 Write-Host '  Setup was cancelled. Run mksync setup when ready.'
                 return 130
             }
-            if ($setupCode -ne 0) {
+            # Without --yes setup gets no flags, so exit 2 can only be the
+            # no-terminal stop (stdin redirected): the program is installed.
+            if ($setupCode -eq 2 -and $setupArgs.Count -eq 1) {
+                Write-Host '  Setup needs a terminal. Run mksync setup when ready.'
+            } elseif ($setupCode -ne 0) {
                 throw 'setup failed; run mksync setup to see why.'
             }
         }

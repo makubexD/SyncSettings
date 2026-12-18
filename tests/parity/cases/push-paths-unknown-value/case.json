@@ -1,14 +1,17 @@
 {
   "description": "Push with a picked path and no terminal answer stops when a value of another entry is unknown: the missing-value line, exit 1, no PR (Sanitize and hydrate, Push asks).",
-  "os": ["linux"],
   "git": "remote",
-  "stubs": ["gh"],
+  "stubs": [
+    "gh"
+  ],
   "env": {
     "GIT_CONFIG_GLOBAL": "../home/gitconfig"
   },
   "configV2": {
     "schemaVersion": 2,
-    "excludePatterns": ["*.bak"],
+    "excludePatterns": [
+      "*.bak"
+    ],
     "modules": {
       "parity": {
         "description": "Parity case files"
@@ -41,7 +44,9 @@
     {
       "command": "push",
       "options": {
-        "paths": ["dotfiles/common/parity/a.conf"]
+        "paths": [
+          "dotfiles/common/parity/a.conf"
+        ]
       },
       "stderr": true
     }

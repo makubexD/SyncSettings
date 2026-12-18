@@ -1,5 +1,5 @@
 {
-  "description": "With no force and stdin empty, the overwrite prompt reads EOF, which counts as yes: import is UPDATED with a backup (dconf entries, Import; Backups).",
+  "description": "A dconf import with no --force and stdin already ended stops at the overwrite question: no dconf load, no backup (contract \"No terminal\": end of input before any answer stops with ERROR: <command> needs a terminal or --yes., exit 2).",
   "os": [
     "linux"
   ],
