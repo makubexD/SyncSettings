@@ -592,6 +592,12 @@ function Install-SyncSettings {
                     Write-Verbose "console encoding not restored: $_"
                 }
             }
+            # A cancel (130) is the user's choice, not a failure; setup has
+            # already said what it left behind.
+            if ($setupCode -eq 130) {
+                Write-Host '  Setup was cancelled. Run mksync setup when ready.'
+                return 130
+            }
             if ($setupCode -ne 0) {
                 throw 'setup failed; run mksync setup to see why.'
             }

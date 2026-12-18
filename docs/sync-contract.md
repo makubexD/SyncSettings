@@ -1665,7 +1665,8 @@ too):
   ours.
 - Adds the bin folder to the user `Path` if missing (new windows pick it up), then runs `mksync setup` in the clone's folder unless
   `SYNCSETTINGS_NO_SETUP=1`, on the console itself (`Start-Process -NoNewWindow -Wait`, no pipe, UTF-8 output), so
-  setup sees a terminal and asks with its terminal layout; a failed setup stops it with
+  setup sees a terminal and asks with its terminal layout; a cancelled setup (exit 130) ends it with
+  `  Setup was cancelled. Run mksync setup when ready.`, exit 130, and any other failed setup stops it with
   `ERROR: setup failed; run mksync setup to see why.`
 - The script is one function called on its last line, so a cut-off download runs nothing. It takes no parameters, since
   `iex` can't pass any; settings come from the environment.
