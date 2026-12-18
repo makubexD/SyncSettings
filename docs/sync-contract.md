@@ -836,7 +836,7 @@ writes nothing either, because the machine agrees with only part of the repo.
 `master` commit the branch starts from), not the sync commit itself: until the PR merges, `origin/master` still has
 the old files, and with the sync commit as the base they would read as `IN` and a pull would undo the push. A run
 that failed before that (commit, push or PR) writes nothing. A PR that `gh` fails to open leaves the pushed branch and exits 1 with
-`ERROR: PR creation failed; branch <branch> is pushed. Run: gh pr create --base master --head <branch>.`. A partial commit (`mksync commit --partial`, which
+`ERROR: PR creation failed; branch <branch> is pushed. Run: gh pr create --base master --head <branch>`. A partial commit (`mksync commit --partial`, which
 `mksync push` uses when it is given paths, when it left an `IN` file alone, or when `--force` passed a failed diff)
 writes nothing either, for the same reason as a partial import: the machine agrees with only part of the repo. After a
 push that left an `IN` file, a recorded point would make that file read as `OUT`, and the next push would undo the
@@ -1382,7 +1382,7 @@ Run mksync setting --help for its commands.
 ERROR: missing --to.
 ERROR: --to takes base, os, profile or machine.
 ERROR: --dry-run and --yes can't be used together.
-ERROR: no entry <file> in sync-config.json.
+ERROR: no entry <file> in sync-config.json
 ERROR: <file> is a json entry; name a key.
 ERROR: <file> is a gitconfig entry; name a key.
 ERROR: <file> is not a json entry; it moves as a whole file, with no key.
@@ -1486,11 +1486,11 @@ Lines and codes:
 | Case                                           | Prints                                                         | Exit |
 | ---------------------------------------------- | -------------------------------------------------------------- | ---- |
 | The target is already the source               | `<file> <key> is already in <group>; nothing to move.`         | 0    |
-| No layer sets the key or holds the file        | `ERROR: no layer sets <key> in <file>.`                         | 1    |
-| `--to profile` or `--to machine` and no record | `ERROR: --to <layer> needs a machine record; run mksync setup.` | 2    |
-| A `gitconfig` layer git can't read             | `ERROR: not valid git config: <repo path>.`                     | 1    |
+| No layer sets the key or holds the file        | `ERROR: no layer sets <key> in <file>`                         | 1    |
+| `--to profile` or `--to machine` and no record | `ERROR: --to <layer> needs a machine record; run mksync setup` | 2    |
+| A `gitconfig` layer git can't read             | `ERROR: not valid git config: <repo path>`                     | 1    |
 
-A whole-file move leaves `<key>` out of the first line, and its second line is `ERROR: no layer holds <file>.`.
+A whole-file move leaves `<key>` out of the first line, and its second line is `ERROR: no layer holds <file>`.
 
 A `gitconfig` `<key>` in the refusal lines and in the "already" line below is the key as the listing prints it (values
 hidden, control characters escaped), never as typed: a typed `url "https://gw.example.invalid/".insteadOf` that a
@@ -1766,10 +1766,14 @@ directly; they run and answer `--help`, but stay off the top-level help
   that takes a value (setup's `--value`, `--linked-folder` and `--value-layer` may repeat)
   ([design, "Decided in phase 9"](design-layers.md#decided-in-phase-9), decision 7). A flag that takes no value
   (`--yes`, `--force`, `--dry-run`, `--bootstrap`, …) may be given twice in any command and counts once. `Unknown option:` gets no hint
-  line. `--version` prints `mksync <version>`, exit 0, also after a command (`mksync pull --version`), as `--help`
-  prints help, which wins when both are given; `mksync --version` with an argument after it is a usage error, exit 2,
-  as that argument would be after a command that takes none. Every `ERROR:` line `mksync` prints ends with a period, also one that ends in a name, a path or a command; a
-  line ending in `:` introduces the lines below it and keeps it. A word a command doesn't take where an argument would go (a second name, a word after a command that takes
+  line. `--version` prints `mksync <version>`, exit 0, also after a command (`mksync pull --version`) when the
+  rest of the line is valid; otherwise the line's own error, so `mksync foo --version` is still an unknown command.
+  `--help` wins when both are given. As an option's value (`-m --version`, `--reach --version`) it is that value, not
+  the option; `mksync --version` with an argument after it is a usage error, exit 2,
+  as that argument would be after a command that takes none. Every `ERROR:` line `mksync` prints ends with a period, except one that ends in something to copy, where the
+  period would be copied too: a path or file name (a last word holding `/`, `\`, `.` or `=`), or a command (a last
+  clause, after the final `: ` or `; `, starting with `run`, `mksync`, `git` or `gh`). A line ending in `:` introduces
+  the lines below it and keeps it. A word a command doesn't take where an argument would go (a second name, a word after a command that takes
   none) is `ERROR: unexpected argument <arg>.` on stderr, exit 2, also with no hint line. Run with no command, it is `mksync status`:
   the same output and exit. `--help` and `-h` print help, exit 0 ([Help](#help)).
 - An option that takes a value also takes it joined by `=`: `--profile=work-1` is `--profile work-1`, and
@@ -1804,7 +1808,7 @@ directly; they run and answer `--help`, but stay off the top-level help
   An option in the verb's place stays `Unknown option: <arg>`.
 
 - Every error line that echoes a typed argument (`<arg>`, `<word>`, `<verb>`, a name, profile, path, key, placeholder
-  or ref given on the command line, and the name and path in `ERROR: profile <name> not found: <path>.`) shows each
+  or ref given on the command line, and the name and path in `ERROR: profile <name> not found: <path>`) shows each
   control or format character as `\u{<hex>}`, lowercase, no padding: C0 and C1 controls, the soft hyphen, the Arabic letter mark, bidi marks, overrides and isolates, zero-width and invisible characters, line and paragraph separators, the deprecated format controls (U+206A to U+206F), the BOM and the tag characters (U+E0000 to U+E007F). So `mksync status $'--x\e[2J'` prints
   `Unknown option: --x\u{1b}[2J` and `mksync setup --value $'K\e[2J='` prints `ERROR: --value <K\u{1b}[2J>: empty
 value.`; neither can clear the screen. Everything else prints as typed. A value, a typed answer and a suggestion
@@ -2330,7 +2334,7 @@ named after their layer (`CLAUDE.<name>.md`), so two layers with one name would 
 next push would send one layer's text into the other.
 
 ```text
-ERROR: profile <name> not found: <state>/profiles/<name>.json.
+ERROR: profile <name> not found: <state>/profiles/<name>.json
 ERROR: profile <name>: <reason>.
 ```
 
@@ -2541,7 +2545,7 @@ profile and any other profile made on this machine in `<state>/profiles/<name>.j
 first push moves them to the repo (phase 7 and 8) and rewrites the local record as `{"name": "<name>", "home": "repo"}`;
 from then on the record is `machines/<name>.json` and the profiles `profiles/<name>.json` in the clone. Reading a record
 never needs the network. A `home` record whose file isn't in the clone stops with
-`ERROR: machine <name> not found: machines/<name>.json.`, exit 2.
+`ERROR: machine <name> not found: machines/<name>.json`, exit 2.
 
 #### Modules on a machine
 
@@ -2735,7 +2739,7 @@ Profiles on this machine:
   is `work<n>` and the repo is private; otherwise, after the guess line, it stops with `ERROR: missing --profile.`,
   exit 2 (a wrong `personal` would put a work machine's settings in the shared layers; a wrong `work<n>` only keeps
   them out). It takes every value guess; a value with no guess and no `--value` stops before anything is written with
-  `ERROR: missing value for <KEY>; pass --value KEY=<value>.`, exit 2. `install.sh --yes` runs `setup --yes`, so on a
+  `ERROR: missing value for <KEY>; pass --value KEY=<value>`, exit 2. `install.sh --yes` runs `setup --yes`, so on a
   personal machine it stops and asks for `--profile`.
 - **No suggestion.** End of input on a question with no suggestion, or `--yes` without its flag, stops with
   `ERROR: missing --<flag>.`, exit 2, before anything is written.
@@ -2744,7 +2748,7 @@ Profiles on this machine:
   `Label for <profile>, to find it in lists (optional):`. An empty answer or end of input leaves none; `--yes`
   doesn't ask. `--label <text>` sets it without asking; with a profile that already exists it stops with
   `ERROR: --label names a new profile; <profile> already exists.`, exit 2. A label is 1 to 30 letters, digits, spaces
-  and `.-_&` with no placeholder text, else `ERROR: --label: use 1 to 30 letters, digits, spaces or .-_&.`, exit 2 (a
+  and `.-_&` with no placeholder text, else `ERROR: --label: use 1 to 30 letters, digits, spaces or .-_&`, exit 2 (a
   typed answer is asked again). It is saved as the profile's `label` key, after the others, and shows in the profile
   list (`  2) work1  (acme)`) and the summary (`profile work1 (acme)`). It is private: it never goes into a branch name,
   a commit message or a PR, and while public the profile stays in local state. Unlabelled profiles print as before.
@@ -3099,7 +3103,7 @@ layer     2 file(s): claude/settings.json, vscode/settings.json
 - `layer`: the entry `file`s the profile layer holds (a `dir` entry's as `<file>/<name inside>`), in the config's
   entry order, from the folder [`setting list --profile`](#mksync-setting-list) reads; `0 file(s)` with none.
 - No `<name>` and no record: `ERROR: no machine record here; run mksync setup, or name a profile.`, exit 1. A
-  profile not in the store: `ERROR: profile <name> not found: <path>.`, exit 1, as retire's: `<path>` is
+  profile not in the store: `ERROR: profile <name> not found: <path>`, exit 1, as retire's: `<path>` is
   `<state>/profiles/<name>.json` (the platform's separators) for the state store and `profiles/<name>.json` for
   [the repo store](#retire). An option is `Unknown option: <arg>` and a second positional
   `ERROR: unexpected argument <arg>.`, both exit 2.
@@ -3117,7 +3121,7 @@ and undone by setting it back.
 
 - The same value again writes nothing and prints `Profile <name>: reach is already <value>.`, exit 0.
 - No `<name>` or no `--reach`: `ERROR: profile set needs a profile and --reach: mksync profile set <name> --reach
-  all|profile.`, exit 2. `--reach` with nothing after it: `ERROR: --reach needs a value.`, exit 2; with a value other
+  all|profile`, exit 2. `--reach` with nothing after it: `ERROR: --reach needs a value.`, exit 2; with a value other
   than `all` or `profile`: `ERROR: --reach takes all or profile.`, exit 2, as setup's; given twice:
   `ERROR: --reach is repeated.`, exit 2. An option other than `--reach` is
   `Unknown option: <arg>` and a second positional `ERROR: unexpected argument <arg>.`, both exit 2.
@@ -3126,7 +3130,7 @@ and undone by setting it back.
   --reach <value>'.` (the name and value as typed, escaped as error lines are). Its own errors keep their words: a
   field other than `reach` is `ERROR: profile set can only change reach.`, a value other than `all` or `profile` is
   `ERROR: reach must be all or profile.`, both exit 2 with no warning.
-- A profile not in the store: `ERROR: profile <name> not found: <path>.`, exit 1, as `profile show`.
+- A profile not in the store: `ERROR: profile <name> not found: <path>`, exit 1, as `profile show`.
 - Writing the profile writes its other fields as they read, so a file without `reach` gets it with the rest
   unchanged. A file that can't be written: `ERROR: cannot write profile <name>: <reason>.`, exit 1.
 
@@ -3218,7 +3222,7 @@ Retire profile work-1? A first run won't offer it after this. [y/N]
 The question is printed with one space after it and no newline. Yes prints `Machine <name> retired.` (`Profile <name> retired.`), exit 0. No, an empty answer or end of input prints
 `Nothing retired.`, exit 1. Already retired: `Machine <name> is already retired.` (`Profile <name> is already retired.`), exit 0, nothing asked or written. A machine not in the store:
 the `no machine <name> here` error above, exit 1; a profile not in the store:
-`ERROR: profile <name> not found: <path>.`, exit 1, where `<path>` is `<state>/profiles/<name>.json` (the platform's
+`ERROR: profile <name> not found: <path>`, exit 1, where `<path>` is `<state>/profiles/<name>.json` (the platform's
 separators) for the state store and `profiles/<name>.json` for the repo store. A profile still used by a record that isn't
 retired is refused, naming the first such record by name:
 `ERROR: profile <name> is used by machine <machine>; retire or move that machine first.`, exit 1. A retired profile
@@ -3232,7 +3236,7 @@ every record under `machines/`. A repo record or profile that can't be read stop
 `ERROR: <repo path> can't be read: <reason>.` and exit 2, before anything is written; `<reason>` is the record's or
 profile's own (`not valid JSON`, …), or for a file that can't be opened `a folder in its place` or
 `no read permission`. A profile the clone doesn't hold is named repo-relative, as every repo-store line is:
-`ERROR: profile <name> not found: profiles/<name>.json.` (shared cases `pointer-profile-show` and
+`ERROR: profile <name> not found: profiles/<name>.json` (shared cases `pointer-profile-show` and
 `pointer-profile-retire-missing`). A push commits the store's changes with the rest (the record, its profile, their
 layer folders), including the public name the first push saves in the record (shared cases `commit-private-store`,
 `commit-private-alias`; `commit-public-store-outside` while public).

@@ -1326,8 +1326,11 @@ function splitJoinedValues(argv: readonly string[]): {
    * them when there is none. A `--` that is a value option's value doesn't
    * end them. */
   readonly optionCount: number;
+  /** The indexes in `args` that are an option's value, not an option. */
+  readonly valueAt: ReadonlySet<number>;
 } {
   const split: string[] = [];
+  const valueAt = new Set<number>();
   let optionCount: number | undefined;
   for (let index = 0; index < argv.length; index++) {
     const arg = argv[index] ?? "";
@@ -1337,19 +1340,26 @@ function splitJoinedValues(argv: readonly string[]): {
       break;
     }
     if (VALUE_OPTIONS.has(arg) || arg === MESSAGE_OPTION) {
-      split.push(...argv.slice(index, index + 2));
+      split.push(arg);
+      const value = argv[index + 1];
+      if (value !== undefined) {
+        valueAt.add(split.length);
+        split.push(value);
+      }
       index++;
       continue;
     }
     const equals = arg.indexOf("=");
     const name = arg.slice(0, equals);
     if (equals > 0 && VALUE_OPTIONS.has(name)) {
-      split.push(name, arg.slice(equals + 1));
+      split.push(name);
+      valueAt.add(split.length);
+      split.push(arg.slice(equals + 1));
       continue;
     }
     split.push(arg);
   }
-  return { args: split, optionCount: optionCount ?? split.length };
+  return { args: split, optionCount: optionCount ?? split.length, valueAt };
 }
 
 /**
@@ -1359,7 +1369,7 @@ function splitJoinedValues(argv: readonly string[]): {
  * `ERROR: unexpected argument <arg>.` (contract "Front door").
  */
 export function parseArgs(typed: readonly string[]): ParsedCommand {
-  const { args: argv, optionCount } = splitJoinedValues(typed);
+  const { args: argv, optionCount, valueAt } = splitJoinedValues(typed);
   const options = argv.slice(0, optionCount);
   if (options.some((arg) => HELP_OPTIONS.includes(arg))) {
     return parseHelp(options);
@@ -1374,9 +1384,14 @@ export function parseArgs(typed: readonly string[]): ParsedCommand {
     return extra === undefined ? { kind: "version" } : unexpected(extra);
   }
   // Contract "Front door": after a command, --version prints the version as
-  // --help prints help.
-  if (options.includes(VERSION_OPTION)) {
-    return { kind: "version" };
+  // --help prints help, once the rest parses: an unknown command stays an
+  // error, and an option's value that reads --version is that value.
+  const versionAt = options.flatMap((arg, index) =>
+    arg === VERSION_OPTION && !valueAt.has(index) ? [index] : [],
+  );
+  if (versionAt.length > 0) {
+    const rest = parseArgs(argv.filter((_, index) => !versionAt.includes(index)));
+    return rest.kind === "error" ? rest : { kind: "version" };
   }
   if (command === STATUSLINE_COMMAND) {
     const extra = argv[1];

@@ -1455,7 +1455,7 @@ describe("parseArgs --version and repeated flags", () => {
   test.each([
     [["status", "--version"]],
     [["pull", "x", "--version"]],
-    [["setting", "move", "--version"]],
+    [["setting", "list", "--version"]],
   ])("should print the version for %j", (argv) => {
     expect(parseArgs(argv)).toEqual({ kind: "version" });
   });
@@ -1505,5 +1505,27 @@ describe("parseArgs --version and repeated flags", () => {
       code: 2,
       message: "ERROR: --mode is repeated.",
     });
+  });
+});
+
+describe("parseArgs --version among other arguments", () => {
+  test.each([
+    [["foo", "--version"], "ERROR: unknown command foo"],
+    [["machine", "bogus", "--version"], "ERROR: unknown machine command bogus"],
+    [["profile", "set", "w", "--reach", "--version"], "ERROR: --reach needs a value."],
+    [["setup", "--label", "--version"], "ERROR: --label needs a value."],
+    [["setting", "move", "--version"], "ERROR: setting move needs a file"],
+    [["pull", "--bogus", "--version"], "Unknown option: --bogus"],
+  ])("should keep the error for %j", (argv, start) => {
+    const parsed = parseArgs(argv);
+    expect(parsed.kind).toBe("error");
+    expect(parsed.kind === "error" ? parsed.message : "").toStartWith(start);
+  });
+
+  test.each([
+    [["commit", "-m", "--version"], { kind: "commit", message: "--version" }],
+    [["push", "-m", "--version"], { kind: "push", message: "--version" }],
+  ])("should read --version after -m as the message for %j", (argv, shape) => {
+    expect(parseArgs(argv)).toMatchObject(shape);
   });
 });

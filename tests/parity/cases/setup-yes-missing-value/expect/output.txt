@@ -15,5 +15,5 @@ Scanning this machine...
 Profiles on this machine:
   1) personal
 
-ERROR: missing value for <YOUR_EMAIL>; pass --value YOUR_EMAIL=<value>.
+ERROR: missing value for <YOUR_EMAIL>; pass --value YOUR_EMAIL=<value>
 ERROR: no machine record here; run mksync setup.

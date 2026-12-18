@@ -10,5 +10,5 @@ modules   git
 values    none
 layer     0 file(s)
 retired   yes
-ERROR: profile work9 not found: <HOME>/.local/state/sync-settings/profiles/work9.json.
+ERROR: profile work9 not found: <HOME>/.local/state/sync-settings/profiles/work9.json
 ERROR: unexpected argument x.
