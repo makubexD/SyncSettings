@@ -43,6 +43,9 @@ Newest first. Each release is a `v<x.y.z>` tag on `master`; update a machine wit
 - `mksync setup --help`: `--existing` names its real default (keep, or stop in pull-only, when this machine has
   changes), and `--claude <claude-mode>` and `--mode <push-mode>` no longer share one placeholder.
 - The Windows installer reports a cancelled setup (Ctrl-C) as cancelled, exit 130, instead of `setup failed`.
+- `mksync setup --yes --existing keep` no longer asks where a new setting goes: its export takes the suggestion, as
+  `--yes` does everywhere.
+- mksync lets go of stdin once it stops asking, so it exits at a terminal and the bootstrap script gets every key.
 
 ## v1.16.0 (2026-12-14)
 

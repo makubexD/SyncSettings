@@ -113,6 +113,26 @@ describe("exportKeep", () => {
 
   const ok: Result = { code: 0, stdout: "", stderr: "" };
 
+  test("should export with --yes when setup ran with --yes, so it asks nothing", async () => {
+    // Arrange
+    const seen: RunCommand[] = [];
+    const execute = async (command: RunCommand): Promise<Result> => {
+      seen.push(command);
+      return ok;
+    };
+
+    // Act
+    await exportKeep(
+      execute,
+      {},
+      { updates: 1, changes: 1, replaced: [], hasSyncPoint: true },
+      true,
+    );
+
+    // Assert (contract "No terminal": --yes never meets a question)
+    expect(seen.map((command) => command.yes)).toEqual([true]);
+  });
+
   test("with a diff, only the OUT and BOTH paths are exported", async () => {
     const r = recorder([ok]);
     await exportKeep(

@@ -1,2 +1,0 @@
-ERROR: pull needs a terminal.
-! needs a terminal or --yes

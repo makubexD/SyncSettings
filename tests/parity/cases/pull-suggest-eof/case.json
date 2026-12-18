@@ -32,7 +32,8 @@
       "command": "import",
       "options": {
         "force": true
-      }
+      },
+      "stderr": true
     }
   ]
 }
