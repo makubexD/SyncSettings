@@ -1845,7 +1845,7 @@ Set up and look after:
   doctor        check what mksync needs
   update        replace mksync with the newest release
   machine       show or retire a machine record
-  profile       show, change or retire a profile
+  profile       show, change, compare or retire a profile
   setting       list the settings above the base, or move one
   statusline    print Claude Code's status line
 

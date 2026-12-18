@@ -1022,6 +1022,19 @@ function parseProfileShow(
 }
 
 /**
+ * Parse `profile compare`: no arguments; any argument after the verb is
+ * `Unknown option: <arg>`.
+ */
+function parseProfileCompare(
+  argv: readonly string[],
+): ProfileCompareCommand | ParseError {
+  const extra = argv[2];
+  return extra === undefined
+    ? { kind: "profile-compare" }
+    : error(`${UNKNOWN_OPTION_PREFIX}${escapeControl(extra)}`);
+}
+
+/**
  * Parse `profile set <name> reach all|profile`. Missing arguments, a field
  * other than reach and a value other than all or profile are usage errors; an
  * option where the name goes, or a fifth argument, is an unknown option.
@@ -1307,10 +1320,7 @@ export function parseArgs(argv: readonly string[]): ParsedCommand {
       return parseProfileSet(argv);
     }
     if (verb === PROFILE_COMPARE_VERB) {
-      const extra = argv[2];
-      return extra === undefined
-        ? { kind: "profile-compare" }
-        : error(`${UNKNOWN_OPTION_PREFIX}${escapeControl(extra)}`);
+      return parseProfileCompare(argv);
     }
     return isOption(verb)
       ? error(`${UNKNOWN_OPTION_PREFIX}${escapeControl(verb)}`)
