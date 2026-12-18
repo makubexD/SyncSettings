@@ -1,1 +1,1 @@
-ERROR: import needs a terminal or --yes.
+ERROR: import needs a terminal.

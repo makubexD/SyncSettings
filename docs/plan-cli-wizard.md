@@ -163,7 +163,7 @@ a change `git revert` alone can't undo on a machine.
 - [x] ⚠ 4.3 One reader rule in the code (shared helper), with the cases' `expect/` rewritten from the contract. Check
       `install.sh`, `install.ps1` and `bootstrap/linux.sh` never run an asking command without a terminal. Docs: help
       line 62, CHANGELOG.
-- [ ] 4.4 `cli-auditor` and `wizard-auditor` on the phase. Docs: none.
+- [x] 4.4 `cli-auditor` and `wizard-auditor` on the phase. Docs: none.
 
 **Phase 5, release**
 

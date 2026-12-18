@@ -17,6 +17,7 @@ import {
   isCommandEntry,
   type StatAnswer,
   isSpawnable,
+  lineReader,
   run,
   runSync,
   searchFolders,
@@ -517,7 +518,38 @@ describe("isSpawnable", () => {
   });
 });
 
+describe("lineReader", () => {
+  test("should pause and unpipe the input when released before it ends", () => {
+    // Arrange
+    const input = new PassThrough();
+    const { release } = lineReader(input);
+    input.write("first\n");
+
+    // Act
+    release();
+
+    // Assert: the input no longer flows into the reader, so a child that
+    // inherits it (the bootstrap script) gets every byte typed after.
+    expect(input.isPaused()).toBe(true);
+    expect(input.listenerCount("data")).toBe(0);
+  });
+});
+
 describe("stdinLines", () => {
+  test("should pause the input when the reader stops before it ends", async () => {
+    // Arrange
+    const input = new PassThrough();
+    input.write("first\nsecond\n");
+
+    // Act
+    for await (const _line of stdinLines(input)) {
+      break;
+    }
+
+    // Assert
+    expect(input.isPaused()).toBe(true);
+  });
+
   test("should yield every line without its line ending when the input has CRLF and a final unterminated line", async () => {
     // Arrange
     const stream = new PassThrough();

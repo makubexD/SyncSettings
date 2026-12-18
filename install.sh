@@ -488,16 +488,24 @@ run_setup() {
     local bin=$1 yes=$2 tty=$3 dir=$4 rc=0
     [[ $bin == /* ]] || bin=$PWD/$bin
     [[ $tty == /* ]] || tty=$PWD/$tty
+    local errors
     if (( yes )); then
         (cd "$dir" && "$bin/mksync" setup --yes < "$tty") || rc=$?
-    else
+    elif [ -t 0 ] < "$tty"; then
         (cd "$dir" && "$bin/mksync" setup < "$tty") || rc=$?
-    fi
-    # Without --yes setup gets no flags, so exit 2 can only be the no-terminal
-    # stop: the program is installed, so the install still succeeds.
-    if (( !yes && rc == 2 )); then
-        printf '  Setup needs a terminal. Run mksync setup when ready.\n'
-        return 0
+    else
+        # No terminal: setup's errors are kept so the no-terminal stop is told
+        # apart from any other exit 2 (a bad machine name, say). The program is
+        # installed, so that stop still ends the install with success.
+        errors=$(mktemp)
+        (cd "$dir" && "$bin/mksync" setup < "$tty" 2> "$errors") || rc=$?
+        cat "$errors" >&2
+        if (( rc == 2 )) && grep -Fxq 'ERROR: setup needs a terminal or --yes.' "$errors"; then
+            rm -f "$errors"
+            printf '  Setup needs a terminal. Run mksync setup when ready.\n'
+            return 0
+        fi
+        rm -f "$errors"
     fi
     if (( rc != 0 )); then
         exit "$rc"

@@ -41,7 +41,7 @@ $env:LOCALAPPDATA = $AppData
 $SettingNames = @(
     'SYNCSETTINGS_REPO_URL', 'SYNCSETTINGS_DIR', 'SYNCSETTINGS_REF', 'SYNCSETTINGS_BIN',
     'SYNCSETTINGS_YES', 'SYNCSETTINGS_NO_SETUP', 'SYNCSETTINGS_RELEASE_URL',
-    'SYNCSETTINGS_RUNTIME', 'SYNC_ARCH',
+    'SYNCSETTINGS_RUNTIME', 'SYNC_ARCH', 'MKSYNC_CHECK_SETUP_EXIT', 'MKSYNC_CHECK_SETUP_ERROR',
     'GIT_CONFIG_COUNT', 'GIT_CONFIG_KEY_0', 'GIT_CONFIG_VALUE_0'
 )
 $SavedSettings = @{}
@@ -78,7 +78,7 @@ trap {
 # removes that variable; every other SYNCSETTINGS_* variable is removed.
 # -PathPrefix puts the case's stub folders ahead of the real Path.
 function Invoke-Install {
-    param([hashtable]$Settings = @{}, [string[]]$PathPrefix = @())
+    param([hashtable]$Settings = @{}, [string[]]$PathPrefix = @(), [switch]$NoInput)
     $config = @{
         SYNCSETTINGS_REPO_URL = $Origin
         SYNCSETTINGS_DIR = $InstallDir
@@ -101,7 +101,13 @@ function Invoke-Install {
         $env:Path = ($PathPrefix -join ';') + ';' + $savedPath
     }
     try {
-        $script:InstallOut = & powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $Repo 'install.ps1') 2>&1 | Out-String
+        $installer = Join-Path $Repo 'install.ps1'
+        if ($NoInput) {
+            # Redirected stdin with nothing in it, as CI gives.
+            $script:InstallOut = @() | & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $installer 2>&1 | Out-String
+        } else {
+            $script:InstallOut = & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $installer 2>&1 | Out-String
+        }
         $script:InstallExit = $LASTEXITCODE
     } finally {
         $env:Path = $savedPath
@@ -147,12 +153,18 @@ if (-not (Test-Path -LiteralPath (Join-Path $Origin 'refs\heads\master'))) {
 }
 
 # 2. A fake program that appends its arguments to a log and exits 0, and a
-#    folder release holding it as the x64 asset.
+#    folder release holding it as the x64 asset. For setup, MKSYNC_CHECK_SETUP_EXIT
+#    and MKSYNC_CHECK_SETUP_ERROR make it fail with that code and stderr line.
 $Utf8 = New-Object System.Text.UTF8Encoding($false)
 $source = @"
 public class MksyncCheckProgram {
     public static int Main(string[] args) {
         System.IO.File.AppendAllText(@"$Log", string.Join(" ", args) + "\n");
+        string code = System.Environment.GetEnvironmentVariable("MKSYNC_CHECK_SETUP_EXIT");
+        if (args.Length > 0 && args[0] == "setup" && !string.IsNullOrEmpty(code)) {
+            System.Console.Error.WriteLine(System.Environment.GetEnvironmentVariable("MKSYNC_CHECK_SETUP_ERROR"));
+            return int.Parse(code);
+        }
         return 0;
     }
 }
@@ -313,6 +325,26 @@ if (-not (Test-Path -LiteralPath $Log)) {
 }
 if (([IO.File]::ReadAllText($Log)) -notmatch 'setup --yes') {
     Stop-Check "install: setup --yes never ran`n$([IO.File]::ReadAllText($Log))"
+}
+
+# no terminal: without --yes and with stdin redirected, setup's no-terminal stop
+# (exit 2, its own line) ends the install with the hint, exit 0 (contract "No
+# terminal"); any other exit 2 is still `setup failed`, exit 1.
+Reset-Bin
+$noTerminal = @{
+    SYNCSETTINGS_YES = $null
+    MKSYNC_CHECK_SETUP_EXIT = '2'
+    MKSYNC_CHECK_SETUP_ERROR = 'ERROR: setup needs a terminal or --yes.'
+}
+$run = Invoke-Install -Settings $noTerminal -NoInput
+if ($run.Exit -ne 0 -or $run.Out -notmatch 'Setup needs a terminal\. Run mksync setup when ready\.') {
+    Stop-Check "no terminal: want the hint and exit 0, got exit $($run.Exit)`n$($run.Out)"
+}
+Reset-Bin
+$noTerminal['MKSYNC_CHECK_SETUP_ERROR'] = 'ERROR: missing --profile'
+$run = Invoke-Install -Settings $noTerminal -NoInput
+if ($run.Exit -ne 1 -or $run.Out -notmatch 'setup failed' -or $run.Out -match 'Setup needs a terminal') {
+    Stop-Check "other exit 2: want setup failed and exit 1, got exit $($run.Exit)`n$($run.Out)"
 }
 
 # checksum: a wrong SHA256SUMS gives its line, exit 1, and installs nothing.

@@ -1,8 +1,6 @@
 /** The run's terminal output: printed lines and the setup flow's io. A leaf
  * module, so `run.ts` and `export.ts` both use it without importing each other. */
-import { createInterface } from "node:readline";
-import type { Interface } from "node:readline";
-import { withoutBom, withoutLeadingBom } from "../adapters/process.ts";
+import { type LineReader, lineReader, withoutBom } from "../adapters/process.ts";
 import type { SetupIo } from "../wizard/setup.ts";
 
 /** Lines joined for printing, each ending in a newline; none prints nothing. */
@@ -24,9 +22,12 @@ export class NoTerminalStop extends Error {
   }
 }
 
-/** The line a {@link NoTerminalStop} prints, naming the command typed. */
-export function noTerminalLine(command: string): string {
-  return `ERROR: ${command} needs a terminal or --yes.`;
+/** The line a {@link NoTerminalStop} prints, naming the command typed;
+ * `offerYes` when the command takes `--yes` and it was not given. */
+export function noTerminalLine(command: string, offerYes: boolean): string {
+  return offerYes
+    ? `ERROR: ${command} needs a terminal or --yes.`
+    : `ERROR: ${command} needs a terminal.`;
 }
 
 /**
@@ -80,7 +81,7 @@ export interface SetupTerminalOptions {
 export function setupTerminal(
   options: SetupTerminalOptions = {},
 ): SetupTerminal {
-  let reader: Interface | undefined;
+  let reader: LineReader | undefined;
   const queued: string[] = [];
   const waiting: ((line: string | undefined) => void)[] = [];
   let ended = false;
@@ -126,11 +127,9 @@ export function setupTerminal(
       readLine: guardFirstRead(
         async () => {
           if (reader === undefined) {
-            reader = createInterface({
-              input: withoutLeadingBom(process.stdin),
-            });
-            reader.on("line", push);
-            reader.on("close", end);
+            reader = lineReader(process.stdin);
+            reader.reader.on("line", push);
+            reader.reader.on("close", end);
           }
           const line = queued.shift();
           if (line !== undefined) {
@@ -148,11 +147,11 @@ export function setupTerminal(
       ),
     },
     closeInput: () => {
-      reader?.close();
+      reader?.release();
     },
     close: () => {
       process.off("SIGINT", interrupted);
-      reader?.close();
+      reader?.release();
     },
   };
 }

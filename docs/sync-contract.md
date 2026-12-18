@@ -1090,7 +1090,9 @@ otherwise.
 <a id="no-terminal"></a>**No terminal.** A command that asks a question, run with stdin not a terminal, that reaches end
 of input before it has read any answer stops at that question with `ERROR: <command> needs a terminal or --yes.`, exit
 2. `<command>` is the command typed: `pull`, `push`, `setup`, `machine retire`, `profile retire`, or `export` and
-`import` run on their own (inside pull and push they name the parent). What the command did before the question stays
+`import` run on their own (inside pull and push they name the parent). The line ends `needs a terminal.` instead when
+`--yes` would not help: the command has no `--yes` (`import`) or it was given. When stdout is a terminal, a line break
+goes before the line, after the unanswered question; piped stdout gets none. What the command did before the question stays
 (the fetch, a fast-forward of the clone, the doctor, a scan); it has written none of your files, and push puts the repo
 folder back first. Piped answers keep working: a piped empty line is an answer, and once one answer was read, end of
 input at a later question does what that question's section says (wherever this contract says what end of input does
@@ -1650,8 +1652,10 @@ works too):
 - The script is functions with `main "$@"` as its last line, so a cut-off download runs nothing.
 - Answers come from the terminal (`/dev/tty`) when stdin is the piped script. With no terminal at all (CI, cron) and
   no `--yes`, setup stops at its first question with the [no-terminal rule](#no-terminal); the installer then prints
-  `  Setup needs a terminal. Run mksync setup when ready.` and exits 0, since the program is installed. Any other
-  failed setup ends the installer with setup's exit code.
+  `  Setup needs a terminal. Run mksync setup when ready.` and exits 0, since the program is installed. It tells that
+  stop apart by setup's error: when the answers source is not a terminal, setup's stderr is kept and printed after it
+  ends, and only exit 2 with the line `ERROR: setup needs a terminal or --yes.` gets the hint. Any other failed setup
+  (a bad machine name, an empty answer at question 1) ends the installer with setup's exit code.
 
 | Variable                          | Default                                                                 |
 | --------------------------------- | ----------------------------------------------------------------------- |
@@ -1687,7 +1691,8 @@ too):
   `SYNCSETTINGS_NO_SETUP=1`, on the console itself (`Start-Process -NoNewWindow -Wait`, no pipe, UTF-8 output), so
   setup sees a terminal and asks with its terminal layout; a cancelled setup (exit 130) ends it with
   `  Setup was cancelled. Run mksync setup when ready.`, exit 130; a setup that stops with the
-  [no-terminal rule](#no-terminal) (exit 2, stdin redirected) ends it with
+  [no-terminal rule](#no-terminal) (stdin redirected, so setup's stderr is kept and printed after it ends; exit 2 with
+  the line `ERROR: setup needs a terminal or --yes.`) ends it with
   `  Setup needs a terminal. Run mksync setup when ready.`, exit 0; and any other failed setup stops it with
   `ERROR: setup failed; run mksync setup to see why.`
 - The script is one function called on its last line, so a cut-off download runs nothing. It takes no parameters, since

@@ -2,4 +2,4 @@
   Enter values to fill the placeholders in the config files:
 
   Full name (~/.config/parity/a.conf): 
-ERROR: import needs a terminal or --yes.
+ERROR: import needs a terminal.

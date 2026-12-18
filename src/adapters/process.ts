@@ -22,7 +22,7 @@ import {
 } from "node:fs";
 import { constants as osConstants } from "node:os";
 import { join, posix, win32 } from "node:path";
-import { createInterface } from "node:readline";
+import { createInterface, type Interface } from "node:readline";
 import { Transform } from "node:stream";
 
 /** A command that is not there, as a shell reports it and the contract prints it. */
@@ -120,6 +120,31 @@ export function withoutLeadingBom(
       },
     }),
   );
+}
+
+/** A line reader over an input and how to let the input go. */
+export interface LineReader {
+  readonly reader: Interface;
+  /** Closes the reader and stops reading the input: unpiped and paused, so
+   * the program can exit while the input stays open (a terminal) and a child
+   * that inherits it gets every byte typed after. */
+  readonly release: () => void;
+}
+
+/** Lines of `input`, after a leading byte order mark ({@link withoutLeadingBom}). */
+export function lineReader(input: NodeJS.ReadableStream): LineReader {
+  const reader = createInterface({
+    input: withoutLeadingBom(input),
+    crlfDelay: Number.POSITIVE_INFINITY,
+  });
+  return {
+    reader,
+    release: () => {
+      reader.close();
+      input.unpipe();
+      input.pause();
+    },
+  };
 }
 
 /** Whether a stream is captured or dropped. */
@@ -746,10 +771,7 @@ export function readAllStdin(): Promise<string> {
 export async function* stdinLines(
   input: NodeJS.ReadableStream = process.stdin,
 ): AsyncIterableIterator<string> {
-  const reader = createInterface({
-    input: withoutLeadingBom(input),
-    crlfDelay: Number.POSITIVE_INFINITY,
-  });
+  const { reader, release } = lineReader(input);
   try {
     let first = true;
     for await (const line of reader) {
@@ -757,6 +779,6 @@ export async function* stdinLines(
       first = false;
     }
   } finally {
-    reader.close();
+    release();
   }
 }
