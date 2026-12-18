@@ -171,7 +171,7 @@ a change `git revert` alone can't undo on a machine.
 
 - [x] 5.1 Docs sweep (README, `docs/daily-workflow.md`, `CLAUDE.md` if a rule changed), the docs-drift check, and the
       `/feature` close-out: this file's still-true facts move to the contract and design, this file is marked Done.
-- [ ] 5.2 `v1.17.0`: package.json, CHANGELOG (CLI-2 first), tag, release run checked.
+- [x] 5.2 `v1.17.0`: package.json, CHANGELOG (CLI-2 first), tag, release run checked.
 
 ### Risks
 
