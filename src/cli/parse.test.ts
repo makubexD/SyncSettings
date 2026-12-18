@@ -1371,3 +1371,71 @@ describe("parseArgs profile set", () => {
     expect(parsed).toEqual({ kind: "error", code: 2, message });
   });
 });
+
+describe("parseArgs joined values and --", () => {
+  test("should read a value option joined by = as the option and its value", () => {
+    expect(parseArgs(["setting", "list", "--profile=work-1"])).toEqual(
+      parseArgs(["setting", "list", "--profile", "work-1"]),
+    );
+  });
+
+  test("should split at the first = only", () => {
+    expect(parseArgs(["setup", "--value=KEY=a=b", "--yes"])).toEqual(
+      parseArgs(["setup", "--value", "KEY=a=b", "--yes"]),
+    );
+  });
+
+  test("should keep an = form of an option that takes no value as typed", () => {
+    expect(parseArgs(["pull", "--yes=1"])).toEqual({
+      kind: "error",
+      code: 2,
+      message: "Unknown option: --yes=1",
+    });
+  });
+
+  test("should keep the argument after a value option as typed when it holds =", () => {
+    const parsed = parseArgs(["push", "-m", "--profile=x"]);
+    expect(parsed).toMatchObject({ kind: "push", message: "--profile=x" });
+  });
+
+  test("should read push --message as -m", () => {
+    expect(parseArgs(["push", "--message", "fix"])).toEqual(
+      parseArgs(["push", "-m", "fix"]),
+    );
+    expect(parseArgs(["push", "--message=fix"])).toEqual(
+      parseArgs(["push", "-m", "fix"]),
+    );
+  });
+
+  test("should name --message when it has no value", () => {
+    expect(parseArgs(["push", "--message"])).toEqual({
+      kind: "error",
+      code: 2,
+      message: "ERROR: --message needs a value.",
+    });
+  });
+
+  test.each([
+    ["pull", { kind: "pull", paths: ["-x", "--help"] }],
+    ["push", { kind: "push", paths: ["-x", "--help"] }],
+    ["diff", { kind: "diff", paths: ["-x", "--help"] }],
+    ["check", { kind: "run", only: ["-x", "--help"] }],
+  ])("should read every argument after -- as a path for %s", (command, want) => {
+    expect(parseArgs([command, "--", "-x", "--help"])).toMatchObject(want);
+  });
+
+  test("should keep a second -- as a path", () => {
+    expect(parseArgs(["diff", "--", "--"])).toMatchObject({
+      kind: "diff",
+      paths: ["--"],
+    });
+  });
+
+  test("should refuse -- for a command without paths", () => {
+    expect(parseArgs(["status", "--"])).toEqual({
+      kind: "error",
+      code: 2,
+      message: "Unknown option: --",
+    });
+  });
+});

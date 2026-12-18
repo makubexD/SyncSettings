@@ -1,0 +1,4 @@
+ERROR: --mode must be one of push, pull-only.
+Unknown option: --yes=1
+ERROR: --message needs a value.
+Unknown option: --

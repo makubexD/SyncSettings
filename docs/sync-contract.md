@@ -1767,6 +1767,13 @@ directly; they run and answer `--help`, but stay off the top-level help
   ([design, "Decided in phase 9"](design-layers.md#decided-in-phase-9), decision 7). `Unknown option:` gets no hint
   line. Run with no command, it is `mksync status`: the same output and exit. `--help` and `-h` print help, exit 0
   ([Help](#help)).
+- An option that takes a value also takes it joined by `=`: `--profile=work-1` is `--profile work-1`, and
+  `--message=` gives an empty message. Only those options split: `--yes=1` is `Unknown option: --yes=1`. `-m` takes
+  its value as the next argument only, and the argument after a value option is its value as typed, `=` or not. A
+  value option with nothing after it is `ERROR: <option> needs a value.`, exit 2 (the export's `--only` says
+  `needs a path`, and push's `-m` has its own line below).
+- `--` ends the options of `pull`, `push`, `diff` and `check`: every argument after it is a path, even one starting
+  with `-`. Any other command takes `--` as `Unknown option: --`.
 - An unknown command, a first word that is no command and doesn't start with `-`, prints on stderr, exit 2:
 
   ```text
@@ -1802,7 +1809,8 @@ value`; neither can clear the screen. Everything else prints as typed. A value, 
 - Flag errors, each a usage error, exit 2, before anything runs: `ERROR: --only needs a path.`,
   `ERROR: --diff cannot be combined with --preview or --yes.`, `ERROR: --check cannot be combined with
 --reset-values.`, `ERROR: --preview and --yes can't be used together.`, and for a `-m` with nothing after it
-  `Missing value for -m` (`push`) or `ERROR: -m needs a value.` (`commit`). `--preview` with `--reset-values` is
+  `Missing value for -m` (`push`) or `ERROR: -m needs a value.` (`commit`); push's `--message` with nothing after it
+  is `ERROR: --message needs a value.` `--preview` with `--reset-values` is
   `Unknown option: --reset-values`, exit 2. `--preview` with `--only` is the export's own refusal, exit 1
   ([Picking files](#picking-files)).
 
@@ -1883,7 +1891,7 @@ Exits 0, 1 with a MISSING line, or 2 on a usage error.
 `mksync pull --help`:
 
 ```text
-usage: mksync pull [--yes] [--force] [<path>...]
+usage: mksync pull [--yes] [--force] [--] [<path>...]
 
 Takes the repo's changes: fast-forwards the clone, shows what would change,
 asks, then applies it (each changed file keeps a .bak).
@@ -1901,18 +1909,20 @@ Exits 0 when done or declined, 1 on an error, 2 on a usage error.
 `mksync push --help`:
 
 ```text
-usage: mksync push [--yes] [--force] [-m <msg>] [<path>...]
+usage: mksync push [--yes] [--force] [-m <msg>] [--] [<path>...]
 
 Sends this machine's changes: exports them into the clone, shows them, asks,
 then opens a pull request from a sync/ branch. Never pushes to master.
 
 Arguments:
-  <path>...     only these repo paths; the push then records no sync point
+  <path>...            only these repo paths; the push then records no sync
+                       point
 
 Options:
-  --yes         answer every question with its suggestion
-  --force       also send files that changed on both sides
-  -m <msg>      the commit message (default: one made from the changes)
+  --yes                answer every question with its suggestion
+  --force              also send files that changed on both sides
+  -m, --message <msg>  the commit message (default: one made from the
+                       changes)
 
 Exits 0 when done or declined, 1 on an error, 2 on a usage error.
 ```
@@ -1920,7 +1930,7 @@ Exits 0 when done or declined, 1 on an error, 2 on a usage error.
 `mksync diff --help`:
 
 ```text
-usage: mksync diff [<path>...]
+usage: mksync diff [--] [<path>...]
 
 Shows what differs between this machine and the repo, grouped by which side
 changed it, with the changed lines and the commands that apply. Writes
@@ -1937,7 +1947,7 @@ usage error.
 `mksync check --help`:
 
 ```text
-usage: mksync check [<path>...]
+usage: mksync check [--] [<path>...]
 
 Shows what a pull would change on this machine. Writes nothing.
 

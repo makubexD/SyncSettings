@@ -75,7 +75,7 @@ that installs what is missing. Writes nothing.
 
 Exits 0, 1 with a MISSING line, or 2 on a usage error.
 `,
-  pull: `usage: mksync pull [--yes] [--force] [<path>...]
+  pull: `usage: mksync pull [--yes] [--force] [--] [<path>...]
 
 Takes the repo's changes: fast-forwards the clone, shows what would change,
 asks, then applies it (each changed file keeps a .bak).
@@ -89,22 +89,24 @@ Options:
 
 Exits 0 when done or declined, 1 on an error, 2 on a usage error.
 `,
-  push: `usage: mksync push [--yes] [--force] [-m <msg>] [<path>...]
+  push: `usage: mksync push [--yes] [--force] [-m <msg>] [--] [<path>...]
 
 Sends this machine's changes: exports them into the clone, shows them, asks,
 then opens a pull request from a sync/ branch. Never pushes to master.
 
 Arguments:
-  <path>...     only these repo paths; the push then records no sync point
+  <path>...            only these repo paths; the push then records no sync
+                       point
 
 Options:
-  --yes         answer every question with its suggestion
-  --force       also send files that changed on both sides
-  -m <msg>      the commit message (default: one made from the changes)
+  --yes                answer every question with its suggestion
+  --force              also send files that changed on both sides
+  -m, --message <msg>  the commit message (default: one made from the
+                       changes)
 
 Exits 0 when done or declined, 1 on an error, 2 on a usage error.
 `,
-  diff: `usage: mksync diff [<path>...]
+  diff: `usage: mksync diff [--] [<path>...]
 
 Shows what differs between this machine and the repo, grouped by which side
 changed it, with the changed lines and the commands that apply. Writes
@@ -117,7 +119,7 @@ Arguments:
 Exits 0 when nothing differs, 3 when something does, 1 on an error, 2 on a
 usage error.
 `,
-  check: `usage: mksync check [<path>...]
+  check: `usage: mksync check [--] [<path>...]
 
 Shows what a pull would change on this machine. Writes nothing.
 

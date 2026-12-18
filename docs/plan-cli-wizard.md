@@ -125,9 +125,9 @@ a change `git revert` alone can't undo on a machine.
 
 **Phase 2, CLI additive** (files: `src/cli/parse.ts`, `src/cli/help.ts`, `src/app/`, `src/main.ts`, contract, cases)
 
-- [ ] 2.1 CLI-5a: `push --message`. Docs: contract, help.
-- [ ] 2.2 CLI-5b: `--opt=value` for every value option. Docs: contract "Front door"; design "Open" `=` entry closed.
-- [ ] 2.3 CLI-5c: `--` ends options for pull, push, diff, check. Docs: contract.
+- [x] 2.1 CLI-5a: `push --message`. Docs: contract, help.
+- [x] 2.2 CLI-5b: `--opt=value` for every value option. Docs: contract "Front door"; design "Open" `=` entry closed.
+- [x] 2.3 CLI-5c: `--` ends options for pull, push, diff, check. Docs: contract.
 - [ ] 2.4 CLI-6a: `mksync profile list` (case, parser, store read, help). Docs: contract, help, daily-workflow.
 - [ ] 2.5 CLI-6b: `mksync machine list`. Docs: contract, help, daily-workflow.
 - [ ] 2.6 CLI-7: `Examples:` blocks and 130 in the top help. Docs: contract help blocks, help.

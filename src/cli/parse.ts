@@ -338,6 +338,13 @@ const COMMIT_COMMAND = "commit";
 
 const MESSAGE_OPTION = "-m";
 
+/** `-m`'s long form (push). */
+const MESSAGE_LONG_OPTION = "--message";
+
+/** Ends the options of the commands that take paths: every argument after it
+ * is a path (contract "Front door"). */
+const END_OF_OPTIONS = "--";
+
 const PARTIAL_OPTION = "--partial";
 
 const STATUS_COMMAND = "status";
@@ -364,6 +371,9 @@ const PUSH_FORCE = "--force";
 
 /** `front_push`'s missing `-m` value, before any child runs. */
 const MESSAGE_NEEDS_VALUE = "Missing value for -m";
+
+/** Push's `--message` with nothing after it. */
+const MESSAGE_LONG_NEEDS_VALUE = "ERROR: --message needs a value.";
 
 const STATUSLINE_COMMAND = "statusline";
 
@@ -662,6 +672,10 @@ function parsePaths(
     if (arg === undefined) {
       break;
     }
+    if (arg === END_OF_OPTIONS) {
+      paths.push(...argv.slice(index + 1));
+      break;
+    }
     if (isOption(arg)) {
       return error(`${UNKNOWN_OPTION_PREFIX}${escapeControl(arg)}`);
     }
@@ -735,6 +749,10 @@ function parsePull(argv: readonly string[]): PullCommand | ParseError {
     if (arg === undefined) {
       break;
     }
+    if (arg === END_OF_OPTIONS) {
+      paths.push(...argv.slice(index + 1));
+      break;
+    }
     if (arg === PULL_YES) {
       yes = true;
     } else if (arg === PULL_FORCE) {
@@ -768,6 +786,10 @@ function parsePush(argv: readonly string[]): PushCommand | ParseError {
     if (arg === undefined) {
       break;
     }
+    if (arg === END_OF_OPTIONS) {
+      paths.push(...argv.slice(index + 1));
+      break;
+    }
     if (arg === PUSH_YES) {
       yes = true;
       index++;
@@ -778,10 +800,12 @@ function parsePush(argv: readonly string[]): PushCommand | ParseError {
       index++;
       continue;
     }
-    if (arg === MESSAGE_OPTION) {
+    if (arg === MESSAGE_OPTION || arg === MESSAGE_LONG_OPTION) {
       const value = argv[index + 1];
       if (value === undefined) {
-        return error(MESSAGE_NEEDS_VALUE);
+        return error(
+          arg === MESSAGE_OPTION ? MESSAGE_NEEDS_VALUE : MESSAGE_LONG_NEEDS_VALUE,
+        );
       }
       message = value;
       index += 2;
@@ -1231,15 +1255,57 @@ function parseSetting(
     : groupUnknownVerb("setting", verb);
 }
 
+/** The options that take a value, the ones `--opt=value` may join. */
+const VALUE_OPTIONS: ReadonlySet<string> = new Set([
+  ...SETUP_VALUE_FLAGS,
+  SETTING_PROFILE,
+  SETTING_TO,
+  ONLY_OPTION,
+  MESSAGE_LONG_OPTION,
+]);
+
+/**
+ * Contract "Front door": `--opt=value` is `--opt value` for an option that
+ * takes a value, split at the first `=`; any other `=` form stays as typed.
+ * The argument after a value option (or `-m`) is its value as typed, and
+ * nothing after `--` is touched.
+ */
+function splitJoinedValues(argv: readonly string[]): readonly string[] {
+  const split: string[] = [];
+  for (let index = 0; index < argv.length; index++) {
+    const arg = argv[index] ?? "";
+    if (arg === END_OF_OPTIONS) {
+      split.push(...argv.slice(index));
+      break;
+    }
+    if (VALUE_OPTIONS.has(arg) || arg === MESSAGE_OPTION) {
+      split.push(...argv.slice(index, index + 2));
+      index++;
+      continue;
+    }
+    const equals = arg.indexOf("=");
+    const name = arg.slice(0, equals);
+    if (equals > 0 && VALUE_OPTIONS.has(name)) {
+      split.push(name, arg.slice(equals + 1));
+      continue;
+    }
+    split.push(arg);
+  }
+  return split;
+}
+
 /**
  * Parse argv into the program's command, its help, the version or an
  * option error. An argument that starts with `-` and isn't a valid flag for
  * the verb is `Unknown option: <arg>`, as the entry points print it; a stray
  * positional argument gets the same message, as the bash entry points do.
  */
-export function parseArgs(argv: readonly string[]): ParsedCommand {
-  if (argv.some((arg) => HELP_OPTIONS.includes(arg))) {
-    return parseHelp(argv);
+export function parseArgs(typed: readonly string[]): ParsedCommand {
+  const argv = splitJoinedValues(typed);
+  const end = argv.indexOf(END_OF_OPTIONS);
+  const options = end === -1 ? argv : argv.slice(0, end);
+  if (options.some((arg) => HELP_OPTIONS.includes(arg))) {
+    return parseHelp(options);
   }
   const command = argv[0];
   if (command === undefined) {

@@ -4,6 +4,11 @@ Newest first. Each release is a `v<x.y.z>` tag on `master`; update a machine wit
 
 ## Unreleased
 
+### Added
+
+- Every option that takes a value also takes it joined by `=` (`--profile=work-1`), `mksync push --message <msg>` is
+  the long form of `-m`, and `--` ends the options of `pull`, `push`, `diff` and `check` (a path may start with `-`).
+
 ### Changed
 
 - `mksync --help` names `compare` in the `profile` line (`show, change, compare or retire a profile`).

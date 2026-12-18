@@ -1,0 +1,61 @@
+{
+  "description": "A value option takes its value joined by =, only value options split, a value option with nothing after it names itself, and -- is an unknown option for a command without paths (Front door).",
+  "git": "remote",
+  "configV2": {
+    "schemaVersion": 2,
+    "excludePatterns": [
+      "*.bak"
+    ],
+    "modules": {
+      "unsorted": {
+        "description": "Entries converted from v1, not sorted yet."
+      }
+    },
+    "entries": [
+      {
+        "file": "parity/a.conf",
+        "module": "unsorted",
+        "merge": "whole",
+        "localPath": "~/.config/parity/a.conf",
+        "description": "Parity case file"
+      }
+    ]
+  },
+  "stubs": [
+    "gh"
+  ],
+  "commands": [
+    {
+      "command": "args",
+      "argv": [
+        "setup",
+        "--mode=bogus"
+      ],
+      "stderr": true
+    },
+    {
+      "command": "args",
+      "argv": [
+        "setup",
+        "--yes=1"
+      ],
+      "stderr": true
+    },
+    {
+      "command": "args",
+      "argv": [
+        "push",
+        "--message"
+      ],
+      "stderr": true
+    },
+    {
+      "command": "args",
+      "argv": [
+        "status",
+        "--"
+      ],
+      "stderr": true
+    }
+  ]
+}
