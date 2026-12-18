@@ -1391,9 +1391,9 @@ ERROR: <file> is not a json entry; it moves as a whole file, with no key
 So are `ERROR: setting move needs a file` (no `<file>`), `ERROR: --profile needs a value.` and
 `ERROR: --to needs a value.` (the flag last, or followed by another option), and `ERROR: <flag> is repeated.` (`--profile`,
 `--to`, `--dry-run` or `--yes` given twice). The flags go anywhere after the verb. The first two lines are each followed by the hint line, and
-every group names itself the same way ([The program](#the-program)): `machine` and `profile` too. An option in the verb's place, a third positional
-argument, or any argument after `setting list` other than `--profile <p>` is `Unknown option: <arg>`, exit 2, as
-everywhere else.
+every group names itself the same way ([The program](#the-program)): `machine` and `profile` too. An option in the verb's place, or an option after `setting list` other than
+`--profile <p>`, is `Unknown option: <arg>`, and a third positional argument, or a word after `setting list`, is
+`ERROR: unexpected argument <arg>.`, both exit 2, as everywhere else.
 
 #### `mksync setting list`
 
@@ -1765,8 +1765,9 @@ directly; they run and answer `--help`, but stay off the top-level help
 - An unknown option prints `Unknown option: <arg>` on stderr and exits 2, as do clashing flags and a repeated flag (setup's
   `--value`, `--linked-folder` and `--value-layer` may repeat)
   ([design, "Decided in phase 9"](design-layers.md#decided-in-phase-9), decision 7). `Unknown option:` gets no hint
-  line. Run with no command, it is `mksync status`: the same output and exit. `--help` and `-h` print help, exit 0
-  ([Help](#help)).
+  line. A word a command doesn't take where an argument would go (a second name, a word after a command that takes
+  none) is `ERROR: unexpected argument <arg>.` on stderr, exit 2, also with no hint line. Run with no command, it is `mksync status`:
+  the same output and exit. `--help` and `-h` print help, exit 0 ([Help](#help)).
 - An option that takes a value also takes it joined by `=`: `--profile=work-1` is `--profile work-1`, and
   `--message=` gives an empty message. Only those options split: `--yes=1` is `Unknown option: --yes=1`. `-m` takes
   its value as the next argument only. The argument after `-m` or `--message` is the message as typed, even one that
@@ -3004,7 +3005,8 @@ Prints the name of every machine record that isn't retired, one per line on stdo
 nothing when there is none. With [the repo store](#retire) it lists every record under the clone's `machines/`. While
 the store is the state folder it knows only this machine's record, and stderr ends with
 `Other machines: unknown until the repo is private and backed up.` A store that can't be read stops it as it stops
-`machine show`. Any argument after `list`: `Unknown option: <arg>`, exit 2. It reads; it never writes or asks, and it
+`machine show`. Any argument after `list` is exit 2: an option is `Unknown option: <arg>`, a word
+`ERROR: unexpected argument <arg>.`. It reads; it never writes or asks, and it
 reads no network.
 
 #### `mksync machine show`
@@ -3061,7 +3063,8 @@ Prints the name of every profile in the store `profile show` reads that isn't re
 code-unit order, exit 0; nothing when there is none. While the store is the state folder it knows only the profiles
 made on this machine, and stderr ends with
 `Profiles made on other machines: unknown until the repo is private and backed up.` A store that can't be read stops
-it as it stops `profile show`. Any argument after `list`: `Unknown option: <arg>`, exit 2. It reads; it never writes
+it as it stops `profile show`. Any argument after `list` is exit 2: an option is `Unknown option: <arg>`, a word
+`ERROR: unexpected argument <arg>.`. It reads; it never writes
 or asks, and it reads no network.
 
 #### `mksync profile show`
@@ -3094,7 +3097,8 @@ layer     2 file(s): claude/settings.json, vscode/settings.json
 - No `<name>` and no record: `ERROR: no machine record here; run mksync setup, or name a profile.`, exit 1. A
   profile not in the store: `ERROR: profile <name> not found: <path>`, exit 1, as retire's: `<path>` is
   `<state>/profiles/<name>.json` (the platform's separators) for the state store and `profiles/<name>.json` for
-  [the repo store](#retire). A second positional or an option: `Unknown option: <arg>`, exit 2.
+  [the repo store](#retire). An option is `Unknown option: <arg>` and a second positional
+  `ERROR: unexpected argument <arg>.`, both exit 2.
 - It reads; it never writes or asks, and it reads no network.
 
 #### `mksync profile set`
@@ -3111,8 +3115,8 @@ and undone by setting it back.
 - No `<name>` or no `--reach`: `ERROR: profile set needs a profile and --reach: mksync profile set <name> --reach
   all|profile`, exit 2. `--reach` with nothing after it: `ERROR: --reach needs a value.`, exit 2; with a value other
   than `all` or `profile`: `ERROR: --reach takes all or profile`, exit 2, as setup's; given twice:
-  `ERROR: --reach is repeated.`, exit 2. An option other than `--reach`, or a second positional:
-  `Unknown option: <arg>`, exit 2.
+  `ERROR: --reach is repeated.`, exit 2. An option other than `--reach` is
+  `Unknown option: <arg>` and a second positional `ERROR: unexpected argument <arg>.`, both exit 2.
 - **The old form** `mksync profile set <name> reach <value>` still works as before and prints on stderr first
   `warning: 'mksync profile set <name> reach <value>' is deprecated and will be removed. Use 'mksync profile set <name>
   --reach <value>'.` (the name and value as typed, escaped as error lines are). Its own errors keep their words: a
@@ -3189,7 +3193,8 @@ Run each command on a machine of each profile named; drop --dry-run to move.
   An empty section prints `  (none)`. A blank line goes between sections.
 - **The end.** `Run each command on a machine of each profile named; drop --dry-run to move.` when a section lists
   anything. While the repo is public, then a blank line and `Other profiles: unknown while the repo is public.`
-- **Usage.** Any argument after `compare`: `Unknown option: <arg>`, exit 2. It reads no network but the visibility
+- **Usage.** Any argument after `compare` is exit 2: an option is `Unknown option: <arg>`, a word
+  `ERROR: unexpected argument <arg>.`. It reads no network but the visibility
   lookup `setting list` makes.
 
 #### Retire

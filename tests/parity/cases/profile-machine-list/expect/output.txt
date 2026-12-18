@@ -3,5 +3,5 @@ work1
 Profiles made on other machines: unknown until the repo is private and backed up.
 wk1-laptop
 Other machines: unknown until the repo is private and backed up.
-Unknown option: x
-Unknown option: x
+ERROR: unexpected argument x.
+ERROR: unexpected argument x.

@@ -256,6 +256,17 @@ const MACHINE_COMMAND = "machine";
 
 const MACHINE_SHOW_VERB = "show";
 
+/**
+ * Contract "Front door": an argument a command doesn't take is
+ * `Unknown option: <arg>` when it is an option and
+ * `ERROR: unexpected argument <arg>.` when it is a word.
+ */
+function unexpected(arg: string): ParseError {
+  return isOption(arg)
+    ? error(`${UNKNOWN_OPTION_PREFIX}${escapeControl(arg)}`)
+    : error(`ERROR: unexpected argument ${escapeControl(arg)}.`);
+}
+
 /** `machine list` and `profile list`. */
 const LIST_VERB = "list";
 
@@ -668,7 +679,7 @@ function parseRetire(
       continue;
     }
     if (isOption(arg) || target !== undefined) {
-      return error(`${UNKNOWN_OPTION_PREFIX}${escapeControl(arg)}`);
+      return unexpected(arg);
     }
     target = arg;
     index++;
@@ -693,7 +704,7 @@ function parsePaths(
       break;
     }
     if (isOption(arg)) {
-      return error(`${UNKNOWN_OPTION_PREFIX}${escapeControl(arg)}`);
+      return unexpected(arg);
     }
     paths.push(arg);
   }
@@ -734,7 +745,7 @@ function parseDiff(argv: readonly string[]): DiffCommand | ParseError {
 function parsePreview(argv: readonly string[]): RunCommand | ParseError {
   const extra = argv[1];
   if (extra !== undefined) {
-    return error(`${UNKNOWN_OPTION_PREFIX}${escapeControl(extra)}`);
+    return unexpected(extra);
   }
   return {
     kind: "run",
@@ -774,7 +785,7 @@ function parsePull(argv: readonly string[]): PullCommand | ParseError {
     } else if (arg === PULL_FORCE) {
       force = true;
     } else if (isOption(arg)) {
-      return error(`${UNKNOWN_OPTION_PREFIX}${escapeControl(arg)}`);
+      return unexpected(arg);
     } else {
       paths.push(arg);
     }
@@ -828,7 +839,7 @@ function parsePush(argv: readonly string[]): PushCommand | ParseError {
       continue;
     }
     if (isOption(arg)) {
-      return error(`${UNKNOWN_OPTION_PREFIX}${escapeControl(arg)}`);
+      return unexpected(arg);
     }
     paths.push(arg);
     index++;
@@ -895,7 +906,7 @@ function parseSetup(argv: readonly string[]): SetupCommand | ParseError {
       continue;
     }
     if (!isSetupValueFlag(arg)) {
-      return error(`${UNKNOWN_OPTION_PREFIX}${escapeControl(arg)}`);
+      return unexpected(arg);
     }
     const value = argv[index + 1];
     if (value === undefined || isOption(value)) {
@@ -1053,12 +1064,12 @@ function parseProfileShow(
     return { kind: "profile-show" };
   }
   if (isOption(name)) {
-    return error(`${UNKNOWN_OPTION_PREFIX}${escapeControl(name)}`);
+    return unexpected(name);
   }
   const extra = argv[3];
   return extra === undefined
     ? { kind: "profile-show", target: name }
-    : error(`${UNKNOWN_OPTION_PREFIX}${escapeControl(extra)}`);
+    : unexpected(extra);
 }
 
 /** Parse `machine list` or `profile list`: no arguments; any argument after
@@ -1070,7 +1081,7 @@ function parseList(
   const extra = argv[2];
   return extra === undefined
     ? { kind }
-    : error(`${UNKNOWN_OPTION_PREFIX}${escapeControl(extra)}`);
+    : unexpected(extra);
 }
 
 /**
@@ -1083,7 +1094,7 @@ function parseProfileCompare(
   const extra = argv[2];
   return extra === undefined
     ? { kind: "profile-compare" }
-    : error(`${UNKNOWN_OPTION_PREFIX}${escapeControl(extra)}`);
+    : unexpected(extra);
 }
 
 /**
@@ -1109,7 +1120,7 @@ function parseProfileSet(
       reach = value;
       index++;
     } else if (isOption(arg)) {
-      return error(`${UNKNOWN_OPTION_PREFIX}${escapeControl(arg)}`);
+      return unexpected(arg);
     } else {
       positionals.push(arg);
     }
@@ -1120,7 +1131,7 @@ function parseProfileSet(
       return error(PROFILE_SET_NEEDS_ARGUMENTS);
     }
     if (field !== undefined) {
-      return error(`${UNKNOWN_OPTION_PREFIX}${escapeControl(field)}`);
+      return unexpected(field);
     }
     return isReach(reach)
       ? { kind: "profile-set", target: name, reach }
@@ -1130,7 +1141,7 @@ function parseProfileSet(
     return error(PROFILE_SET_NEEDS_ARGUMENTS);
   }
   if (extra !== undefined) {
-    return error(`${UNKNOWN_OPTION_PREFIX}${escapeControl(extra)}`);
+    return unexpected(extra);
   }
   if (field !== REACH_FIELD) {
     return error(PROFILE_SET_ONLY_REACH);
@@ -1171,7 +1182,7 @@ function parseCommit(argv: readonly string[]): CommitCommand | ParseError {
       index++;
       continue;
     }
-    return error(`${UNKNOWN_OPTION_PREFIX}${escapeControl(arg)}`);
+    return unexpected(arg);
   }
 
   return {
@@ -1197,7 +1208,7 @@ function parseSettingList(
       break;
     }
     if (arg !== SETTING_PROFILE) {
-      return error(`${UNKNOWN_OPTION_PREFIX}${escapeControl(arg)}`);
+      return unexpected(arg);
     }
     if (profile !== undefined) {
       return repeatedFlag(arg);
@@ -1262,7 +1273,7 @@ function parseSettingMove(
       continue;
     }
     if (isOption(arg) || positionals.length === 2) {
-      return error(`${UNKNOWN_OPTION_PREFIX}${escapeControl(arg)}`);
+      return unexpected(arg);
     }
     positionals.push(arg);
     index++;
@@ -1307,7 +1318,7 @@ function parseSetting(
     return parseSettingMove(argv);
   }
   return isOption(verb)
-    ? error(`${UNKNOWN_OPTION_PREFIX}${escapeControl(verb)}`)
+    ? unexpected(verb)
     : groupUnknownVerb("setting", verb);
 }
 
@@ -1382,25 +1393,25 @@ export function parseArgs(typed: readonly string[]): ParsedCommand {
     const extra = argv[1];
     return extra === undefined
       ? { kind: "statusline" }
-      : error(`${UNKNOWN_OPTION_PREFIX}${escapeControl(extra)}`);
+      : unexpected(extra);
   }
   if (command === UPDATE_COMMAND) {
     const extra = argv[1];
     return extra === undefined
       ? { kind: "update" }
-      : error(`${UNKNOWN_OPTION_PREFIX}${escapeControl(extra)}`);
+      : unexpected(extra);
   }
   if (command === STATUS_COMMAND) {
     const extra = argv[1];
     return extra === undefined
       ? { kind: "status" }
-      : error(`${UNKNOWN_OPTION_PREFIX}${escapeControl(extra)}`);
+      : unexpected(extra);
   }
   if (command === DOCTOR_COMMAND) {
     const extra = argv[1];
     return extra === undefined
       ? { kind: "doctor" }
-      : error(`${UNKNOWN_OPTION_PREFIX}${escapeControl(extra)}`);
+      : unexpected(extra);
   }
   if (command === DIFF_COMMAND) {
     return parseDiff(argv);
@@ -1430,13 +1441,13 @@ export function parseArgs(typed: readonly string[]): ParsedCommand {
     }
     if (verb !== MACHINE_SHOW_VERB) {
       return isOption(verb)
-        ? error(`${UNKNOWN_OPTION_PREFIX}${escapeControl(verb)}`)
+        ? unexpected(verb)
         : groupUnknownVerb("machine", verb);
     }
     const extra = argv[2];
     return extra === undefined
       ? { kind: "machine-show" }
-      : error(`${UNKNOWN_OPTION_PREFIX}${escapeControl(extra)}`);
+      : unexpected(extra);
   }
   if (command === PROFILE_COMMAND) {
     const verb = argv[1];
@@ -1459,7 +1470,7 @@ export function parseArgs(typed: readonly string[]): ParsedCommand {
       return parseList(argv, "profile-list");
     }
     return isOption(verb)
-      ? error(`${UNKNOWN_OPTION_PREFIX}${escapeControl(verb)}`)
+      ? unexpected(verb)
       : groupUnknownVerb("profile", verb);
   }
   if (command === SETTING_COMMAND) {
@@ -1473,7 +1484,7 @@ export function parseArgs(typed: readonly string[]): ParsedCommand {
   }
   if (isOption(command) || !isCommandName(command)) {
     return isOption(command)
-      ? error(`${UNKNOWN_OPTION_PREFIX}${escapeControl(command)}`)
+      ? unexpected(command)
       : unknownCommand(command);
   }
 
@@ -1502,7 +1513,7 @@ export function parseArgs(typed: readonly string[]): ParsedCommand {
       continue;
     }
     if (!flags.includes(arg)) {
-      return error(`${UNKNOWN_OPTION_PREFIX}${escapeControl(arg)}`);
+      return unexpected(arg);
     }
     switch (arg) {
       case "--force":
@@ -1527,7 +1538,7 @@ export function parseArgs(typed: readonly string[]): ParsedCommand {
         yes = true;
         break;
       default:
-        return error(`${UNKNOWN_OPTION_PREFIX}${escapeControl(arg)}`);
+        return unexpected(arg);
     }
     index++;
   }

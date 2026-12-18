@@ -75,6 +75,14 @@ function unknownOption(arg: string): {
   return usageError(`Unknown option: ${arg}`);
 }
 
+function unexpectedArgument(arg: string): {
+  kind: "error";
+  message: string;
+  code: number;
+} {
+  return usageError(`ERROR: unexpected argument ${arg}.`);
+}
+
 /** Every usage error exits 2 (decision 7). */
 function usageError(message: string): {
   kind: "error";
@@ -308,7 +316,7 @@ describe("parseArgs", () => {
 
   test("should refuse a stray argument as an unknown option", () => {
     expect(parseArgs(["export", "dotfiles/a"])).toEqual(
-      unknownOption("dotfiles/a"),
+      unexpectedArgument("dotfiles/a"),
     );
   });
 
@@ -333,7 +341,7 @@ describe("parseArgs", () => {
   });
 
   test("should refuse a stray argument after status", () => {
-    expect(parseArgs(["status", "extra"])).toEqual(unknownOption("extra"));
+    expect(parseArgs(["status", "extra"])).toEqual(unexpectedArgument("extra"));
   });
 
   test("should parse doctor", () => {
@@ -345,7 +353,7 @@ describe("parseArgs", () => {
   });
 
   test("should refuse a stray argument after doctor", () => {
-    expect(parseArgs(["doctor", "extra"])).toEqual(unknownOption("extra"));
+    expect(parseArgs(["doctor", "extra"])).toEqual(unexpectedArgument("extra"));
   });
 
   test("should parse update", () => {
@@ -357,7 +365,7 @@ describe("parseArgs", () => {
   });
 
   test("should refuse a stray argument after update", () => {
-    expect(parseArgs(["update", "extra"])).toEqual(unknownOption("extra"));
+    expect(parseArgs(["update", "extra"])).toEqual(unexpectedArgument("extra"));
   });
 
   test("should parse a bare diff", () => {
@@ -410,7 +418,7 @@ describe("parseArgs", () => {
 
   test("should refuse a stray argument after preview", () => {
     expect(parseArgs(["preview", "dotfiles/a"])).toEqual(
-      unknownOption("dotfiles/a"),
+      unexpectedArgument("dotfiles/a"),
     );
   });
 
@@ -535,7 +543,7 @@ describe("parseArgs", () => {
 
   test("should refuse a stray argument after machine show", () => {
     expect(parseArgs(["machine", "show", "extra"])).toEqual(
-      unknownOption("extra"),
+      unexpectedArgument("extra"),
     );
   });
 
@@ -577,7 +585,7 @@ describe("parseArgs", () => {
 
   test("should refuse a stray argument after the machine retire name", () => {
     expect(parseArgs(["machine", "retire", "wk1-laptop", "extra"])).toEqual(
-      unknownOption("extra"),
+      unexpectedArgument("extra"),
     );
   });
 
@@ -606,7 +614,7 @@ describe("parseArgs", () => {
 
   test("should refuse a second positional after profile show", () => {
     expect(parseArgs(["profile", "show", "work1", "x"])).toEqual(
-      unknownOption("x"),
+      unexpectedArgument("x"),
     );
   });
 
@@ -622,14 +630,12 @@ describe("parseArgs", () => {
     });
   });
 
-  test.each([["x"], ["--yes"]])(
-    "should refuse %s after profile compare",
-    (extra) => {
-      expect(parseArgs(["profile", "compare", extra])).toEqual(
-        unknownOption(extra),
-      );
-    },
-  );
+  test.each([
+    ["x", unexpectedArgument("x")],
+    ["--yes", unknownOption("--yes")],
+  ])("should refuse %s after profile compare", (extra, refusal) => {
+    expect(parseArgs(["profile", "compare", extra])).toEqual(refusal);
+  });
 
   test("should ask for a name when profile retire has none", () => {
     expect(parseArgs(["profile", "retire"])).toEqual(
@@ -671,7 +677,7 @@ describe("parseArgs", () => {
   });
 
   test("should refuse a stray argument after setting list", () => {
-    expect(parseArgs(["setting", "list", "x"])).toEqual(unknownOption("x"));
+    expect(parseArgs(["setting", "list", "x"])).toEqual(unexpectedArgument("x"));
   });
 
   test("should refuse setting list --profile with no value", () => {
@@ -842,7 +848,7 @@ describe("parseArgs", () => {
         "--to",
         "base",
       ]),
-    ).toEqual(unknownOption("b"));
+    ).toEqual(unexpectedArgument("b"));
   });
 
   test("should refuse setting list --profile followed by an option", () => {
@@ -1244,7 +1250,7 @@ describe("parseArgs", () => {
   });
 
   test("should refuse a stray argument after setup", () => {
-    expect(parseArgs(["setup", "work-1"])).toEqual(unknownOption("work-1"));
+    expect(parseArgs(["setup", "work-1"])).toEqual(unexpectedArgument("work-1"));
   });
 
   test("should parse commit with no options", () => {
@@ -1284,7 +1290,7 @@ describe("parseArgs", () => {
   });
 
   test("should refuse a stray argument after commit", () => {
-    expect(parseArgs(["commit", "work-1"])).toEqual(unknownOption("work-1"));
+    expect(parseArgs(["commit", "work-1"])).toEqual(unexpectedArgument("work-1"));
   });
 
   test("should treat shadow as an unknown command", () => {
@@ -1364,7 +1370,7 @@ describe("parseArgs profile set", () => {
       ["profile", "set", "work-1", "--reach", "all", "--reach", "all"],
       "ERROR: --reach is repeated.",
     ],
-    [["profile", "set", "work-1", "x", "--reach", "all"], "Unknown option: x"],
+    [["profile", "set", "work-1", "x", "--reach", "all"], "ERROR: unexpected argument x."],
     [
       ["profile", "set", "work-1", "label", "x"],
       "ERROR: profile set can only change reach",
@@ -1373,7 +1379,7 @@ describe("parseArgs profile set", () => {
       ["profile", "set", "work-1", "reach", "wide"],
       "ERROR: reach must be all or profile",
     ],
-    [["profile", "set", "work-1", "reach", "all", "x"], "Unknown option: x"],
+    [["profile", "set", "work-1", "reach", "all", "x"], "ERROR: unexpected argument x."],
     [["profile", "set", "--yes", "reach", "all"], "Unknown option: --yes"],
   ])("should refuse %j", (argv, message) => {
     expect(parseArgs(argv)).toEqual({ kind: "error", code: 2, message });
@@ -1462,7 +1468,7 @@ describe("parseArgs list verbs", () => {
       expect(parseArgs([group, "list", "x"])).toEqual({
         kind: "error",
         code: 2,
-        message: "Unknown option: x",
+        message: "ERROR: unexpected argument x.",
       });
     },
   );
