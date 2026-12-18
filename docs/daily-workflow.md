@@ -77,7 +77,7 @@ Same as: mksync setup --profile personal --reach all --name box1 --claude none -
 These files on this machine will be replaced (each keeps a .bak):
   ~/.config/parity/a.conf
   ~/.config/parity/b.conf
-Write the record and apply? [y/N]
+Save these choices and copy the settings? [y/N]
 ```
 
 The replace list shows only on a machine that never synced and only for files that are already here; with it, Enter
@@ -90,11 +90,14 @@ Done. Next: mksync status any time; mksync push after you change a setting.
 A pull-only machine reads `mksync pull to take new settings.` instead, and answer 3 ("stop") reads
 `Done. Your files were left as they are; mksync diff shows what differs.` A typed answer setup can't use is asked again
 with the reason (`  That value holds a control character; type it again.`). The `Same as:` line is the same run without
-questions: add `--yes` to it. Without `--yes`, input that ends at the confirm writes nothing and prints
-`Stopped: nothing was written. Run it again with --yes to apply without asking.`
+questions: add `--yes` to it. Without `--yes`, piped answers that run out at the confirm write nothing and print
+`Stopped: nothing was written. Run it again with --yes to apply without asking.` With no terminal and nothing piped
+in, setup stops at its first question with `ERROR: setup needs a terminal or --yes.`, exit 2, and writes nothing.
 
 At a terminal the same questions come one at a time, as `Step 2 of 5: Claude` with a numbered list, a dim hint line
-and `Answer [1]:` (the total grows when value questions join). Type `<` to go back a question. The confirm is a menu:
+and `Answer [1]:` (the total grows when value questions join). Type `<` to go back a question; a value question
+where `<` could be the value itself doesn't offer it. When the suggested profile is new, the profile list ends with
+it, marked, as `new: <name>`, so Enter or its number picks it. The confirm is a menu:
 
 ```text
 › 1) Run
@@ -331,7 +334,9 @@ statusline and an `autoMode` block, about 110 lines away from the shared one, an
 and every work #2 setting stays in profile `work2`, the `autoMode` block included. While the repo is public, the
 profile stays in local state on this machine, so `p` alone opens no PR.
 
-Run `mksync preview` first to see each change. Any other answer asks again; end of input skips that file and the rest.
+Run `mksync preview` first to see each change. Any other answer asks again; end of input after an earlier answer skips
+that file and the rest, and with no terminal and nothing piped in push stops at the first question with
+`ERROR: push needs a terminal or --yes.`, exit 2.
 The `r` files are taken first, then the export, with the `p` files kept in the profile, then the PR holds the `s`
 files. With no `s` file, push prints `Nothing to send.` and opens no PR; with no `k` file, a clean clone and `master`
 up to date, it also records the sync point, and `mksync diff` agrees from then on. After a PR, run `mksync pull` once
@@ -500,7 +505,8 @@ mksync pull
 
 It switches nothing for you: the clone must be on `master`. It fetches, fast-forwards, and shows what will change before
 asking `Apply these changes? [Y/n]`. The diff check has already found nothing here newer than the repo, so Enter
-applies; `n`, or no input at all, applies nothing. With `mksync pull --force` the question is `[y/N]` (Enter is No), since
+applies; `n` applies nothing. With no terminal and nothing piped in, pull stops at the question with
+`ERROR: pull needs a terminal or --yes.`, exit 2, and applies nothing. With `mksync pull --force` the question is `[y/N]` (Enter is No), since
 `--force` skips that check. `mksync check` shows the same list without applying it.
 
 Import asks before overwriting each file, and it always saves the old file as `<file>.bak` first, even with
@@ -560,7 +566,7 @@ the suggestion in brackets. A new work profile can get a short private label (`a
 last question it says how many files differ and, after a first sync, on which side. Then it asks each value the first
 pull would ask, with its guess. The summary shows the profile, the public name push branches will use
 (`Public name: work1-linux`), each value and where it came from, and the same choices as one command
-(`Same as: mksync setup …`); then it asks `Write the record and apply? [Y/n]`: a no prints
+(`Same as: mksync setup …`); then it asks `Save these choices? [Y/n]`: a no prints
 `Stopped: nothing was written.` and nothing after that question is asked. A yes writes
 `~/.local/state/sync-settings/machine.json` and the profile next to it, with the values, and stops:
 `Stopped: the record is written, no file was changed.` If `.user-values.json` has a value it doesn't know where to keep,
@@ -597,8 +603,9 @@ into it: `export` holds the record and profile, and refuses if the clone already
 Once the record exists, `.user-values.json` is left alone: `setup` copied its values onto the record and the profile,
 and from then on the program's `pull` and `push` neither read nor write it. A value found during a run (a path, a
 rule's default) is saved on the record or the profile instead. A value nothing fills is asked for when `push` or
-`pull` runs in a terminal, and the answer is saved the same way; with `--yes`, with no input, or in `preview`, the
-run stops with `missing value for <KEY>: run mksync push or pull in a terminal to enter it`
+`pull` runs in a terminal, and the answer is saved the same way; with `--yes` or in `preview`, the run stops with
+`missing value for <KEY>: run mksync push or pull in a terminal to enter it`, and with no terminal and nothing piped
+in it stops at the question with `ERROR: <command> needs a terminal.` (or `… or --yes.`)
 ([configuration.md](configuration.md#profiles-and-machines)). The question names the files that need the value,
 `GitHub username (~/.gitconfig.local):`. Most questions show a guess in brackets, `GitHub username
 (~/.gitconfig.local) [you]:`: Enter takes it, and anything you type replaces it. Each guess is read locally, the first
@@ -626,7 +633,7 @@ into use.
 | `commit or stash changes outside dotfiles/ first.`                                   | Commit those files on their own branch, or `git stash`, then run it again                                                                                                                 |
 | `the leak scan found the lines above; nothing was committed.`                        | Open each `<file>:<line>` it listed, replace the personal text or add a `sanitize` rule, then run it again                                                                                |
 | `leak scan could not run; nothing was committed.`                                    | Restore `scripts/ci/leak-scan.sh` with `git restore`. On Windows, make sure Git for Windows and its `bash.exe` are installed. Then run it again                                           |
-| `missing value for <PLACEHOLDER>: run mksync push or pull in a terminal to enter it` | It ran with `--yes`, with no input, or as `preview`, or the answer held a placeholder such as `<HOME>`. Run `mksync push` (or `pull`) from a terminal and type the value                  |
+| `missing value for <PLACEHOLDER>: run mksync push or pull in a terminal to enter it` | It ran with `--yes` or as `preview`, or the answer held a placeholder such as `<HOME>`. Run `mksync push` (or `pull`) from a terminal and type the value                                  |
 | `a cached value for <PLACEHOLDER> is in <file>; nothing was committed.`              | Move that line to a file the repo doesn't sync (`~/.gitconfig.machine`, `~/.bashrc.local`), or add a `sanitize` rule for that placeholder to the file's entry, then run it again          |
 | `this machine's hostname is in <file>; nothing was committed.`                       | Move that line to `~/.gitconfig.machine` or `~/.bashrc.local`, or add the hostname's rule to the file's entry, then run it again                                                          |
 | `could not search for cached values; nothing was committed.`                         | A changed file could not be read. On Windows this can be a file name with unusual characters: rename it, then run it again                                                                |
@@ -644,7 +651,8 @@ into use.
 
 `mksync --help` (or `-h`) lists every command. Put `--help` after a command or a verb to read about it:
 `mksync pull --help`, `mksync setting --help`, `mksync setting move --help`. Help prints and exits 0; it never runs
-the command. A word that is no command says `ERROR: unknown command <word>` and points at `mksync --help`.
+the command. A word that is no command says `ERROR: unknown command <word>.` and points at `mksync --help`; a word
+after a command that takes none says `ERROR: unexpected argument <word>.`, exit 2.
 
 ## Troubleshooting `mksync`
 
@@ -654,7 +662,9 @@ the command. A word that is no command says `ERROR: unknown command <word>` and 
 | Windows: the installer prints `ERROR: install Git from https://git-scm.com, …`                                                                                                                 | There's no `winget` on this machine (it comes with App Installer from the Microsoft Store). Install Git from that link, open a new window, and run the installer again. `gh` can come later; `doctor` says how                                                                    |
 | `mksync` is not recognized, or `command not found`                                                                                                                                             | The window was open before the install changed `PATH`. Open a new one. If a new window still can't find it, run the install line again; on Linux and macOS it prints the `PATH` line to add when `~/.local/bin` isn't on it                                                       |
 | macOS: `ERROR: install bash and jq with Homebrew (brew install bash jq), then run this again.`                                                                                                 | The installer needs Homebrew's bash and `jq` (macOS's own bash is too old). Run `brew install bash jq`, then the install line again. More in [Restore: macOS](restore.md#troubleshooting-on-macos)                                                                                |
-| `Next: the machine check failed; run ./import.sh --check to see why.`                                                                                                                          | The status couldn't compare the repo with this machine. Run `mksync check` (the line still names the old script) and read its `ERROR` lines                                                                                                                                       |
+| `Next: the machine check failed; run mksync check to see why.`                                                                                                                                 | The status couldn't compare the repo with this machine. Run `mksync check` and read its `ERROR` lines                                                                                                                                                                             |
+| `ERROR: <command> needs a terminal or --yes.` (or `needs a terminal.`), exit 2                                                                                                                 | The command asks a question, but it ran with no terminal and no answer piped in (a script, CI, Claude Code's `!`). Run it in a terminal, or add `--yes` where the line offers it. Nothing was written                                                                             |
+| Installer: `Setup needs a terminal. Run mksync setup when ready.`                                                                                                                              | The program is installed, but setup had no terminal to ask in. Open a terminal, go to the clone's folder and run `mksync setup`                                                                                                                                                   |
 | `WARN gh: not signed in; run gh auth login`                                                                                                                                                    | Run `gh auth login` once. Only `mksync push` needs it, to open the pull request                                                                                                                                                                                                   |
 | `WARN git login: git signs in as another GitHub account; run the install line again`                                                                                                           | This machine has two GitHub accounts and the clone signs in as the one that isn't the repo's owner. Run the install line again: it sets the clone to sign in as the owner (README, "Two GitHub accounts on one machine")                                                          |
 | `SKIPPED <file>  (needs <PLACEHOLDER>: mksync push asks for it)`                                                                                                                               | A file has a placeholder (your name, email, a path) with no value yet. Run `mksync push` (or `pull`) in a terminal; it asks for the value and saves it on this machine, never in the repo                                                                                         |

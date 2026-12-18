@@ -35,7 +35,7 @@ Newest first. Each release is a `v<x.y.z>` tag on `master`; update a machine wit
 - **Breaking:** `mksync --version` with an argument after it is a usage error (exit 2); `--version` after a command
   prints the version when the rest of the line is valid (`-m --version` is a message). A flag that takes no value (`--yes`, `--dry-run`, `--bootstrap`, …) may
   be given twice in every command; a repeated option that takes a value is still refused.
-- `mksync --help` names `compare` in the `profile` line (`show, change, compare or retire a profile`).
+- `mksync --help` names `compare` in the `profile` line (`list, show, change, compare or retire profiles`).
 - `mksync setup` at a terminal: on a fresh machine whose suggested profile is new, the list ends with `new: <name>`,
   marked, so Enter and its number pick it, instead of the list showing only `1) personal`.
 - `mksync setup` at a terminal: value questions no longer offer `<` to go back when `<` would be kept as the value,

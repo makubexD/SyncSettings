@@ -1,5 +1,9 @@
 # CLI-wizard phase 4: CLI-2, the no-terminal rule
 
+**Done 2026-12-18** (PR #180). The rule lives in `docs/sync-contract.md` ("No terminal"); what changed after the
+audits (the line drops `or --yes` where it wouldn't help; the installers match setup's own line) is in
+`docs/design-layers.md` ("Decided in the CLI and wizard audits").
+
 Steps for phase 4 of `docs/plan-cli-wizard.md`. Task 4.1, the inventory, follows (2026-12-18, read-only research on
 `master` at f74ee200). Decisions taken from it are recorded in "Decided" at the end once the user answers.
 

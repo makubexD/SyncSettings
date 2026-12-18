@@ -50,7 +50,7 @@ layered settings (base, OS, profile, machine). The bash and PowerShell engines w
   `localPath`; a config with no `schemaVersion` stops with exit 2. Fields: `docs/configuration.md`; layout:
   `docs/layout.md`. `packages/linux/` lists are hand-edited; export never writes them (`docs/packages.md`).
 - `mksync` (`src/main.ts`; `./mksync` and `mksync.cmd` run it from a clone) has the commands `status`, `doctor`,
-  `setup`, `pull`, `push`, `check`, `diff`, `preview`, `update`, `machine`, `profile` and `statusline`. Push opens a PR
+  `setup`, `pull`, `push`, `check`, `diff`, `preview`, `update`, `machine`, `profile`, `setting` and `statusline`. Push opens a PR
   from a `sync/<os>-…` branch and never pushes to `master`.
 - Invariants: compare by content, never by date; `sanitize` rules turn values into `<PLACEHOLDERS>` on export and
   hydrate them on import, stopping rather than writing a placeholder; import writes `<file>.bak` first; one failing

@@ -1531,29 +1531,48 @@ folder, where every command but `statusline` stops with `ERROR: no sync-config.j
 folder or its parents.`, as the contract says; they ran again from the clone ("Open", "The working folder after
 install").
 
-## Open
+## Decided in the CLI and wizard audits (`v1.17.0`, 2026-12-18)
 
-### CLI migrations (approved 2026-12-18, `docs/plan-cli-wizard.md` phases 3 and 4)
-
-Each changes what a script or a habit may rely on, so each keeps its old form working with a warning where it has one,
-and is written into the contract before its code.
+From `docs/plan-cli-wizard.md` (phases 1 to 4, Done). Each changed what a script or a habit may rely on, so each kept
+its old form working with a warning where it had one, and was written into the contract before its code.
 
 - **CLI-1, `profile set <name> --reach all|profile`.** The field and value were positionals, unlike setup's `--reach`;
   `profile set work --reach all` was refused as `can only change reach`. The old `profile set <name> reach <v>` keeps
   working and prints `warning: 'mksync profile set <name> reach <v>' is deprecated and will be removed. Use 'mksync
   profile set <name> --reach <v>'.` on stderr; it goes, with its own yes, no sooner than phase 10 is done and every
-  machine runs the new version.
-- **CLI-3, error wording.** A stray positional was `Unknown option: <arg>`; it becomes `ERROR: unexpected argument
-  <arg>.` An unknown option keeps `Unknown option: <arg>`. Push's missing `-m` value becomes `ERROR: -m needs a value.`,
-  as commit's; every `ERROR:` line ends with a period.
+  machine runs the new version ("Open", below).
+- **CLI-3, error wording.** A stray positional was `Unknown option: <arg>`; it is `ERROR: unexpected argument <arg>.`
+  An unknown option keeps `Unknown option: <arg>`. Push's missing `-m` value is `ERROR: -m needs a value.`, as
+  commit's; every `ERROR:` line ends with a period, except one that ends in something to copy (a path, a command).
 - **CLI-4, global options.** `--version` with anything after it is a usage error; `--version` after a command prints
   the version as `--help` prints help; a repeated boolean flag is accepted by every command.
-- **CLI-2, one no-terminal rule (phase 4; decided 2026-12-18, `docs/plan-cli-wizard-4.md` "Decided").** A command
-  that asks a question, with stdin not a terminal, that reaches end of input before any answer stops with
-  `ERROR: <command> needs a terminal or --yes.`, exit 2 (contract "No terminal"). Reverses
-  `docs/plan-setup-hotfix.md` decision 3, pull/push's "end of input is a no, exit 0" and import's "end of input at
-  Overwrite is yes": a run with no terminal still writes nothing, but now says so and names `--yes`. The installers
-  finish with exit 0 and a hint; `setting move` and push's public-name question keep their own checks.
+- **CLI-2, one no-terminal rule (`docs/plan-cli-wizard-4.md` "Decided").** A command that asks a question, with stdin
+  not a terminal, that reaches end of input before any answer stops with `ERROR: <command> needs a terminal or
+  --yes.`, or `needs a terminal.` where `--yes` wouldn't help (import, or `--yes` given), exit 2 (contract "No
+  terminal"). Reverses `docs/plan-setup-hotfix.md` decision 3, pull/push's "end of input is a no, exit 0" and import's
+  "end of input at Overwrite is yes": a run with no terminal still writes nothing, but now says so. The installers
+  finish with exit 0 and a hint only for that stop, told apart by setup's own line; `setting move` (whose line gained
+  its period) and push's public-name question keep their own checks. `setup --yes` asks nothing, keep's export
+  included.
+- **Additive (CLI-5 to CLI-8).** `push --message` as the long `-m`, `--opt=value` for every value option, and `--`
+  for the commands that take paths; `profile list` and `machine list` (live names, sorted; while the repo is public
+  `machine list` knows only this machine); `Examples:` blocks in the help topics that take arguments, and 130 in the
+  top help's exit line; setup's help names `--claude <claude-mode>` and `--mode <push-mode>`.
+- **Setup wizard (WIZ-1 to WIZ-6, WIZ-8).** At a terminal the suggested new profile is the marked last choice
+  (`new: <name>`); a value question whose check accepts `<` doesn't offer going back; plain step titles; setup's help
+  and the contract name `--reach` and `--existing`'s real default, with a test that every setup value flag is in the
+  help; `install.ps1` reports a cancelled setup as cancelled, exit 130. **WIZ-7 kept as is:** at a terminal the profile
+  retry still says `Pick 1 to N` with the `new:` line as N+1, since the line is exact for piped runs.
+
+The CLI-n and WIZ-n ids here are `docs/plan-cli-wizard.md`'s; the phase 7 export audit and the setup wizard audit
+below use the same names for other findings.
+
+## Open
+
+### Migrations
+
+- **The old `profile set <name> reach <v>` form (CLI-1).** Deprecated in `v1.17.0`; removed with its own yes, no
+  sooner than phase 10 is done and every machine runs `v1.17.0` or later.
 
 ### Design
 
@@ -1586,6 +1605,12 @@ and is written into the contract before its code.
 - **Help leftovers (smart first run phase 4, 2026-11-28).** Not added with `--help`: a `mksync help <command>` verb
   (the `cli` skill's second spelling; a new command name) and "did you mean" suggestions for an unknown command or
   verb.
+- **Help exit lines for the list commands (docs-drift check, 2026-12-18).** `machine list`, `profile list`,
+  `profile compare` and `setting list` say `Exits 0, or 2 on a usage error`, while a store that can't be read exits 1
+  as `machine show` does. `setup --help`'s usage line shows `--reach all|profile` but its option line
+  `--reach <where>`. Both are help text, so they go through the `cli` skill and its auditor.
+- **`machine show <name>` (CLI audit, 2026-12-18).** `machine list` finds the names (CLI-6); showing another
+  machine's record waits for a need.
 - **A hint after `Unknown option:` (smart first run phase 4).** `Unknown option: <arg>` keeps its wording and gets no
   hint line. Open: add `Run mksync <command> --help for its options.`; the line appears in about ten contract places
   and no shared case, so it can follow in a later phase.
@@ -1949,9 +1974,9 @@ parents.` and `ERROR: cannot read <file>.` have no contract text: the entry poin
   - `--profile`, `--claude` and `--mode` given with `--replace` are ignored without a message.
   - The `wizard` skill's rules (prompts on stderr, a terminal required, `--no-input`) differ from the contract,
     which reads answers piped on stdin and prints the questions on stdout. The contract stands; adopting the skill's
-    rules would be a migration. WIZ-4 (refuse without a terminal) stays here: `v1.1.1` instead makes end of input at
-    setup's `[Y/n]` confirm a no, so a run with no terminal (Claude Code's `!`) writes nothing, while piped answers
-    keep working (`docs/plan-setup-hotfix.md`, decision 3).
+    rules would be a migration. WIZ-4 (refuse without a terminal) is settled by CLI-2 (`v1.17.0`, "Decided in the
+    CLI and wizard audits"): end of input before any answer stops with exit 2, while piped answers keep working; it
+    replaces `v1.1.1`'s "end of input at the confirm is a no" (`docs/plan-setup-hotfix.md`, decision 3).
   - An SSH alias that resolves to `ssh.github.com` (GitHub's SSH over port 443) is public, since only `github.com`
     is asked. It fails closed; asking it as `github.com` would need a line in the contract first.
   - The guard's stop when `git ls-files` fails in a clone has no shared case: the runner can't break a clone's index
@@ -2064,7 +2089,8 @@ move.` and the push stops with exit 1. Phase 8's docs step wrote this into the c
   own, not the phase 7 export audit's above.
   - Setup's prompts go to stdout, so `mksync setup > log` hides the questions; they belong on stderr (WIZ-5).
   - Setup reads piped answers without a terminal and doesn't refuse them; refusing needs phase 2's flags (WIZ-14)
-    first, so a script can still answer every question (WIZ-4).
+    first, so a script can still answer every question (WIZ-4). Settled by CLI-2 (`v1.17.0`): piped answers are still
+    read, and a run with nothing piped in stops at its first question with exit 2.
   - The flow is hand-written code, not a table of steps; phase 2's back navigation may need part of one (WIZ-15).
 - **Left by the setup wizard phase 1 review (2026-11-23).**
   - The differ line and the guard come from the layers before setup: the record and profile this machine had, or the
@@ -2073,9 +2099,8 @@ move.` and the push stops with exit 1. Phase 8's docs step wrote this into the c
   - A failed import check (exit 1) gives no differ line and no guard, and setup goes on; pull stops there. It is safe only
     if the import after the confirm fails the same way, which no case checks.
   - The diff runs even when answer 4 is `keep` or `stop`, which never use it. It is read-only, so only time is lost.
-  - `--yes` still asks the bootstrap question on Ubuntu, while the contract says `--yes` takes every suggestion
-    without asking; `setup-bootstrap-question` and `sync-setup-offers-bootstrap` hold the asking. Settle it
-    in the contract with phase 2's WIZ-14 flags.
+  - Settled: `--yes` asked the bootstrap question on Ubuntu, while the contract said `--yes` takes every suggestion
+    without asking. `--yes` alone now skips it, as `--no-bootstrap` does ("Bootstrap"); `--bootstrap` chooses it.
 - **Workflow on a personal Windows or macOS machine (cut-over decision 12).** Module `claude-worker` (the plan
   workflow and the DeepSeek worker) is `os: ["linux"]`, since its hooks and `bin/` scripts are bash and the only
   personal machine is Linux. When a personal Windows or macOS machine exists: widen the entries' `os`, and either port

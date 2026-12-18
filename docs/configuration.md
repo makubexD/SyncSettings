@@ -220,8 +220,10 @@ value in the file, and import puts it back, so pick values specific enough not t
 - `mksync push` and `mksync pull` ask for a value nothing fills and save the answer. The question names the files
   that need it (`GitHub username (~/.gitconfig.local):`). An answer that holds a
   placeholder (`<HOME>`) is refused. `preview` and `check` mark a file that needs a missing value `SKIPPED` and carry
-  on. With `--yes`, with no input, or in `diff`, a placeholder with no value stops the run with
-  `missing value for <PLACEHOLDER>: run mksync push or pull in a terminal to enter it`.
+  on. With `--yes` or in `diff`, a placeholder with no value stops the run with
+  `missing value for <PLACEHOLDER>: run mksync push or pull in a terminal to enter it`. With no terminal and nothing
+  piped in, the question itself stops the run with `ERROR: <command> needs a terminal.` (or `… or --yes.`), exit 2
+  ([contract, "No terminal"](sync-contract.md#no-terminal)).
 - Export compares the sanitized text, so a change to a value alone (a new email) is not a change. A new line is.
 - `sanitize` isn't allowed on a `dir` or `dconf` entry.
 
@@ -389,7 +391,7 @@ letters, digits and `-`, and it can't name another layer: neither name may be `l
 each other). A record or profile that doesn't parse stops the run with exit 2 before any file is touched, naming the
 field ([contract, "Machines"](sync-contract.md#machines)).
 
-**The record.** Every field is required; `setup` writes it, so it's rarely edited by hand:
+**The record.** Every field but `alias` and `entries` is required; `setup` writes it, so it's rarely edited by hand:
 
 | Field                | Type                                  | Meaning                                                                                       |
 | -------------------- | ------------------------------------- | --------------------------------------------------------------------------------------------- |
@@ -403,8 +405,10 @@ field ([contract, "Machines"](sync-contract.md#machines)).
 | `values`             | object                                | this machine's values: `<HOME>`, `<GH_CLI_PATH>`, and any placeholder answered "this machine" |
 | `replaced`           | list of `{hostname, domain, date}`    | earlier installs this record took over, oldest first                                          |
 | `retired`            | boolean                               | set by `machine retire`; a retired record can't push                                          |
+| `alias`              | name, optional                        | the public name push branches use; the first push from a terminal asks for it                 |
+| `entries`            | list of entries, optional             | linked folders answered "this machine", as `sync-config.json` entries                         |
 
-**The profile** is JSON with four optional fields:
+**The profile** is JSON with these optional fields:
 
 | Field          | Type                  | Meaning                                                                                                                                                                             |
 | -------------- | --------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -412,6 +416,9 @@ field ([contract, "Machines"](sync-contract.md#machines)).
 | `values`       | object                | the profile's values: name, email, GitHub user and org, work marketplace, and any placeholder answered "this profile"; a record's value wins over the profile's                     |
 | `destinations` | object                | where a new setting goes: key path (`proxy`, `permissions.allow[]`) to layer slot, `os`, `profile` or `machine`; any other value stops the run (`destination <key> is not a layer`) |
 | `retired`      | boolean               | set by `profile retire`: not listed by `setup`, and refused if named                                                                                                                |
+| `reach`        | `all` or `profile`    | where this profile's changes go by default: `all` to the layer that holds the setting, `profile` to this profile's layer; a file without it reads as `all`. `mksync profile set <name> --reach` changes it |
+| `label`        | string                | a short private note to find the profile in lists: 1 to 30 ASCII letters, digits, spaces or `.-_&`                                                                                  |
+| `entries`      | list of entries       | linked folders answered "this profile", as `sync-config.json` entries                                                                                                               |
 
 **Worked example.** A work machine gets the `parity` module and one extra key in a JSON file:
 
