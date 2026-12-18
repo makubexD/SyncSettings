@@ -4,4 +4,4 @@
   OK       values
   OK       bash
   Ready.
-ERROR: --linked-folder ~/nope: no linked folder here
+ERROR: --linked-folder ~/nope: no linked folder here.

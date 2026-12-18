@@ -4,4 +4,4 @@
   WARN     1 value(s) not set; mksync setup asks for them
   OK       bash
   Ready.
-ERROR: --value-layer <NOPE>: no rule uses this placeholder
+ERROR: --value-layer <NOPE>: no rule uses this placeholder.

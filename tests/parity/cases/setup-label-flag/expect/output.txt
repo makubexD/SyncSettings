@@ -25,4 +25,4 @@ Same as: mksync setup --profile work5 --label 'Big Co' --reach profile --name wk
 Save these choices? [Y/n] Stopped: the record is written, no file was changed.
 
 Done. Your files were left as they are; mksync diff shows what differs.
-ERROR: --label: use 1 to 30 letters, digits, spaces or .-_&
+ERROR: --label: use 1 to 30 letters, digits, spaces or .-_&.

@@ -4,4 +4,4 @@
   OK       values
   OK       bash
   Ready.
-ERROR: --label names a new profile; work1 already exists
+ERROR: --label names a new profile; work1 already exists.

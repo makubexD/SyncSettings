@@ -501,7 +501,7 @@ describe("parseArgs", () => {
 
   test("should refuse push -m with no value", () => {
     expect(parseArgs(["push", "-m"])).toEqual(
-      usageError("Missing value for -m"),
+      usageError("ERROR: -m needs a value."),
     );
   });
 

@@ -1,4 +1,5 @@
 import { unlinkSync } from "node:fs";
+import { endErrorLines } from "./core/error-line.ts";
 import { dirname, join } from "node:path";
 import pkg from "../package.json" with { type: "json" };
 import {
@@ -480,7 +481,7 @@ async function execute(
               askTerminalQuestion(terminal.io, question, answers),
             print: (shown) => {
               process.stdout.write(shown.stdout);
-              process.stderr.write(shown.stderr);
+              process.stderr.write(endErrorLines(shown.stderr));
             },
             cloneReady: () => cloneReady(repoRoot),
             terminal:
@@ -582,7 +583,7 @@ async function execute(
               ),
             print: (shown) => {
               process.stdout.write(shown.stdout);
-              process.stderr.write(shown.stderr);
+              process.stderr.write(endErrorLines(shown.stderr));
             },
             runCommit: (partial, message) =>
               execute(pushCommitCommand(partial, message, command.yes)),
@@ -896,14 +897,14 @@ export async function main(argv: readonly string[]): Promise<number> {
         : {}),
     });
     process.stdout.write(result.stdout);
-    process.stderr.write(result.stderr);
+    process.stderr.write(endErrorLines(result.stderr));
     return result.code;
   }
   const result = isResolvedCommand(resolved)
     ? await execute(resolved)
     : resolved;
   process.stdout.write(result.stdout);
-  process.stderr.write(result.stderr);
+  process.stderr.write(endErrorLines(result.stderr));
   return result.code;
 }
 

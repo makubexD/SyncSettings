@@ -20,6 +20,8 @@ Newest first. Each release is a `v<x.y.z>` tag on `master`; update a machine wit
   `--reach`. The old `mksync profile set <name> reach <value>` still works and prints a deprecation warning.
 - **Breaking:** a word a command doesn't take is now `ERROR: unexpected argument <arg>.` instead of
   `Unknown option: <arg>`; an unknown option keeps `Unknown option: <arg>`. Both still exit 2.
+- **Breaking:** every `ERROR:` line ends with a period, and `push -m` with no message says `ERROR: -m needs a value.`
+  as `commit` does (it was `Missing value for -m`).
 - `mksync --help` names `compare` in the `profile` line (`show, change, compare or retire a profile`).
 - `mksync setup` at a terminal: on a fresh machine whose suggested profile is new, the list ends with `new: <name>`,
   marked, so Enter and its number pick it, instead of the list showing only `1) personal`.

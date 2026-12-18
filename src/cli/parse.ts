@@ -397,7 +397,7 @@ const PUSH_YES = "--yes";
 const PUSH_FORCE = "--force";
 
 /** `front_push`'s missing `-m` value, before any child runs. */
-const MESSAGE_NEEDS_VALUE = "Missing value for -m";
+const MESSAGE_NEEDS_VALUE = "ERROR: -m needs a value.";
 
 /** Push's `--message` with nothing after it. */
 const MESSAGE_LONG_NEEDS_VALUE = "ERROR: --message needs a value.";
