@@ -2,6 +2,12 @@
 
 Newest first. Each release is a `v<x.y.z>` tag on `master`; update a machine with `mksync update`.
 
+## Unreleased
+
+### Changed
+
+- `mksync --help` names `compare` in the `profile` line (`show, change, compare or retire a profile`).
+
 ## v1.16.0 (2026-12-14)
 
 ### Added
