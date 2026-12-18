@@ -1548,10 +1548,12 @@ and is written into the contract before its code.
   as commit's; every `ERROR:` line ends with a period.
 - **CLI-4, global options.** `--version` with anything after it is a usage error; `--version` after a command prints
   the version as `--help` prints help; a repeated boolean flag is accepted by every command.
-- **CLI-2, one no-terminal rule (phase 4).** A command that asks a question, with stdin not a terminal, that reaches end
-  of input before any answer stops with `ERROR: <command> needs a terminal or --yes.`, exit 2. Reverses
-  `docs/plan-setup-hotfix.md` decision 3 and pull/push's "end of input is a no, exit 0": a run with no terminal still
-  writes nothing, but now says so and names `--yes`.
+- **CLI-2, one no-terminal rule (phase 4; decided 2026-12-18, `docs/plan-cli-wizard-4.md` "Decided").** A command
+  that asks a question, with stdin not a terminal, that reaches end of input before any answer stops with
+  `ERROR: <command> needs a terminal or --yes.`, exit 2 (contract "No terminal"). Reverses
+  `docs/plan-setup-hotfix.md` decision 3, pull/push's "end of input is a no, exit 0" and import's "end of input at
+  Overwrite is yes": a run with no terminal still writes nothing, but now says so and names `--yes`. The installers
+  finish with exit 0 and a hint; `setting move` and push's public-name question keep their own checks.
 
 ### Design
 

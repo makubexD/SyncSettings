@@ -10,6 +10,7 @@
  * is a dependency, so the flow is testable without git, a terminal or a repo.
  */
 
+import { NoTerminalStop } from "./terminal.ts";
 import {
   DEFAULT_NO,
   escapeControl,
@@ -1027,7 +1028,7 @@ export async function executePush(
   }
   // Listed before the question: a file made while it waits isn't this push's.
   const listed = cleanBefore ? await deps.changedFiles() : undefined;
-  if (!(await deps.ask(PR_QUESTION, DEFAULT_NO))) {
+  const decline = async (): Promise<Result> => {
     // The new settings' answers are undone first, so the next push asks them
     // again. A record or layer the export moved out of local state is only in
     // the repo folder now, so putting the folder back would lose it.
@@ -1041,6 +1042,19 @@ export async function executePush(
         ? undefined
         : exportedOnly(listed, exported.repoPaths);
     return declined(changed, deps);
+  };
+  let accepted: boolean;
+  try {
+    accepted = await deps.ask(PR_QUESTION, DEFAULT_NO);
+  } catch (error) {
+    // Contract "No terminal": the repo folder is put back before the stop.
+    if (error instanceof NoTerminalStop) {
+      await decline();
+    }
+    throw error;
+  }
+  if (!accepted) {
+    return decline();
   }
   return deps.runCommit(only.length > 0 || guard.partial, input.message);
 }

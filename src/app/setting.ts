@@ -385,7 +385,7 @@ const NOTHING_MOVED = "Nothing moved.";
 const DRY_RUN_LINE = "Nothing written (--dry-run).";
 const MOVED = "Moved.";
 const MOVED_SHARED = "Moved. mksync push sends it to the other machines.";
-const NEEDS_TERMINAL = "ERROR: setting move needs a terminal or --yes";
+const NEEDS_TERMINAL = "ERROR: setting move needs a terminal or --yes.";
 const LEAK_REFUSED = "refused: the leak scan found the lines above.";
 // shortcut: the contract names no line for a scan that can't run; this is the
 // export preview's, which holds for a move too (it commits nothing).

@@ -36,7 +36,8 @@ This machine only
 
 New settings
   1  +  parity  settings.json  hooks[]: "mine"
-     Where does it go? 1) all machines  2) Linux machines  3) profile personal  4) this machine [3]   ADDED      profiles/personal/parity/settings.json
+
+  ADDED      profiles/personal/parity/settings.json
 
   --------------------------------------------------
 

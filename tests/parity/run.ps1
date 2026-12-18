@@ -50,6 +50,32 @@ if (-not (Test-Path -LiteralPath $EnginePath -PathType Leaf)) {
 }
 $EnginePath = (Resolve-Path -LiteralPath $EnginePath).Path
 
+# A command with no stdin in its case must see end of input (contract "No
+# terminal"). PowerShell pipes nothing then and the program inherits this
+# process's stdin, so every process that runs cases reads an empty file: the
+# first one runs itself again that way, and each share gets its own.
+function New-EmptyStdin {
+    $path = Join-Path ([IO.Path]::GetTempPath()) ('mksync-stdin-' + [Guid]::NewGuid().ToString('N'))
+    [IO.File]::WriteAllText($path, '')
+    return $path
+}
+if ([string]::IsNullOrEmpty($env:PARITY_SHARD) -and [string]::IsNullOrEmpty($env:PARITY_EMPTY_STDIN)) {
+    $emptyStdin = New-EmptyStdin
+    $again = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', "`"$PSCommandPath`"", '-Engine', "`"$EnginePath`"")
+    if ($Filter -ne '') {
+        $again += "`"$Filter`""
+    }
+    $env:PARITY_EMPTY_STDIN = '1'
+    try {
+        $self = Start-Process -FilePath 'powershell.exe' -NoNewWindow -Wait -PassThru `
+            -RedirectStandardInput $emptyStdin -ArgumentList $again
+        exit $self.ExitCode
+    } finally {
+        $env:PARITY_EMPTY_STDIN = $null
+        Remove-Item -LiteralPath $emptyStdin -Force -ErrorAction SilentlyContinue
+    }
+}
+
 $passed = 0
 $failed = 0
 $matched = 0
@@ -74,7 +100,10 @@ if (-not [string]::IsNullOrEmpty($env:PARITY_SHARD)) {
         try {
             for ($k = 0; $k -lt $jobCount; $k++) {
                 $env:PARITY_SHARD = "$k/$jobCount"
+                $shardStdin = Join-Path $shardDir "$k.in"
+                [IO.File]::WriteAllText($shardStdin, '')
                 $child = Start-Process -FilePath 'powershell.exe' -NoNewWindow -PassThru `
+                    -RedirectStandardInput $shardStdin `
                     -RedirectStandardOutput (Join-Path $shardDir "$k.out") `
                     -RedirectStandardError (Join-Path $shardDir "$k.err") `
                     -ArgumentList @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', "`"$PSCommandPath`"", '-Engine', "`"$EnginePath`"")
@@ -1559,10 +1588,12 @@ function Run-Case {
                 }
             }
 
-            $stdinText = ''
+            # No stdin in the case is end of input, as run.sh gives: piping ''
+            # would send one empty line, which is an answer (contract "No terminal").
+            $feed = @()
             $stdinProp = $cmdObj.PSObject.Properties['stdin']
-            if ($null -ne $stdinProp) {
-                $stdinText = [string]$stdinProp.Value
+            if ($null -ne $stdinProp -and [string]$stdinProp.Value -ne '') {
+                $feed = [string]$stdinProp.Value
             }
 
             # With stderr, the command's stderr is kept apart so its lines land
@@ -1651,13 +1682,13 @@ function Run-Case {
                 # into error records, which 'Stop' would throw on.
                 $ErrorActionPreference = 'Continue'
                 if ($stderrMode) {
-                    $output = @($stdinText | & $launch @procArgs 2>&1)
+                    $output = @($feed | & $launch @procArgs 2>&1)
                 } elseif ($allOutput) {
-                    $raw = $stdinText | & $launch @procArgs 2> $rawErr | Out-String
+                    $raw = $feed | & $launch @procArgs 2> $rawErr | Out-String
                 } else {
                     # Each stderr line is cast to its own text: Out-String would
                     # print an error record's `<exe> : ` prefix and `At …` lines.
-                    $merged = @($stdinText | & $launch @procArgs 2>&1)
+                    $merged = @($feed | & $launch @procArgs 2>&1)
                     $raw = ''
                     foreach ($item in $merged) {
                         $raw += ([string]$item).TrimEnd("`r") + "`n"

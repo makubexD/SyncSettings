@@ -29,8 +29,6 @@ import { join, relative } from "node:path";
 const REPO = join(import.meta.dir, "..", "..");
 const BUILD_MS = 60_000;
 const CANCELLED = "Cancelled: nothing was written.\n";
-const STOPPED_EOF =
-  "Stopped: nothing was written. Run it again with --yes to apply without asking.\n";
 /** Every question and the confirm end with their default in brackets. */
 const WAITING = /\] $/;
 const QUESTION_1 = "1/4 ";
@@ -295,18 +293,19 @@ describe("mksync setup and Ctrl-C", () => {
     },
   );
 
-  test("should stop as before when piped input ends with no Ctrl-C", async () => {
+  test("should stop with the no-terminal line when piped input ends before any answer", async () => {
     // Arrange
     const child = spawnSetup(ALL_ANSWERS);
 
     // Act
     await child.stdin.end();
     const stdout = await new Response(child.stdout).text();
+    const stderr = await new Response(child.stderr).text();
     const code = await child.exited;
 
-    // Assert
-    expect(stdout).toEndWith(STOPPED_EOF);
+    // Assert (contract "No terminal": the confirm is the first read)
+    expect(stderr).toContain("ERROR: setup needs a terminal or --yes.\n");
     expect(stdout).not.toContain("Cancelled");
-    expect(code).toBe(0);
+    expect(code).toBe(2);
   });
 });

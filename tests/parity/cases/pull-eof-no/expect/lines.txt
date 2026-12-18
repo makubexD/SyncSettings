@@ -1,2 +1,2 @@
-Nothing applied.
+ERROR: pull needs a terminal or --yes.
 ! file(s) applied

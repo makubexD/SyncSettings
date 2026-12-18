@@ -1,0 +1,1 @@
+ERROR: pull needs a terminal.

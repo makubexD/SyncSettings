@@ -1,8 +1,5 @@
 {
-  "description": "End of input at pull's question is no, even though an empty answer is yes: nobody is there to answer, so nothing is applied, exit 0 (Front door, pull).",
-  "os": [
-    "linux"
-  ],
+  "description": "pull with stdin already ended reaches the apply question with no answer read: it stops there, nothing applied (contract \"No terminal\": end of input before any answer stops with ERROR: <command> needs a terminal or --yes., exit 2).",
   "git": "remote",
   "configV2": {
     "schemaVersion": 2,

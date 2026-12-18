@@ -156,14 +156,14 @@ a change `git revert` alone can't undo on a machine.
 
 **Phase 4, CLI-2 the no-terminal rule**
 
-- [ ] 4.1 Inventory: every question the program asks, its reader, and every shared case that ends input before the
+- [x] 4.1 Inventory: every question the program asks, its reader, and every shared case that ends input before the
       first answer; written into `docs/plan-cli-wizard-4.md`. Docs: plan.
-- [ ] 4.2 Contract: the rule in "Front door", each command's section, design "Open" → decided (reverses
+- [x] 4.2 Contract: the rule in "Front door", each command's section, design "Open" → decided (reverses
       `docs/plan-setup-hotfix.md` decision 3, noted there). Docs: contract, design, hotfix plan.
-- [ ] ⚠ 4.3 One reader rule in the code (shared helper), with the cases' `expect/` rewritten from the contract. Check
+- [x] ⚠ 4.3 One reader rule in the code (shared helper), with the cases' `expect/` rewritten from the contract. Check
       `install.sh`, `install.ps1` and `bootstrap/linux.sh` never run an asking command without a terminal. Docs: help
       line 62, CHANGELOG.
-- [ ] 4.4 `cli-auditor` and `wizard-auditor` on the phase. Docs: none.
+- [x] 4.4 `cli-auditor` and `wizard-auditor` on the phase. Docs: none.
 
 **Phase 5, release**
 

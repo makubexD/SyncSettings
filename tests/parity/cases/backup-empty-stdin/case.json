@@ -1,6 +1,8 @@
 {
-  "description": "export with a new array item and a differing profile value and stdin already ended takes the suggestion (3, the profile) for the item and the repo's value for the email, exit 0 without hanging (New settings (program only), Asking; The first backup).",
-  "os": ["linux"],
+  "description": "export with a new array item and stdin already ended stops at the new-setting question, its first, and writes nothing (contract \"No terminal\": end of input before any answer stops with ERROR: <command> needs a terminal or --yes., exit 2).",
+  "os": [
+    "linux"
+  ],
   "configV2": {
     "schemaVersion": 2,
     "modules": {

@@ -1,13 +1,58 @@
 /** The run's terminal output: printed lines and the setup flow's io. A leaf
  * module, so `run.ts` and `export.ts` both use it without importing each other. */
-import { createInterface } from "node:readline";
-import type { Interface } from "node:readline";
-import { withoutBom } from "../adapters/process.ts";
+import { type LineReader, lineReader, withoutBom } from "../adapters/process.ts";
 import type { SetupIo } from "../wizard/setup.ts";
 
 /** Lines joined for printing, each ending in a newline; none prints nothing. */
 export function writeLines(lines: readonly string[]): string {
   return lines.length === 0 ? "" : `${lines.join("\n")}\n`;
+}
+
+/**
+ * Contract "No terminal": end of input before any answer, with stdin not a
+ * terminal, stops the command at that question. It unwinds to the entry
+ * point, as an interrupt does, which prints
+ * `ERROR: <command> needs a terminal or --yes.` and exits 2; a command that
+ * must undo work first (push's repo folder) catches it, undoes, and rethrows.
+ */
+export class NoTerminalStop extends Error {
+  constructor() {
+    super("end of input before any answer, with no terminal");
+    this.name = "NoTerminalStop";
+  }
+}
+
+/** The line a {@link NoTerminalStop} prints, naming the command typed;
+ * `offerYes` when the command takes `--yes` and it was not given. */
+export function noTerminalLine(command: string, offerYes: boolean): string {
+  return offerYes
+    ? `ERROR: ${command} needs a terminal or --yes.`
+    : `ERROR: ${command} needs a terminal.`;
+}
+
+/**
+ * Wrap a line reader with the no-terminal rule: the first read that ends
+ * input, before any line was read, throws {@link NoTerminalStop} unless stdin
+ * is a terminal or the run was interrupted (Ctrl-C keeps exit 130). A piped
+ * empty line is an answer.
+ */
+export function guardFirstRead(
+  read: () => Promise<string | undefined>,
+  stdinIsTerminal: boolean,
+  interrupted: () => boolean,
+): () => Promise<string | undefined> {
+  let answered = false;
+  return async () => {
+    const line = await read();
+    if (line !== undefined) {
+      answered = true;
+      return line;
+    }
+    if (!answered && !stdinIsTerminal && !interrupted()) {
+      throw new NoTerminalStop();
+    }
+    return undefined;
+  };
 }
 
 /** The setup flow's terminal: text to stdout, answers from stdin. */
@@ -36,7 +81,7 @@ export interface SetupTerminalOptions {
 export function setupTerminal(
   options: SetupTerminalOptions = {},
 ): SetupTerminal {
-  let reader: Interface | undefined;
+  let reader: LineReader | undefined;
   const queued: string[] = [];
   const waiting: ((line: string | undefined) => void)[] = [];
   let ended = false;
@@ -79,30 +124,34 @@ export function setupTerminal(
       write: (text) => {
         process.stdout.write(text);
       },
-      readLine: async () => {
-        if (reader === undefined) {
-          reader = createInterface({ input: process.stdin });
-          reader.on("line", push);
-          reader.on("close", end);
-        }
-        const line = queued.shift();
-        if (line !== undefined) {
-          return line;
-        }
-        if (ended) {
-          return undefined;
-        }
-        return new Promise((resolve) => {
-          waiting.push(resolve);
-        });
-      },
+      readLine: guardFirstRead(
+        async () => {
+          if (reader === undefined) {
+            reader = lineReader(process.stdin);
+            reader.reader.on("line", push);
+            reader.reader.on("close", end);
+          }
+          const line = queued.shift();
+          if (line !== undefined) {
+            return line;
+          }
+          if (ended) {
+            return undefined;
+          }
+          return new Promise((resolve) => {
+            waiting.push(resolve);
+          });
+        },
+        process.stdin.isTTY === true,
+        () => controller?.signal.aborted === true,
+      ),
     },
     closeInput: () => {
-      reader?.close();
+      reader?.release();
     },
     close: () => {
       process.off("SIGINT", interrupted);
-      reader?.close();
+      reader?.release();
     },
   };
 }

@@ -47,8 +47,13 @@ async function askRetire<T>(
     // The question is written as it is asked, so its line and the answer's
     // share one stdout line; the result carries only the answer.
     terminal.io.write(question);
-    const answer = await terminal.io.readLine();
-    terminal.close();
+    let answer: string | undefined;
+    try {
+      answer = await terminal.io.readLine();
+    } finally {
+      // Also on the no-terminal stop, so stdin is let go before exit 2.
+      terminal.close();
+    }
     if (!isYes(answer)) {
       return { code: 1, stdout: `${NOTHING_RETIRED}\n`, stderr: "" };
     }

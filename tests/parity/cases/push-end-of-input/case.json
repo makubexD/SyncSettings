@@ -1,9 +1,10 @@
 {
-  "description": "A push whose input ends at the PR question takes the default No, sends nothing and restores the repo folder, exit 0 (Front door, push).",
-  "os": ["linux"],
+  "description": "push with stdin already ended reaches the PR question with no answer read: it puts the repo folder back and stops (contract \"No terminal\": end of input before any answer stops with ERROR: <command> needs a terminal or --yes., exit 2).",
   "git": "remote",
   "syncPoint": true,
-  "stubs": ["gh"],
+  "stubs": [
+    "gh"
+  ],
   "env": {
     "GIT_CONFIG_GLOBAL": "../home/gitconfig"
   },

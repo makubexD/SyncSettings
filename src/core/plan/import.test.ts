@@ -331,14 +331,17 @@ describe("planImport", () => {
     );
   });
 
+  // The planner sees no answer as end of input after an earlier answer, still
+  // a yes; end of input before any answer stops in the reader instead
+  // (contract "No terminal"), so the shared case now exits 2.
   test("import-eof-no-force", () => {
     // Act
     const result = runCase("import-eof-no-force");
 
     // Assert
-    expect(statusLines(result.lines)).toEqual(
-      expectedOutput("import-eof-no-force", "linux"),
-    );
+    expect(statusLines(result.lines)).toEqual([
+      "UPDATED dotfiles/common/parity/a.conf",
+    ]);
     expect(result.code).toBe(0);
     expect(shownActions(result.actions)).toEqual([
       { kind: "backup", path: "/home/user/.config/parity/a.conf" },

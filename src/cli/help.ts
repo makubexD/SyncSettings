@@ -63,6 +63,7 @@ Options:
 Exit codes: 0 done, 1 failed, 2 usage error, 3 changes found (check, diff),
 130 cancelled (setup).
 Saying no exits 0 for pull, push and setup, 1 for retire and setting move.
+A question with no terminal and no answer piped in exits 2; use --yes.
 `,
   status: `usage: mksync status
 

@@ -127,8 +127,11 @@ refused elsewhere. On `setting-move` only, `key`, a string, is the key argument 
 `--to <to>`; and `dryRun: true` adds `--dry-run`. On `commit` only,
 `partial: true` adds `--partial`; `message`, a string, adds `-m <msg>` on `commit` and `push`. On the six front door
 commands (`status`, `doctor`, `pull`, `push`, `front-diff` and `front-check`), `paths`, a list of strings, appends each
-path as a positional argument after the options. Every command runs with no terminal, as CI does, and with stdin empty unless the command has `stdin`: a
-string sent as its stdin, such as `"n\n"` for a prompt answer. Its
+path as a positional argument after the options. Every command runs with no terminal, as CI does, and with stdin at end of input unless the command has `stdin`: a
+string sent as its stdin, such as `"n\n"` for a prompt answer. A command that asks with no `stdin` (or `""`) therefore
+meets the [no-terminal rule](../../docs/sync-contract.md#no-terminal); give it `"\n"` to test an empty answer instead.
+`run.ps1` gives every process that runs cases an empty file as stdin, since a command with nothing piped inherits it.
+Its
 stderr is merged into its output unless the command has `stderr: true`: then its stderr lines follow its stdout status
 lines in `output.txt`, for the warnings the program prints there. A command's output is read as status lines (below)
 except for `setup`, `statusline`, `machine-show`, `machine-retire`, `profile-retire`, `setting-list`,

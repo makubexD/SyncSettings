@@ -16,6 +16,16 @@ Newest first. Each release is a `v<x.y.z>` tag on `master`; update a machine wit
 
 ### Changed
 
+- **Breaking:** one no-terminal rule. A command that asks, run with stdin not a terminal, that reaches end of input
+  before any answer stops with `ERROR: <command> needs a terminal or --yes.`, exit 2, and writes none of your files
+  (push puts the repo folder back). It was a silent no (pull, push, setup, exit 0), a no with exit 1 (retire, export's
+  missing values) or a yes (import's Overwrite). Piped answers work as before. Where `--yes` wouldn't help (import,
+  or `--yes` already given) the line is `ERROR: <command> needs a terminal.` `install.sh` and `install.ps1` finish
+  with `Setup needs a terminal. Run mksync setup when ready.` only when setup stops this way; any other setup error
+  still fails the install. Input that is only a byte order mark, which Windows PowerShell 5.1 sends when it pipes
+  nothing, is end of input.
+- **Breaking:** `setting move`'s refusal with no terminal ends with a period, as the contract and every other
+  `ERROR:` line do: `ERROR: setting move needs a terminal or --yes.`
 - **Breaking, with the old form kept:** `mksync profile set <name> --reach all|profile`, spelled like setup's
   `--reach`. The old `mksync profile set <name> reach <value>` still works and prints a deprecation warning.
 - **Breaking:** a word a command doesn't take is now `ERROR: unexpected argument <arg>.` instead of
@@ -33,6 +43,9 @@ Newest first. Each release is a `v<x.y.z>` tag on `master`; update a machine wit
 - `mksync setup --help`: `--existing` names its real default (keep, or stop in pull-only, when this machine has
   changes), and `--claude <claude-mode>` and `--mode <push-mode>` no longer share one placeholder.
 - The Windows installer reports a cancelled setup (Ctrl-C) as cancelled, exit 130, instead of `setup failed`.
+- `mksync setup --yes --existing keep` no longer asks where a new setting goes: its export takes the suggestion, as
+  `--yes` does everywhere.
+- mksync lets go of stdin once it stops asking, so it exits at a terminal and the bootstrap script gets every key.
 
 ## v1.16.0 (2026-12-14)
 

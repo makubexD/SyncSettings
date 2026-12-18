@@ -1,4 +1,5 @@
 import { unlinkSync } from "node:fs";
+import { NoTerminalStop, noTerminalLine } from "./app/terminal.ts";
 import { endErrorLines } from "./core/error-line.ts";
 import { dirname, join } from "node:path";
 import pkg from "../package.json" with { type: "json" };
@@ -880,6 +881,40 @@ export function removeOldProgram(platform: string, execPath: string): void {
   }
 }
 
+/** The command's name as typed, for the no-terminal line. */
+function typedName(command: ExecutableCommand): string {
+  return command.kind === "run" ? command.command : command.kind.replace("-", " ");
+}
+
+/** Whether `--yes` would get past the command's questions: it takes the
+ * flag (import doesn't) and it was not given. */
+function offersYes(command: ExecutableCommand): boolean {
+  if (command.kind === "run" && command.command === "import") {
+    return false;
+  }
+  // Setup's flags leave `yes` out when it isn't given.
+  return "yes" in command ? command.yes !== true : command.kind === "setup";
+}
+
+/** Run a command; end of input before any answer, with no terminal, is
+ * `ERROR: <command> needs a terminal or --yes.` (or `needs a terminal.` where
+ * `--yes` wouldn't help), exit 2 (contract "No terminal"). */
+async function executeOrStop(command: ExecutableCommand): Promise<Result> {
+  try {
+    return await execute(command);
+  } catch (error) {
+    if (error instanceof NoTerminalStop) {
+      // The question has no newline yet; at a terminal the line starts on its
+      // own line. Piped output keeps the contract's bytes.
+      if (process.stdout.isTTY) {
+        process.stdout.write("\n");
+      }
+      return failure(noTerminalLine(typedName(command), offersYes(command)), 2);
+    }
+    throw error;
+  }
+}
+
 /** The program: argv in, its output printed, its exit code out. */
 export async function main(argv: readonly string[]): Promise<number> {
   removeOldProgram(process.platform, process.execPath);
@@ -901,7 +936,7 @@ export async function main(argv: readonly string[]): Promise<number> {
     return result.code;
   }
   const result = isResolvedCommand(resolved)
-    ? await execute(resolved)
+    ? await executeOrStop(resolved)
     : resolved;
   process.stdout.write(result.stdout);
   process.stderr.write(endErrorLines(result.stderr));

@@ -279,8 +279,9 @@ failed [check before pushing](#checks-before-pushing).
 ## Overwrite prompt
 
 Unless `--force` is given, import asks `Overwrite <file>? [Y/n]` before it replaces a local file whose content
-differs. An empty answer means yes. End of input (for example `< /dev/null`) also counts as an empty answer, on every
-system, so a non-interactive run without `--force` overwrites. The `.bak` copy is still written. Force skips only the
+differs. An empty answer means yes. End of input there before any answer (for example `< /dev/null`) follows the
+[no-terminal rule](#no-terminal), so a non-interactive run without `--force` overwrites nothing and exits 2; after an answer it counts as
+an empty one. The `.bak` copy is still written. Force skips only the
 prompt, never the `.bak`. For a dconf entry, `<file>` is the entry's `dconfPath`.
 
 ## Sanitize and hydrate
@@ -341,10 +342,11 @@ found, the `default` is used and nothing is saved. Neither is asked. The other e
 `Values:` block prints every one before anything is written and the values stay on this machine. Otherwise a
 suggestion is never used without its prompt: `--yes` (push and pull), `preview`, `diff`, `check` and `status` run no
 source, and end of input never takes a suggestion, so a suggestion can't fill a value unseen. With no input the source
-still runs before the first prompt, and the run stops there as below. Each prompt is printed before its answer is read. An empty answer or end of input leaves the value
-missing, so the run stops as below, after the prompts printed so far; with no input at all a run stops as it did
-before. An answer that holds placeholder text stops the run at once with the missing-value line. Answers are read from
-stdin after a leading byte order mark (`U+FEFF`, which Windows PowerShell puts before piped text) is dropped. `--check`, `preview`, `export --preview`, `status` and `diff` never ask.
+still runs before the first prompt, and the run stops there as below. Each prompt is printed before its answer is read. An empty answer, or end of input after an earlier
+answer, leaves the value missing, so the run stops as below, after the prompts printed so far; with no input at all
+the first prompt follows the [no-terminal rule](#no-terminal). An answer that holds placeholder text stops the run at once with the missing-value line. Answers are read from
+stdin after a leading byte order mark (`U+FEFF`, which Windows PowerShell puts before piped text) is dropped; input
+that is only the mark, which PowerShell 5.1 sends when it pipes nothing, is end of input. `--check`, `preview`, `export --preview`, `status` and `diff` never ask.
 
 **Push asks.** Export (push) without `--yes` asks for each value nothing above fills, on stdin, as import does:
 the same header and ` <prompt> (<file>, …):` lines, in rule order, before the change list. It asks for every
@@ -352,8 +354,9 @@ placeholder of the entries this machine syncs (this OS's entries, with its profi
 fills, not only those of the files it sends: skipped files and an entry whose local file is missing still count,
 since a later push or pull needs the value for them, and the commit's [cached-value search](#checks-before-pushing)
 must know each one. Picked paths don't narrow it: `mksync push <path>` asks every such value too. Each question names the files that need it, a missing one
-too. Push asks these before its [diff guard](#front-door) runs, so the guard and the export find them saved. An empty answer or end of input stops the run at once with the
-missing-value line, and so does an answer that holds placeholder text. The answers are saved as inferred values are:
+too. Push asks these before its [diff guard](#front-door) runs, so the guard and the export find them saved. An empty answer, or end of input after an earlier answer,
+stops the run at once with the missing-value line, and so does an answer that holds placeholder text; end of input
+before any answer follows the [no-terminal rule](#no-terminal). The answers are saved as inferred values are:
 on the record and the profile by [Values on a machine](#values-on-a-machine), else in `.user-values.json`. Then every
 value it knows, inferred ones too, is saved where a full export saves it, before the guard. `--yes` asks nothing, and
 a value still unknown stops the push with the missing-value line, exit 1, before anything is exported: the commit
@@ -1080,9 +1083,23 @@ sides. `mksync diff` prints its own bodies
 
 `mksync` on `PATH` is [the program](#the-program), which the installers download ([Install](#install)):
 `~/.local/bin/mksync` on Linux and macOS, `%LOCALAPPDATA%\mksync\mksync.exe` on Windows. Every `[Y/n]` prompt takes an
-empty answer or end of input as yes, every `[y/N]` prompt as no, except `mksync setup`'s confirm
-([`mksync setup`](#mksync-setup)) and pull's `Apply these changes? [Y/n]`, where end of input is no and an empty answer is yes only at a terminal. Commands, wording and exit codes are the same on every
-system, except where this section says otherwise.
+empty answer as yes and every `[y/N]` prompt as no, except pull's `Apply these changes? [Y/n]`, where an empty answer is
+yes only at a terminal. Commands, wording and exit codes are the same on every system, except where this section says
+otherwise.
+
+<a id="no-terminal"></a>**No terminal.** A command that asks a question, run with stdin not a terminal, that reaches end
+of input before it has read any answer stops at that question with `ERROR: <command> needs a terminal or --yes.`, exit
+2. `<command>` is the command typed: `pull`, `push`, `setup`, `machine retire`, `profile retire`, or `export` and
+`import` run on their own (inside pull and push they name the parent). The line ends `needs a terminal.` instead when
+`--yes` would not help: the command has no `--yes` (`import`) or it was given. When stdout is a terminal, a line break
+goes before the line, after the unanswered question; piped stdout gets none. What the command did before the question stays
+(the fetch, a fast-forward of the clone, the doctor, a scan); it has written none of your files, and push puts the repo
+folder back first. Piped answers keep working: a piped empty line is an answer, and once one answer was read, end of
+input at a later question does what that question's section says (wherever this contract says what end of input does
+at a question, it means after an earlier answer). Ctrl-C at a question is still exit 130. Two commands
+keep their own check: `setting move` refuses up front, also with piped answers
+([`mksync setting`](#mksync-setting)), and push's public-name question stops with its own line, exit 1
+([Checks before pushing](#checks-before-pushing)). `statusline` reads stdin but asks nothing.
 
 **Which clone.** Every command but `update` and `statusline` works on a clone of the repo, found in this order:
 
@@ -1128,7 +1145,8 @@ the command for each file.`, and the pull stops with exit 1 before anything is a
 lines never block.
 A diff that fails (exit 1), or that leaves out a file whose value is missing (its `SKIPPED … needs` line: that file can
 hold this machine's change), stops the pull with `ERROR: could not tell which side is newer; run mksync diff to see why,
-or mksync pull --force.` `mksync push` asks the value and saves it, so the next pull can compare the file. When the diff lets the pull go on, it asks ` Apply these changes? [Y/n]`: an answer starting with `y` or `Y` applies, and so does an empty answer when stdin and stdout are a terminal; any other answer, an empty one piped in, and end of input print `  Nothing applied.`, exit 0 (nobody saw the question). `--force` never stops on the diff and prints none of its lines; it runs it only to name the files whose
+or mksync pull --force.` `mksync push` asks the value and saves it, so the next pull can compare the file. When the diff lets the pull go on, it asks ` Apply these changes? [Y/n]`: an answer starting with `y` or `Y` applies, and so does an empty answer when stdin and stdout are a terminal; any other answer, an empty one piped in, and end of input after an earlier answer print `  Nothing applied.`,
+exit 0 (nobody saw the question); end of input before any answer follows the [no-terminal rule](#no-terminal). `--force` never stops on the diff and prints none of its lines; it runs it only to name the files whose
 overwrite drops this machine's lines ([Import](#import)), and asks ` Apply these changes? [y/N]` instead, where only an answer starting with `y` or `Y` applies; `--yes` answers either. The clone
 fast-forwards before the question, so a declined pull leaves the clone updated and this machine as it was.
 
@@ -1354,8 +1372,9 @@ origin remote.`, `ERROR: the repo has changes not sent yet; run mksync push firs
   changes or the export changed local state. `Open a PR with these changes? [y/N]`, and pull's
   `Apply these changes? [y/N]` (with `--force`, or with no sync point), take only an answer starting with `y` or `Y`
   as yes; pull's `Apply these changes? [Y/n]`, after the diff guard passed, also takes an empty answer as yes when
-  stdin and stdout are a terminal, and end of input as no. Piped, an empty answer is no too (`Nothing applied.`, exit
-  0): a newline left in piped input can't apply files nobody saw. `--yes` skips the question.
+  stdin and stdout are a terminal. Piped, an empty answer is no (`Nothing applied.`, exit 0): a newline left in
+  piped input can't apply files nobody saw. End of input is no after an earlier answer and follows the
+  [no-terminal rule](#no-terminal) before one. `--yes` skips the question.
 - **`diff`** stops on a clone with no commit with `ERROR: --diff needs a git repo with a commit.`, and on a tree git
   can't read with `ERROR: cannot read <ref> from git.`, exit 1.
 
@@ -1631,7 +1650,12 @@ works too):
   ([cut-over decision 9](archive/plan-single-engine-9-cutover.md)).
 - `usage: install.sh [--yes] [--no-setup] [--runtime bun|node]` on stderr, exit 1, for any other argument.
 - The script is functions with `main "$@"` as its last line, so a cut-off download runs nothing.
-- Answers come from the terminal (`/dev/tty`) when stdin is the piped script.
+- Answers come from the terminal (`/dev/tty`) when stdin is the piped script. With no terminal at all (CI, cron) and
+  no `--yes`, setup stops at its first question with the [no-terminal rule](#no-terminal); the installer then prints
+  `  Setup needs a terminal. Run mksync setup when ready.` and exits 0, since the program is installed. It tells that
+  stop apart by setup's error: when the answers source is not a terminal, setup's stderr is kept and printed after it
+  ends, and only exit 2 with the line `ERROR: setup needs a terminal or --yes.` gets the hint. Any other failed setup
+  (a bad machine name, an empty answer at question 1) ends the installer with setup's exit code.
 
 | Variable                          | Default                                                                 |
 | --------------------------------- | ----------------------------------------------------------------------- |
@@ -1666,7 +1690,10 @@ too):
 - Adds the bin folder to the user `Path` if missing (new windows pick it up), then runs `mksync setup` in the clone's folder unless
   `SYNCSETTINGS_NO_SETUP=1`, on the console itself (`Start-Process -NoNewWindow -Wait`, no pipe, UTF-8 output), so
   setup sees a terminal and asks with its terminal layout; a cancelled setup (exit 130) ends it with
-  `  Setup was cancelled. Run mksync setup when ready.`, exit 130, and any other failed setup stops it with
+  `  Setup was cancelled. Run mksync setup when ready.`, exit 130; a setup that stops with the
+  [no-terminal rule](#no-terminal) (stdin redirected, so setup's stderr is kept and printed after it ends; exit 2 with
+  the line `ERROR: setup needs a terminal or --yes.`) ends it with
+  `  Setup needs a terminal. Run mksync setup when ready.`, exit 0; and any other failed setup stops it with
   `ERROR: setup failed; run mksync setup to see why.`
 - The script is one function called on its last line, so a cut-off download runs nothing. It takes no parameters, since
   `iex` can't pass any; settings come from the environment.
@@ -1875,6 +1902,7 @@ Options:
 Exit codes: 0 done, 1 failed, 2 usage error, 3 changes found (check, diff),
 130 cancelled (setup).
 Saying no exits 0 for pull, push and setup, 1 for retire and setting move.
+A question with no terminal and no answer piped in exits 2; use --yes.
 ```
 
 `mksync status --help`:
@@ -2713,8 +2741,9 @@ Profiles on this machine:
   script run, so none of them asks again: after the confirm setup asks nothing. `mksync pull` still shares its input
   with its import.
 - **Answers.** A question takes its flag; without one, it's asked on stdin, and an empty answer takes the suggestion
-  in brackets. End of input takes it too, except at the confirm, where end of input is no (see below), and at a value
-  question, which stops with `ERROR: missing value for <KEY>.`, exit 1, nothing written; so does an empty answer to a
+  in brackets. End of input before any answer follows the [no-terminal rule](#no-terminal); after an answer it takes the suggestion too, except at
+  the confirm, where it is no (see below), and at a value question, which stops with
+  `ERROR: missing value for <KEY>.`, exit 1, nothing written; so does an empty answer to a
   value question with no guess, or whose guess holds placeholder text. A typed value is checked as `--value` is: one
   holding placeholder text or a control character prints `  That value holds placeholder text; type it again.` (or
   `holds a control character`) and asks again. A choice is digits only (`0x2` or `2.0`
@@ -2741,8 +2770,8 @@ Profiles on this machine:
   them out). It takes every value guess; a value with no guess and no `--value` stops before anything is written with
   `ERROR: missing value for <KEY>; pass --value KEY=<value>`, exit 2. `install.sh --yes` runs `setup --yes`, so on a
   personal machine it stops and asks for `--profile`.
-- **No suggestion.** End of input on a question with no suggestion, or `--yes` without its flag, stops with
-  `ERROR: missing --<flag>.`, exit 2, before anything is written.
+- **No suggestion.** End of input after an answer on a question with no suggestion, or `--yes` without its flag,
+  stops with `ERROR: missing --<flag>.`, exit 2, before anything is written.
 - **Label.** When setup creates a profile other than `personal`, it asks after question 1, also when `--profile`
   answers question 1 (`--mode pull-only` with `--existing keep` stops before it, exit 1):
   `Label for <profile>, to find it in lists (optional):`. An empty answer or end of input leaves none; `--yes`
@@ -2907,9 +2936,10 @@ Profiles on this machine:
 - **Confirm.** `Save these choices and copy the settings? [Y/n] `, or `[y/N] ` after a guard block or the replace
   list. When the fourth answer is `stop`, nothing is copied, so the question is `Save these choices? [Y/n] ` (`stop` never makes a
   guard block or a replace list). A typed no prints `Stopped: nothing was written.` and exits 0, with no record,
-  profile, bootstrap or import. An empty answer is yes at `[Y/n]` and no at `[y/N]`. End of input is no at either, since with no terminal, as under Claude Code's `!`, nobody
-  answered: it prints `Stopped: nothing was written. Run it again with --yes to apply without asking.` and exits 0,
-  or the plain `Stopped: nothing was written.` after a guard block, where `--yes` refuses. `--yes` answers yes, also
+  profile, bootstrap or import. An empty answer is yes at `[Y/n]` and no at `[y/N]`. End of input as the first read (every flag given) follows the [no-terminal rule](#no-terminal), since with no
+  terminal, as under Claude Code's `!`, nobody answered. After an earlier answer it is no at either: it prints
+  `Stopped: nothing was written. Run it again with --yes to apply without asking.` and exits 0, or the plain
+  `Stopped: nothing was written.` after a guard block, where `--yes` refuses. `--yes` answers yes, also
   after the replace list, except after a guard block: there setup stops before anything is written with
   `ERROR: <n> file(s) changed on this machine since the last sync, and setup would overwrite them.` (without a sync
   point `ERROR: <n> file(s) hold changes no repo version has, and setup would overwrite them.`) and
@@ -3219,8 +3249,8 @@ Retire machine wk1-laptop? It can't push after this. [y/N]
 Retire profile work-1? A first run won't offer it after this. [y/N]
 ```
 
-The question is printed with one space after it and no newline. Yes prints `Machine <name> retired.` (`Profile <name> retired.`), exit 0. No, an empty answer or end of input prints
-`Nothing retired.`, exit 1. Already retired: `Machine <name> is already retired.` (`Profile <name> is already retired.`), exit 0, nothing asked or written. A machine not in the store:
+The question is printed with one space after it and no newline. Yes prints `Machine <name> retired.` (`Profile <name> retired.`), exit 0. No or an empty answer prints
+`Nothing retired.`, exit 1; end of input follows the [no-terminal rule](#no-terminal) (it is the only question). Already retired: `Machine <name> is already retired.` (`Profile <name> is already retired.`), exit 0, nothing asked or written. A machine not in the store:
 the `no machine <name> here` error above, exit 1; a profile not in the store:
 `ERROR: profile <name> not found: <path>`, exit 1, where `<path>` is `<state>/profiles/<name>.json` (the platform's
 separators) for the state store and `profiles/<name>.json` for the repo store. A profile still used by a record that isn't
@@ -3684,7 +3714,7 @@ cut-over (tag `two-engines-final`).
 | Commands the program starts                          | any on `PATH`                                          | any on `PATH`                               | `.exe` and `.com` only ([The program](#the-program))             |
 
 Since the cut-over, these rules hold on every system where the old engines differed: import creates a missing target
-folder; end of input at the overwrite prompt counts as yes; status lines are `WORD       label`, colored only on a
+folder; end of input at the overwrite prompt after an answer counts as yes (before one, the [no-terminal rule](#no-terminal)); status lines are `WORD       label`, colored only on a
 terminal; sanitized text that isn't valid UTF-8 keeps its bytes; an invalid `defaultEnv` name stops the run; the import
 check counts a missing folder as `CREATE`; a value with a default is taken without a prompt; `mksync push` behind
 origin stops before the export. Linked folders become `dir` entries ([Linked folders](#linked-folders)), and the

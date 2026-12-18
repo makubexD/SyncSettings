@@ -302,7 +302,7 @@ describe("runSettingMove", () => {
     expect(result).toEqual({
       code: 2,
       stdout: "",
-      stderr: "ERROR: setting move needs a terminal or --yes\n",
+      stderr: "ERROR: setting move needs a terminal or --yes.\n",
     });
     expect(asked.texts).toEqual([]);
     expect(existsSync(join(fixture.state, `${PROFILE_FILE}.bak`))).toBe(false);

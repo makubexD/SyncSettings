@@ -4,6 +4,7 @@
  * snapshot are shared with the export in `app/export.ts`.
  */
 
+import { guardFirstRead } from "./terminal.ts";
 import { runPlan } from "../adapters/fs.ts";
 import type { RunContext } from "../adapters/fs.ts";
 import { stdinLines } from "../adapters/process.ts";
@@ -104,15 +105,20 @@ export interface ImportIo {
   write(text: string): void;
 }
 
-/** The real terminal: lines from `stdinLines` (lazily), prompts to stdout. */
+/** The real terminal: lines from `stdinLines` (lazily), prompts to stdout,
+ * under the no-terminal rule (contract "No terminal"). */
 function defaultImportIo(): ImportIo {
   let lines: AsyncIterableIterator<string> | undefined;
   return {
-    readLine: async () => {
-      lines ??= stdinLines();
-      const next = await lines.next();
-      return next.done ? undefined : next.value;
-    },
+    readLine: guardFirstRead(
+      async () => {
+        lines ??= stdinLines();
+        const next = await lines.next();
+        return next.done ? undefined : next.value;
+      },
+      process.stdin.isTTY === true,
+      () => false,
+    ),
     write: (text) => {
       process.stdout.write(text);
     },

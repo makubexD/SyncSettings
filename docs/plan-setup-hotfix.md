@@ -30,7 +30,9 @@ release `v1.1.1`.
 3. **End of input at the confirm means no.** `Write the record and apply? [Y/n]` answered by end of input prints
    `Stopped: nothing was written.`, exit 0, as a typed `n` does. An empty line still takes `Y`. Every other question
    keeps taking its suggestion at end of input, and piped answers keep working. `--yes` is unchanged. This replaces
-   the roadmap's "refuse without a terminal" (WIZ-4 stays in the design's "Open" list).
+   the roadmap's "refuse without a terminal" (WIZ-4 stays in the design's "Open" list). **Reversed 2026-12-18** by
+   CLI-2 (`docs/plan-cli-wizard-4.md`): end of input as the first read now stops with
+   `ERROR: setup needs a terminal or --yes.`, exit 2; after an earlier answer the confirm still means no.
 4. **The JSON import rule stays.** Import keeps making a `json` entry equal to the merged layers, so a removal on
    another machine still reaches this one. A shared case proves the guard stops a pull over a local-only array item
    (`OUT`) and over one next to a repo change (`BOTH`); the contract says so in the `json` entries section.

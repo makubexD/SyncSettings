@@ -905,7 +905,8 @@ export async function executeSetup(
               name: "push",
               run: async () => {
                 const exported =
-                  (await exportKeep(execute, options, differ)) ?? NO_OUTPUT;
+                  (await exportKeep(execute, options, differ, command.yes === true)) ??
+                  NO_OUTPUT;
                 if (exported.code !== 0) {
                   return exported;
                 }
@@ -1108,12 +1109,15 @@ function keepPaths(differ: SetupDiffer): readonly string[] | undefined {
  * Setup's own keep and the bootstrap's share this one rule. The diff reads an
  * entry's repo path from the sync point's tree and the export from today's, so
  * a layer added since can make `--only` refuse a path; then the whole export
- * runs, as before the hotfix, rather than failing keep.
+ * runs, as before the hotfix, rather than failing keep. `yes` is setup's
+ * `--yes`: the export then takes each suggestion without asking (contract "No
+ * terminal": `--yes` never meets a question).
  */
 export async function exportKeep(
   execute: (command: RunCommand, options?: ExecuteOptions) => Promise<Result>,
   options: ExecuteOptions,
   differ: SetupDiffer,
+  yes = false,
 ): Promise<Result | undefined> {
   if (differ.diff?.ok === false) {
     // A whole export would write this machine's old copy over each `IN` file.
@@ -1130,7 +1134,7 @@ export async function exportKeep(
     preview: false,
     check: false,
     resetValues: false,
-    yes: false,
+    yes,
     only,
   });
   const exported = await execute(exportCommand(paths ?? []), options);

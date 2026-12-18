@@ -17,6 +17,7 @@ import {
   isCommandEntry,
   type StatAnswer,
   isSpawnable,
+  lineReader,
   run,
   runSync,
   searchFolders,
@@ -517,7 +518,38 @@ describe("isSpawnable", () => {
   });
 });
 
+describe("lineReader", () => {
+  test("should pause and unpipe the input when released before it ends", () => {
+    // Arrange
+    const input = new PassThrough();
+    const { release } = lineReader(input);
+    input.write("first\n");
+
+    // Act
+    release();
+
+    // Assert: the input no longer flows into the reader, so a child that
+    // inherits it (the bootstrap script) gets every byte typed after.
+    expect(input.isPaused()).toBe(true);
+    expect(input.listenerCount("data")).toBe(0);
+  });
+});
+
 describe("stdinLines", () => {
+  test("should pause the input when the reader stops before it ends", async () => {
+    // Arrange
+    const input = new PassThrough();
+    input.write("first\nsecond\n");
+
+    // Act
+    for await (const _line of stdinLines(input)) {
+      break;
+    }
+
+    // Assert
+    expect(input.isPaused()).toBe(true);
+  });
+
   test("should yield every line without its line ending when the input has CRLF and a final unterminated line", async () => {
     // Arrange
     const stream = new PassThrough();
@@ -546,6 +578,29 @@ describe("stdinLines", () => {
 
     // Assert
     expect(lines).toEqual(["", `${BOM}y`]);
+  });
+
+  test.each([
+    ["only a byte order mark", [Buffer.from([0xef, 0xbb, 0xbf])], []],
+    ["a byte order mark split over chunks", [Buffer.from([0xef]), Buffer.from([0xbb, 0xbf])], []],
+    ["a byte order mark and a newline", [Buffer.from([0xef, 0xbb, 0xbf, 0x0a])], [""]],
+    ["a byte order mark split before text", [Buffer.from([0xef, 0xbb]), Buffer.from([0xbf, 0x79, 0x0a])], ["y"]],
+  ])("should read %s as PowerShell pipes it", async (_label, chunks, expected) => {
+    // Arrange: PowerShell 5.1 writes a byte order mark even when it pipes nothing.
+    const stream = new PassThrough();
+    for (const chunk of chunks) {
+      stream.write(chunk);
+    }
+    stream.end();
+
+    // Act
+    const lines: string[] = [];
+    for await (const line of stdinLines(stream)) {
+      lines.push(line);
+    }
+
+    // Assert
+    expect(lines).toEqual(expected);
   });
 
   test("should wait for the next line when the previous one has been yielded and no more has arrived", async () => {

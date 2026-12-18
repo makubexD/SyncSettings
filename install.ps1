@@ -577,7 +577,22 @@ function Install-SyncSettings {
                     Write-Verbose "console encoding left as it was: $_"
                 }
                 # In the clone, so setup finds the repo and records it.
-                $setupRun = Start-Process -FilePath $program -ArgumentList $setupArgs -WorkingDirectory $dir -NoNewWindow -PassThru
+                $launch = @{
+                    FilePath         = $program
+                    ArgumentList     = $setupArgs
+                    WorkingDirectory = $dir
+                    NoNewWindow      = $true
+                    PassThru         = $true
+                }
+                # No terminal and no --yes: setup's errors are kept so the
+                # no-terminal stop is told apart from any other exit 2.
+                $setupErrors = ''
+                $setupErrorLines = @()
+                if (-not $yes -and [Console]::IsInputRedirected) {
+                    $setupErrors = [IO.Path]::GetTempFileName()
+                    $launch['RedirectStandardError'] = $setupErrors
+                }
+                $setupRun = Start-Process @launch
                 $null = $setupRun.Handle
                 try {
                     $setupRun.WaitForExit()
@@ -586,6 +601,13 @@ function Install-SyncSettings {
                 }
                 $setupCode = $setupRun.ExitCode
             } finally {
+                if (-not [string]::IsNullOrEmpty($setupErrors) -and (Test-Path -LiteralPath $setupErrors)) {
+                    $setupErrorLines = @(Get-Content -LiteralPath $setupErrors -Encoding UTF8)
+                    foreach ($line in $setupErrorLines) {
+                        [Console]::Error.WriteLine($line)
+                    }
+                    Remove-Item -LiteralPath $setupErrors -Force -ErrorAction SilentlyContinue
+                }
                 try {
                     [Console]::OutputEncoding = $savedEncoding
                 } catch {
@@ -598,7 +620,11 @@ function Install-SyncSettings {
                 Write-Host '  Setup was cancelled. Run mksync setup when ready.'
                 return 130
             }
-            if ($setupCode -ne 0) {
+            # The no-terminal stop (stdin redirected, setup's own line): the
+            # program is installed, so the install still succeeds.
+            if ($setupCode -eq 2 -and $setupErrorLines -contains 'ERROR: setup needs a terminal or --yes.') {
+                Write-Host '  Setup needs a terminal. Run mksync setup when ready.'
+            } elseif ($setupCode -ne 0) {
                 throw 'setup failed; run mksync setup to see why.'
             }
         }
