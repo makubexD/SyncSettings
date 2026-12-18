@@ -1460,6 +1460,10 @@ describe("parseArgs --version and repeated flags", () => {
     expect(parseArgs(argv)).toEqual({ kind: "version" });
   });
 
+  test("should count a repeated --version once", () => {
+    expect(parseArgs(["--version", "--version"])).toEqual({ kind: "version" });
+  });
+
   test("should let --help win over --version", () => {
     expect(parseArgs(["pull", "--version", "--help"])).toEqual({
       kind: "help",
@@ -1477,6 +1481,7 @@ describe("parseArgs --version and repeated flags", () => {
   test.each([
     [["--version", "x"], "ERROR: unexpected argument x."],
     [["--version", "--yes"], "Unknown option: --yes"],
+    [["--version", "--version", "x"], "ERROR: unexpected argument x."],
   ])("should refuse %j", (argv, message) => {
     expect(parseArgs(argv)).toEqual({ kind: "error", code: 2, message });
   });

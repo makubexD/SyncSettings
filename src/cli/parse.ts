@@ -124,8 +124,8 @@ export interface ProfileRetireCommand {
 /** Either retire command. */
 export type RetireCommand = MachineRetireCommand | ProfileRetireCommand;
 
-/** `profile set <name> reach all|profile`: write a profile's reach (contract
- * "Profile reach"). */
+/** `profile set <name> --reach all|profile`: write a profile's reach
+ * (contract "Profile reach"). */
 export interface ProfileSetCommand {
   readonly kind: "profile-set";
   readonly target: string;
@@ -1355,8 +1355,8 @@ function splitJoinedValues(argv: readonly string[]): {
 /**
  * Parse argv into the program's command, its help, the version or an
  * option error. An argument that starts with `-` and isn't a valid flag for
- * the verb is `Unknown option: <arg>`, as the entry points print it; a stray
- * positional argument gets the same message, as the bash entry points do.
+ * the verb is `Unknown option: <arg>`; a stray word is
+ * `ERROR: unexpected argument <arg>.` (contract "Front door").
  */
 export function parseArgs(typed: readonly string[]): ParsedCommand {
   const { args: argv, optionCount } = splitJoinedValues(typed);
@@ -1369,7 +1369,8 @@ export function parseArgs(typed: readonly string[]): ParsedCommand {
     return { kind: "status" };
   }
   if (command === VERSION_OPTION) {
-    const extra = argv[1];
+    // A repeated --version counts once, as any flag without a value does.
+    const extra = argv.slice(1).find((arg) => arg !== VERSION_OPTION);
     return extra === undefined ? { kind: "version" } : unexpected(extra);
   }
   // Contract "Front door": after a command, --version prints the version as
