@@ -1,7 +1,9 @@
 # CLI and setup wizard, after the 2026-12-18 audits — spec V1
 
 Started 2026-12-18. Spec-driven (`/feature`): this file is the spec and, once approved, the roadmap; each phase gets
-its steps in `docs/plan-cli-wizard-<n>.md`. Status: **spec and plan approved 2026-12-18**; phase 1 in progress.
+its steps in `docs/plan-cli-wizard-<n>.md`. Status: **Done 2026-12-18**, released as `v1.17.0`. What stays true lives in
+`docs/sync-contract.md` and `docs/design-layers.md` ("Decided in the CLI and wizard audits"); deferred items are in
+that file's "Open" and in `TODO.md`.
 
 Two audits ran on 2026-12-18, the first after sigil 0.11.0 made the `cli` and `wizard` skills load reliably:
 `cli-auditor` on the whole `mksync` CLI (CLI-1 to CLI-8) and `wizard-auditor` on `mksync setup` (WIZ-1 to WIZ-6, ids
@@ -167,9 +169,9 @@ a change `git revert` alone can't undo on a machine.
 
 **Phase 5, release**
 
-- [ ] 5.1 Docs sweep (README, `docs/daily-workflow.md`, `CLAUDE.md` if a rule changed), the docs-drift check, and the
+- [x] 5.1 Docs sweep (README, `docs/daily-workflow.md`, `CLAUDE.md` if a rule changed), the docs-drift check, and the
       `/feature` close-out: this file's still-true facts move to the contract and design, this file is marked Done.
-- [ ] 5.2 `v1.17.0`: package.json, CHANGELOG (CLI-2 first), tag, release run checked.
+- [x] 5.2 `v1.17.0`: package.json, CHANGELOG (CLI-2 first), tag, release run checked.
 
 ### Risks
 

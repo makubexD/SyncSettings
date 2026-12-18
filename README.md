@@ -39,12 +39,16 @@ Each one asks before installing a missing tool (`git`, `jq` and `diffutils` on L
 and the GitHub CLI on Windows), clones the repo to `~/SyncSettings`
 (`%USERPROFILE%\SyncSettings`), downloads the `mksync` program for your system from the latest
 [release](https://github.com/makubexD/SyncSettings/releases), checks that it's the file the release published, puts it
-on your `PATH`, and runs `mksync setup`. On Windows, open a new window afterwards so it finds `mksync`.
+on your `PATH`, and runs `mksync setup`. On Windows, open a new window afterwards so it finds `mksync`. With no terminal
+to ask in (CI, a script), the install still succeeds and ends with `Setup needs a terminal. Run mksync setup when
+ready.`
 
 Setup asks a few questions, one at a time, each with a suggestion (Enter takes it) and a hint. Type `<` to go back.
 Before anything is written it shows what it will do, with `Run`, `Back`, `Change an answer` and `Don't run`; Ctrl-C
 before `Run` writes nothing. Run from a script or a pipe, it prints plain lines instead and takes its answers from
-flags (`mksync setup --help`). The [first run](docs/daily-workflow.md#the-first-run) shows both.
+flags (`mksync setup --help`) and from any lines piped in; with neither a terminal nor an answer piped in, it stops at
+its first question with `ERROR: setup needs a terminal or --yes.`, exit 2. The
+[first run](docs/daily-workflow.md#the-first-run) shows both.
 
 To update the program later, run `mksync update`. Your settings come with `mksync pull`. Running the install line again
 also works: it updates the clone and the program.
@@ -84,6 +88,8 @@ for a fork; the [install section](docs/sync-contract.md#install) lists them all.
 | `mksync pull <path>`, `mksync push <path>`   | Takes or sends only the files you name, such as `mksync pull ~/.bashrc`                                     |
 | `mksync setting list`, `mksync setting move` | Shows what a profile or system sets above the shared settings, and moves one setting to another layer       |
 | `mksync machine show`, `mksync profile show` | Shows this machine's record, or a profile: its modules, the names of its values and its layer files         |
+| `mksync machine list`, `mksync profile list` | Lists the machine and profile names on this machine                                                         |
+| `mksync profile set`, `mksync profile compare` | Changes a profile's reach (`--reach all\|profile`), or shows how two profiles' settings differ             |
 
 The commands, their wording and their exit codes are the same on every system. `--yes` answers the questions for you,
 and `mksync push` needs `gh auth login` once. `mksync --help` lists every command, and `--help` after any command or
@@ -107,8 +113,8 @@ mksync setup --yes --profile work1 --linked-folder '~/work-tool-1-scripts=machin
 ```
 
 To set up another machine the same way, run its `Same as:` line there with `--yes`: it repeats every answer that
-differs from its suggestion. If the input ends at the confirm (a closed pipe, or Claude Code's `!`), setup writes
-nothing and says to run it again with `--yes`.
+differs from its suggestion. Without `--yes`, a run with no terminal and nothing piped in (Claude Code's `!`, for
+example) stops at its first question with `ERROR: setup needs a terminal or --yes.`, exit 2, and writes nothing.
 
 What good looks like on Linux (`mksync`, then `mksync doctor`):
 
@@ -152,7 +158,7 @@ The check can't tell which side is newer; `mksync diff` can. It lists each chang
 both sides` (you decide), shows the changed lines, and ends with the commands that apply. Elsewhere these are the
 labels `IN`, `OUT` and `BOTH`. `mksync pull` stops before it
 overwrites an `OUT`, `BOTH` or `?` file unless you add `--force`. `mksync push` leaves `IN` files alone and stops on `BOTH`.
-Both ask first, and Enter is No; [Pull and push modes](docs/pull-push-modes.md) has every case. Until this machine's first pull or push, the diff
+Both ask first: Enter is No at push's question and at `pull --force`'s, Yes at a plain pull's; [Pull and push modes](docs/pull-push-modes.md) has every case. Until this machine's first pull or push, the diff
 compares with the repo's history: a file that equals an older repo version is `IN`, and one that equals none is `?`.
 
 ## Run from a clone

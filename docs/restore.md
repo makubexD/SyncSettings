@@ -36,8 +36,10 @@ gh api -H 'Accept: application/vnd.github.raw' repos/makubexD/SyncSettings/conte
 ```
 
 It installs `git` and `jq` if needed (it asks first), clones the repo to `~/SyncSettings`, and runs `mksync setup`. Setup
-asks all its questions first, then shows a summary and asks `Write the record and apply? [Y/n]`; a no writes nothing,
-and so does a run with no terminal to answer it (end of input counts as no; pass `--yes` to apply without asking).
+asks all its questions first, then shows a summary and asks `Save these choices and copy the settings? [Y/n]`; a no
+writes nothing, and so does a run with no terminal to answer it: it stops at the first question with
+`ERROR: setup needs a terminal or --yes.`, and the installer ends with `Setup needs a terminal. Run mksync setup when
+ready.` (pass `--yes` to apply without asking).
 Answer yes to `Also restore apps and packages from packages/linux (uses sudo)?`; after the confirm that runs
 `./bootstrap/linux.sh`, described below, whose import step does what question 4 said (back up and replace, keep mine,
 or stop). You can also run the bootstrap yourself from the clone; it then imports as a plain `mksync import` does.
