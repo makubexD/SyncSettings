@@ -147,7 +147,8 @@ Ctrl-C 130, `install.ps1` without `| Out-Host`).
 
 ## Phase 4: arrow keys (optional)
 
-Plan written only if phase 3's VM check shows raw mode works in the compiled Windows program. Select menus with the
+Plan written only if a Windows VM check (the first step of its `TODO.md` item) shows raw mode works in the compiled
+Windows program. Select menus with the
 arrow keys, through `@clack/prompts` (vetted with `ts-add-package`) or a small raw-mode reader of our own, behind the
 same adapter. Falls back to phase 3's lines wherever raw mode isn't available. Tracked in `TODO.md` (2026-12-17), so
 it isn't lost again.

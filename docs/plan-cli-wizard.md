@@ -26,7 +26,7 @@ from help alone, can't pick the wrong profile by typing the obvious number, and 
 |---|---|
 | WIZ-2 | At a terminal, the profile question lists the suggested new profile as a marked last choice (`› new: work1`), so Enter and its number both pick it; `1` no longer silently means `personal` when the suggestion is new. Piped bytes unchanged. |
 | WIZ-1 | A value question whose check accepts `<` doesn't show `(< goes back)`; back stays at the review. |
-| WIZ-3 | `install.ps1` reports setup's exit 130 as `Setup cancelled; nothing was written. Run mksync setup when ready.` and exits 130, not `setup failed`. `install.sh` already passes the code through. |
+| WIZ-3 | `install.ps1` reports setup's exit 130 as `Setup was cancelled. Run mksync setup when ready.` and exits 130, not `setup failed`. It doesn't say nothing was written: Ctrl-C while setup writes leaves what its own `Interrupted during…` line names. `install.sh` already passes the code through. |
 | WIZ-4 | The contract's setup usage block names `--reach`; a unit test fails when a setup value flag the parser accepts is missing from setup's help. |
 | WIZ-5 | `--existing` help names the real default: `(default: backup; keep, or stop in pull-only, when this machine has changes)`. |
 | WIZ-6 | Terminal step titles in plain words: `sharing` for reach, `sending changes back` for mode, the value's prompt for a value row. |
@@ -97,6 +97,11 @@ root.
    `backup-empty-stdin`, `retire-declined`) and two installers' expectations.
 5. **Release** and docs: `docs/daily-workflow.md`, README, design "Open" entries moved to decided.
 
+Phase 1's validation pass (2026-12-18, `wizard-auditor`) found WIZ-7 and WIZ-8. WIZ-8, this table's WIZ-3 wording, is
+fixed. **WIZ-7 kept as is (decided):** at a terminal the profile retry still says `Pick 1 to N` though the list shows
+the `new:` line as N+1; the line is contract output for piped runs, where it is exact, and at a terminal Enter picks
+the marked suggestion.
+
 ## Plan (tasks; the live checklist)
 
 Each task is test-first: the contract line or test, run red, the code, the whole suite, the docs, one commit. Each
@@ -116,7 +121,7 @@ a change `git revert` alone can't undo on a machine.
 - [x] 1.5 WIZ-2: the suggested new profile as a marked choice at a terminal (`setup-steps.ts`, `prompter-terminal.ts`,
       the profile step's tests). Docs: contract "mksync setup" terminal note.
 - [x] ⚠ 1.6 WIZ-3: `install.ps1` reports a cancel (130) as a cancel; contract line. Docs: contract, CHANGELOG.
-- [ ] 1.7 `wizard-auditor` on the phase; `docs/plan-friendly.md` line 150 wording; CHANGELOG. Docs: CHANGELOG, plan.
+- [x] 1.7 `wizard-auditor` on the phase; `docs/plan-friendly.md` line 150 wording; CHANGELOG. Docs: CHANGELOG, plan.
 
 **Phase 2, CLI additive** (files: `src/cli/parse.ts`, `src/cli/help.ts`, `src/app/`, `src/main.ts`, contract, cases)
 
