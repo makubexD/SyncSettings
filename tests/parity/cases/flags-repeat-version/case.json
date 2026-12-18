@@ -1,0 +1,105 @@
+{
+  "description": "A flag that takes no value may repeat in every command (the next unknown option is what stops it), a repeated value option is still refused, and mksync --version with an argument after it is a usage error (Front door).",
+  "git": "remote",
+  "configV2": {
+    "schemaVersion": 2,
+    "excludePatterns": [
+      "*.bak"
+    ],
+    "modules": {
+      "unsorted": {
+        "description": "Entries converted from v1, not sorted yet."
+      }
+    },
+    "entries": [
+      {
+        "file": "parity/a.conf",
+        "module": "unsorted",
+        "merge": "whole",
+        "localPath": "~/.config/parity/a.conf",
+        "description": "Parity case file"
+      }
+    ]
+  },
+  "stubs": [
+    "gh"
+  ],
+  "commands": [
+    {
+      "command": "args",
+      "argv": [
+        "--version",
+        "x"
+      ],
+      "stderr": true
+    },
+    {
+      "command": "args",
+      "argv": [
+        "setup",
+        "--yes",
+        "--yes",
+        "--bogus"
+      ],
+      "stderr": true
+    },
+    {
+      "command": "args",
+      "argv": [
+        "machine",
+        "retire",
+        "old",
+        "--yes",
+        "--yes",
+        "--bogus"
+      ],
+      "stderr": true
+    },
+    {
+      "command": "args",
+      "argv": [
+        "profile",
+        "retire",
+        "old",
+        "--yes",
+        "--yes",
+        "--bogus"
+      ],
+      "stderr": true
+    },
+    {
+      "command": "args",
+      "argv": [
+        "setting",
+        "move",
+        "a",
+        "b",
+        "--dry-run",
+        "--dry-run",
+        "--bogus"
+      ],
+      "stderr": true
+    },
+    {
+      "command": "args",
+      "argv": [
+        "export",
+        "--yes",
+        "--yes",
+        "--bogus"
+      ],
+      "stderr": true
+    },
+    {
+      "command": "args",
+      "argv": [
+        "setup",
+        "--mode",
+        "pull-only",
+        "--mode",
+        "pull-only"
+      ],
+      "stderr": true
+    }
+  ]
+}

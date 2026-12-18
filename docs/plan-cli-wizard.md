@@ -146,7 +146,7 @@ a change `git revert` alone can't undo on a machine.
       Docs: contract, help, daily-workflow, design "Open".
 - [x] 3.2 CLI-3a: `ERROR: unexpected argument <arg>.` for stray positionals, every parser. Docs: contract, cases.
 - [x] 3.3 CLI-3b: push's `ERROR: -m needs a value.`; every `ERROR:` line ends with a period. Docs: contract, cases.
-- [ ] 3.4 CLI-4: `--version` strictness and position; repeated booleans accepted everywhere. Docs: contract.
+- [x] 3.4 CLI-4: `--version` strictness and position; repeated booleans accepted everywhere. Docs: contract.
 - [ ] 3.5 `cli-auditor` on the phase; CHANGELOG (BREAKING section). Docs: CHANGELOG.
 
 **Phase 4, CLI-2 the no-terminal rule**

@@ -1389,8 +1389,8 @@ ERROR: <file> is not a json entry; it moves as a whole file, with no key.
 ```
 
 So are `ERROR: setting move needs a file.` (no `<file>`), `ERROR: --profile needs a value.` and
-`ERROR: --to needs a value.` (the flag last, or followed by another option), and `ERROR: <flag> is repeated.` (`--profile`,
-`--to`, `--dry-run` or `--yes` given twice). The flags go anywhere after the verb. The first two lines are each followed by the hint line, and
+`ERROR: --to needs a value.` (the flag last, or followed by another option), and `ERROR: <flag> is repeated.` (`--profile` or
+`--to` given twice; `--dry-run` and `--yes` may repeat). The flags go anywhere after the verb. The first two lines are each followed by the hint line, and
 every group names itself the same way ([The program](#the-program)): `machine` and `profile` too. An option in the verb's place, or an option after `setting list` other than
 `--profile <p>`, is `Unknown option: <arg>`, and a third positional argument, or a word after `setting list`, is
 `ERROR: unexpected argument <arg>.`, both exit 2, as everywhere else.
@@ -1762,10 +1762,13 @@ directly; they run and answer `--help`, but stay off the top-level help
 
 - Exit codes, status words, labels, notes and `ERROR:` lines are this contract's. Where they differ between systems,
   [Known differences](#known-differences) says so.
-- An unknown option prints `Unknown option: <arg>` on stderr and exits 2, as do clashing flags and a repeated flag (setup's
-  `--value`, `--linked-folder` and `--value-layer` may repeat)
-  ([design, "Decided in phase 9"](design-layers.md#decided-in-phase-9), decision 7). `Unknown option:` gets no hint
-  line. Every `ERROR:` line `mksync` prints ends with a period, also one that ends in a name, a path or a command; a
+- An unknown option prints `Unknown option: <arg>` on stderr and exits 2, as do clashing flags and a repeated option
+  that takes a value (setup's `--value`, `--linked-folder` and `--value-layer` may repeat)
+  ([design, "Decided in phase 9"](design-layers.md#decided-in-phase-9), decision 7). A flag that takes no value
+  (`--yes`, `--force`, `--dry-run`, `--bootstrap`, …) may be given twice in any command and counts once. `Unknown option:` gets no hint
+  line. `--version` prints `mksync <version>`, exit 0, also after a command (`mksync pull --version`), as `--help`
+  prints help, which wins when both are given; `mksync --version` with an argument after it is a usage error, exit 2,
+  as that argument would be after a command that takes none. Every `ERROR:` line `mksync` prints ends with a period, also one that ends in a name, a path or a command; a
   line ending in `:` introduces the lines below it and keeps it. A word a command doesn't take where an argument would go (a second name, a word after a command that takes
   none) is `ERROR: unexpected argument <arg>.` on stderr, exit 2, also with no hint line. Run with no command, it is `mksync status`:
   the same output and exit. `--help` and `-h` print help, exit 0 ([Help](#help)).

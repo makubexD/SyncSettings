@@ -1,0 +1,7 @@
+ERROR: unexpected argument x.
+Unknown option: --bogus
+Unknown option: --bogus
+Unknown option: --bogus
+Unknown option: --bogus
+Unknown option: --bogus
+ERROR: --mode is repeated.

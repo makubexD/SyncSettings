@@ -671,9 +671,6 @@ function parseRetire(
       break;
     }
     if (arg === SETUP_YES) {
-      if (yes) {
-        return repeatedFlag(arg);
-      }
       yes = true;
       index++;
       continue;
@@ -882,25 +879,16 @@ function parseSetup(argv: readonly string[]): SetupCommand | ParseError {
       break;
     }
     if (arg === SETUP_YES) {
-      if (yes) {
-        return repeatedFlag(arg);
-      }
       yes = true;
       index++;
       continue;
     }
     if (arg === SETUP_BOOTSTRAP) {
-      if (bootstrap) {
-        return repeatedFlag(arg);
-      }
       bootstrap = true;
       index++;
       continue;
     }
     if (arg === SETUP_NO_BOOTSTRAP) {
-      if (noBootstrap) {
-        return repeatedFlag(arg);
-      }
       noBootstrap = true;
       index++;
       continue;
@@ -1257,17 +1245,11 @@ function parseSettingMove(
       continue;
     }
     if (arg === SETTING_DRY_RUN) {
-      if (dryRun) {
-        return repeatedFlag(arg);
-      }
       dryRun = true;
       index++;
       continue;
     }
     if (arg === SETTING_YES) {
-      if (yes) {
-        return repeatedFlag(arg);
-      }
       yes = true;
       index++;
       continue;
@@ -1387,6 +1369,12 @@ export function parseArgs(typed: readonly string[]): ParsedCommand {
     return { kind: "status" };
   }
   if (command === VERSION_OPTION) {
+    const extra = argv[1];
+    return extra === undefined ? { kind: "version" } : unexpected(extra);
+  }
+  // Contract "Front door": after a command, --version prints the version as
+  // --help prints help.
+  if (options.includes(VERSION_OPTION)) {
     return { kind: "version" };
   }
   if (command === STATUSLINE_COMMAND) {
@@ -1532,9 +1520,6 @@ export function parseArgs(typed: readonly string[]): ParsedCommand {
         resetValues = true;
         break;
       case SETUP_YES:
-        if (yes) {
-          return repeatedFlag(arg);
-        }
         yes = true;
         break;
       default:

@@ -192,12 +192,6 @@ describe("parseArgs", () => {
     });
   });
 
-  test("should refuse --yes given twice after export", () => {
-    expect(parseArgs(["export", "--yes", "--yes"])).toEqual(
-      usageError("ERROR: --yes is repeated."),
-    );
-  });
-
   test("should refuse export --preview --yes", () => {
     expect(parseArgs(["export", "--preview", "--yes"])).toEqual(
       usageError("ERROR: --preview and --yes can't be used together."),
@@ -571,12 +565,6 @@ describe("parseArgs", () => {
     });
   });
 
-  test("should refuse --yes given twice after machine retire", () => {
-    expect(
-      parseArgs(["machine", "retire", "wk1-laptop", "--yes", "--yes"]),
-    ).toEqual(usageError("ERROR: --yes is repeated."));
-  });
-
   test("should refuse an unknown option after machine retire", () => {
     expect(parseArgs(["machine", "retire", "--force"])).toEqual(
       unknownOption("--force"),
@@ -870,15 +858,6 @@ describe("parseArgs", () => {
     ).toEqual(usageError("ERROR: --to needs a value."));
   });
 
-  test.each(["--dry-run", "--yes"])(
-    "should refuse %s given twice after setting move",
-    (flag) => {
-      expect(
-        parseArgs(["setting", "move", "f", "--to", "base", flag, flag]),
-      ).toEqual(usageError(`ERROR: ${flag} is repeated.`));
-    },
-  );
-
   test("should refuse an unknown option after setting move", () => {
     expect(
       parseArgs(["setting", "move", "f", "--to", "base", "--force"]),
@@ -934,23 +913,11 @@ describe("parseArgs", () => {
     });
   });
 
-  test("should refuse --bootstrap given twice", () => {
-    expect(parseArgs(["setup", "--bootstrap", "--bootstrap"])).toEqual(
-      usageError("ERROR: --bootstrap is repeated."),
-    );
-  });
-
   test("should parse setup --no-bootstrap", () => {
     expect(parseArgs(["setup", "--no-bootstrap"])).toEqual({
       kind: "setup",
       noBootstrap: true,
     });
-  });
-
-  test("should refuse --no-bootstrap given twice", () => {
-    expect(parseArgs(["setup", "--no-bootstrap", "--no-bootstrap"])).toEqual(
-      usageError("ERROR: --no-bootstrap is repeated."),
-    );
   });
 
   test("should refuse --bootstrap with --no-bootstrap in either order", () => {
@@ -1239,12 +1206,6 @@ describe("parseArgs", () => {
     ).toEqual(usageError("ERROR: --profile is repeated."));
   });
 
-  test("should refuse --yes given twice", () => {
-    expect(parseArgs(["setup", "--yes", "--yes"])).toEqual(
-      usageError("ERROR: --yes is repeated."),
-    );
-  });
-
   test("should refuse an unknown option after setup", () => {
     expect(parseArgs(["setup", "--bogus"])).toEqual(unknownOption("--bogus"));
   });
@@ -1486,6 +1447,58 @@ describe("parseArgs help around --", () => {
     expect(parseArgs(["diff", "--", "--help"])).toMatchObject({
       kind: "diff",
       paths: ["--help"],
+    });
+  });
+});
+
+describe("parseArgs --version and repeated flags", () => {
+  test.each([
+    [["status", "--version"]],
+    [["pull", "x", "--version"]],
+    [["setting", "move", "--version"]],
+  ])("should print the version for %j", (argv) => {
+    expect(parseArgs(argv)).toEqual({ kind: "version" });
+  });
+
+  test("should let --help win over --version", () => {
+    expect(parseArgs(["pull", "--version", "--help"])).toEqual({
+      kind: "help",
+      topic: "pull",
+    });
+  });
+
+  test("should not read a --version after -- as the option", () => {
+    expect(parseArgs(["diff", "--", "--version"])).toMatchObject({
+      kind: "diff",
+      paths: ["--version"],
+    });
+  });
+
+  test.each([
+    [["--version", "x"], "ERROR: unexpected argument x."],
+    [["--version", "--yes"], "Unknown option: --yes"],
+  ])("should refuse %j", (argv, message) => {
+    expect(parseArgs(argv)).toEqual({ kind: "error", code: 2, message });
+  });
+
+  test.each([
+    [["setup", "--yes", "--yes"]],
+    [["setup", "--bootstrap", "--bootstrap"]],
+    [["setup", "--no-bootstrap", "--no-bootstrap"]],
+    [["setting", "move", "a", "b", "--to", "base", "--dry-run", "--dry-run"]],
+    [["setting", "move", "a", "b", "--to", "base", "--yes", "--yes"]],
+    [["machine", "retire", "x", "--yes", "--yes"]],
+    [["profile", "retire", "x", "--yes", "--yes"]],
+    [["export", "--yes", "--yes"]],
+  ])("should accept a repeated flag in %j", (argv) => {
+    expect(parseArgs(argv)).not.toMatchObject({ kind: "error" });
+  });
+
+  test("should still refuse a repeated value option", () => {
+    expect(parseArgs(["setup", "--mode", "push", "--mode", "push"])).toEqual({
+      kind: "error",
+      code: 2,
+      message: "ERROR: --mode is repeated.",
     });
   });
 });

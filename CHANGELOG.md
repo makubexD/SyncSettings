@@ -22,6 +22,9 @@ Newest first. Each release is a `v<x.y.z>` tag on `master`; update a machine wit
   `Unknown option: <arg>`; an unknown option keeps `Unknown option: <arg>`. Both still exit 2.
 - **Breaking:** every `ERROR:` line ends with a period, and `push -m` with no message says `ERROR: -m needs a value.`
   as `commit` does (it was `Missing value for -m`).
+- **Breaking:** `mksync --version` with an argument after it is a usage error (exit 2); `--version` after a command
+  prints the version, as `--help` prints help. A flag that takes no value (`--yes`, `--dry-run`, `--bootstrap`, …) may
+  be given twice in every command; a repeated option that takes a value is still refused.
 - `mksync --help` names `compare` in the `profile` line (`show, change, compare or retire a profile`).
 - `mksync setup` at a terminal: on a fresh machine whose suggested profile is new, the list ends with `new: <name>`,
   marked, so Enter and its number pick it, instead of the list showing only `1) personal`.
