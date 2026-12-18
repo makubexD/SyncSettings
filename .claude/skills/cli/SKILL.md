@@ -31,7 +31,8 @@ break. Before editing, run a scoped audit: search for callers, write the current
 card, and state the delta's class, its callers, and its impact. Then write the contract test
 first, make the change, migrate the callers, and update help. Report in the "build and the end
 of refactor" shape from [`references/findings.md`](references/findings.md), ending with the validation list, the command
-reference, and "Not verified". The audit stays scoped to the delta.
+reference, and "Not verified". The audit stays scoped to the delta. Then hand the change to an
+independent pass as in `build` step 5.
 
 **Open-ended work.** Pick one mode. With no mode given, choose `audit` when a CLI exists and
 `design` when none does. If the user says both "review" and "fix", run `audit` and stop:
@@ -40,7 +41,7 @@ their approval of finding ids starts the work.
 | Mode | When | Load | Edits |
 |---|---|---|---|
 | `design` | No CLI yet, or a grammar is wanted before code | grammar, contract, findings | none |
-| `build` | Create a CLI, or add a command group | grammar, contract, architecture, testing, findings, one stack file; auditor and migration too when a CLI already exists | yes, test-first |
+| `build` | Create a CLI, or add a command or command group whose exact syntax the user didn't give | grammar, contract, architecture, testing, findings, one stack file; auditor and migration too when a CLI already exists | yes, test-first |
 | `audit` | Review or explain an existing CLI | auditor (it loads the rest) | none |
 | `refactor` | Change an existing CLI without an exact delta | auditor, then testing, migration, architecture as needed | only approved ids |
 
@@ -72,7 +73,8 @@ new group matches them.
 5. Finish with the validation list and the command reference from [`references/findings.md`](references/findings.md).
    If a fresh-context reviewer is available (the `cli-auditor` agent, a subagent, or a second
    session), give it the full path of this skill's [`references/auditor.md`](references/auditor.md) for an independent
-   pass; otherwise run that brief yourself as a separate step.
+   pass; otherwise run that brief yourself as a separate step. The change is not done until that
+   pass ran; a general code review does not replace it.
 
 ## audit
 

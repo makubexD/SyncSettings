@@ -31,6 +31,9 @@ that becomes a finding.
 - The commands' declarations and validators, to compare with the wizard's.
 - Help output and README: is the entry point listed, and what does `--help` on it do?
 - Tests covering the wizard, if any.
+- The prompt layer: the library the project depends on, or a hand-written prompter. Then the
+  project's plans and decision records for the wizard: any step they deferred (a prompt library,
+  arrow-key menus) and the condition that starts it.
 
 Build the **current flow** table: each step, its prompt text, and the flag it maps to (or `none`),
 the validator it uses (the command's own, a copy, or none), and whether back, cancel, and a hint exist.
@@ -60,7 +63,9 @@ Check against the standard: terminal check and non-terminal exit; streams; back;
 wizard-only; reused validators; one code path (the commands' own functions); review and
 equivalent command; no partial state on cancel; destructive steps reviewed, with a dry run, defaulting
 to no; secrets; discoverable and help-safe; exit codes for cancel (130), decline (1), and usage (2);
-colour and accessibility; testability (an engine separate from the library, scripted tests).
+colour and accessibility; testability (an engine separate from the library, scripted tests); the
+prompt layer (a hand-written prompter with no recorded reason over the stack file's library, or a
+deferred upgrade with no condition or owner in the plan).
 
 Write each finding with the template and classes in `references/findings.md`, with evidence a reader can open.
 Report only what you can point at. A suspicion you couldn't confirm goes under "Not verified", not

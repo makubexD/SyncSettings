@@ -1,6 +1,6 @@
 ---
 name: ts-architecture-reviewer
-description: "Use to review the structural and design-level health of a TypeScript codebase — module coupling, cohesion, layering, circular imports, and SOLID adherence at package scale — or to propose a layered module structure for a brand-new TypeScript service, library, or workspace before code exists. Makes no edits (Bash is read-only by instruction, not sandboxed); returns a prioritized findings report or a proposed structure. Analyzes the module graph and design boundaries. Use proactively when adding new modules, designing a new project's layout, refactoring module boundaries, or when the codebase feels tangled."
+description: "Use to review the structural and design-level health of a TypeScript codebase (coupling, layering, circular imports, SOLID) or propose a module structure. Makes no edits (Bash read-only by instruction). Use proactively when adding modules or moving boundaries."
 tools: Read, Grep, Glob, Bash
 ---
 

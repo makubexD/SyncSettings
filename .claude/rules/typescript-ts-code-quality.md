@@ -61,15 +61,12 @@ Every catch either handles the error (recovers, or returns a typed error result)
 the original attached as the cause. Log and continue only at a top-level boundary (request handler,
 command entry point, job runner, UI event handler), where the error stops travelling.
 
-Chain exceptions with cause context using `throw new Error("context", { cause: originalErr })`
-(preserves the cause chain and stack for the full trace). For recoverable paths, return an explicit
-result — a typed `T | undefined`, a discriminated union `{ ok: true; value: T } | { ok: false; error: string }`,
-or a small frozen object — with the contract documented in TSDoc; reserve `throw` for truly exceptional
-cases. Never swallow silently: catch the **narrowest** type possible (`e instanceof SpecificError`)
-and rethrow anything else unchanged.
+For recoverable paths, return an explicit result (a typed `T | undefined` or a discriminated union
+`{ ok: true; value: T } | { ok: false; error: string }`) rather than throwing, with the contract documented in TSDoc.
+
+Catch the **narrowest** type possible (`e instanceof SpecificError`) and rethrow anything else unchanged.
 
 ```typescript
-// Correct — cause preserved, narrowest catch
 try {
   await fetchUser(id);
 } catch (e) {
@@ -78,13 +75,4 @@ try {
   }
   throw e; // rethrow unknown errors unchanged
 }
-
-// Anti-pattern — silent swallow
-try {
-  await fetchUser(id);
-} catch {
-  // nothing — the caller never knows
-}
 ```
-
-The anti-pattern to avoid: `catch { }` or `catch (e) { /* ignored */ }`.
