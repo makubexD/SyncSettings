@@ -2538,10 +2538,10 @@ A missing domain or git email shows `none`; with every tool found the `(not foun
 #### `mksync setup`
 
 ```text
-mksync setup [--name <machine>] [--profile <name>] [--replace <machine>] [--label <text>] [--alias <name>]
-             [--claude none|claude|claude-deepseek] [--mode push|pull-only] [--existing backup|keep|stop]
-             [--bootstrap | --no-bootstrap] [--linked-folder PATH=WHERE]... [--value-layer KEY=WHERE]...
-             [--value KEY=VALUE]... [--yes]
+mksync setup [--name <machine>] [--profile <name>] [--replace <machine>] [--label <text>] [--reach all|profile]
+             [--alias <name>] [--claude none|claude|claude-deepseek] [--mode push|pull-only]
+             [--existing backup|keep|stop] [--bootstrap | --no-bootstrap] [--linked-folder PATH=WHERE]...
+             [--value-layer KEY=WHERE]... [--value KEY=VALUE]... [--yes]
 ```
 
 It runs the doctor first: a `MISSING` line stops it with exit 1, before any question. Inside setup the doctor block

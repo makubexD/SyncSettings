@@ -392,7 +392,7 @@ const CHECK_RESET_VALUES_CLASH =
 const UNKNOWN_OPTION_PREFIX = "Unknown option: ";
 
 /** The setup flags that take a value after them (decision 5). */
-const SETUP_VALUE_FLAGS = [
+export const SETUP_VALUE_FLAGS = [
   "--name",
   "--profile",
   "--replace",

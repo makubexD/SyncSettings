@@ -106,7 +106,7 @@ a change `git revert` alone can't undo on a machine.
 
 **Phase 1, wizard** (`docs/plan-cli-wizard-1.md`; files: `src/wizard/`, `src/cli/help.ts`, `install.ps1`, contract)
 
-- [ ] 1.1 WIZ-4: `--reach` in the contract's setup usage; a test that every setup value flag is in setup help. Docs:
+- [x] 1.1 WIZ-4: `--reach` in the contract's setup usage; a test that every setup value flag is in setup help. Docs:
       contract.
 - [ ] 1.2 WIZ-5 and CLI-8: setup help's `--existing` default and the `<claude-mode>`/`<push-mode>` placeholders. Docs:
       contract help block, help text.

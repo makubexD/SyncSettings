@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { HELP_TEXT, helpText } from "./help.ts";
+import { SETUP_VALUE_FLAGS } from "./parse.ts";
 import type { HelpTopic } from "./help.ts";
 
 const CONTRACT = join(import.meta.dir, "..", "..", "docs", "sync-contract.md");
@@ -71,6 +72,28 @@ describe("help texts", () => {
         expect(text.endsWith("\n")).toBe(true);
         expect(text.endsWith("\n\n")).toBe(false);
       });
+    });
+  }
+});
+
+/** The usage block under the contract's "mksync setup" heading. */
+function contractSetupUsage(): string {
+  const text = readFileSync(CONTRACT, "utf8");
+  const match = /\n#### `mksync setup`\n\n```text\n([\s\S]*?)```\n/.exec(text);
+  if (match?.[1] === undefined) {
+    throw new Error("the contract has no mksync setup usage block");
+  }
+  return match[1];
+}
+
+describe("setup flags", () => {
+  for (const flag of SETUP_VALUE_FLAGS) {
+    test(`should name ${flag} in setup's help when the parser accepts it`, () => {
+      expect(helpText("setup")).toContain(`[${flag} `);
+    });
+
+    test(`should name ${flag} in the contract's setup usage when the parser accepts it`, () => {
+      expect(contractSetupUsage()).toContain(`[${flag} `);
     });
   }
 });
