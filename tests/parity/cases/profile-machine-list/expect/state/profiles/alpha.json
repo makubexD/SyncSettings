@@ -1,0 +1,9 @@
+{
+  "label": "home lab",
+  "modules": [
+    "git"
+  ],
+  "values": {},
+  "destinations": {},
+  "retired": false
+}

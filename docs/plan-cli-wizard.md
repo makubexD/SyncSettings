@@ -128,8 +128,8 @@ a change `git revert` alone can't undo on a machine.
 - [x] 2.1 CLI-5a: `push --message`. Docs: contract, help.
 - [x] 2.2 CLI-5b: `--opt=value` for every value option. Docs: contract "Front door"; design "Open" `=` entry closed.
 - [x] 2.3 CLI-5c: `--` ends options for pull, push, diff, check. Docs: contract.
-- [ ] 2.4 CLI-6a: `mksync profile list` (case, parser, store read, help). Docs: contract, help, daily-workflow.
-- [ ] 2.5 CLI-6b: `mksync machine list`. Docs: contract, help, daily-workflow.
+- [x] 2.4 CLI-6a: `mksync profile list` (case, parser, store read, help). Docs: contract, help, daily-workflow.
+- [x] 2.5 CLI-6b: `mksync machine list`. Docs: contract, help, daily-workflow.
 - [ ] 2.6 CLI-7: `Examples:` blocks and 130 in the top help. Docs: contract help blocks, help.
 - [ ] 2.7 `cli-auditor` on the phase; CHANGELOG. Docs: CHANGELOG.
 

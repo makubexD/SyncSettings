@@ -130,8 +130,8 @@ describe("parseArgs help", () => {
   });
 
   test("should still name an unknown group verb given --help", () => {
-    expect(parseArgs(["machine", "list", "--help"])).toEqual(
-      groupError("ERROR: unknown machine command list", "machine"),
+    expect(parseArgs(["machine", "edit", "--help"])).toEqual(
+      groupError("ERROR: unknown machine command edit", "machine"),
     );
   });
 
@@ -505,9 +505,9 @@ describe("parseArgs", () => {
     expect(parseArgs(["machine", "show"])).toEqual(MACHINE_SHOW);
   });
 
-  test("should ask for show or retire when machine has no verb", () => {
+  test("should ask for its verbs when machine has no verb", () => {
     expect(parseArgs(["machine"])).toEqual(
-      groupError("ERROR: machine needs show or retire", "machine"),
+      groupError("ERROR: machine needs list, show or retire", "machine"),
     );
   });
 
@@ -581,15 +581,15 @@ describe("parseArgs", () => {
     );
   });
 
-  test("should ask for show or retire when profile has no verb", () => {
+  test("should ask for its verbs when profile has no verb", () => {
     expect(parseArgs(["profile"])).toEqual(
-      groupError("ERROR: profile needs show, set, compare or retire", "profile"),
+      groupError("ERROR: profile needs list, show, set, compare or retire", "profile"),
     );
   });
 
-  test("should name a profile verb that isn't show or retire", () => {
-    expect(parseArgs(["profile", "list"])).toEqual(
-      groupError("ERROR: unknown profile command list", "profile"),
+  test("should name a profile verb that isn't one of the group's", () => {
+    expect(parseArgs(["profile", "edit"])).toEqual(
+      groupError("ERROR: unknown profile command edit", "profile"),
     );
   });
 
@@ -1316,8 +1316,8 @@ describe("usage errors exit 2", () => {
   });
 
   test("should exit 2 on an unknown verb in a group", () => {
-    expect(parseArgs(["machine", "list"])).toEqual(
-      groupError("ERROR: unknown machine command list", "machine"),
+    expect(parseArgs(["machine", "edit"])).toEqual(
+      groupError("ERROR: unknown machine command edit", "machine"),
     );
   });
 });
@@ -1438,4 +1438,24 @@ describe("parseArgs joined values and --", () => {
       message: "Unknown option: --",
     });
   });
+});
+
+describe("parseArgs list verbs", () => {
+  test.each([
+    ["machine", "machine-list"],
+    ["profile", "profile-list"],
+  ] as const)("should parse %s list", (group, kind) => {
+    expect(parseArgs([group, "list"])).toEqual({ kind });
+  });
+
+  test.each(["machine", "profile"])(
+    "should refuse an argument after %s list",
+    (group) => {
+      expect(parseArgs([group, "list", "x"])).toEqual({
+        kind: "error",
+        code: 2,
+        message: "Unknown option: x",
+      });
+    },
+  );
 });

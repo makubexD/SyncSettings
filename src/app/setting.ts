@@ -18,6 +18,7 @@ import type { Layers } from "../adapters/snapshot.ts";
 import { missingProfilePath, readStore } from "../adapters/store.ts";
 import { readVisibility } from "../adapters/visibility.ts";
 import type {
+  ListCommand,
   ProfileShowCommand,
   RunCommand,
   SettingListCommand,
@@ -25,6 +26,7 @@ import type {
 } from "../cli/parse.ts";
 import type { ConfigV2, Os } from "../core/config/types.ts";
 import { STATE_FOLDER_ROOTS } from "../core/guard.ts";
+import { renderList } from "../core/machine/list.ts";
 import { renderProfileShow } from "../core/machine/profile-show.ts";
 import { isYes } from "../core/machine/retire.ts";
 import { machineValues } from "../core/machine/scope.ts";
@@ -260,6 +262,45 @@ export async function runProfileShow(
 
 /** The OS order `profile compare` names a profile's OSes in. */
 const COMPARE_OS_ORDER: readonly Os[] = ["linux", "windows", "macos"];
+
+/** Contract "mksync profile list": what the state store can't know. */
+const PROFILES_UNKNOWN =
+  "Profiles made on other machines: unknown until the repo is private and backed up.";
+
+/** Contract "mksync machine list": what the state store can't know. */
+const MACHINES_UNKNOWN =
+  "Other machines: unknown until the repo is private and backed up.";
+
+/**
+ * `mksync profile list` and `mksync machine list` (contract "mksync profile
+ * list", "mksync machine list"): the live names in the store `profile show`
+ * reads; `machine list` reads every record under the clone's `machines/`
+ * once the local record is a pointer. Reads only.
+ */
+export function runList(
+  command: ListCommand,
+  input: SettingListInput,
+): Result {
+  const machines = command.kind === "machine-list";
+  const store = readStore(input.state, input.repoRoot, input.config, {
+    usedBy: machines,
+  });
+  if (!store.ok) {
+    return failure(store.error.message, store.error.code);
+  }
+  const lines = renderList(
+    machines ? store.value.records : store.value.profiles,
+    {
+      home: store.value.home,
+      unknownLine: machines ? MACHINES_UNKNOWN : PROFILES_UNKNOWN,
+    },
+  );
+  return {
+    code: 0,
+    stdout: writeLines(lines.stdout),
+    stderr: writeLines(lines.stderr),
+  };
+}
 
 /**
  * `mksync profile compare` (contract "mksync profile compare"): every profile

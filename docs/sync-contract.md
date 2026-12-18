@@ -1116,7 +1116,7 @@ that isn't the recorded one: `Repo      : <path>  (using this folder's clone; yo
 | `mksync check`, `mksync preview`                   | The [import check](#import-check) and the [export preview](#export-preview); neither writes anything                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              | 0, 3 from a check that found changes, or 1 on an error                  |
 | `mksync setup [--yes] [--bootstrap] …`             | Doctor first: a `MISSING` line stops setup with exit 1, before the import check or any question. Then the scan, the profiles, the machine record's questions with the import check's and diff's summary above question 4, and on Ubuntu with an executable `bootstrap/linux.sh` `Also restore apps and packages … [y/N]` (`--bootstrap` chooses it). Then the summary, the guard block and `Save these choices and copy the settings?` ([`mksync setup`](#mksync-setup)); only a yes writes anything. The bootstrap runs question 4's choice as its import step; without it, setup acts on question 4. macOS and Windows never ask, and `--bootstrap` there is `ERROR: --bootstrap is Ubuntu only.`, exit 1, before the doctor. Ctrl-C at a question or the review cancels (exit 130); during the run it starts nothing more (exit 130).                                                                                                                                                                                                          | 0, 1 on an error, 2 on a usage error, 130 when cancelled or interrupted |
 | `mksync update`                                    | Replaces the installed program with a newer release, checked as the installers check ([Update](#update))                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          | 0, 1 on a failed download or check, 2 run from the clone                |
-| `mksync machine …`, `mksync profile …`             | The machine record, a profile (`mksync profile show`, `mksync profile set`, `mksync profile compare`) and retiring a machine or profile ([Machines](#machines))                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   | as there                                                                |
+| `mksync machine …`, `mksync profile …`             | The machine record, a profile (`mksync profile show`, `mksync profile set`, `mksync profile compare`), the names (`mksync machine list`, `mksync profile list`) and retiring a machine or profile ([Machines](#machines))                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   | as there                                                                |
 | `mksync setting list`, `mksync setting move …`     | Lists the settings the layers above the base set, and moves one setting into another layer ([`mksync setting`](#mksync-setting))                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  | as there                                                                |
 
 `mksync pull` protects this machine's own changes: when the import check finds changes and `--force` isn't given, it
@@ -1787,9 +1787,9 @@ directly; they run and answer `--help`, but stay off the top-level help
   `Run mksync <group> --help for its commands.`:
 
   ```text
-  ERROR: machine needs show or retire
+  ERROR: machine needs list, show or retire
   ERROR: unknown machine command <verb>
-  ERROR: profile needs show, set, compare or retire
+  ERROR: profile needs list, show, set, compare or retire
   ERROR: unknown profile command <verb>
   ERROR: setting needs list or move
   ERROR: unknown setting command <verb>
@@ -1853,8 +1853,8 @@ Set up and look after:
   setup         first run: the machine record, its values, the first sync
   doctor        check what mksync needs
   update        replace mksync with the newest release
-  machine       show or retire a machine record
-  profile       show, change, compare or retire a profile
+  machine       list, show or retire machine records
+  profile       list, show, change, compare or retire a profile
   setting       list the settings above the base, or move one
   statusline    print Claude Code's status line
 
@@ -2046,6 +2046,7 @@ Exits 0, or 2 on a usage error.
 usage: mksync machine <command>
 
 Commands:
+  list          the machine names, one per line
   show          print this machine's record
   retire        retire a machine record, so it can't push
 
@@ -2058,6 +2059,7 @@ Run mksync machine <command> --help for its options.
 usage: mksync profile <command>
 
 Commands:
+  list          the profile names, one per line
   show          print a profile: label, modules, value keys, layer files
   set           change where a profile's changes go by default
   compare       what the profiles could share, as setting move commands
@@ -2076,6 +2078,17 @@ Commands:
   move          move one setting, or one whole file, into another layer
 
 Run mksync setting <command> --help for its options.
+```
+
+`mksync machine list --help`:
+
+```text
+usage: mksync machine list
+
+Prints every machine record that isn't retired, one name per line. Until the
+repo is private and backed up, only this machine's record is known.
+
+Exits 0, or 2 on a usage error.
 ```
 
 `mksync machine show --help`:
@@ -2103,6 +2116,17 @@ Options:
   --yes         retire without asking
 
 Exits 0 when retired, 1 when declined or on an error, 2 on a usage error.
+```
+
+`mksync profile list --help`:
+
+```text
+usage: mksync profile list
+
+Prints every profile that isn't retired, one name per line. Until the repo is
+private and backed up, only the profiles made on this machine are known.
+
+Exits 0, or 2 on a usage error.
 ```
 
 `mksync profile show --help`:
@@ -2939,6 +2963,19 @@ only this machine's own record, so only a moved disk can take one over). Until t
 taken-over record and its profile are written to local state; the repo's `machines/` and `profiles/` are left as they
 are.
 
+#### `mksync machine list`
+
+```text
+mksync machine list
+```
+
+Prints the name of every machine record that isn't retired, one per line on stdout, in code-unit order, exit 0;
+nothing when there is none. With [the repo store](#retire) it lists every record under the clone's `machines/`. While
+the store is the state folder it knows only this machine's record, and stderr ends with
+`Other machines: unknown until the repo is private and backed up.` A store that can't be read stops it as it stops
+`machine show`. Any argument after `list`: `Unknown option: <arg>`, exit 2. It reads; it never writes or asks, and it
+reads no network.
+
 #### `mksync machine show`
 
 Prints the record, six lines, exit 0:
@@ -2982,6 +3019,19 @@ If this is a new machine, run: mksync setup --replace wk1-laptop
 ```
 
 `export --preview` prints the same lines as `warning:` and goes on.
+
+#### `mksync profile list`
+
+```text
+mksync profile list
+```
+
+Prints the name of every profile in the store `profile show` reads that isn't retired, one per line on stdout, in
+code-unit order, exit 0; nothing when there is none. While the store is the state folder it knows only the profiles
+made on this machine, and stderr ends with
+`Profiles made on other machines: unknown until the repo is private and backed up.` A store that can't be read stops
+it as it stops `profile show`. Any argument after `list`: `Unknown option: <arg>`, exit 2. It reads; it never writes
+or asks, and it reads no network.
 
 #### `mksync profile show`
 

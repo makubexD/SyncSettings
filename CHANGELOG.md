@@ -8,6 +8,9 @@ Newest first. Each release is a `v<x.y.z>` tag on `master`; update a machine wit
 
 - Every option that takes a value also takes it joined by `=` (`--profile=work-1`), `mksync push --message <msg>` is
   the long form of `-m`, and `--` ends the options of `pull`, `push`, `diff` and `check` (a path may start with `-`).
+- `mksync profile list` and `mksync machine list` print the names, one per line, so the name `show`, `set` and
+  `retire` need is easy to find. Until the repo is private and backed up, they say that other machines' names aren't
+  known yet.
 
 ### Changed
 

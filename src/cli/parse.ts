@@ -145,6 +145,12 @@ export interface ProfileCompareCommand {
   readonly kind: "profile-compare";
 }
 
+/** `machine list` and `profile list`: the live names, one per line (contract
+ * "mksync machine list", "mksync profile list"). */
+export interface ListCommand {
+  readonly kind: "machine-list" | "profile-list";
+}
+
 /** `setting list [--profile <p>]`: the settings above the base, for the
  * record's profile or the one `--profile` names (contract "mksync setting"). */
 export interface SettingListCommand {
@@ -230,6 +236,7 @@ export type ParsedCommand =
   | ProfileShowCommand
   | ProfileSetCommand
   | ProfileCompareCommand
+  | ListCommand
   | SettingListCommand
   | SettingMoveCommand
   | CommitCommand
@@ -245,6 +252,9 @@ const VERSION_OPTION = "--version";
 const MACHINE_COMMAND = "machine";
 
 const MACHINE_SHOW_VERB = "show";
+
+/** `machine list` and `profile list`. */
+const LIST_VERB = "list";
 
 const PROFILE_SHOW_VERB = "show";
 
@@ -293,8 +303,8 @@ const HELP_OPTIONS: readonly string[] = ["--help", "-h"];
 
 /** Each group's verbs, in the order its errors name them (decision 5). */
 const GROUP_VERBS = {
-  machine: ["show", "retire"],
-  profile: ["show", "set", "compare", "retire"],
+  machine: ["list", "show", "retire"],
+  profile: ["list", "show", "set", "compare", "retire"],
   setting: ["list", "move"],
 } as const;
 
@@ -1045,6 +1055,18 @@ function parseProfileShow(
     : error(`${UNKNOWN_OPTION_PREFIX}${escapeControl(extra)}`);
 }
 
+/** Parse `machine list` or `profile list`: no arguments; any argument after
+ * the verb is `Unknown option: <arg>`. */
+function parseList(
+  argv: readonly string[],
+  kind: ListCommand["kind"],
+): ListCommand | ParseError {
+  const extra = argv[2];
+  return extra === undefined
+    ? { kind }
+    : error(`${UNKNOWN_OPTION_PREFIX}${escapeControl(extra)}`);
+}
+
 /**
  * Parse `profile compare`: no arguments; any argument after the verb is
  * `Unknown option: <arg>`.
@@ -1361,6 +1383,9 @@ export function parseArgs(typed: readonly string[]): ParsedCommand {
     if (verb === RETIRE_VERB) {
       return parseRetire(argv, "machine-retire");
     }
+    if (verb === LIST_VERB) {
+      return parseList(argv, "machine-list");
+    }
     if (verb !== MACHINE_SHOW_VERB) {
       return isOption(verb)
         ? error(`${UNKNOWN_OPTION_PREFIX}${escapeControl(verb)}`)
@@ -1387,6 +1412,9 @@ export function parseArgs(typed: readonly string[]): ParsedCommand {
     }
     if (verb === PROFILE_COMPARE_VERB) {
       return parseProfileCompare(argv);
+    }
+    if (verb === LIST_VERB) {
+      return parseList(argv, "profile-list");
     }
     return isOption(verb)
       ? error(`${UNKNOWN_OPTION_PREFIX}${escapeControl(verb)}`)

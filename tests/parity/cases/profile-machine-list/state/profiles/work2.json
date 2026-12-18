@@ -1,0 +1,7 @@
+{
+  "modules": ["git"],
+  "values": {},
+  "destinations": {},
+  "reach": "all",
+  "retired": true
+}

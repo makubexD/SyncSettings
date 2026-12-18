@@ -19,8 +19,10 @@ export type HelpTopic =
   | "machine"
   | "profile"
   | "setting"
+  | "machine list"
   | "machine show"
   | "machine retire"
+  | "profile list"
   | "profile show"
   | "profile set"
   | "profile compare"
@@ -49,8 +51,8 @@ Set up and look after:
   setup         first run: the machine record, its values, the first sync
   doctor        check what mksync needs
   update        replace mksync with the newest release
-  machine       show or retire a machine record
-  profile       show, change, compare or retire a profile
+  machine       list, show or retire machine records
+  profile       list, show, change, compare or retire a profile
   setting       list the settings above the base, or move one
   statusline    print Claude Code's status line
 
@@ -198,6 +200,7 @@ Exits 0, or 2 on a usage error.
   machine: `usage: mksync machine <command>
 
 Commands:
+  list          the machine names, one per line
   show          print this machine's record
   retire        retire a machine record, so it can't push
 
@@ -206,6 +209,7 @@ Run mksync machine <command> --help for its options.
   profile: `usage: mksync profile <command>
 
 Commands:
+  list          the profile names, one per line
   show          print a profile: label, modules, value keys, layer files
   set           change where a profile's changes go by default
   compare       what the profiles could share, as setting move commands
@@ -220,6 +224,13 @@ Commands:
   move          move one setting, or one whole file, into another layer
 
 Run mksync setting <command> --help for its options.
+`,
+  "machine list": `usage: mksync machine list
+
+Prints every machine record that isn't retired, one name per line. Until the
+repo is private and backed up, only this machine's record is known.
+
+Exits 0, or 2 on a usage error.
 `,
   "machine show": `usage: mksync machine show
 
@@ -239,6 +250,13 @@ Options:
   --yes         retire without asking
 
 Exits 0 when retired, 1 when declined or on an error, 2 on a usage error.
+`,
+  "profile list": `usage: mksync profile list
+
+Prints every profile that isn't retired, one name per line. Until the repo is
+private and backed up, only the profiles made on this machine are known.
+
+Exits 0, or 2 on a usage error.
 `,
   "profile show": `usage: mksync profile show [<name>]
 
