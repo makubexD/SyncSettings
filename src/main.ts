@@ -545,6 +545,23 @@ async function execute(
               const reach = layers.value.profile?.reach ?? defaultReach(name);
               return { name, reach };
             },
+            holdFile: async (path) => {
+              const layers = loadLayers(state, repoRoot, config.value);
+              if (!layers.ok) {
+                return failure(layers.error.message, layers.error.code);
+              }
+              return runSettingHold(
+                { kind: "setting-hold", file: layerEntryFile(path) },
+                {
+                  repoRoot,
+                  config: config.value,
+                  os: os.value,
+                  home,
+                  state,
+                  layers: layers.value,
+                },
+              );
+            },
             offersKeep: (path) => entryOffersKeep(config.value, path),
             runDiff: (only, conflicts) => execute(diffCommand(only, conflicts)),
             runExport: (only, yes, skip, keep) =>

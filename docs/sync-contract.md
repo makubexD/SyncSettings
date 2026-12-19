@@ -1252,7 +1252,8 @@ diff after the value questions and before the export; a failed fetch leaves it c
   With a record the question also offers `h`, hold it here (`[s/r/k/h]` when it offers no `p`): it holds the whole file
   ([`setting hold`](#mksync-setting-hold-and-mksync-setting-unhold)), writes the record, prints
   `  Held <module> <file> (whole file) on this machine.` and leaves both sides, so later pushes and pulls leave the
-  file alone. Without a record `h` asks again, as any other answer the question doesn't take.
+  file alone. An `h` file is left out of the push as a `k` file is; a hold that can't be saved prints its error and
+  leaves the file as `k` does. Without a record `h` asks again, as any other answer the question doesn't take.
 
   `s` sends the file; `r` overwrites the local file with the repo's, as `mksync pull --force <path>` does (keeping a
   `.bak`); `k` leaves both sides. `p` keeps the file's differences in the profile layer and changes neither the base
@@ -1274,8 +1275,8 @@ diff after the value questions and before the export; a failed fetch leaves it c
   - The profile layer is private: while the repo is public it stays in local state ("Held until the repo is
     private", [Public-repo guard](#public-repo-guard)), so `p` alone opens no PR.
 
-  Any other answer prints `  Pick s, p, r or k.` when `p` is offered, else `  Pick s, r or k.` (`p` included), and
-  asks again; end of input is `k` for that file and every one after it. The `r` files are imported first (a failed
+  Any other answer prints `  Pick s, p, r, k or h.` when `p` is offered, else `  Pick s, r, k or h.` with a record and
+  `  Pick s, r or k.` without one (`p` and `h` included), and asks again; end of input is `k` for that file and every one after it. The `r` files are imported first (a failed
   import stops the push with its code), then the export runs with the `r` and `k` files skipped and the `p` files
   kept in the profile, then the import of the `p` files (a failed one stops the push with its code), then the commit
   and PR as usual. With nothing left to send the push prints `  Nothing to send.`, records the
