@@ -1,0 +1,3 @@
+Held parity settings.json (whole file) on this machine.
+Already held: parity settings.json (whole file).
+Not held: parity settings.json theme.

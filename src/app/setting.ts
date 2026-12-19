@@ -15,18 +15,25 @@ import { pathsClean, readOrigin } from "../adapters/git.ts";
 import { runLeakScan } from "../adapters/leakscan.ts";
 import { buildSnapshot } from "../adapters/snapshot.ts";
 import type { Layers } from "../adapters/snapshot.ts";
-import { missingProfilePath, readStore } from "../adapters/store.ts";
+import {
+  missingProfilePath,
+  readStore,
+  writeStoreRecord,
+} from "../adapters/store.ts";
 import { readVisibility } from "../adapters/visibility.ts";
 import type {
   ListCommand,
   ProfileShowCommand,
   RunCommand,
+  SettingHoldCommand,
   SettingListCommand,
   SettingMoveCommand,
 } from "../cli/parse.ts";
 import type { ConfigV2, Os } from "../core/config/types.ts";
 import { STATE_FOLDER_ROOTS } from "../core/guard.ts";
+import { addHeld, removeHeld } from "../core/machine/hold.ts";
 import { renderList } from "../core/machine/list.ts";
+import type { HeldItem, MachineRecord } from "../core/machine/record.ts";
 import { renderProfileShow } from "../core/machine/profile-show.ts";
 import { isYes } from "../core/machine/retire.ts";
 import { machineValues } from "../core/machine/scope.ts";
@@ -39,7 +46,7 @@ import { renderRun } from "../core/plan/run.ts";
 import { settingMoveRefusals } from "../core/plan/setting-checks.ts";
 import { profileCompare } from "../core/plan/profile-compare.ts";
 import type { ComparedProfile } from "../core/plan/profile-compare.ts";
-import { planSettingMove } from "../core/plan/setting-move.ts";
+import { planSettingMove, settingTarget } from "../core/plan/setting-move.ts";
 import {
   profileLayerFiles,
   renderSettingList,
@@ -735,4 +742,121 @@ export async function runSettingMove(
     stdout: `${shown}${shared ? MOVED_SHARED : MOVED}\n`,
     stderr: "",
   };
+}
+
+/** Contract "mksync setting hold and mksync setting unhold": no record. */
+const NO_RECORD_TO_HOLD = "ERROR: no machine record here; run mksync setup.";
+
+const WHOLE_FILE_LABEL = "(whole file)";
+
+/** Where `hold` and `unhold` write the record: the store's record file. */
+export interface SettingHoldDeps {
+  readonly writeRecord: (location: Layers["location"], record: MachineRecord) => void;
+}
+
+const SETTING_HOLD_DEPS: SettingHoldDeps = {
+  writeRecord: writeStoreRecord,
+};
+
+/**
+ * `mksync setting hold|unhold <file> [<key>]` (contract "mksync setting hold
+ * and mksync setting unhold"): resolve the entry and the key, then add the
+ * item to the record's hold list or take it off. Writes only the record and
+ * asks nothing; each verb undoes the other.
+ */
+export async function runSettingHold(
+  command: SettingHoldCommand,
+  input: SettingListInput,
+  deps: SettingHoldDeps = SETTING_HOLD_DEPS,
+): Promise<Result> {
+  const holding = command.kind === "setting-hold";
+  const snapshot = await buildSnapshot(
+    input.repoRoot,
+    input.config,
+    input.os,
+    input.home,
+    READ_COMMAND,
+    process.cwd(),
+    process.env,
+    input.layers,
+  );
+  const selected = selectEntries(
+    snapshot.config,
+    scopeFor(snapshot),
+    new Set(snapshot.repoFiles.keys()),
+  );
+  if (!selected.ok) {
+    return failure(selected.error.message, selected.error.code);
+  }
+  const target = settingTarget(
+    snapshot,
+    selected.value,
+    command.file,
+    command.key,
+    holding ? "held" : "released",
+    false,
+  );
+  if (!target.ok) {
+    return failure(target.error.line, target.error.code);
+  }
+  const record = input.layers.record;
+  if (record === undefined) {
+    return failure(NO_RECORD_TO_HOLD);
+  }
+  const { entry, key, listedKey } = target.value;
+  const item: HeldItem = key === undefined ? { file: entry.entry.file } : { file: entry.entry.file, key };
+  const label = (held: HeldItem, listed: string | undefined): string =>
+    [
+      entry.entry.module,
+      escapeControl(fileLabel(held.file)),
+      held.key === undefined ? WHOLE_FILE_LABEL : (listed ?? held.key),
+    ].join(" ");
+  const named = label(item, listedKey);
+  const current = record.held ?? [];
+  if (holding) {
+    const added = addHeld(current, item);
+    if (added.outcome === "already") {
+      return { code: 0, stdout: `Already held: ${named}.\n`, stderr: "" };
+    }
+    if (added.outcome === "covered") {
+      const whole = label({ file: item.file }, undefined);
+      return { code: 0, stdout: `Already held: ${whole}.\n`, stderr: "" };
+    }
+    const saved = saveHeld(input, record, added.held, deps);
+    return (
+      saved ?? {
+        code: 0,
+        stdout: `Held ${named} on this machine.\n`,
+        stderr: "",
+      }
+    );
+  }
+  const removed = removeHeld(current, item);
+  if (removed.outcome === "absent") {
+    return { code: 0, stdout: `Not held: ${named}.\n`, stderr: "" };
+  }
+  const saved = saveHeld(input, record, removed.held, deps);
+  return (
+    saved ?? { code: 0, stdout: `No longer held: ${named}.\n`, stderr: "" }
+  );
+}
+
+/** Write the record with its new hold list; a failed write is exit 1. */
+function saveHeld(
+  input: SettingListInput,
+  record: MachineRecord,
+  held: readonly HeldItem[],
+  deps: SettingHoldDeps,
+): Result | undefined {
+  try {
+    deps.writeRecord(input.layers.location, { ...record, held });
+    return undefined;
+  } catch (error) {
+    if (error instanceof Error) {
+      return failure(
+        `ERROR: could not save the hold list in ${escapeControl(input.layers.location.recordFile)}; nothing was changed.`,
+      );
+    }
+    throw error;
+  }
 }

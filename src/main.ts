@@ -52,6 +52,7 @@ import {
   runProfileCompare,
   runProfileShow,
   runSettingList,
+  runSettingHold,
   runSettingMove,
 } from "./app/setting.ts";
 import { executeStatus, fetchOrigin, unsentCount } from "./app/status.ts";
@@ -86,7 +87,9 @@ import type {
   RetireCommand,
   RunCommand,
   SettingListCommand,
+  SettingHoldCommand,
   SettingMoveCommand,
+  SettingRevertCommand,
   SetupCommand,
   StatusCommand,
   StatuslineCommand,
@@ -301,6 +304,8 @@ type Resolved =
   | ListCommand
   | SettingListCommand
   | SettingMoveCommand
+  | SettingHoldCommand
+  | SettingRevertCommand
   | CommitCommand
   | SetupCommand
   | StatuslineCommand
@@ -321,6 +326,8 @@ type ExecutableCommand =
   | ListCommand
   | SettingListCommand
   | SettingMoveCommand
+  | SettingHoldCommand
+  | SettingRevertCommand
   | CommitCommand
   | SetupCommand;
 
@@ -644,6 +651,9 @@ async function execute(
     case "profile-compare":
     case "setting-list":
     case "setting-move":
+    case "setting-hold":
+    case "setting-unhold":
+    case "setting-revert":
     case "run":
       break;
     default: {
@@ -741,6 +751,18 @@ async function execute(
         state,
         layers: layers.value,
       });
+    case "setting-hold":
+    case "setting-unhold":
+      return runSettingHold(command, {
+        repoRoot,
+        config: config.value,
+        os: os.value,
+        home,
+        state,
+        layers: layers.value,
+      });
+    case "setting-revert":
+      return failure("ERROR: setting revert is not built yet.");
     case "doctor":
       return executeDoctor({
         repoRoot,
@@ -851,6 +873,9 @@ export function run(argv: readonly string[]): Resolved {
     case "profile-list":
     case "setting-list":
     case "setting-move":
+    case "setting-hold":
+    case "setting-unhold":
+    case "setting-revert":
       return parsed;
     case "version":
       return { code: 0, stdout: `mksync ${pkg.version}\n`, stderr: "" };

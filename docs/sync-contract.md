@@ -1919,7 +1919,7 @@ directly; they run and answer `--help`, but stay off the top-level help
   ERROR: unknown machine command <verb>.
   ERROR: profile needs list, show, set, compare or retire.
   ERROR: unknown profile command <verb>.
-  ERROR: setting needs list or move.
+  ERROR: setting needs list, move, hold, unhold or revert.
   ERROR: unknown setting command <verb>.
   ```
 

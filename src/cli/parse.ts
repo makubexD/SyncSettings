@@ -174,6 +174,26 @@ export interface SettingMoveCommand {
   readonly yes: boolean;
 }
 
+/** `setting hold|unhold <file> [<key>]`: add one setting, or one whole file,
+ * to this machine's hold list, or take it off (contract "mksync setting hold
+ * and mksync setting unhold"). The command checks the entry's kind. */
+export interface SettingHoldCommand {
+  readonly kind: "setting-hold" | "setting-unhold";
+  readonly file: string;
+  readonly key?: string;
+}
+
+/** `setting revert <file> [<key>] [--dry-run | --yes]`: take the merged
+ * layers' value back for one setting, or one whole file (contract "mksync
+ * setting revert"). */
+export interface SettingRevertCommand {
+  readonly kind: "setting-revert";
+  readonly file: string;
+  readonly key?: string;
+  readonly dryRun: boolean;
+  readonly yes: boolean;
+}
+
 /**
  * `commit`: open a PR for the sync paths. `-m` replaces the message built from
  * the changed files; `--partial` records no sync point.
@@ -242,6 +262,8 @@ export type ParsedCommand =
   | ListCommand
   | SettingListCommand
   | SettingMoveCommand
+  | SettingHoldCommand
+  | SettingRevertCommand
   | CommitCommand
   | SetupCommand
   | VersionCommand
@@ -300,6 +322,12 @@ const SETTING_LIST_VERB = "list";
 
 const SETTING_MOVE_VERB = "move";
 
+const SETTING_HOLD_VERB = "hold";
+
+const SETTING_UNHOLD_VERB = "unhold";
+
+const SETTING_REVERT_VERB = "revert";
+
 const SETTING_PROFILE = "--profile";
 
 const SETTING_TO = "--to";
@@ -322,7 +350,7 @@ const HELP_OPTIONS: readonly string[] = ["--help", "-h"];
 const GROUP_VERBS = {
   machine: ["list", "show", "retire"],
   profile: ["list", "show", "set", "compare", "retire"],
-  setting: ["list", "move"],
+  setting: ["list", "move", "hold", "unhold", "revert"],
 } as const;
 
 type GroupName = keyof typeof GROUP_VERBS;
@@ -357,7 +385,10 @@ const SETTING_BAD_TO = "ERROR: --to takes base, os, profile or machine";
 const SETTING_DRY_RUN_YES_CLASH =
   "ERROR: --dry-run and --yes can't be used together";
 
-const SETTING_NEEDS_FILE = "ERROR: setting move needs a file";
+/** `ERROR: setting <verb> needs a file` (contract "mksync setting"). */
+function settingNeedsFile(verb: string): ParseError {
+  return error(`ERROR: setting ${verb} needs a file`);
+}
 
 const SETUP_COMMAND = "setup";
 
@@ -1263,7 +1294,7 @@ function parseSettingMove(
 
   const [file, key] = positionals;
   if (file === undefined) {
-    return error(SETTING_NEEDS_FILE);
+    return settingNeedsFile(SETTING_MOVE_VERB);
   }
   if (to === undefined) {
     return error(SETTING_NEEDS_TO);
@@ -1284,11 +1315,87 @@ function parseSettingMove(
   };
 }
 
-/** `setting list|move …`: the verb picks the parser. An option in the verb's
- * place is an unknown option, as everywhere else. */
+/** The `<file> [<key>]` of `hold`, `unhold` and `revert`, with `revert`'s
+ * `--dry-run` and `--yes` when `takesAnswers`: at most two positionals, any
+ * other option `Unknown option: <arg>`. */
+interface SettingTarget {
+  readonly file: string;
+  readonly key?: string;
+  readonly dryRun: boolean;
+  readonly yes: boolean;
+}
+
+function parseSettingTarget(
+  argv: readonly string[],
+  verb: string,
+  takesAnswers: boolean,
+): SettingTarget | ParseError {
+  const positionals: string[] = [];
+  let dryRun = false;
+  let yes = false;
+  for (const arg of argv.slice(2)) {
+    if (takesAnswers && arg === SETTING_DRY_RUN) {
+      dryRun = true;
+      continue;
+    }
+    if (takesAnswers && arg === SETTING_YES) {
+      yes = true;
+      continue;
+    }
+    if (isOption(arg) || positionals.length === 2) {
+      return unexpected(arg);
+    }
+    positionals.push(arg);
+  }
+  const [file, key] = positionals;
+  if (file === undefined) {
+    return settingNeedsFile(verb);
+  }
+  if (dryRun && yes) {
+    return error(SETTING_DRY_RUN_YES_CLASH);
+  }
+  return { file, ...(key === undefined ? {} : { key }), dryRun, yes };
+}
+
+/** `setting hold|unhold <file> [<key>]` (contract "mksync setting hold and
+ * mksync setting unhold"). */
+function parseSettingHold(
+  argv: readonly string[],
+  verb: typeof SETTING_HOLD_VERB | typeof SETTING_UNHOLD_VERB,
+): SettingHoldCommand | ParseError {
+  const target = parseSettingTarget(argv, verb, false);
+  if ("kind" in target) {
+    return target;
+  }
+  return {
+    kind: verb === SETTING_HOLD_VERB ? "setting-hold" : "setting-unhold",
+    file: target.file,
+    ...(target.key === undefined ? {} : { key: target.key }),
+  };
+}
+
+/** `setting revert <file> [<key>] [--dry-run | --yes]` (contract "mksync
+ * setting revert"). */
+function parseSettingRevert(
+  argv: readonly string[],
+): SettingRevertCommand | ParseError {
+  const target = parseSettingTarget(argv, SETTING_REVERT_VERB, true);
+  if ("kind" in target) {
+    return target;
+  }
+  return { kind: "setting-revert", ...target };
+}
+
+/** `setting list|move|hold|unhold|revert …`: the verb picks the parser. An
+ * option in the verb's place is an unknown option, as everywhere else. */
 function parseSetting(
   argv: readonly string[],
-): SettingListCommand | SettingMoveCommand | ParseError {
+):
+  | SettingListCommand
+  | SettingMoveCommand
+  | SettingHoldCommand
+  | SettingRevertCommand
+  | ParseError {
   const verb = argv[1];
   if (verb === undefined) {
     return groupNeedsVerb("setting");
@@ -1298,6 +1405,12 @@ function parseSetting(
   }
   if (verb === SETTING_MOVE_VERB) {
     return parseSettingMove(argv);
+  }
+  if (verb === SETTING_HOLD_VERB || verb === SETTING_UNHOLD_VERB) {
+    return parseSettingHold(argv, verb);
+  }
+  if (verb === SETTING_REVERT_VERB) {
+    return parseSettingRevert(argv);
   }
   return isOption(verb)
     ? unexpected(verb)

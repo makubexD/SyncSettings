@@ -451,3 +451,82 @@ export function planSettingMove(
     },
   };
 }
+
+/** Nothing planned yet: the layers as the snapshot read them. */
+const EMPTY_TARGET_PLAN: RunPlan = {
+  steps: [],
+  finish: [],
+  lines: [],
+  summary: { kind: "none" },
+  code: 0,
+};
+
+/** `hold`, `unhold` and `revert`: the verb's word in the whole-file refusal
+ * (contract "mksync setting"). */
+export type TargetVerb = "held" | "released" | "reverted";
+
+/** The entry `hold`, `unhold` and `revert` name, with the key as the record
+ * stores it and as the listing prints it. */
+export interface SettingTarget {
+  readonly entry: SelectedEntry;
+  /** The key as the layers write it, or as typed when no layer sets it (a
+   * git section and name folded to lower case). */
+  readonly key?: string;
+  /** The key as the listing prints it: values hidden, controls escaped. */
+  readonly listedKey?: string;
+}
+
+/**
+ * Resolve `<file> [<key>]` for `hold`, `unhold` and `revert`: the entry, then
+ * the key's form. A missing key on a json or gitconfig entry is refused only
+ * where `keyRequired` (revert); a key on any other kind always is. Every
+ * refusal is a usage error, exit 2.
+ */
+export function settingTarget(
+  snapshot: Snapshot,
+  selected: readonly SelectedEntry[],
+  target: string,
+  key: string | undefined,
+  verb: TargetVerb,
+  keyRequired: boolean,
+): Result<SettingTarget, SettingMoveError> {
+  const entry = selected.find((candidate) => candidate.entry.file === target);
+  const shownTarget = escapeControl(target);
+  if (entry === undefined) {
+    return refused(
+      `ERROR: no entry ${shownTarget} in sync-config.json`,
+      USAGE_CODE,
+    );
+  }
+  const merge = entry.entry.merge;
+  const keyed = merge === "json" || merge === "gitconfig";
+  if (keyed && key === undefined && keyRequired) {
+    return refused(
+      `ERROR: ${shownTarget} is a ${merge} entry; name a key`,
+      USAGE_CODE,
+    );
+  }
+  if (!keyed && key !== undefined) {
+    return refused(
+      `ERROR: ${shownTarget} is not a json entry; it is ${verb} as a whole file, with no key`,
+      USAGE_CODE,
+    );
+  }
+  if (key === undefined) {
+    return { ok: true, value: { entry } };
+  }
+  const slots = slotsOf(EMPTY_TARGET_PLAN, snapshot, entry);
+  const found =
+    merge === "gitconfig"
+      ? findGitKey(slots, entry, key, snapshot.values)?.key
+      : findKey(slots, entry, key, snapshot.values)?.key;
+  const stored = found ?? (merge === "gitconfig" ? foldGitKey(key) : key);
+  return {
+    ok: true,
+    value: {
+      entry,
+      key: stored,
+      listedKey: gitListedKey(stored, snapshot.values),
+    },
+  };
+}

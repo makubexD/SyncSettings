@@ -1,0 +1,47 @@
+{
+  "description": "setting hold with no machine record stops with the no-record ERROR line, exit 1, and writes nothing (mksync setting hold and mksync setting unhold).",
+  "os": [
+    "linux",
+    "windows"
+  ],
+  "configV2": {
+    "schemaVersion": 2,
+    "modules": {
+      "parity": {
+        "description": "Parity case files"
+      }
+    },
+    "entries": [
+      {
+        "file": "parity/settings.json",
+        "module": "parity",
+        "merge": "json",
+        "localPath": "~/.config/parity/settings.json",
+        "description": "Parity JSON settings"
+      },
+      {
+        "file": "parity/a.conf",
+        "module": "parity",
+        "merge": "whole",
+        "localPath": "~/.config/parity/a.conf",
+        "description": "Parity whole file"
+      }
+    ]
+  },
+  "env": {
+    "SYNC_HOSTNAME": "wk1-laptop",
+    "SYNC_DOMAIN": ""
+  },
+  "commands": [
+    {
+      "command": "args",
+      "argv": [
+        "setting",
+        "hold",
+        "parity/settings.json",
+        "theme"
+      ],
+      "stderr": true
+    }
+  ]
+}

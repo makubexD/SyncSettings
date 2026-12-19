@@ -526,3 +526,64 @@ describe("recordMessage", () => {
     );
   });
 });
+
+describe("the record's held list", () => {
+  const HELD = [
+    { file: "claude/settings.json", key: "model" },
+    { file: "git/.gitconfig" },
+  ];
+
+  test("should read held when the record has it", () => {
+    // Act
+    const result = parseRecord(
+      JSON.stringify({ ...EMPTY_RECORD, held: HELD }),
+      CONFIG,
+    );
+
+    // Assert
+    expect(result).toEqual({ ok: true, value: { ...EMPTY_RECORD, held: HELD } });
+  });
+
+  test.each([
+    ["not a list", "x"],
+    ["an item that isn't an object", ["x"]],
+    ["an item with another field", [{ file: "a", key: "b", value: "c" }]],
+    ["an empty file", [{ file: "" }]],
+    ["a key that isn't a string", [{ file: "a", key: 1 }]],
+    ["an empty key", [{ file: "a", key: "" }]],
+  ])("should refuse held when it is %s", (_label, held) => {
+    expectFailure({ ...EMPTY_RECORD, held }, "held has the wrong type");
+  });
+
+  test("should write held last, sorted and unique, whole file first", () => {
+    // Arrange
+    const record: MachineRecord = {
+      ...EMPTY_RECORD,
+      held: [
+        { file: "git/.gitconfig", key: "alias.co" },
+        { file: "claude/settings.json", key: "model" },
+        { file: "git/.gitconfig" },
+        { file: "git/.gitconfig", key: "alias.co" },
+      ],
+    };
+
+    // Act
+    const written = JSON.parse(recordText(record)) as Record<string, unknown>;
+
+    // Assert
+    expect(Object.keys(written).at(-1)).toBe("held");
+    expect(written.held).toEqual([
+      { file: "claude/settings.json", key: "model" },
+      { file: "git/.gitconfig" },
+      { file: "git/.gitconfig", key: "alias.co" },
+    ]);
+  });
+
+  test("should leave held out when the list is empty", () => {
+    // Act
+    const text = recordText({ ...EMPTY_RECORD, held: [] });
+
+    // Assert
+    expect(text).toBe(EMPTY_TEXT);
+  });
+});

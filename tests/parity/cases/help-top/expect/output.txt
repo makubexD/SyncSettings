@@ -16,7 +16,7 @@ Set up and look after:
   update        replace mksync with the newest release
   machine       list, show or retire machine records
   profile       list, show, change, compare or retire profiles
-  setting       list the settings above the base, or move one
+  setting       list, move, hold or revert one setting
   statusline    print Claude Code's status line
 
 Options:
@@ -25,7 +25,8 @@ Options:
 
 Exit codes: 0 done, 1 failed, 2 usage error, 3 changes found (check, diff),
 130 cancelled (setup).
-Saying no exits 0 for pull, push and setup, 1 for retire and setting move.
+Saying no exits 0 for pull, push and setup, 1 for retire, setting move and
+setting revert.
 A question with no terminal and no answer piped in exits 2; use --yes.
 usage: mksync <command> [<args>]
 
@@ -45,7 +46,7 @@ Set up and look after:
   update        replace mksync with the newest release
   machine       list, show or retire machine records
   profile       list, show, change, compare or retire profiles
-  setting       list the settings above the base, or move one
+  setting       list, move, hold or revert one setting
   statusline    print Claude Code's status line
 
 Options:
@@ -54,7 +55,8 @@ Options:
 
 Exit codes: 0 done, 1 failed, 2 usage error, 3 changes found (check, diff),
 130 cancelled (setup).
-Saying no exits 0 for pull, push and setup, 1 for retire and setting move.
+Saying no exits 0 for pull, push and setup, 1 for retire, setting move and
+setting revert.
 A question with no terminal and no answer piped in exits 2; use --yes.
 usage: mksync <command> [<args>]
 
@@ -74,7 +76,7 @@ Set up and look after:
   update        replace mksync with the newest release
   machine       list, show or retire machine records
   profile       list, show, change, compare or retire profiles
-  setting       list the settings above the base, or move one
+  setting       list, move, hold or revert one setting
   statusline    print Claude Code's status line
 
 Options:
@@ -83,7 +85,8 @@ Options:
 
 Exit codes: 0 done, 1 failed, 2 usage error, 3 changes found (check, diff),
 130 cancelled (setup).
-Saying no exits 0 for pull, push and setup, 1 for retire and setting move.
+Saying no exits 0 for pull, push and setup, 1 for retire, setting move and
+setting revert.
 A question with no terminal and no answer piped in exits 2; use --yes.
 
   SyncSettings  linux (Parity Linux)

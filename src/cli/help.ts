@@ -29,6 +29,9 @@ export type HelpTopic =
   | "profile retire"
   | "setting list"
   | "setting move"
+  | "setting hold"
+  | "setting unhold"
+  | "setting revert"
   | "export"
   | "import"
   | "commit";
@@ -53,7 +56,7 @@ Set up and look after:
   update        replace mksync with the newest release
   machine       list, show or retire machine records
   profile       list, show, change, compare or retire profiles
-  setting       list the settings above the base, or move one
+  setting       list, move, hold or revert one setting
   statusline    print Claude Code's status line
 
 Options:
@@ -62,7 +65,8 @@ Options:
 
 Exit codes: 0 done, 1 failed, 2 usage error, 3 changes found (check, diff),
 130 cancelled (setup).
-Saying no exits 0 for pull, push and setup, 1 for retire and setting move.
+Saying no exits 0 for pull, push and setup, 1 for retire, setting move and
+setting revert.
 A question with no terminal and no answer piped in exits 2; use --yes.
 `,
   status: `usage: mksync status
@@ -236,6 +240,10 @@ Run mksync profile <command> --help for its options.
 Commands:
   list          the settings the layers above the base set
   move          move one setting, or one whole file, into another layer
+  hold          keep one setting this machine's own: never sent, never
+                overwritten
+  unhold        end a hold
+  revert        take the repo's value back for one setting
 
 Run mksync setting <command> --help for its options.
 `,
@@ -359,6 +367,57 @@ Examples:
   mksync setting move vscode/settings.json editor.fontSize --to base --dry-run
 
 Exits 0 when moved, 1 when refused or declined, 2 on a usage error.
+`,
+  "setting hold": `usage: mksync setting hold <file> [<key>]
+
+Keeps one setting, or one whole file, this machine's own: pull never
+overwrites it and push never sends it. mksync setting unhold ends it.
+
+Arguments:
+  <file>        the entry's file, as sync-config.json names it
+  <key>         the key path in a json or gitconfig entry
+                (model, alias.co); none holds the whole file
+
+Examples:
+  mksync setting hold claude/settings.json model
+  mksync setting list
+
+Exits 0 when held or already held, 1 when the record can't be saved, 2 on a
+usage error.
+`,
+  "setting unhold": `usage: mksync setting unhold <file> [<key>]
+
+Ends a hold: the setting syncs again from the next pull or push.
+
+Arguments:
+  <file>        the entry's file, as sync-config.json names it
+  <key>         the key path the hold names; none for a whole-file hold
+
+Example:
+  mksync setting unhold claude/settings.json model
+
+Exits 0 when released or not held, 1 when the record can't be saved, 2 on a
+usage error.
+`,
+  "setting revert": `usage: mksync setting revert <file> [<key>] [--dry-run | --yes]
+
+Takes the repo's value back for one setting, or one whole file, on this
+machine. Shows the change and asks first; keeps a .bak.
+
+Arguments:
+  <file>        the entry's file, as sync-config.json names it
+  <key>         the key path in a json or gitconfig entry
+                (editor.fontSize, alias.co); none for other kinds
+
+Options:
+  --dry-run     show the change and write nothing
+  --yes         revert without asking
+
+Example:
+  mksync setting revert vscode/settings.json editor.fontSize --dry-run
+
+Exits 0 when reverted or already the repo's, 1 when refused or declined,
+2 on a usage error.
 `,
   export: `usage: mksync export [--only <path>]... [--yes]
        mksync export --preview
