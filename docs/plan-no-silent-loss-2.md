@@ -5,7 +5,10 @@ Phase 2 of [`plan-no-silent-loss.md`](plan-no-silent-loss.md), gaps F and G. Bra
 `mksync setting unhold`, `mksync setting revert`. Development comes first: nothing here runs on the real machines
 until the final round (one update and review per machine, after every plan is done).
 
-## Decided (2026-12-18, names approved; the rest proposed in this plan)
+## Decided (2026-12-18)
+
+The contract (`docs/sync-contract.md`, "mksync setting hold and mksync setting unhold", "mksync setting revert", the
+record's `held`, the first-sync picker's `h`) holds the exact wording; this list is the summary.
 
 1. **Grammar.** Three verbs in the `setting` group, beside `list` and `move`, taking `<file> [<key>]` exactly as
    `setting move` does (the entry's file as `sync-config.json` names it; a `json` or `gitconfig` key path as the
@@ -19,8 +22,8 @@ until the final round (one update and review per machine, after every plan is do
 
    A `json` or `gitconfig` entry needs `<key>` for `revert` and accepts it or the whole file for `hold`; every other
    kind takes the file alone (`ERROR: <file> is not a json entry; it moves as a whole file, with no key.` becomes
-   `… it is held (or reverted) as a whole file, with no key.`, exit 2). An array item path (`permissions.allow[]`) is
-   refused for `hold` and `revert`: hold the array's key. Unknown file (`ERROR: no entry <file> in
+   `… it is held (or reverted) as a whole file, with no key.`, exit 2). An array path (`permissions.allow[]`) holds or
+   reverts the whole array. Unknown file (`ERROR: no entry <file> in
    sync-config.json`), exit 2, as `setting move`. A key the merged file doesn't set can still be held (it keeps this
    machine from getting it).
 2. **The hold list is per machine, in the record.** `<state>/machine.json` gains an optional `held` list of
@@ -31,15 +34,16 @@ until the final round (one update and review per machine, after every plan is do
    - pull, setup and import keep the local value (or its absence) and never write a held whole file;
    - push, preview and export never send it: the split leaves the layers' value for that key as it is;
    - status, diff and check don't count it as a change on either side, and print one line after the file lines when
-     something held differs: `  <n> held setting(s) differ on this machine (mksync setting list shows them)`;
+     something held differs: `<n> setting(s) on hold here differ from the repo (mksync setting list shows them)`
+     (not "held": the public-repo guard already prints `held until the repo is private`);
    - `setting list` gains a last group, `Held on this machine`, one row per held key or file with its file and key,
      never its value.
    For `json` it is `localOnlyKeys` for one machine and any key path, not only a top-level key; the entry's
    `localOnlyKeys` keep working beside it.
 4. **`hold` and `unhold` write only the record.** No question, no `--yes`: both are undone by the other. Output on
-   stdout: `Held <file> <key> on this machine.` / `Released <file> <key> on this machine.`. Already held (or not held):
+   stdout: `Held <module> <file> <key> on this machine.` / `No longer held: <module> <file> <key>.`. Already held (or not held):
    one line saying so, exit 0. Exit 0 done, 1 when the record can't be read or written, 2 on a usage error. No record
-   (`mksync setup` not run): exit 1, `ERROR: no machine record here; run mksync setup first.`
+   (`mksync setup` not run): exit 1, `ERROR: no machine record here; run mksync setup.`
 5. **`revert` takes the repo's value back for one key** (or a whole file): it plans the import of that file with the
    local file as the start and only that key taken from the merged layers (removed when the layers don't set it),
    shows the change block for it, asks `Revert <key> in <local path>? [y/N]`, writes `<file>.bak` first, and prints
@@ -49,7 +53,7 @@ until the final round (one update and review per machine, after every plan is do
    matches the repo.`, exit 0. Declined: exit 1, as `setting move`. A whole file reverts as `pull --force <path>` does.
 6. **The first-sync picker gets `h`.** Beside `k` (skip, this run only), with a machine record: `h` holds the whole
    file and writes the record, so the next push doesn't ask. The question reads `…, take the repo's (r), skip (k) or
-   hold it here (h)?`. A key-level hold from push's `Move a change?` list is left for later (design "Open").
+   hold it here (h)?` (`[s/r/k/h]` when it offers no `p`). A key-level hold from push's `Move a change?` list is left for later (design "Open").
 7. **`localOnlyKeys` stays** (an entry-wide rule in `sync-config.json`); the hold is the per-machine one.
 
 ## Steps
