@@ -25,6 +25,7 @@ import {
 import { valueEnv } from "../values/env.ts";
 import type { RuleSource } from "../values/hydrate.ts";
 import type { Values } from "../values/sanitize.ts";
+import { entryHolds, withHeldKeys } from "./held.ts";
 import { inferredValues } from "./infer.ts";
 import { valuesPrepare } from "./machine-values.ts";
 import {
@@ -59,6 +60,10 @@ import type {
 const BASE_ROOT = "dotfiles/common/";
 
 const EXCLUDE_NOTE = "matches exclude pattern";
+
+/** Contract "What a hold does": a held key read from a local file that its
+ * kind can't parse. */
+const HELD_UNREADABLE = "can't read the held settings in the local file";
 
 const REPO_MISSING_NOTE = "not found in repo";
 
@@ -378,9 +383,19 @@ function mergedBytes(
       : {}),
     localOnlyKeys: entry.localOnlyKeys ?? [],
   });
-  return merged.ok
-    ? { ok: true, bytes: merged.value }
-    : { ok: false, note: merged.error };
+  if (!merged.ok) {
+    return { ok: false, note: merged.error };
+  }
+  // Contract "What a hold does": a held key keeps the local file's value; a
+  // local file that doesn't exist yet takes the layers'.
+  const { keys } = entryHolds(state.snapshot.record?.held, entry.file);
+  if (keys.length === 0 || local === undefined || local.kind !== "file") {
+    return { ok: true, bytes: merged.value };
+  }
+  const held = withHeldKeys(entry.merge, merged.value, local.bytes, keys, eol);
+  return held === undefined
+    ? { ok: false, note: HELD_UNREADABLE }
+    : { ok: true, bytes: held };
 }
 
 /** Whether two files hold the same JSON value, whatever their layout. */
@@ -1160,7 +1175,11 @@ function buildImportPlan(
   };
 
   for (const entry of prepared.selected) {
-    if (!entrySelected(entry, prepared.only)) {
+    // Contract "What a hold does": a held whole file is never written.
+    if (
+      !entrySelected(entry, prepared.only) ||
+      entryHolds(state.snapshot.record?.held, entry.entry.file).whole
+    ) {
       continue;
     }
     switch (entry.entry.merge) {

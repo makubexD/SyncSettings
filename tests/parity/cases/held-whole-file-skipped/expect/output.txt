@@ -1,0 +1,2 @@
+UNCHANGED dotfiles/common/parity/settings.json
+UNCHANGED dotfiles/common/parity/settings.json

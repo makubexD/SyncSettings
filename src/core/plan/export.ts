@@ -4,6 +4,7 @@ import { valueEnv } from "../values/env.ts";
 import type {
   ConfigV2,
   ConfigV2Entry,
+  MergeType,
   Os,
   SanitizeRule,
 } from "../config/types.ts";
@@ -13,7 +14,11 @@ import { effectiveOs, selectEntries } from "../layers/select.ts";
 import type { LayerName, SelectedEntry } from "../layers/select.ts";
 import { exportDconf } from "../merge/dconf.ts";
 import { strategyFor } from "../merge/strategy.ts";
-import type { LayerFile, SplitContext } from "../merge/types.ts";
+import type {
+  LayerFile,
+  MergeStrategy,
+  SplitContext,
+} from "../merge/types.ts";
 import { jsonTextRefs } from "../refs/find.ts";
 import { formatLine } from "../status.ts";
 import type { StatusWord } from "../status.ts";
@@ -27,6 +32,7 @@ import type { MissingValue, RuleSource } from "../values/hydrate.ts";
 import { encodeUtf8, sanitize } from "../values/sanitize.ts";
 import type { Values } from "../values/sanitize.ts";
 import { compactJson, fileLabel, valueText } from "./changes.ts";
+import { entryHolds, withHeldKeys } from "./held.ts";
 import { exportInferredValues } from "./infer.ts";
 import { valuesPrepare } from "./machine-values.ts";
 import { entryDestinations } from "./newsettings.ts";
@@ -375,6 +381,40 @@ function newSettingWhat(
   return `${path}: ${valueText(parsed.value)}`;
 }
 
+/** Contract "What a hold does": a held key's note when the local file or a
+ * layer can't be read for it. */
+const HELD_UNREADABLE = "can't read the held settings in the local file";
+
+/** The split reads a held key's layers' value with LF line ends. */
+const LF = "\n";
+
+/** The local file with each held key as the merged layers hold it. */
+function heldLocal(
+  strategy: MergeStrategy,
+  merge: MergeType,
+  local: Uint8Array,
+  layers: readonly LayerFile[],
+  keys: readonly string[],
+): Uint8Array | undefined {
+  if (keys.length === 0) {
+    return local;
+  }
+  const merged =
+    layers.length === 0
+      ? undefined
+      : strategy.merge(
+          layers.map((layer) => ({
+            ...layer,
+            bytes: layer.hydrated ?? layer.bytes,
+          })),
+          { eol: LF },
+        );
+  if (merged !== undefined && !merged.ok) {
+    return undefined;
+  }
+  return withHeldKeys(merge, local, merged?.value, keys, LF);
+}
+
 function planFile(state: State, selected: SelectedEntry): void {
   const entry = selected.entry;
   const repoPath = primaryRepoPath(selected);
@@ -439,7 +479,19 @@ function planFile(state: State, selected: SelectedEntry): void {
     compare: (layer, compared) => same(layer, compared, compareWithRepo),
     ...(entry.importName !== undefined ? { importName: entry.importName } : {}),
   };
-  const split = strategy.split(local.bytes, layers, context);
+  // Contract "What a hold does": a held key goes to the split as the layers
+  // hold it, so no layer changes there.
+  const { keys: heldKeys } = entryHolds(
+    state.snapshot.record?.held,
+    entry.file,
+  );
+  const localBytes = heldLocal(strategy, entry.merge, local.bytes, layers, heldKeys);
+  if (localBytes === undefined) {
+    const line = pushStatus(state, "ERROR", repoPath, HELD_UNREADABLE);
+    recordStep(state, repoPath, line, false);
+    return;
+  }
+  const split = strategy.split(localBytes, layers, context);
   if (!split.ok) {
     const line = pushStatus(state, "ERROR", repoPath, split.error);
     recordStep(state, repoPath, line, false);
@@ -971,9 +1023,11 @@ export function planExport(
   };
 
   for (const entry of selected.value) {
+    // Contract "What a hold does": a held whole file is never sent.
     if (
       !entrySelected(entry, only.paths) ||
-      entrySkipped(entry, snapshot.skip)
+      entrySkipped(entry, snapshot.skip) ||
+      entryHolds(snapshot.record?.held, entry.entry.file).whole
     ) {
       continue;
     }
