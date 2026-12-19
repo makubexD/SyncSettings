@@ -96,7 +96,9 @@ ever committed: `git log --all -S draft-` finds nothing, and no PR carried it.
    as the sync point, and an overwrite prints how many lines it drops, not the lines (they can hold values).
 2. **Hold and revert** (F, G). A per-machine hold list: a held key or file is never sent, never overwritten, and shows
    only as a count. A per-key revert that takes the repo's value back, keeping a `.bak`. New commands: their names,
-   flags and exit codes go through the `cli` skill and the contract's "Front door" before any code.
+   flags and exit codes go through the `cli` skill and the contract's "Front door" before any code. **Done**
+   2026-12-18 ([`plan-no-silent-loss-2.md`](plan-no-silent-loss-2.md)): `mksync setting hold`, `unhold` and `revert`,
+   and the picker's `h`.
 3. **The `gitconfig` switch** (H): the PR already planned in `docs/plan-profile-isolation-5.md`, once every machine
    runs `v1.13.0`, plus a shared case where a work-only alias survives a later pull.
 4. **Finer merges** (I, J): Windows Terminal's settings to `json`, so each profile layer adds its terminal profiles;
@@ -120,6 +122,5 @@ Each phase's step plan is written when it starts, and ends with a docs step.
 
 - Phase 3: `mksync update` on the personal machine (work #1 and work #2 run `v1.14.0`). Until it ships, work #1 keeps
   its 6 `includeIf` lines in `~/.gitconfig` and isn't pushed.
-- Phase 2: the command names, once the `cli` skill proposes them.
 - Phases 5 and 6: runs on the work machines; work details shown before any commit.
 - Phase 7: the private switch.

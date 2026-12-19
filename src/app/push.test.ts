@@ -145,6 +145,8 @@ function baseDeps(overrides: Partial<PushDeps> = {}): PushDeps {
     askValues: async () => undefined,
     askChoice: async () => undefined,
     recordProfile: () => undefined,
+    holdFile: async () => ({ code: 0, stdout: "", stderr: "" }),
+    offersHold: () => true,
     keepProfile: () => undefined,
     offersKeep: () => false,
     runImport: async () => ({ code: 0, stdout: "", stderr: "" }),
@@ -1177,7 +1179,7 @@ async function runPicker(
       },
       ask: async () => true,
       print: (shown) => {
-        printed += shown.stdout;
+        printed += shown.stdout + shown.stderr;
       },
       runCommit: async (partial) => {
         commits.push(partial);
@@ -1344,21 +1346,26 @@ describe("executePush first-sync picker", () => {
 
 const WORK_PROFILE = "work-1";
 const KEEP_QUESTION_WORK =
-  "  Send this machine's version (s), keep its differences in profile work-1 (p), take the repo's (r) or skip (k)? [p] ";
+  "  Send this machine's version (s), keep its differences in profile work-1 (p), take the repo's (r), skip (k) or hold it here (h)? [p] ";
 const KEEP_QUESTION_PERSONAL =
-  "  Send this machine's version (s), keep its differences in profile personal (p), take the repo's (r) or skip (k)? [s] ";
-const PICK_CHOICE_KEEP = "  Pick s, p, r or k.\n";
+  "  Send this machine's version (s), keep its differences in profile personal (p), take the repo's (r), skip (k) or hold it here (h)? [s] ";
+const PICK_CHOICE_KEEP = "  Pick s, p, r, k or h.\n";
+const PICK_CHOICE_HOLD = "  Pick s, r, k or h.\n";
+const HOLD_QUESTION =
+  "  Send this machine's version (s), take the repo's (r), skip (k) or hold it here (h)? [s/r/k/h] ";
 const KEPT_WARNING =
   "  WARNING: no sync is recorded on this machine; the differences of 2 file(s) stay in profile work-1, the rest are sent.\n";
 const WORK_OFFER = {
   keep: true,
+  hold: true,
   profile: WORK_PROFILE,
   suggestion: "p",
 } as const;
-const NO_OFFER = { keep: false, suggestion: undefined } as const;
-const NO_KEEP_WORK_OFFER = { keep: false, suggestion: "k" } as const;
-const CHOICE_QUESTION_WORK = `${CHOICE_QUESTION}[k] `;
-const CHOICE_QUESTION_PERSONAL = `${CHOICE_QUESTION}[s] `;
+const NO_OFFER = { keep: false, hold: false, suggestion: undefined } as const;
+const NO_KEEP_WORK_OFFER = { keep: false, hold: true, suggestion: "k" } as const;
+const FOLDER_FILE_OFFER = { keep: false, hold: false, suggestion: "k" } as const;
+const CHOICE_QUESTION_WORK = `${HOLD_QUESTION}[k] `;
+const CHOICE_QUESTION_PERSONAL = `${HOLD_QUESTION}[s] `;
 
 /** A work record whose picker offers `p` for every file but `C`. */
 const WORK_RECORD: Partial<PushDeps> = {
@@ -1400,6 +1407,115 @@ describe("pickChoice", () => {
 
   test("should read p as no choice when p is not offered even with a suggestion", () => {
     expect(pickChoice("p", NO_KEEP_WORK_OFFER)).toBeUndefined();
+  });
+
+  test("should read h only where h is offered", () => {
+    expect(pickChoice(" H ", NO_KEEP_WORK_OFFER) as string | undefined).toBe("h");
+    expect(pickChoice("h", WORK_OFFER) as string | undefined).toBe("h");
+    expect(pickChoice("h", FOLDER_FILE_OFFER)).toBeUndefined();
+    expect(pickChoice("h", NO_OFFER)).toBeUndefined();
+  });
+});
+
+describe("executePush first-sync picker with h", () => {
+  test("should hold the file, print the hold line and leave it out of the export", async () => {
+    // Arrange
+    const held: string[] = [];
+    const answers = ["h", "s", "x", "h"];
+
+    // Act
+    const run = await runPicker(answers, {
+      ...WORK_RECORD,
+      holdFile: async (path) => {
+        held.push(path);
+        return {
+          code: 0,
+          stdout: `Held parity ${path} (whole file) on this machine.\n`,
+          stderr: "",
+        };
+      },
+    });
+
+    // Assert
+    expect(held).toEqual([A, C]);
+    expect(run.printed).toContain(
+      `  Held parity ${A} (whole file) on this machine (undo: mksync setting unhold parity/a.conf).\n`,
+    );
+    expect(run.printed).toContain(PICK_CHOICE_HOLD);
+    expect(run.skips).toEqual([[A, C]]);
+    expect(run.keeps).toEqual([[]]);
+  });
+
+  test("should hold nothing when the repo-folder check stops the push", async () => {
+    // Arrange
+    const held: string[] = [];
+    const answers = ["h", "s", "s"];
+
+    // Act
+    const run = await runPicker(answers, {
+      ...WORK_RECORD,
+      guardedClean: async () => false,
+      holdFile: async (path) => {
+        held.push(path);
+        return { code: 0, stdout: "Held.\n", stderr: "" };
+      },
+    });
+
+    // Assert
+    expect(run.result.code).toBe(1);
+    expect(held).toEqual([]);
+  });
+
+  test("should not offer h for a file inside a folder entry", async () => {
+    // Arrange: C offers no p, and no h either.
+    const answers = ["h", "s", "h", "k"];
+
+    // Act
+    const run = await runPicker(answers, {
+      ...WORK_RECORD,
+      offersHold: (path) => path !== C,
+    });
+
+    // Assert
+    expect(run.questions[2]).toBe(`${CHOICE_QUESTION}[k] `);
+    expect(run.printed).toContain(PICK_CHOICE);
+    expect(run.skips).toEqual([[A, C]]);
+  });
+
+  test("should skip the file and show the error when the hold can't be saved", async () => {
+    // Arrange
+    const answers = ["h", "s", "s"];
+
+    // Act
+    const run = await runPicker(answers, {
+      ...WORK_RECORD,
+      holdFile: async () => ({
+        code: 1,
+        stdout: "",
+        stderr: "ERROR: no save.\n",
+      }),
+    });
+
+    // Assert
+    expect(run.printed).toContain("ERROR: no save.\n");
+    expect(run.skips).toEqual([[A]]);
+  });
+
+  test("should ask again on h without a record", async () => {
+    // Arrange
+    const answers = ["h", "s", "s", "s"];
+
+    // Act
+    const run = await runPicker(answers);
+
+    // Assert
+    expect(run.questions).toEqual([
+      CHOICE_QUESTION,
+      CHOICE_QUESTION,
+      CHOICE_QUESTION,
+      CHOICE_QUESTION,
+    ]);
+    expect(run.printed).toContain(PICK_CHOICE);
   });
 });
 
@@ -1569,7 +1685,7 @@ describe("executePush first-sync picker with p", () => {
     ]);
   });
 
-  test("should print the p pick line where p is offered and the old one where not", async () => {
+  test("should print the p pick line where p is offered and the h one where not", async () => {
     // Arrange: A and B offer p, C doesn't; p on C is no answer there.
     const answers = ["x", "s", "s", "p", "s"];
 
@@ -1578,7 +1694,7 @@ describe("executePush first-sync picker with p", () => {
 
     // Assert
     expect(run.printed.split(PICK_CHOICE_KEEP)).toHaveLength(2);
-    expect(run.printed.split(PICK_CHOICE)).toHaveLength(2);
+    expect(run.printed.split(PICK_CHOICE_HOLD)).toHaveLength(2);
   });
 
   test("should skip the rest at end of input even where p is suggested", async () => {

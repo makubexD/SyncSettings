@@ -1,0 +1,45 @@
+{
+  "description": "status on a machine whose only difference from the repo is a held json key: the machine line says it matches, a line counts the held settings that differ without their values, and Next says nothing to do, exit 0 (mksync setting hold and mksync setting unhold, What a hold does; Front door, status).",
+  "os": [
+    "linux",
+    "windows"
+  ],
+  "git": "remote",
+  "syncPoint": true,
+  "configV2": {
+    "schemaVersion": 2,
+    "excludePatterns": [
+      "*.bak"
+    ],
+    "modules": {
+      "parity": {
+        "description": "Parity case files"
+      }
+    },
+    "entries": [
+      {
+        "file": "parity/settings.json",
+        "module": "parity",
+        "merge": "json",
+        "localPath": "~/.config/parity/settings.json",
+        "description": "Parity JSON settings"
+      },
+      {
+        "file": "parity/a.conf",
+        "module": "parity",
+        "merge": "whole",
+        "localPath": "~/.config/parity/a.conf",
+        "description": "Parity whole file"
+      }
+    ]
+  },
+  "env": {
+    "SYNC_HOSTNAME": "wk1-laptop",
+    "SYNC_DOMAIN": ""
+  },
+  "commands": [
+    {
+      "command": "status"
+    }
+  ]
+}

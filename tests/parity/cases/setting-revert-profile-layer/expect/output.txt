@@ -1,0 +1,3 @@
+Revert parity settings.json theme: "blue" -> "light"
+UPDATE profiles/work-1/parity/settings.json
+REVERTED parity settings.json theme (backup saved as settings.json.bak)

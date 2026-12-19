@@ -2,6 +2,23 @@
 
 Newest first. Each release is a `v<x.y.z>` tag on `master`; update a machine with `mksync update`.
 
+## Unreleased
+
+### Added
+
+- `mksync setting hold <file> [<key>]` and `mksync setting unhold`: keep one `json` or `gitconfig` key, or a whole
+  file, as it is on this machine. Pull keeps the local value, push never sends it, and `status` and `diff` only count
+  held differences, never showing their values. The hold list is the record's new `held` field; `mksync setting list`
+  ends with a `Held on this machine:` group.
+- `mksync setting revert <file> [<key>]`: takes the repo's value back for one key or one whole file on this machine,
+  with a preview and a question (`--dry-run`, `--yes`), keeping a `.bak`. A held setting is refused.
+- The no-sync-point push picker offers `h`, hold it here, on a machine with a record.
+
+### Changed
+
+- With a record, the picker's question ends `skip (k) or hold it here (h)?`, `[s/r/k/h]` where it offers no `p`, and
+  its retry line names `h`.
+
 ## v1.17.0 (2026-12-18)
 
 ### Added

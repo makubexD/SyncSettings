@@ -36,6 +36,7 @@ import type {
   RepoRef,
 } from "../core/plan/diff.ts";
 import { exportValueGaps, planExport } from "../core/plan/export.ts";
+import { heldCountLine, heldDifferenceCount } from "../core/plan/held.ts";
 import { newSettingAsks, suggestionAnswers } from "../core/plan/newsettings.ts";
 import {
   configuredLocal,
@@ -670,6 +671,24 @@ function keptIn(
  * The result's `diff` carries the labels, and the conflict blocks when
  * `conflicts` asks for them; the text is the same either way.
  */
+/**
+ * Contract "What a hold does": after the file lines, one line counting the
+ * held settings that differ, never their values; the text's closing blank
+ * line stays last.
+ */
+function withHeldCount(
+  lines: readonly string[],
+  count: number,
+): readonly string[] {
+  if (count === 0) {
+    return lines;
+  }
+  const line = `  ${heldCountLine(count)}`;
+  return lines.at(-1) === ""
+    ? [...lines.slice(0, -1), line, ""]
+    : [...lines, line];
+}
+
 export async function diffExport(
   repoRoot: string,
   stateFolder: string,
@@ -858,9 +877,13 @@ export async function diffExport(
         keptIn: keptIn(snapshot, privateLayers),
       })
     : diffText(labels, header, snapshot.only.length > 0, gaps);
+  const lines = withHeldCount(
+    text.lines,
+    heldDifferenceCount(snapshot, selected.value),
+  );
   return {
     code: text.exit,
-    stdout: `${title(snapshot.os)}${writeLines(text.lines)}`,
+    stdout: `${title(snapshot.os)}${writeLines(lines)}`,
     stderr: "",
     diff: {
       labels,

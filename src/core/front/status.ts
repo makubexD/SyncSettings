@@ -6,6 +6,7 @@
  */
 
 import type { Os } from "../config/types.ts";
+import { heldCountLine } from "../plan/held.ts";
 
 /** What the status knows about `origin/master`. */
 export type OriginFact =
@@ -60,6 +61,9 @@ export interface StatusFacts {
   readonly hasRecord: boolean;
   /** Linked-folder lines, already worded; empty until step 25. */
   readonly linked: readonly string[];
+  /** How many held settings differ from the repo (contract "What a hold
+   * does"); 0 prints no line. */
+  readonly heldDiffer?: number;
 }
 
 const LABEL_WIDTH = 10;
@@ -212,6 +216,9 @@ export function statusLines(f: StatusFacts): string[] {
     labelled("Unsent", unsentText(f.unsent)),
     labelled("Machine", machineText(f.machine)),
     ...f.linked.map((line) => `  ${line}`),
+    ...(f.heldDiffer === undefined || f.heldDiffer === 0
+      ? []
+      : [`  ${heldCountLine(f.heldDiffer)}`]),
     "",
     `  Next: ${nextCommand(f)}`,
   ];

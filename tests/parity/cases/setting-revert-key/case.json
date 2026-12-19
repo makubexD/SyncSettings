@@ -1,0 +1,81 @@
+{
+  "description": "setting revert takes the repo's value back for one json key: --dry-run previews it and writes nothing (exit 0), no terminal and no --yes is a usage error (exit 2), --yes writes it keeping the other local keys and a .bak (exit 0), and a second revert is already the repo's (exit 0); no repo file or record changes (mksync setting revert).",
+  "os": [
+    "linux"
+  ],
+  "git": "remote",
+  "syncPoint": true,
+  "configV2": {
+    "schemaVersion": 2,
+    "excludePatterns": [
+      "*.bak"
+    ],
+    "modules": {
+      "parity": {
+        "description": "Parity case files"
+      }
+    },
+    "entries": [
+      {
+        "file": "parity/settings.json",
+        "module": "parity",
+        "merge": "json",
+        "localPath": "~/.config/parity/settings.json",
+        "description": "Parity JSON settings"
+      },
+      {
+        "file": "parity/a.conf",
+        "module": "parity",
+        "merge": "whole",
+        "localPath": "~/.config/parity/a.conf",
+        "description": "Parity whole file"
+      }
+    ]
+  },
+  "env": {
+    "SYNC_HOSTNAME": "wk1-laptop",
+    "SYNC_DOMAIN": ""
+  },
+  "commands": [
+    {
+      "command": "args",
+      "argv": [
+        "setting",
+        "revert",
+        "parity/settings.json",
+        "theme",
+        "--dry-run"
+      ]
+    },
+    {
+      "command": "args",
+      "argv": [
+        "setting",
+        "revert",
+        "parity/settings.json",
+        "theme"
+      ],
+      "stderr": true
+    },
+    {
+      "command": "args",
+      "argv": [
+        "setting",
+        "revert",
+        "parity/settings.json",
+        "theme",
+        "--yes"
+      ]
+    },
+    {
+      "command": "args",
+      "argv": [
+        "setting",
+        "revert",
+        "parity/settings.json",
+        "theme",
+        "--yes"
+      ]
+    }
+  ]
+}

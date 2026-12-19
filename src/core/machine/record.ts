@@ -20,6 +20,13 @@ export interface ReplacedMachine {
   readonly date: string;
 }
 
+/** One item of the hold list: a whole file, or one key of it (contract
+ * "mksync setting hold and mksync setting unhold"). */
+export interface HeldItem {
+  readonly file: string;
+  readonly key?: string;
+}
+
 /** A machine record: who this machine is and what belongs to it alone, per
  * the design's "Machine records". */
 export interface MachineRecord {
@@ -43,6 +50,8 @@ export interface MachineRecord {
   /** Linked folders answered "this machine" (contract "Linked folders"),
    * absent when the record hasn't an `entries` list. */
   readonly entries?: readonly ConfigV2Entry[];
+  /** This machine's hold list, absent or empty when nothing is held. */
+  readonly held?: readonly HeldItem[];
 }
 
 const FIELDS: readonly string[] = [
@@ -60,7 +69,66 @@ const FIELDS: readonly string[] = [
 ];
 
 /** Every key a record may hold: the required fields plus the optional ones. */
-const ALL_FIELDS: readonly string[] = [...FIELDS, "alias", "entries"];
+const ALL_FIELDS: readonly string[] = [...FIELDS, "alias", "entries", "held"];
+
+const HELD_FIELDS: readonly string[] = ["file", "key"];
+
+const HELD_WRONG_TYPE = "held has the wrong type";
+
+function isNonEmptyString(value: unknown): value is string {
+  return typeof value === "string" && value !== "";
+}
+
+/** The record's `held` list as read, or undefined when an item is malformed. */
+function readHeld(value: unknown): readonly HeldItem[] | undefined {
+  if (!Array.isArray(value)) {
+    return undefined;
+  }
+  const items: HeldItem[] = [];
+  for (const item of value as readonly unknown[]) {
+    if (!isRecord(item) || !Object.keys(item).every((k) => HELD_FIELDS.includes(k))) {
+      return undefined;
+    }
+    if (!isNonEmptyString(item.file)) {
+      return undefined;
+    }
+    if (item.key === undefined) {
+      items.push({ file: item.file });
+      continue;
+    }
+    if (!isNonEmptyString(item.key)) {
+      return undefined;
+    }
+    items.push({ file: item.file, key: item.key });
+  }
+  return items;
+}
+
+/** Code-unit order, not locale order. */
+function compareText(left: string, right: string): number {
+  if (left < right) {
+    return -1;
+  }
+  return left > right ? 1 : 0;
+}
+
+/**
+ * The hold list in the contract's order: by file, the whole file first, then
+ * by key, all in code-unit order, with duplicates dropped.
+ */
+export function sortedHeld(held: readonly HeldItem[]): readonly HeldItem[] {
+  const sorted = [...held].sort(
+    (left, right) =>
+      compareText(left.file, right.file) ||
+      compareText(left.key ?? "", right.key ?? ""),
+  );
+  return sorted.filter(
+    (item, index) =>
+      index === 0 ||
+      item.file !== sorted[index - 1]?.file ||
+      item.key !== sorted[index - 1]?.key,
+  );
+}
 
 const MODULE_FIELDS: readonly string[] = ["add", "remove"];
 
@@ -179,8 +247,8 @@ function readReplaced(value: unknown): readonly ReplacedMachine[] | undefined {
 }
 
 /**
- * Parses the full record form. Every field is required except `alias` and
- * `entries`, and no other is allowed. The error is the contract's reason without its
+ * Parses the full record form. Every field is required except `alias`,
+ * `entries` and `held`, and no other is allowed. The error is the contract's reason without its
  * `ERROR:` line: `not valid JSON`, `unknown field <f>`, `missing field <f>`,
  * `<f> has the wrong type`, `<f> must be lowercase letters, digits and -;
  * this is <value>`, `<f> can't be <value>: it names another layer`,
@@ -313,6 +381,11 @@ export function parseRecord(
     return failure(entries.error);
   }
 
+  const held = parsed.held === undefined ? undefined : readHeld(parsed.held);
+  if (parsed.held !== undefined && held === undefined) {
+    return failure(HELD_WRONG_TYPE);
+  }
+
   const record: MachineRecord = {
     name,
     ...(alias === undefined ? {} : { alias }),
@@ -326,12 +399,10 @@ export function parseRecord(
     values,
     replaced,
     retired,
+    ...(entries === undefined ? {} : { entries: entries.value }),
+    ...(held === undefined ? {} : { held }),
   };
-  return {
-    ok: true,
-    value:
-      entries === undefined ? record : { ...record, entries: entries.value },
-  };
+  return { ok: true, value: record };
 }
 
 /** How the contract's bad-record line starts; `setup --replace` reads past it. */
@@ -392,6 +463,14 @@ function replacedValue(item: ReplacedMachine): JsonValue {
   };
 }
 
+function heldValue(item: HeldItem): JsonValue {
+  const fields: [string, JsonValue][] = [["file", jsonString(item.file)]];
+  if (item.key !== undefined) {
+    fields.push(["key", jsonString(item.key)]);
+  }
+  return { kind: "object", entries: new Map(fields) };
+}
+
 function recordValue(record: MachineRecord): JsonValue {
   const values: [string, JsonValue][] = Object.entries(record.values).map(
     ([key, value]) => [key, jsonString(value)],
@@ -432,6 +511,10 @@ function recordValue(record: MachineRecord): JsonValue {
       "entries",
       { kind: "array", items: record.entries.map(jsonValue) },
     ]);
+  }
+  const held = sortedHeld(record.held ?? []);
+  if (held.length > 0) {
+    fields.push(["held", { kind: "array", items: held.map(heldValue) }]);
   }
   return { kind: "object", entries: new Map(fields) };
 }

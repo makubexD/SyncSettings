@@ -1,0 +1,2 @@
+Held parity settings.json theme on this machine.
+Held parity a.conf (whole file) on this machine.

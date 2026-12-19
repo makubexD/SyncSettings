@@ -10,11 +10,18 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { loadLayers } from "../adapters/snapshot.ts";
-import type { SettingMoveCommand } from "../cli/parse.ts";
+import type {
+  SettingMoveCommand,
+  SettingRevertCommand,
+} from "../cli/parse.ts";
 import { parseV2 } from "../core/config/v2.ts";
 import type { ConfigV2 } from "../core/config/types.ts";
-import { runSettingMove } from "./setting.ts";
-import type { SettingListInput, SettingMoveDeps } from "./setting.ts";
+import { runSettingHold, runSettingMove, runSettingRevert } from "./setting.ts";
+import type {
+  SettingListInput,
+  SettingMoveDeps,
+  SettingRevertDeps,
+} from "./setting.ts";
 
 const CONFIG_TEXT = JSON.stringify({
   schemaVersion: 2,
@@ -334,5 +341,208 @@ describe("runSettingMove", () => {
       stderr: `${BASE_FILE}:2: email\nrefused: the leak scan found the lines above.\n`,
     });
     expect(readRepo(fixture, BASE_FILE)).toBe(BASE_TEXT);
+  });
+});
+
+const LOCAL_FILE = ".config/Code/User/settings.json";
+const LOCAL_TEXT = '{\n  "editor.fontSize": 20,\n  "editor.tabSize": 2\n}\n';
+const REVERT_QUESTION = "Revert it? [y/N] ";
+
+const REVERT: SettingRevertCommand = {
+  kind: "setting-revert",
+  file: "vscode/settings.json",
+  key: "editor.fontSize",
+  dryRun: false,
+  yes: false,
+};
+
+function revertDeps(
+  answer: string | undefined,
+  terminal: boolean,
+  asked: Asked,
+): SettingRevertDeps {
+  return {
+    terminal: () => terminal,
+    ask: async (text) => {
+      asked.texts.push(text);
+      return answer;
+    },
+    now: () => FIXED_NOW,
+  };
+}
+
+function localPath(fixture: Fixture): string {
+  return join(fixture.input.home, LOCAL_FILE);
+}
+
+describe("runSettingRevert", () => {
+  let fixture: Fixture;
+
+  beforeEach(() => {
+    const made = makeFixture();
+    // The host OS, so the temp home resolves as an import resolves it.
+    fixture = {
+      ...made,
+      input: { ...made.input, os: process.platform === "win32" ? "windows" : "linux" },
+    };
+    writeText(localPath(fixture), LOCAL_TEXT);
+  });
+
+  afterEach(() => {
+    rmSync(fixture.root, { recursive: true, force: true });
+  });
+
+  test("should print Nothing reverted. and write nothing when the answer is no", async () => {
+    // Arrange
+    const asked: Asked = { texts: [] };
+
+    // Act
+    const result = await runSettingRevert(
+      REVERT,
+      fixture.input,
+      revertDeps("n", true, asked),
+    );
+
+    // Assert
+    expect(result).toEqual({ code: 1, stdout: "Nothing reverted.\n", stderr: "" });
+    expect(asked.texts).toHaveLength(1);
+    expect(asked.texts[0]).toStartWith(
+      "Revert vscode settings.json editor.fontSize: 20 -> 15\nUPDATE ",
+    );
+    expect(asked.texts[0]).toEndWith(`\n${REVERT_QUESTION}`);
+    expect(readFileSync(localPath(fixture), "utf8")).toBe(LOCAL_TEXT);
+  });
+
+  test("should decline at end of input", async () => {
+    // Act
+    const result = await runSettingRevert(
+      REVERT,
+      fixture.input,
+      revertDeps(undefined, true, { texts: [] }),
+    );
+
+    // Assert
+    expect(result.code).toBe(1);
+    expect(result.stdout).toBe("Nothing reverted.\n");
+  });
+
+  test("should refuse with no terminal and no --yes", async () => {
+    // Act
+    const result = await runSettingRevert(
+      REVERT,
+      fixture.input,
+      revertDeps("y", false, { texts: [] }),
+    );
+
+    // Assert
+    expect(result).toEqual({
+      code: 2,
+      stdout: "",
+      stderr: "ERROR: setting revert needs a terminal or --yes.\n",
+    });
+  });
+
+  test.skipIf(process.platform === "win32")(
+    "should write only the key after a yes, keeping the other keys and a .bak",
+    async () => {
+      // Act
+      const result = await runSettingRevert(
+        REVERT,
+        fixture.input,
+        revertDeps("y", true, { texts: [] }),
+      );
+
+      // Assert
+      expect(result).toEqual({
+        code: 0,
+        stdout:
+          "REVERTED vscode settings.json editor.fontSize (backup saved as settings.json.bak)\n",
+        stderr: "",
+      });
+      expect(readFileSync(localPath(fixture), "utf8")).toBe(
+        '{\n  "editor.fontSize": 15,\n  "editor.tabSize": 2\n}\n',
+      );
+      expect(readFileSync(`${localPath(fixture)}.bak`, "utf8")).toBe(LOCAL_TEXT);
+    },
+  );
+
+  test("should refuse a local file that isn't valid JSON", async () => {
+    // Arrange
+    writeText(localPath(fixture), "{bad");
+
+    // Act
+    const result = await runSettingRevert(
+      { ...REVERT, yes: true },
+      fixture.input,
+      revertDeps(undefined, true, { texts: [] }),
+    );
+
+    // Assert
+    expect(result.code).toBe(1);
+    expect(result.stderr).toStartWith("ERROR: can't read ");
+    expect(result.stderr).toEndWith(" as json.\n");
+    expect(readFileSync(localPath(fixture), "utf8")).toBe("{bad");
+  });
+});
+
+describe("runSettingHold", () => {
+  let fixture: Fixture;
+
+  beforeEach(() => {
+    fixture = makeFixture();
+  });
+
+  afterEach(() => {
+    rmSync(fixture.root, { recursive: true, force: true });
+  });
+
+  test("should say nothing was changed when the record can't be saved", async () => {
+    // Act
+    const result = await runSettingHold(
+      { kind: "setting-hold", file: "vscode/settings.json", key: "editor.fontSize" },
+      fixture.input,
+      {
+        writeRecord: () => {
+          throw new Error("disk full");
+        },
+      },
+    );
+
+    // Assert
+    expect(result.code).toBe(1);
+    expect(result.stdout).toBe("");
+    expect(result.stderr).toStartWith("ERROR: could not save the hold list in ");
+    expect(result.stderr).toEndWith("; nothing was changed.\n");
+  });
+
+  test("should note a key no layer or local file sets", async () => {
+    // Act
+    const result = await runSettingHold(
+      { kind: "setting-hold", file: "vscode/settings.json", key: "editor.fontsize" },
+      fixture.input,
+      { writeRecord: () => undefined },
+    );
+
+    // Assert
+    expect(result).toEqual({
+      code: 0,
+      stdout:
+        "Held vscode settings.json editor.fontsize on this machine; no layer or local file sets it yet.\n",
+      stderr: "",
+    });
+  });
+
+  test("should print the plain line for a key a layer sets", async () => {
+    // Act
+    const result = await runSettingHold(
+      { kind: "setting-hold", file: "vscode/settings.json", key: "editor.fontSize" },
+      fixture.input,
+      { writeRecord: () => undefined },
+    );
+
+    // Assert
+    expect(result.stdout).toBe(
+      "Held vscode settings.json editor.fontSize on this machine.\n",
+    );
   });
 });

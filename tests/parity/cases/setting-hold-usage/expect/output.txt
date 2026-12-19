@@ -1,0 +1,6 @@
+ERROR: no entry parity/none.json in sync-config.json
+ERROR: parity/a.conf is not a json entry; it is held as a whole file, with no key.
+ERROR: parity/a.conf is not a json entry; it is released as a whole file, with no key.
+ERROR: parity/a.conf is not a json entry; it is reverted as a whole file, with no key.
+ERROR: parity/settings.json is a json entry; name a key.
+To take the whole file back: mksync pull --force ~/.config/parity/settings.json

@@ -1,0 +1,8 @@
+Revert parity settings.json theme: "light" -> "dark"
+UPDATE dotfiles/common/parity/settings.json
+Nothing written (--dry-run).
+ERROR: setting revert needs a terminal or --yes.
+Revert parity settings.json theme: "light" -> "dark"
+UPDATE dotfiles/common/parity/settings.json
+REVERTED parity settings.json theme (backup saved as settings.json.bak)
+Already the repo's: parity settings.json theme.

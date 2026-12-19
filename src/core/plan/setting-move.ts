@@ -16,6 +16,7 @@ import { parseJsonBytes } from "../merge/json.ts";
 import type { JsonLayer } from "../merge/json.ts";
 import { formatLine } from "../status.ts";
 import { fileLabel } from "./changes.ts";
+import { configuredLocal } from "./pick.ts";
 import {
   moveJsonChange,
   moveWholeFile,
@@ -448,6 +449,110 @@ export function planSettingMove(
       source: holder.name,
       text: `Move ${label} ${shown}`,
       ...keyField,
+    },
+  };
+}
+
+/** Nothing planned yet: the layers as the snapshot read them. */
+const EMPTY_TARGET_PLAN: RunPlan = {
+  steps: [],
+  finish: [],
+  lines: [],
+  summary: { kind: "none" },
+  code: 0,
+};
+
+/** `hold`, `unhold` and `revert`: the verb's word in the whole-file refusal
+ * (contract "mksync setting"). */
+export type TargetVerb = "held" | "released" | "reverted";
+
+/** Each verb's command word, for the folder refusal's hint. */
+const VERB_COMMANDS: Readonly<Record<TargetVerb, string>> = {
+  held: "hold",
+  released: "release",
+  reverted: "revert",
+};
+
+/** The entry `hold`, `unhold` and `revert` name, with the key as the record
+ * stores it and as the listing prints it. */
+export interface SettingTarget {
+  readonly entry: SelectedEntry;
+  /** The key as the layers write it, or as typed when no layer sets it (a
+   * git section and name folded to lower case). */
+  readonly key?: string;
+  /** The key as the listing prints it: values hidden, controls escaped. */
+  readonly listedKey?: string;
+  /** Whether a layer sets the key. */
+  readonly layerSets?: boolean;
+}
+
+/**
+ * Resolve `<file> [<key>]` for `hold`, `unhold` and `revert`: the entry, then
+ * the key's form. A missing key on a json or gitconfig entry is refused only
+ * where `keyRequired` (revert); a key on any other kind always is. Every
+ * refusal is a usage error, exit 2.
+ */
+export function settingTarget(
+  snapshot: Snapshot,
+  selected: readonly SelectedEntry[],
+  target: string,
+  key: string | undefined,
+  verb: TargetVerb,
+  keyRequired: boolean,
+): Result<SettingTarget, SettingMoveError> {
+  const entry = selected.find((candidate) => candidate.entry.file === target);
+  const shownTarget = escapeControl(target);
+  // Contract "mksync setting hold": a file inside a `dir` entry goes only
+  // with its whole folder.
+  const folder = selected.find(
+    (candidate) =>
+      candidate.entry.merge === "dir" &&
+      target.startsWith(`${candidate.entry.file}/`),
+  );
+  if (entry === undefined && folder !== undefined) {
+    const shownFolder = escapeControl(folder.entry.file);
+    return refused(
+      `ERROR: ${shownTarget} is inside the dir entry ${shownFolder}; name ${shownFolder} to ${VERB_COMMANDS[verb]} the whole folder`,
+      USAGE_CODE,
+    );
+  }
+  if (entry === undefined) {
+    return refused(
+      `ERROR: no entry ${shownTarget} in sync-config.json`,
+      USAGE_CODE,
+    );
+  }
+  const merge = entry.entry.merge;
+  const keyed = merge === "json" || merge === "gitconfig";
+  if (keyed && key === undefined && keyRequired) {
+    // Contract "mksync setting revert": the whole file comes back with a pull.
+    return refused(
+      `ERROR: ${shownTarget} is a ${merge} entry; name a key\nTo take the whole file back: mksync pull --force ${escapeControl(configuredLocal(entry.entry, snapshot.os))}`,
+      USAGE_CODE,
+    );
+  }
+  if (!keyed && key !== undefined) {
+    return refused(
+      `ERROR: ${shownTarget} is not a json entry; it is ${verb} as a whole file, with no key`,
+      USAGE_CODE,
+    );
+  }
+  if (key === undefined) {
+    return { ok: true, value: { entry } };
+  }
+  const slots = slotsOf(EMPTY_TARGET_PLAN, snapshot, entry);
+  const found =
+    merge === "gitconfig"
+      ? findGitKey(slots, entry, key, snapshot.values)?.key
+      : findKey(slots, entry, key, snapshot.values)?.key;
+  const stored = found ?? (merge === "gitconfig" ? foldGitKey(key) : key);
+  return {
+    ok: true,
+    value: {
+      entry,
+      key: stored,
+      listedKey: gitListedKey(stored, snapshot.values),
+      layerSets: found !== undefined,
     },
   };
 }

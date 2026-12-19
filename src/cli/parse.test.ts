@@ -754,10 +754,117 @@ describe("parseArgs", () => {
     });
   });
 
-  test("should ask for list or move when setting has no verb", () => {
+  test("should ask for every setting verb when setting has no verb", () => {
     expect(parseArgs(["setting"])).toEqual(
-      groupError("ERROR: setting needs list or move", "setting"),
+      groupError(
+        "ERROR: setting needs list, move, hold, unhold or revert",
+        "setting",
+      ),
     );
+  });
+
+  test.each([
+    ["hold", "setting-hold"],
+    ["unhold", "setting-unhold"],
+  ] as const)(
+    "should parse setting %s with a key",
+    (verb, kind) => {
+      expect(
+        parseArgs(["setting", verb, "claude/settings.json", "model"]),
+      ).toEqual({ kind, file: "claude/settings.json", key: "model" });
+    },
+  );
+
+  test.each([
+    ["hold", "setting-hold"],
+    ["unhold", "setting-unhold"],
+  ] as const)("should parse setting %s of a whole file", (verb, kind) => {
+    expect(parseArgs(["setting", verb, "git/.gitconfig"])).toEqual({
+      kind,
+      file: "git/.gitconfig",
+    });
+  });
+
+  test.each(["hold", "unhold", "revert"])(
+    "should ask for a file when setting %s has none",
+    (verb) => {
+      expect(parseArgs(["setting", verb])).toEqual(
+        usageError(`ERROR: setting ${verb} needs a file`),
+      );
+    },
+  );
+
+  test.each([
+    ["hold", "--yes"],
+    ["hold", "--dry-run"],
+    ["unhold", "--yes"],
+    ["hold", "--to"],
+    ["revert", "--to"],
+    ["revert", "--profile"],
+  ])("should refuse setting %s %s", (verb, flag) => {
+    expect(parseArgs(["setting", verb, "a", flag])).toEqual(
+      unknownOption(flag),
+    );
+  });
+
+  test.each(["hold", "unhold", "revert"])(
+    "should refuse a third positional after setting %s",
+    (verb) => {
+      expect(parseArgs(["setting", verb, "a", "b", "c"])).toEqual(
+        unexpectedArgument("c"),
+      );
+    },
+  );
+
+  test("should parse setting revert with a key", () => {
+    expect(
+      parseArgs(["setting", "revert", "vscode/settings.json", "editor.fontSize"]),
+    ).toEqual({
+      kind: "setting-revert",
+      file: "vscode/settings.json",
+      key: "editor.fontSize",
+      dryRun: false,
+      yes: false,
+    });
+  });
+
+  test("should parse setting revert --dry-run and --yes anywhere", () => {
+    expect(
+      parseArgs(["setting", "revert", "--yes", "a.conf", "--yes"]),
+    ).toEqual({
+      kind: "setting-revert",
+      file: "a.conf",
+      dryRun: false,
+      yes: true,
+    });
+    expect(parseArgs(["setting", "revert", "a.conf", "--dry-run"])).toEqual({
+      kind: "setting-revert",
+      file: "a.conf",
+      dryRun: true,
+      yes: false,
+    });
+  });
+
+  test("should read every word after -- as a file or key", () => {
+    expect(
+      parseArgs(["setting", "revert", "--yes", "--", "a.json", "-weird"]),
+    ).toEqual({
+      kind: "setting-revert",
+      file: "a.json",
+      key: "-weird",
+      dryRun: false,
+      yes: true,
+    });
+    expect(parseArgs(["setting", "hold", "--", "--dry-run"])).toEqual({
+      kind: "setting-hold",
+      file: "--dry-run",
+    });
+  });
+
+  test("should refuse setting revert with --dry-run and --yes", () => {
+    expect(
+      parseArgs(["setting", "revert", "a.conf", "--dry-run", "--yes"]),
+    ).toEqual(usageError("ERROR: --dry-run and --yes can't be used together"));
   });
 
   test("should name an unknown setting verb", () => {

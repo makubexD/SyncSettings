@@ -1,0 +1,9 @@
+Settings above the base on wk1-laptop (profile work-1):
+
+(none)
+
+Held on this machine:
+  parity  a.conf         (whole file)
+  parity  settings.json  theme
+
+Other profiles: unknown while the repo is public.

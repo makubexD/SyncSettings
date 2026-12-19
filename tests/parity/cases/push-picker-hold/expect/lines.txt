@@ -1,0 +1,3 @@
+Send this machine's version (s), keep its differences in profile work-1 (p), take the repo's (r), skip (k) or hold it here (h)? [p]
+Held parity a.conf (whole file) on this machine (undo: mksync setting unhold parity/a.conf).
+Nothing to send.

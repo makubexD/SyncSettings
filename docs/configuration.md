@@ -71,6 +71,11 @@ stands, including leaving the key out (Claude Code drops `model` when the defaul
 }
 ```
 
+`localOnlyKeys` is for every machine and lives in the config. To keep one key (or one whole file) on one machine only,
+hold it there instead: `mksync setting hold claude/settings.json theme` writes it to that machine's record, and pull
+keeps the local value while push never sends it, for `json` and `gitconfig` keys and for whole files
+([sync-contract.md](sync-contract.md#mksync-setting-hold-and-mksync-setting-unhold)).
+
 ## `os`
 
 `os` decides which systems get the entry and where its file is written when it is new.
