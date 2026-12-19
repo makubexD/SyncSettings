@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { entryHolds, withHeldKeys } from "./held.ts";
+import { entryHolds, heldDiffers, withHeldKeys } from "./held.ts";
 
 const encoder = new TextEncoder();
 const decoder = new TextDecoder();
@@ -95,5 +95,55 @@ describe("withHeldKeys", () => {
     expect(
       withHeldKeys("json", bytes("{}"), bytes("{"), ["a"], "\n"),
     ).toBeUndefined();
+  });
+});
+
+describe("heldDiffers", () => {
+  test("should count a held json key whose local value differs", () => {
+    expect(
+      heldDiffers(
+        "json",
+        bytes('{"model":"opus","theme":"dark"}'),
+        bytes('{"model":"fable","theme":"light"}'),
+        { whole: false, keys: ["model"] },
+      ),
+    ).toBe(1);
+  });
+
+  test("should not count a held json key whose value is the same", () => {
+    expect(
+      heldDiffers(
+        "json",
+        bytes('{"model":"opus"}'),
+        bytes('{\n  "model": "opus"\n}\n'),
+        { whole: false, keys: ["model"] },
+      ),
+    ).toBe(0);
+  });
+
+  test("should count a held gitconfig key once", () => {
+    expect(
+      heldDiffers(
+        "gitconfig",
+        bytes("[alias]\n\tco = checkout\n"),
+        bytes("[alias]\n\tco = commit\n\tst = status\n"),
+        { whole: false, keys: ["alias.co", "alias.st"] },
+      ),
+    ).toBe(2);
+  });
+
+  test("should count a held whole file that differs, ignoring CRLF", () => {
+    expect(
+      heldDiffers("whole", bytes("a=1\n"), bytes("a=2\n"), {
+        whole: true,
+        keys: [],
+      }),
+    ).toBe(1);
+    expect(
+      heldDiffers("whole", bytes("a=1\n"), bytes("a=1\r\n"), {
+        whole: true,
+        keys: [],
+      }),
+    ).toBe(0);
   });
 });

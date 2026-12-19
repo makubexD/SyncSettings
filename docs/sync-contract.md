@@ -1636,10 +1636,12 @@ No longer held: claude settings.json model.
 - A held whole file, any kind: pull, setup and import never write it and print no status line for it; push, export
   and preview never send it. A held `dir` entry holds every file inside.
 - Status, diff, check and preview don't count a held difference: a file whose only differences are held is
-  `UNCHANGED`, and a held whole file isn't listed. When any held key or file differs between the local file and the
-  merged layers, the file lines are followed by one line, never with a value:
-  `<n> setting(s) on hold here differ from the repo (mksync setting list shows them)`, indented as the command's
-  summary lines are. It changes no exit code: a diff whose only differences are held exits 0.
+  `UNCHANGED`, and a held whole file isn't listed. When any held key or file differs between the local file (in
+  its sanitized form) and the merged layers, `mksync status` (after the `Machine` line and any linked-folder lines)
+  and `mksync diff` (after its last line, before the closing blank line) print one line, two spaces in, never with
+  a value: `<n> setting(s) on hold here differ from the repo (mksync setting list shows them)`. A held whole file
+  counts once, a held key once; `dir`, `dconf` and `import` holds aren't counted. It changes no exit code: a
+  diff whose only differences are held exits 0.
 - `mksync setting list` ends with a blank line and the group `Held on this machine:` (before the blank line and the
   `Other profiles` line), one row per hold in the list's order: two spaces, the module (`-` for a file no entry
   names), two spaces, the file as the listing prints it, two spaces, the key hidden and escaped as the listing hides

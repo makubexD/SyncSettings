@@ -22,7 +22,10 @@ import type {
 } from "../core/front/status.ts";
 import { statusLines } from "../core/front/status.ts";
 import { linkedStatusLine } from "../core/machine/linked.ts";
+import { selectEntries } from "../core/layers/select.ts";
 import { planCheck } from "../core/plan/check.ts";
+import { heldDifferenceCount } from "../core/plan/held.ts";
+import { scopeFor } from "../core/plan/pick.ts";
 import type { Snapshot } from "../core/plan/types.ts";
 import { diffExport } from "./diff.ts";
 import { writeLines } from "./export.ts";
@@ -296,7 +299,30 @@ type CheckVerdict =
 
 /** The import check on this machine. It reads the working tree and the
  * machine, never `origin/master`, so it may run while the fetch does. */
-async function checkMachine(input: StatusInput): Promise<CheckVerdict> {
+/** The held settings that differ, read from the check's snapshot; any error
+ * prints no count line. */
+function heldCount(snapshot: Snapshot): number {
+  const selected = selectEntries(
+    snapshot.config,
+    scopeFor(snapshot),
+    new Set(snapshot.repoFiles.keys()),
+  );
+  return selected.ok ? heldDifferenceCount(snapshot, selected.value) : 0;
+}
+
+async function checkMachine(
+  input: StatusInput,
+): Promise<{ readonly verdict: CheckVerdict; readonly heldDiffer: number }> {
+  const verdict = await checkVerdict(input);
+  return verdict.snapshot === undefined
+    ? { verdict: verdict.verdict, heldDiffer: 0 }
+    : { verdict: verdict.verdict, heldDiffer: heldCount(verdict.snapshot) };
+}
+
+async function checkVerdict(input: StatusInput): Promise<{
+  readonly verdict: CheckVerdict;
+  readonly snapshot?: Snapshot;
+}> {
   let snapshot: Snapshot;
   let plan: ReturnType<typeof planCheck>;
   try {
@@ -312,19 +338,19 @@ async function checkMachine(input: StatusInput): Promise<CheckVerdict> {
     );
     plan = planCheck(snapshot);
   } catch {
-    return { kind: "unknown" };
+    return { verdict: { kind: "unknown" } };
   }
   if (plan.code === 0) {
-    return { kind: "match" };
+    return { verdict: { kind: "match" }, snapshot };
   }
   if (plan.code !== 3) {
-    return { kind: "unknown" };
+    return { verdict: { kind: "unknown" }, snapshot };
   }
   const count = changedCount(plan.lines);
   if (count === undefined) {
-    return { kind: "unknown" };
+    return { verdict: { kind: "unknown" }, snapshot };
   }
-  return { kind: "differ", count, snapshot };
+  return { verdict: { kind: "differ", count, snapshot }, snapshot };
 }
 
 /** The machine line's fact: a differing machine gets the diff's split, which
@@ -353,7 +379,7 @@ export async function executeStatus(input: StatusInput): Promise<Result> {
   // `docs/plan-speed.md`).
   const osNamePending = readOsName(input.os, process.env);
   const pendingGit = await startGitFacts(input.repoRoot, process.env);
-  const verdict = await checkMachine(input);
+  const { verdict, heldDiffer } = await checkMachine(input);
   const git = await finishGitFacts(input.repoRoot, pendingGit);
   const machine = await machineFact(input, verdict);
   const facts: StatusFacts = {
@@ -373,6 +399,7 @@ export async function executeStatus(input: StatusInput): Promise<Result> {
       input.layers.profile,
       input.layers.record,
     ).map((folder) => linkedStatusLine(folder.path)),
+    heldDiffer,
   };
   return { code: 0, stdout: writeLines(statusLines(facts)), stderr: "" };
 }

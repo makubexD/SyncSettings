@@ -6,11 +6,17 @@
  * split, so no layer changes there.
  */
 
+import { foldCrlf, sameBytes } from "../compare.ts";
 import type { MergeType } from "../config/types.ts";
 import type { JsonValue } from "../json/value.ts";
-import { writeJson } from "../json/value.ts";
+import { jsonEqual, writeJson } from "../json/value.ts";
+import type { SelectedEntry } from "../layers/select.ts";
 import type { HeldItem } from "../machine/record.ts";
-import { revertGitKey } from "../merge/gitconfig.ts";
+import { strategyFor } from "../merge/strategy.ts";
+import { sanitize } from "../values/sanitize.ts";
+import { isJsonEntry, resolvedLocal } from "./pick.ts";
+import type { Snapshot } from "./types.ts";
+import { revertGitKey, sameGitConfig } from "../merge/gitconfig.ts";
 import { parseJsonBytes } from "../merge/json.ts";
 import { listedPaths } from "./settings.ts";
 
@@ -157,4 +163,107 @@ export function withHeldKeys(
       result === undefined ? undefined : revertGitKey(result, source, key);
   }
   return result;
+}
+
+/** Whether two texts of one kind hold the same settings: json and gitconfig
+ * by parsed value, any other kind byte for byte with CRLF folded. */
+function sameSettings(
+  merge: MergeType,
+  left: Uint8Array | undefined,
+  right: Uint8Array | undefined,
+): boolean {
+  if (left === undefined || right === undefined) {
+    return left === right;
+  }
+  if (merge === "json") {
+    const leftValue = parseJsonBytes(left);
+    const rightValue = parseJsonBytes(right);
+    return (
+      leftValue !== undefined &&
+      rightValue !== undefined &&
+      jsonEqual(leftValue, rightValue)
+    );
+  }
+  if (merge === "gitconfig") {
+    return sameGitConfig(left, right);
+  }
+  return sameBytes(foldCrlf(left), foldCrlf(right));
+}
+
+/**
+ * How many of an entry's holds differ between the merged layers and the
+ * local file (contract "What a hold does", the count line): a held whole
+ * file counts once, else each held key whose value isn't the same.
+ */
+export function heldDiffers(
+  merge: MergeType,
+  merged: Uint8Array | undefined,
+  local: Uint8Array | undefined,
+  holds: EntryHolds,
+): number {
+  if (holds.whole) {
+    return sameSettings(merge, merged, local) ? 0 : 1;
+  }
+  if (merged === undefined) {
+    return local === undefined ? 0 : holds.keys.length;
+  }
+  return holds.keys.filter((key) => {
+    const kept = withHeldKeys(merge, merged, local, [key], "\n");
+    return !sameSettings(merge, kept, merged);
+  }).length;
+}
+
+/** The kinds whose held differences the count line can see. */
+const COUNTED_KINDS: readonly MergeType[] = ["whole", "json", "gitconfig"];
+
+/**
+ * How many held keys and files differ between this machine's files and the
+ * merged layers, over every selected entry (contract "What a hold does", the
+ * count line). The local file is compared in its sanitized form, as export
+ * compares it. `dir`, `dconf` and `import` holds aren't counted.
+ */
+export function heldDifferenceCount(
+  snapshot: Snapshot,
+  selected: readonly SelectedEntry[],
+): number {
+  let count = 0;
+  for (const { entry, layers } of selected) {
+    const holds = entryHolds(snapshot.record?.held, entry.file);
+    if (
+      (!holds.whole && holds.keys.length === 0) ||
+      !COUNTED_KINDS.includes(entry.merge)
+    ) {
+      continue;
+    }
+    const strategy = strategyFor(entry.merge);
+    const files = layers.flatMap((layer) => {
+      const bytes = snapshot.repoFiles.get(layer.repoPath);
+      return bytes === undefined ? [] : [{ repoPath: layer.repoPath, bytes }];
+    });
+    const merged =
+      strategy === undefined || files.length === 0
+        ? undefined
+        : strategy.merge(files, { eol: "\n" });
+    const local = snapshot.localFiles.get(
+      resolvedLocal(entry, snapshot.os, snapshot.home),
+    );
+    const localBytes =
+      local === undefined || local.kind !== "file"
+        ? undefined
+        : sanitize(local.bytes, entry.sanitize ?? [], snapshot.values, {
+            json: isJsonEntry(entry),
+          });
+    count += heldDiffers(
+      entry.merge,
+      merged?.ok === true ? merged.value : undefined,
+      localBytes,
+      holds,
+    );
+  }
+  return count;
+}
+
+/** The count line, without its indent (contract "What a hold does"). */
+export function heldCountLine(count: number): string {
+  return `${count} setting(s) on hold here differ from the repo (mksync setting list shows them)`;
 }

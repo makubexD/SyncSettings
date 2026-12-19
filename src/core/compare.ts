@@ -14,7 +14,7 @@ export interface CompareOptions {
   readonly sanitized: boolean;
 }
 
-function sameBytes(a: Uint8Array, b: Uint8Array): boolean {
+export function sameBytes(a: Uint8Array, b: Uint8Array): boolean {
   if (a.length !== b.length) {
     return false;
   }
