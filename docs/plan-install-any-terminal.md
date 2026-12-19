@@ -1,6 +1,8 @@
 # Install from any terminal
 
-Approved by the user on 2026-12-18; runs after no-silent-loss phase 2. Its step plan is written when it starts.
+Approved by the user on 2026-12-18. Folded into the split's S4 on 2026-12-19
+([`plan-split-repo.md`](plan-split-repo.md)): the program downloads from its public release, so the `gh api` lines
+below become plain `curl … | bash` and `irm … | iex`; the rest of this plan stands.
 
 Found while looking at another tool's `curl … | bash` installer, which detects Windows in Git Bash with `uname -s`. Most
 well-known tools (bun, uv, deno, pnpm, chezmoi) publish two commands, one for Linux and macOS and one for Windows,
