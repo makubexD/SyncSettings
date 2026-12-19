@@ -1,0 +1,46 @@
+{
+  "description": "A held gitconfig key keeps this machine's value on pull: pull --yes takes the repo's new alias.st while alias.co stays this machine's, keeping a .bak, exit 0 (mksync setting hold and mksync setting unhold, What a hold does).",
+  "os": [
+    "linux"
+  ],
+  "git": "remote",
+  "configV2": {
+    "schemaVersion": 2,
+    "excludePatterns": [
+      "*.bak"
+    ],
+    "modules": {
+      "parity": {
+        "description": "Parity case files"
+      }
+    },
+    "entries": [
+      {
+        "file": "parity/gitconfig",
+        "module": "parity",
+        "merge": "gitconfig",
+        "localPath": "~/.config/parity/gitconfig",
+        "description": "Parity git config"
+      },
+      {
+        "file": "parity/a.conf",
+        "module": "parity",
+        "merge": "whole",
+        "localPath": "~/.config/parity/a.conf",
+        "description": "Parity whole file"
+      }
+    ]
+  },
+  "env": {
+    "SYNC_HOSTNAME": "wk1-laptop",
+    "SYNC_DOMAIN": ""
+  },
+  "commands": [
+    {
+      "command": "pull",
+      "options": {
+        "yes": true
+      }
+    }
+  ]
+}

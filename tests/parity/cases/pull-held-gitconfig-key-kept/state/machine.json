@@ -1,0 +1,22 @@
+{
+  "name": "wk1-laptop",
+  "profile": "work-1",
+  "os": "linux",
+  "hostname": "wk1-laptop",
+  "domain": null,
+  "claude": "claude-deepseek",
+  "pullOnly": false,
+  "modules": {
+    "add": [],
+    "remove": []
+  },
+  "values": {},
+  "replaced": [],
+  "retired": false,
+  "held": [
+    {
+      "file": "parity/gitconfig",
+      "key": "alias.co"
+    }
+  ]
+}
