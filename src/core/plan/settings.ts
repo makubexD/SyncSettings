@@ -655,3 +655,18 @@ export function renderSettingList(
   }
   return lines;
 }
+
+/** A gitconfig key's values in one text, as its cell prints them; nothing
+ * when the text doesn't set the key or git can't read it. */
+export function gitKeyCell(
+  bytes: Uint8Array,
+  key: string,
+  values: Values,
+): string | undefined {
+  const parsed = parseText(bytes);
+  if (!parsed.ok) {
+    return undefined;
+  }
+  const found = readKeys(parsed.lines).get(key);
+  return found === undefined ? undefined : gitCellValue(found, values);
+}

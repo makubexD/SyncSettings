@@ -1,0 +1,4 @@
+ERROR: parity/settings.json is a json entry; name a key.
+Revert parity a.conf (whole file)
+UPDATE dotfiles/common/parity/a.conf
+REVERTED parity a.conf (whole file) (backup saved as a.conf.bak)

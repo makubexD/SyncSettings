@@ -53,6 +53,7 @@ import {
   runProfileShow,
   runSettingList,
   runSettingHold,
+  runSettingRevert,
   runSettingMove,
 } from "./app/setting.ts";
 import { executeStatus, fetchOrigin, unsentCount } from "./app/status.ts";
@@ -762,7 +763,14 @@ async function execute(
         layers: layers.value,
       });
     case "setting-revert":
-      return failure("ERROR: setting revert is not built yet.");
+      return runSettingRevert(command, {
+        repoRoot,
+        config: config.value,
+        os: os.value,
+        home,
+        state,
+        layers: layers.value,
+      });
     case "doctor":
       return executeDoctor({
         repoRoot,

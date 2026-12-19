@@ -1665,12 +1665,13 @@ REVERTED vscode settings.json editor.fontSize (backup saved as settings.json.bak
 - The new value is the merged layers' for this machine at that key; when no layer sets it, the key is removed. The
   first line is the module, the file and the key as the listing prints them, then the local and the new sanitized
   compact values, cut as the listing cuts them, joined by ` -> ` (`(none)` for a side that doesn't set it). The
-  status line is the one the import would print for the file. A whole file prints `(whole file)` and no values, and
+  status line is the one a pull's preview prints for the file (`UPDATE <path>` or `CREATE <path>`). A whole file prints `(whole file)` and no values, and
   reverts as `mksync pull --force <path>` does for that one file.
 - The question is `[y/N]`; an empty answer, `n` or end of input prints `Nothing reverted.`, exit 1, as `setting
   move`'s. `--dry-run` prints the preview and `Nothing written (--dry-run).`, exit 0. `--yes` writes without asking.
   No terminal and no `--yes`: `ERROR: setting revert needs a terminal or --yes.`, exit 2.
-- The write keeps `<file>.bak` first, as every import does, and hydrates placeholders as import does; a value that
+- The write keeps `<file>.bak` first, as every import does (a created file has none, and its `REVERTED` line no
+  `(backup saved as …)`), and hydrates placeholders as import does; a value that
   is missing stops it as import stops ([Sanitize and hydrate](#sanitize-and-hydrate)), exit 1.
 - A held key, or a key of a held whole file: `ERROR: <module> <file> <key> is on hold here; run mksync setting
   unhold first.`, exit 1. Nothing to change (the local value already equals the new one):

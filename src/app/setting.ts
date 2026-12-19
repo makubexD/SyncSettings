@@ -7,7 +7,7 @@
 
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { basename, dirname, join } from "node:path";
 import { escapeControl } from "../core/answer.ts";
 import { runPlan } from "../adapters/fs.ts";
 import type { RunContext } from "../adapters/fs.ts";
@@ -28,10 +28,16 @@ import type {
   SettingHoldCommand,
   SettingListCommand,
   SettingMoveCommand,
+  SettingRevertCommand,
 } from "../cli/parse.ts";
 import type { ConfigV2, Os } from "../core/config/types.ts";
 import { STATE_FOLDER_ROOTS } from "../core/guard.ts";
-import { addHeld, removeHeld } from "../core/machine/hold.ts";
+import {
+  addHeld,
+  holdsItem,
+  holdsWholeFile,
+  removeHeld,
+} from "../core/machine/hold.ts";
 import { renderList } from "../core/machine/list.ts";
 import type { HeldItem, MachineRecord } from "../core/machine/record.ts";
 import { renderProfileShow } from "../core/machine/profile-show.ts";
@@ -41,7 +47,13 @@ import { selectEntries } from "../core/layers/select.ts";
 import type { LayerName, SelectedEntry } from "../core/layers/select.ts";
 import { fileLabel } from "../core/plan/changes.ts";
 import { layerWords } from "../core/plan/newsettings.ts";
-import { scopeFor } from "../core/plan/pick.ts";
+import { planImport } from "../core/plan/import.ts";
+import {
+  primaryRepoPath,
+  resolvedLocal,
+  scopeFor,
+} from "../core/plan/pick.ts";
+import { revertCell, revertedPlan } from "../core/plan/revert.ts";
 import { renderRun } from "../core/plan/run.ts";
 import { settingMoveRefusals } from "../core/plan/setting-checks.ts";
 import { profileCompare } from "../core/plan/profile-compare.ts";
@@ -886,4 +898,161 @@ function saveHeld(
     }
     throw error;
   }
+}
+
+const REVERT_QUESTION = "Revert it? [y/N] ";
+const NOTHING_REVERTED = "Nothing reverted.";
+const REVERT_NEEDS_TERMINAL = "ERROR: setting revert needs a terminal or --yes.";
+const VALUE_ARROW = " -> ";
+
+/** What `mksync setting revert` runs outside the core; tests pass stubs. */
+export type SettingRevertDeps = Pick<SettingMoveDeps, "terminal" | "ask" | "now">;
+
+/**
+ * `mksync setting revert <file> [<key>]` (contract "mksync setting revert"):
+ * plan the import for that one file as `pull --force <path>` would, keep only
+ * the named key of it, then print the preview and ask (or not, under
+ * `--dry-run` or `--yes`) before writing the local file and its `.bak`.
+ * Writes no repo file and no record, and runs no git command.
+ */
+export async function runSettingRevert(
+  command: SettingRevertCommand,
+  input: SettingListInput,
+  deps: SettingRevertDeps = SETTING_MOVE_DEPS,
+): Promise<Result> {
+  const read = await buildSnapshot(
+    input.repoRoot,
+    input.config,
+    input.os,
+    input.home,
+    READ_COMMAND,
+    process.cwd(),
+    process.env,
+    input.layers,
+  );
+  const selected = selectEntries(
+    read.config,
+    scopeFor(read),
+    new Set(read.repoFiles.keys()),
+  );
+  if (!selected.ok) {
+    return failure(selected.error.message, selected.error.code);
+  }
+  const target = settingTarget(
+    read,
+    selected.value,
+    command.file,
+    command.key,
+    "reverted",
+    true,
+  );
+  if (!target.ok) {
+    return failure(target.error.line, target.error.code);
+  }
+  const { entry, key, listedKey } = target.value;
+  const label = [
+    entry.entry.module,
+    escapeControl(fileLabel(key === undefined ? command.file : entry.entry.file)),
+    key === undefined ? WHOLE_FILE_LABEL : (listedKey ?? key),
+  ].join(" ");
+  const held = input.layers.record?.held ?? [];
+  if (
+    holdsWholeFile(held, entry.entry.file) ||
+    (key !== undefined && holdsItem(held, { file: entry.entry.file, key }))
+  ) {
+    return failure(
+      `ERROR: ${label} is on hold here; run mksync setting unhold first.`,
+    );
+  }
+
+  // The import of this one file, as `mksync pull --force <path>` plans it.
+  const primary = primaryRepoPath(entry);
+  const only =
+    key === undefined && command.file !== entry.entry.file
+      ? `${primary}${command.file.slice(entry.entry.file.length)}`
+      : primary;
+  const snapshot = await buildSnapshot(
+    input.repoRoot,
+    input.config,
+    input.os,
+    input.home,
+    { ...READ_COMMAND, check: false, force: true, only: [only] },
+    process.cwd(),
+    process.env,
+    input.layers,
+  );
+  const plan = planImport(snapshot, []);
+  if (plan.code !== 0) {
+    return { code: plan.code, stdout: writeLines(plan.lines), stderr: "" };
+  }
+  const localPath = resolvedLocal(entry.entry, snapshot.os, snapshot.home);
+  const local = snapshot.localFiles.get(localPath);
+  const localBytes = local?.kind === "file" ? local.bytes : undefined;
+  const outcome = revertedPlan(
+    plan,
+    localPath,
+    entry.entry.merge,
+    key,
+    localBytes,
+  );
+  if (outcome.kind === "already") {
+    return { code: 0, stdout: `Already the repo's: ${label}.\n`, stderr: "" };
+  }
+  if (outcome.kind === "unreadable") {
+    return failure(`ERROR: can't read ${escapeControl(localPath)} as ${entry.entry.merge}.`);
+  }
+  const written = outcome.plan.steps
+    .flatMap(({ actions }) => actions)
+    .find(({ action }) => action.kind === "writeLocal")?.action;
+  const first =
+    key === undefined
+      ? `Revert ${label}`
+      : `Revert ${label}: ${revertCell(entry.entry.merge, localBytes, key, snapshot.values)}${VALUE_ARROW}${revertCell(
+          entry.entry.merge,
+          written?.kind === "writeLocal" ? written.bytes : undefined,
+          key,
+          snapshot.values,
+        )}`;
+  const preview = writeLines([first, statusLine(outcome.line)]);
+  if (command.dryRun) {
+    return { code: 0, stdout: `${preview}${DRY_RUN_LINE}\n`, stderr: "" };
+  }
+  let shown = preview;
+  if (!command.yes) {
+    if (!deps.terminal()) {
+      return failure(REVERT_NEEDS_TERMINAL, USAGE_CODE);
+    }
+    const answer = await deps.ask(`${preview}${REVERT_QUESTION}`);
+    if (!isYes(answer)) {
+      return { code: 1, stdout: `${NOTHING_REVERTED}\n`, stderr: "" };
+    }
+    shown = "";
+  }
+  const context: RunContext = {
+    repoRoot: input.repoRoot,
+    os: input.os,
+    stateFolder: input.state,
+    location: input.layers.location,
+    env: snapshot.env,
+    now: deps.now,
+    pid: process.pid,
+  };
+  const run = runPlan(outcome.plan, context);
+  if (run.refused !== undefined) {
+    return { ...failure(run.refused), stdout: shown };
+  }
+  if (run.failed.size > 0) {
+    const errors = renderRun(outcome.plan, run).lines.filter((line) =>
+      line.startsWith("ERROR"),
+    );
+    return { ...failure(errors.join("\n")), stdout: shown };
+  }
+  const backup = outcome.backup
+    ? ` (backup saved as ${escapeControl(basename(localPath))}.bak)`
+    : "";
+  return {
+    code: 0,
+    stdout: `${shown}REVERTED ${label}${backup}\n`,
+    stderr: "",
+  };
 }
