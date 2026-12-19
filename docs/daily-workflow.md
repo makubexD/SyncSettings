@@ -300,7 +300,7 @@ the brackets hold the answer Enter takes:
 
 ```text
   dotfiles/common/claude/settings.json  109 line(s) changed
-  Send this machine's version (s), keep its differences in profile work2 (p), take the repo's (r) or skip (k)? [p]
+  Send this machine's version (s), keep its differences in profile work2 (p), take the repo's (r), skip (k) or hold it here (h)? [p]
 ```
 
 - `s` sends this machine's version in the PR: what differs becomes the shared file for every machine.
@@ -309,6 +309,8 @@ the brackets hold the answer Enter takes:
   already had stays.
 - `r` takes the repo's version, as `mksync pull --force <path>` does: the local file is overwritten and keeps a `.bak`.
 - `k` leaves both sides as they are, for later.
+- `h` (with a record) holds the whole file on this machine: both sides stay as they are, and later pushes and pulls
+  leave it alone until `mksync setting unhold <file>` ([Keep a change on one machine](#keep-a-change-on-one-machine)).
 
 What Enter takes depends on the profile's reach, which says where its changes go by default. A profile that keeps
 its changes (reach `profile`, every work profile) takes `p`; one that shares them (reach `all`, `personal`) takes `s`.
@@ -318,10 +320,10 @@ desktop or tool folders to every machine:
 
 ```text
   dotfiles/linux/dconf/desktop.ini  12 line(s) changed
-  Send this machine's version (s), take the repo's (r) or skip (k)? [s/r/k] [k]
+  Send this machine's version (s), take the repo's (r), skip (k) or hold it here (h)? [s/r/k/h] [k]
 ```
 
-Without a record the question is `[s/r/k]` and has no default.
+Without a record the question is `[s/r/k]`, offers no `h` and has no default.
 
 Work #2 is the example. Its `~/.claude/settings.json` had its own hooks, plugins, marketplaces, permissions, model,
 statusline and an `autoMode` block, about 110 lines away from the shared one, and lacked the shared `theme`, `tui` and
@@ -469,6 +471,43 @@ them out:
 A move never changes this machine: it takes the setting from the narrowest layer that sets it, so this machine's
 merged file stays the same, and only where the setting is kept changes. The other machines see the difference after
 the PR is merged and they pull.
+
+### Keep a change on one machine
+
+Some settings should stay as they are on one machine: a font size for a small screen, a model you try only here.
+Hold them, and pull keeps this machine's value while push never sends it:
+
+```text
+$ mksync setting hold vscode/settings.json editor.fontSize
+Held vscode settings.json editor.fontSize on this machine.
+```
+
+- A `json` or `gitconfig` entry holds one key; with no key, any entry holds the whole file, which pull never writes
+  and push never sends.
+- `mksync status` and `mksync diff` don't count a held difference; they add one line,
+  `1 setting(s) on hold here differ from the repo (mksync setting list shows them)`, and never show the value.
+- `mksync setting list` ends with the `Held on this machine:` group.
+- `mksync setting unhold vscode/settings.json editor.fontSize` ends the hold; the next pull or push treats the key
+  as usual again.
+
+The hold is in this machine's record, so it reaches no other machine. The `h` answer at the first-sync picker holds a
+whole file the same way.
+
+### Undo one setting
+
+To take the repo's value back for one setting, and leave the rest of the file as it is:
+
+```text
+$ mksync setting revert vscode/settings.json editor.fontSize
+Revert vscode settings.json editor.fontSize: 15 -> 14
+UPDATE dotfiles/common/vscode/settings.json
+Revert it? [y/N] y
+REVERTED vscode settings.json editor.fontSize (backup saved as settings.json.bak)
+```
+
+`--dry-run` shows the change and writes nothing; `--yes` skips the question. A file that isn't `json` or `gitconfig`
+reverts as a whole, with no key. A held setting is refused until you unhold it. Revert writes only this machine's
+file and its `.bak`: nothing is sent.
 
 ## Changing how `mksync` behaves
 

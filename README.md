@@ -87,6 +87,8 @@ for a fork; the [install section](docs/sync-contract.md#install) lists them all.
 | `mksync update`                              | Replaces the `mksync` program with the latest release, if it's newer                                        |
 | `mksync pull <path>`, `mksync push <path>`   | Takes or sends only the files you name, such as `mksync pull ~/.bashrc`                                     |
 | `mksync setting list`, `mksync setting move` | Shows what a profile or system sets above the shared settings, and moves one setting to another layer       |
+| `mksync setting hold`, `mksync setting unhold` | Keeps one setting or file as it is on this machine: pull leaves it, push never sends it       |
+| `mksync setting revert`                      | Takes the repo's value back for one setting or file on this machine, keeping a `.bak`                      |
 | `mksync machine show`, `mksync profile show` | Shows this machine's record, or a profile: its modules, the names of its values and its layer files         |
 | `mksync machine list`, `mksync profile list` | Lists the machine and profile names on this machine                                                         |
 | `mksync profile set`, `mksync profile compare` | Changes a profile's reach (`--reach all\|profile`), or shows how two profiles' settings differ             |

@@ -1,5 +1,11 @@
 # No silent loss, phase 2: hold and revert
 
+**Done** 2026-12-18. As built, the shared cases are `setting-hold-*`, `setting-unhold-key`, `setting-list-held`,
+`pull-held-json-key-kept`, `export-held-json-key-not-sent`, `held-whole-file-skipped`, `pull-held-gitconfig-key-kept`,
+`diff-held-key-agrees`, `status-held-count`, `setting-revert-key` (dry run, no terminal, write, already),
+`setting-revert-held`, `setting-revert-whole-file` and `push-picker-hold`. The count line covers `whole`, `json` and
+`gitconfig` holds; `dir`, `dconf` and `import` holds are skipped on pull and push but not counted.
+
 Phase 2 of [`plan-no-silent-loss.md`](plan-no-silent-loss.md), gaps F and G. Branch `feat/no-silent-loss-2`. Started
 2026-12-18. Command names approved by the user on 2026-12-18 after the `cli` skill's design: `mksync setting hold`,
 `mksync setting unhold`, `mksync setting revert`. Development comes first: nothing here runs on the real machines
