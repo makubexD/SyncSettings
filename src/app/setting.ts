@@ -48,12 +48,14 @@ import { profileCompare } from "../core/plan/profile-compare.ts";
 import type { ComparedProfile } from "../core/plan/profile-compare.ts";
 import { planSettingMove, settingTarget } from "../core/plan/setting-move.ts";
 import {
+  gitListedKey,
   profileLayerFiles,
   renderSettingList,
   settingListHeader,
   settingRows,
 } from "../core/plan/settings.ts";
 import type {
+  HeldRow,
   RepoVisibility,
   SettingListTarget,
 } from "../core/plan/settings.ts";
@@ -178,13 +180,38 @@ export async function runSettingList(
     ...machineValues(picked.layers.profile, picked.layers.record),
   };
   const rows = settingRows(selected, snapshot.repoFiles, input.os, values);
+  const held =
+    command.profile === undefined
+      ? heldRows(picked.layers.record?.held ?? [], input.config, values)
+      : [];
   const lines = renderSettingList(
     settingListHeader(picked.target),
     rows,
     await repoVisibility(input.repoRoot),
+    held,
   );
   return { code: 0, stdout: writeLines(lines), stderr: "" };
 }
+
+/** The listing's held group: the module and file as the listing prints
+ * them, `-` for a file no entry names, the key hidden as the listing hides
+ * it. */
+function heldRows(
+  held: readonly HeldItem[],
+  config: ConfigV2,
+  values: Readonly<Record<string, string>>,
+): readonly HeldRow[] {
+  return held.map((item) => ({
+    module:
+      config.entries.find((entry) => entry.file === item.file)?.module ??
+      NO_ENTRY_MODULE,
+    file: escapeControl(fileLabel(item.file)),
+    key: item.key === undefined ? undefined : gitListedKey(item.key, values),
+  }));
+}
+
+/** The held group's module cell for a file the config doesn't name. */
+const NO_ENTRY_MODULE = "-";
 
 /** Contract "mksync profile show": no name and no record. */
 const NO_RECORD_TO_SHOW =

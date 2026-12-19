@@ -606,10 +606,21 @@ function widest(texts: readonly string[]): number {
  * settings under it, and while the repo is public a blank line and the line
  * that other profiles are unknown. Module and key are padded to the widest.
  */
+/** One row of the listing's held group: a key, or a whole file when `key`
+ * is undefined (contract "mksync setting hold and mksync setting unhold"). */
+export interface HeldRow {
+  readonly module: string;
+  readonly file: string;
+  readonly key: string | undefined;
+}
+
+const HELD_HEADER = "Held on this machine:";
+
 export function renderSettingList(
   header: string,
   rows: readonly SettingRow[],
   visibility: RepoVisibility,
+  held: readonly HeldRow[] = [],
 ): readonly string[] {
   const lines = [header, ""];
   if (rows.length === 0) {
@@ -628,6 +639,16 @@ export function renderSettingList(
     const key = (row.key ?? WHOLE_FILE).padEnd(keyWidth);
     lines.push(`${INDENT}${key}${COLUMN_GAP}${cells}`);
     previous = row;
+  }
+  if (held.length > 0) {
+    const heldModuleWidth = widest(held.map((row) => row.module));
+    const heldFileWidth = widest(held.map((row) => row.file));
+    lines.push("", HELD_HEADER);
+    for (const row of held) {
+      lines.push(
+        `${INDENT}${row.module.padEnd(heldModuleWidth)}${COLUMN_GAP}${row.file.padEnd(heldFileWidth)}${COLUMN_GAP}${row.key ?? WHOLE_FILE}`,
+      );
+    }
   }
   if (visibility === "public") {
     lines.push("", PUBLIC_LAST_LINE);

@@ -1640,9 +1640,11 @@ No longer held: claude settings.json model.
   merged layers, the file lines are followed by one line, never with a value:
   `<n> setting(s) on hold here differ from the repo (mksync setting list shows them)`, indented as the command's
   summary lines are. It changes no exit code: a diff whose only differences are held exits 0.
-- `mksync setting list` ends with the group `Held on this machine:` (before the `Other profiles` line), one row per
-  hold in the list's order: two spaces, the module, two spaces, the file, two spaces, the key or `(whole file)`,
-  padded as the listing pads. No hold: no group. With `--profile` the group isn't printed.
+- `mksync setting list` ends with a blank line and the group `Held on this machine:` (before the blank line and the
+  `Other profiles` line), one row per hold in the list's order: two spaces, the module (`-` for a file no entry
+  names), two spaces, the file as the listing prints it, two spaces, the key hidden and escaped as the listing hides
+  it, or `(whole file)`; the module and the file are padded to the widest in the group. No hold: no group. With
+  `--profile` the group isn't printed.
 - The entry's `localOnlyKeys` still apply to every machine; a hold adds to them on this one.
 
 #### `mksync setting revert`

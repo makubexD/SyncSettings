@@ -1,0 +1,40 @@
+{
+  "description": "setting list ends with the Held on this machine group, one row per hold in the record's order, module and file padded, a whole file as (whole file), before the public line; nothing written, exit 0 (mksync setting hold and mksync setting unhold; mksync setting list).",
+  "os": [
+    "linux",
+    "windows"
+  ],
+  "configV2": {
+    "schemaVersion": 2,
+    "modules": {
+      "parity": {
+        "description": "Parity case files"
+      }
+    },
+    "entries": [
+      {
+        "file": "parity/settings.json",
+        "module": "parity",
+        "merge": "json",
+        "localPath": "~/.config/parity/settings.json",
+        "description": "Parity JSON settings"
+      },
+      {
+        "file": "parity/a.conf",
+        "module": "parity",
+        "merge": "whole",
+        "localPath": "~/.config/parity/a.conf",
+        "description": "Parity whole file"
+      }
+    ]
+  },
+  "env": {
+    "SYNC_HOSTNAME": "wk1-laptop",
+    "SYNC_DOMAIN": ""
+  },
+  "commands": [
+    {
+      "command": "setting-list"
+    }
+  ]
+}

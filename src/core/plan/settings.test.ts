@@ -404,6 +404,31 @@ describe("settingRows and renderSettingList", () => {
     ]);
   });
 
+  test("should end with the held group, padded, before the public line", () => {
+    // Arrange
+    const header = settingListHeader({ kind: "none" });
+    const held = [
+      { module: "claude", file: "settings.json", key: "model" },
+      { module: "git", file: ".gitconfig", key: undefined },
+    ];
+
+    // Act
+    const lines = renderSettingList(header, [], "public", held);
+
+    // Assert
+    expect(lines).toEqual([
+      "Settings above the base on this machine:",
+      "",
+      "(none)",
+      "",
+      "Held on this machine:",
+      "  claude  settings.json  model",
+      "  git     .gitconfig     (whole file)",
+      "",
+      "Other profiles: unknown while the repo is public.",
+    ]);
+  });
+
   test("should end without the public line once the repo is private", () => {
     // Arrange
     const header = settingListHeader({ kind: "profile", profile: "work2" });
