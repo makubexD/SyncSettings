@@ -294,6 +294,9 @@ Test: `bun test src`, the new cases, `tests/all.sh`.
 
 ## Part C: the switch (the user)
 
+Replaced on 2026-12-19 by the split's S5 ([`plan-split-repo.md`](plan-split-repo.md)): the repo stays public, and the
+user's settings move to a private settings repo. Step 13 below is kept for the record and won't run.
+
 ## Step 13: Update every machine, then make the repo private `[inline: the user's machines and the user's switch]`
 
 Claude push-notifies the checklist and stops. The user, on each machine:

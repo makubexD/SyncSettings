@@ -1,6 +1,7 @@
 # Decision: keep the repo private, one user
 
-Date: 2026-11-09. Status: accepted.
+Date: 2026-11-09. Status: superseded on 2026-12-19 by [`decision-split-repo.md`](decision-split-repo.md): the
+repo stays public, and each person's settings live in a private settings repo.
 
 ## Decision
 
