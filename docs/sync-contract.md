@@ -1250,10 +1250,14 @@ diff after the value questions and before the export; a failed fetch leaves it c
   asks again.
 
   With a record the question also offers `h`, hold it here (`[s/r/k/h]` when it offers no `p`): it holds the whole file
-  ([`setting hold`](#mksync-setting-hold-and-mksync-setting-unhold)), writes the record, prints
-  `  Held <module> <file> (whole file) on this machine.` and leaves both sides, so later pushes and pulls leave the
-  file alone. An `h` file is left out of the push as a `k` file is; a hold that can't be saved prints its error and
-  leaves the file as `k` does. Without a record `h` asks again, as any other answer the question doesn't take.
+  as [`mksync setting hold <file>`](#mksync-setting-hold-and-mksync-setting-unhold) does and leaves both sides, so
+  later pushes and pulls leave the file alone. The holds are saved together once the repo-folder check below has
+  passed, before the `r` imports; each prints
+  `  Held <module> <file> (whole file) on this machine (undo: mksync setting unhold <file>).` A push that stops
+  before then saves no hold. An `h` file is left out of the push as a `k` file is; a hold that can't be saved prints
+  its error on stderr and leaves the file as `k` does. A file inside a `dir` entry offers no `h` (a folder is held
+  only whole): its question stays `[s/r/k]`, with the suggestion. Without a record `h` asks again, as any other
+  answer the question doesn't take.
 
   `s` sends the file; `r` overwrites the local file with the repo's, as `mksync pull --force <path>` does (keeping a
   `.bak`); `k` leaves both sides. `p` keeps the file's differences in the profile layer and changes neither the base
@@ -1275,8 +1279,8 @@ diff after the value questions and before the export; a failed fetch leaves it c
   - The profile layer is private: while the repo is public it stays in local state ("Held until the repo is
     private", [Public-repo guard](#public-repo-guard)), so `p` alone opens no PR.
 
-  Any other answer prints `  Pick s, p, r, k or h.` when `p` is offered, else `  Pick s, r, k or h.` with a record and
-  `  Pick s, r or k.` without one (`p` and `h` included), and asks again; end of input is `k` for that file and every one after it. The `r` files are imported first (a failed
+  Any other answer prints `  Pick s, p, r, k or h.` when `p` is offered, else `  Pick s, r, k or h.` when `h` is and
+  `  Pick s, r or k.` when neither is (`p` and `h` included), and asks again; end of input is `k` for that file and every one after it. The `r` files are imported first (a failed
   import stops the push with its code), then the export runs with the `r` and `k` files skipped and the `p` files
   kept in the profile, then the import of the `p` files (a failed one stops the push with its code), then the commit
   and PR as usual. With nothing left to send the push prints `  Nothing to send.`, records the
@@ -1287,7 +1291,7 @@ The export skips the `IN` files instead of picking the `OUT` ones, so any other 
 repo folder is rewritten, and a [linked folder](#linked-folders)'s files, which `--only` refuses, are still sent.
 
 The commit stages every push path, so a stale `IN` file would still be sent. A push that would leave an `IN` file alone, or
-a file answered `r` or `k` at the first-sync question, while `dotfiles/`, `profiles/` or `machines/` has changes not committed, stops before the export with this line on
+a file answered `r`, `k` or `h` at the first-sync question, while `dotfiles/`, `profiles/` or `machines/` has changes not committed, stops before the export with this line on
 stderr after the `IN` lines, exit 1, `--force` included:
 
 ```text
@@ -1431,6 +1435,7 @@ every group names itself the same way ([The program](#the-program)): `machine` a
 kind is `ERROR: <file> is not a json entry; it is held as a whole file, with no key.` (`unhold`: `released`,
 `revert`: `reverted`). `--to` and `--profile` are `Unknown option: <arg>` there; `--dry-run` and `--yes` are
 `revert`'s only, and `Unknown option: <arg>` after `hold` and `unhold`.
+After `--`, every word is `<file>` or `<key>`, even one starting with `-`.
 
 #### `mksync setting list`
 
@@ -1617,13 +1622,17 @@ No longer held: claude settings.json model.
   ask nothing and take no `--yes`: each undoes the other. A key is stored as the change block prints it with no value
   hidden (a `gitconfig` section and name in lower case); the subsection, a `json` key and an array path (`[]`, the
   whole array) as written. The key doesn't have to be set anywhere yet: a hold on a key no layer sets keeps this
-  machine from getting it.
+  machine from getting it. When neither a layer nor the local file sets it, the `Held` line ends
+  `on this machine; no layer or local file sets it yet.` instead, so a mistyped key shows.
 - **Lines**, on stdout: `Held <module> <file> <key> on this machine.`, `Already held: <module> <file> <key>.`,
   `No longer held: <module> <file> <key>.` and `Not held: <module> <file> <key>.`, the module and file as the listing
   prints them and the key hidden and escaped as the listing hides it; a whole file prints `(whole file)` in place of
   the key. A key hold under a whole-file hold of the same file is `Already held: <module> <file> (whole file).`; a
   whole-file hold keeps the key holds of its file, which apply again after its `unhold`. `unhold` of a key that only
   a whole-file hold covers is `Not held: …`. Each exits 0.
+- **A file inside a `dir` entry** (`<dir>/<name inside>`) is held, released and reverted only with its whole
+  folder: `ERROR: <file> is inside the dir entry <dir>; name <dir> to hold the whole folder.` (`release`,
+  `revert`), on stderr, exit 2.
 - **No record**: `ERROR: no machine record here; run mksync setup.` on stderr, exit 1. A record or state file that
   can't be written: `ERROR: could not save the hold list in <file>; nothing was changed.`, exit 1.
 
@@ -1640,7 +1649,7 @@ No longer held: claude settings.json model.
   `UNCHANGED`, and a held whole file isn't listed. When any held key or file differs between the local file (in
   its sanitized form) and the merged layers, `mksync status` (after the `Machine` line and any linked-folder lines)
   and `mksync diff` (after its last line, before the closing blank line) print one line, two spaces in, never with
-  a value: `<n> setting(s) on hold here differ from the repo (mksync setting list shows them)`. A held whole file
+  a value: `<n> setting(s) on hold here differ from the repo (mksync setting list shows the holds)`. A held whole file
   counts once, a held key once; `dir`, `dconf` and `import` holds aren't counted. It changes no exit code: a
   diff whose only differences are held exits 0.
 - `mksync setting list` ends with a blank line and the group `Held on this machine:` (before the blank line and the
@@ -1676,8 +1685,13 @@ REVERTED vscode settings.json editor.fontSize (backup saved as settings.json.bak
   is missing stops it as import stops ([Sanitize and hydrate](#sanitize-and-hydrate)), exit 1.
 - A held key, or a key of a held whole file: `ERROR: <module> <file> <key> is on hold here; run mksync setting
   unhold first.`, exit 1. Nothing to change (the local value already equals the new one):
-  `Already the repo's: <module> <file> <key>.`, exit 0. A local file that doesn't exist: as a whole-file revert,
-  `CREATED`.
+  `Already the repo's: <module> <file> <key>.`, exit 0. A local file that doesn't exist is created whole, as a
+  whole-file revert would create it, with every key the layers set: the status line is `CREATE <path>` and the last
+  line `REVERTED <module> <file> <key>`. A local file its kind can't read (not valid JSON, or a `gitconfig` git can't
+  read): `ERROR: can't read <local path> as <json|gitconfig>.` on stderr, exit 1, nothing written.
+- A `json` or `gitconfig` entry named with no key is the usage error `ERROR: <file> is a json entry; name a key.`
+  followed by the hint `To take the whole file back: mksync pull --force <local path>` (the entry's `localPath` as
+  `sync-config.json` writes it; no period: it is copied).
 - `revert` writes only the local file and its `.bak`: no repo file, no record, no git command.
 
 ### Install
@@ -1989,7 +2003,7 @@ Set up and look after:
   update        replace mksync with the newest release
   machine       list, show or retire machine records
   profile       list, show, change, compare or retire profiles
-  setting       list, move, hold or revert one setting
+  setting       list, move, hold, unhold or revert settings
   statusline    print Claude Code's status line
 
 Options:
@@ -2411,8 +2425,8 @@ Examples:
   mksync setting hold claude/settings.json model
   mksync setting list
 
-Exits 0 when held or already held, 1 when the record can't be saved, 2 on a
-usage error.
+Exits 0 when held or already held, 1 with no machine record or when it
+can't be saved, 2 on a usage error.
 ```
 
 `mksync setting unhold --help`:
@@ -2429,8 +2443,8 @@ Arguments:
 Example:
   mksync setting unhold claude/settings.json model
 
-Exits 0 when released or not held, 1 when the record can't be saved, 2 on a
-usage error.
+Exits 0 when released or not held, 1 with no machine record or when it
+can't be saved, 2 on a usage error.
 ```
 
 `mksync setting revert --help`:

@@ -845,6 +845,22 @@ describe("parseArgs", () => {
     });
   });
 
+  test("should read every word after -- as a file or key", () => {
+    expect(
+      parseArgs(["setting", "revert", "--yes", "--", "a.json", "-weird"]),
+    ).toEqual({
+      kind: "setting-revert",
+      file: "a.json",
+      key: "-weird",
+      dryRun: false,
+      yes: true,
+    });
+    expect(parseArgs(["setting", "hold", "--", "--dry-run"])).toEqual({
+      kind: "setting-hold",
+      file: "--dry-run",
+    });
+  });
+
   test("should refuse setting revert with --dry-run and --yes", () => {
     expect(
       parseArgs(["setting", "revert", "a.conf", "--dry-run", "--yes"]),

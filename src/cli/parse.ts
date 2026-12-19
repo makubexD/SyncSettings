@@ -1333,16 +1333,22 @@ function parseSettingTarget(
   const positionals: string[] = [];
   let dryRun = false;
   let yes = false;
+  // After `--`, a word starting with `-` is a file or a key, not an option.
+  let optionsEnded = false;
   for (const arg of argv.slice(2)) {
-    if (takesAnswers && arg === SETTING_DRY_RUN) {
+    if (!optionsEnded && arg === END_OF_OPTIONS) {
+      optionsEnded = true;
+      continue;
+    }
+    if (!optionsEnded && takesAnswers && arg === SETTING_DRY_RUN) {
       dryRun = true;
       continue;
     }
-    if (takesAnswers && arg === SETTING_YES) {
+    if (!optionsEnded && takesAnswers && arg === SETTING_YES) {
       yes = true;
       continue;
     }
-    if (isOption(arg) || positionals.length === 2) {
+    if ((!optionsEnded && isOption(arg)) || positionals.length === 2) {
       return unexpected(arg);
     }
     positionals.push(arg);

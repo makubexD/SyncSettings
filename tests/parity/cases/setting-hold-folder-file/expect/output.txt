@@ -1,0 +1,3 @@
+ERROR: parity/pdir/x.txt is inside the dir entry parity/pdir; name parity/pdir to hold the whole folder.
+ERROR: parity/pdir/x.txt is inside the dir entry parity/pdir; name parity/pdir to release the whole folder.
+ERROR: parity/pdir/x.txt is inside the dir entry parity/pdir; name parity/pdir to revert the whole folder.

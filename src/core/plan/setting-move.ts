@@ -16,6 +16,7 @@ import { parseJsonBytes } from "../merge/json.ts";
 import type { JsonLayer } from "../merge/json.ts";
 import { formatLine } from "../status.ts";
 import { fileLabel } from "./changes.ts";
+import { configuredLocal } from "./pick.ts";
 import {
   moveJsonChange,
   moveWholeFile,
@@ -465,6 +466,13 @@ const EMPTY_TARGET_PLAN: RunPlan = {
  * (contract "mksync setting"). */
 export type TargetVerb = "held" | "released" | "reverted";
 
+/** Each verb's command word, for the folder refusal's hint. */
+const VERB_COMMANDS: Readonly<Record<TargetVerb, string>> = {
+  held: "hold",
+  released: "release",
+  reverted: "revert",
+};
+
 /** The entry `hold`, `unhold` and `revert` name, with the key as the record
  * stores it and as the listing prints it. */
 export interface SettingTarget {
@@ -474,6 +482,8 @@ export interface SettingTarget {
   readonly key?: string;
   /** The key as the listing prints it: values hidden, controls escaped. */
   readonly listedKey?: string;
+  /** Whether a layer sets the key. */
+  readonly layerSets?: boolean;
 }
 
 /**
@@ -492,6 +502,20 @@ export function settingTarget(
 ): Result<SettingTarget, SettingMoveError> {
   const entry = selected.find((candidate) => candidate.entry.file === target);
   const shownTarget = escapeControl(target);
+  // Contract "mksync setting hold": a file inside a `dir` entry goes only
+  // with its whole folder.
+  const folder = selected.find(
+    (candidate) =>
+      candidate.entry.merge === "dir" &&
+      target.startsWith(`${candidate.entry.file}/`),
+  );
+  if (entry === undefined && folder !== undefined) {
+    const shownFolder = escapeControl(folder.entry.file);
+    return refused(
+      `ERROR: ${shownTarget} is inside the dir entry ${shownFolder}; name ${shownFolder} to ${VERB_COMMANDS[verb]} the whole folder`,
+      USAGE_CODE,
+    );
+  }
   if (entry === undefined) {
     return refused(
       `ERROR: no entry ${shownTarget} in sync-config.json`,
@@ -501,8 +525,9 @@ export function settingTarget(
   const merge = entry.entry.merge;
   const keyed = merge === "json" || merge === "gitconfig";
   if (keyed && key === undefined && keyRequired) {
+    // Contract "mksync setting revert": the whole file comes back with a pull.
     return refused(
-      `ERROR: ${shownTarget} is a ${merge} entry; name a key`,
+      `ERROR: ${shownTarget} is a ${merge} entry; name a key\nTo take the whole file back: mksync pull --force ${escapeControl(configuredLocal(entry.entry, snapshot.os))}`,
       USAGE_CODE,
     );
   }
@@ -527,6 +552,7 @@ export function settingTarget(
       entry,
       key: stored,
       listedKey: gitListedKey(stored, snapshot.values),
+      layerSets: found !== undefined,
     },
   };
 }

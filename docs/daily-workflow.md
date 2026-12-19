@@ -311,6 +311,8 @@ the brackets hold the answer Enter takes:
 - `k` leaves both sides as they are, for later.
 - `h` (with a record) holds the whole file on this machine: both sides stay as they are, and later pushes and pulls
   leave it alone until `mksync setting unhold <file>` ([Keep a change on one machine](#keep-a-change-on-one-machine)).
+  The hold is saved only once the push goes ahead, and its line names the undo command. A file inside a synced folder
+  offers no `h`: a folder is held only whole, with `mksync setting hold <folder>`.
 
 What Enter takes depends on the profile's reach, which says where its changes go by default. A profile that keeps
 its changes (reach `profile`, every work profile) takes `p`; one that shares them (reach `all`, `personal`) takes `s`.
@@ -485,7 +487,7 @@ Held vscode settings.json editor.fontSize on this machine.
 - A `json` or `gitconfig` entry holds one key; with no key, any entry holds the whole file, which pull never writes
   and push never sends.
 - `mksync status` and `mksync diff` don't count a held difference; they add one line,
-  `1 setting(s) on hold here differ from the repo (mksync setting list shows them)`, and never show the value.
+  `1 setting(s) on hold here differ from the repo (mksync setting list shows the holds)`, and never show the value.
 - `mksync setting list` ends with the `Held on this machine:` group.
 - `mksync setting unhold vscode/settings.json editor.fontSize` ends the hold; the next pull or push treats the key
   as usual again.

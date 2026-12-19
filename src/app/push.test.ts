@@ -146,6 +146,7 @@ function baseDeps(overrides: Partial<PushDeps> = {}): PushDeps {
     askChoice: async () => undefined,
     recordProfile: () => undefined,
     holdFile: async () => ({ code: 0, stdout: "", stderr: "" }),
+    offersHold: () => true,
     keepProfile: () => undefined,
     offersKeep: () => false,
     runImport: async () => ({ code: 0, stdout: "", stderr: "" }),
@@ -1356,11 +1357,13 @@ const KEPT_WARNING =
   "  WARNING: no sync is recorded on this machine; the differences of 2 file(s) stay in profile work-1, the rest are sent.\n";
 const WORK_OFFER = {
   keep: true,
+  hold: true,
   profile: WORK_PROFILE,
   suggestion: "p",
 } as const;
-const NO_OFFER = { keep: false, suggestion: undefined } as const;
-const NO_KEEP_WORK_OFFER = { keep: false, suggestion: "k" } as const;
+const NO_OFFER = { keep: false, hold: false, suggestion: undefined } as const;
+const NO_KEEP_WORK_OFFER = { keep: false, hold: true, suggestion: "k" } as const;
+const FOLDER_FILE_OFFER = { keep: false, hold: false, suggestion: "k" } as const;
 const CHOICE_QUESTION_WORK = `${HOLD_QUESTION}[k] `;
 const CHOICE_QUESTION_PERSONAL = `${HOLD_QUESTION}[s] `;
 
@@ -1405,6 +1408,13 @@ describe("pickChoice", () => {
   test("should read p as no choice when p is not offered even with a suggestion", () => {
     expect(pickChoice("p", NO_KEEP_WORK_OFFER)).toBeUndefined();
   });
+
+  test("should read h only where h is offered", () => {
+    expect(pickChoice(" H ", NO_KEEP_WORK_OFFER) as string | undefined).toBe("h");
+    expect(pickChoice("h", WORK_OFFER) as string | undefined).toBe("h");
+    expect(pickChoice("h", FOLDER_FILE_OFFER)).toBeUndefined();
+    expect(pickChoice("h", NO_OFFER)).toBeUndefined();
+  });
 });
 
 describe("executePush first-sync picker with h", () => {
@@ -1429,11 +1439,47 @@ describe("executePush first-sync picker with h", () => {
     // Assert
     expect(held).toEqual([A, C]);
     expect(run.printed).toContain(
-      `  Held parity ${A} (whole file) on this machine.\n`,
+      `  Held parity ${A} (whole file) on this machine (undo: mksync setting unhold parity/a.conf).\n`,
     );
     expect(run.printed).toContain(PICK_CHOICE_HOLD);
     expect(run.skips).toEqual([[A, C]]);
     expect(run.keeps).toEqual([[]]);
+  });
+
+  test("should hold nothing when the repo-folder check stops the push", async () => {
+    // Arrange
+    const held: string[] = [];
+    const answers = ["h", "s", "s"];
+
+    // Act
+    const run = await runPicker(answers, {
+      ...WORK_RECORD,
+      guardedClean: async () => false,
+      holdFile: async (path) => {
+        held.push(path);
+        return { code: 0, stdout: "Held.\n", stderr: "" };
+      },
+    });
+
+    // Assert
+    expect(run.result.code).toBe(1);
+    expect(held).toEqual([]);
+  });
+
+  test("should not offer h for a file inside a folder entry", async () => {
+    // Arrange: C offers no p, and no h either.
+    const answers = ["h", "s", "h", "k"];
+
+    // Act
+    const run = await runPicker(answers, {
+      ...WORK_RECORD,
+      offersHold: (path) => path !== C,
+    });
+
+    // Assert
+    expect(run.questions[2]).toBe(`${CHOICE_QUESTION}[k] `);
+    expect(run.printed).toContain(PICK_CHOICE);
+    expect(run.skips).toEqual([[A, C]]);
   });
 
   test("should skip the file and show the error when the hold can't be saved", async () => {

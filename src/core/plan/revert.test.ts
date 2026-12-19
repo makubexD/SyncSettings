@@ -144,3 +144,17 @@ describe("revertedPlan", () => {
     ).toBe("unreadable");
   });
 });
+
+describe("revertedPlan with an unreadable local file", () => {
+  test("should refuse it even when the import plans nothing for it", () => {
+    expect(
+      revertedPlan(NOTHING_PLANNED, LOCAL_PATH, "json", "model", bytes("{bad")),
+    ).toEqual({ kind: "unreadable" });
+  });
+
+  test("should refuse a gitconfig git can't read", () => {
+    expect(
+      revertedPlan(NOTHING_PLANNED, LOCAL_PATH, "gitconfig", "alias.co", bytes("[alias\n")),
+    ).toEqual({ kind: "unreadable" });
+  });
+});

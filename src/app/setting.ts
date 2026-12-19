@@ -53,6 +53,7 @@ import {
   resolvedLocal,
   scopeFor,
 } from "../core/plan/pick.ts";
+import { setsKey } from "../core/plan/held.ts";
 import { revertCell, revertedPlan } from "../core/plan/revert.ts";
 import { renderRun } from "../core/plan/run.ts";
 import { settingMoveRefusals } from "../core/plan/setting-checks.ts";
@@ -788,6 +789,9 @@ const NO_RECORD_TO_HOLD = "ERROR: no machine record here; run mksync setup.";
 
 const WHOLE_FILE_LABEL = "(whole file)";
 
+/** The `Held` line's ending for a key no layer or local file sets. */
+const NOTHING_SETS_IT = "no layer or local file sets it yet.";
+
 /** Where `hold` and `unhold` write the record: the store's record file. */
 export interface SettingHoldDeps {
   readonly writeRecord: (location: Layers["location"], record: MachineRecord) => void;
@@ -862,10 +866,24 @@ export async function runSettingHold(
       return { code: 0, stdout: `Already held: ${whole}.\n`, stderr: "" };
     }
     const saved = saveHeld(input, record, added.held, deps);
+    // A key nothing sets is held too, with a note, so a typo shows.
+    const local = snapshot.localFiles.get(
+      resolvedLocal(entry.entry, snapshot.os, snapshot.home),
+    );
+    const unset =
+      key !== undefined &&
+      target.value.layerSets !== true &&
+      !setsKey(
+        entry.entry.merge,
+        local?.kind === "file" ? local.bytes : undefined,
+        key,
+      );
     return (
       saved ?? {
         code: 0,
-        stdout: `Held ${named} on this machine.\n`,
+        stdout: unset
+          ? `Held ${named} on this machine; ${NOTHING_SETS_IT}\n`
+          : `Held ${named} on this machine.\n`,
         stderr: "",
       }
     );
@@ -965,18 +983,16 @@ export async function runSettingRevert(
     );
   }
 
-  // The import of this one file, as `mksync pull --force <path>` plans it.
-  const primary = primaryRepoPath(entry);
-  const only =
-    key === undefined && command.file !== entry.entry.file
-      ? `${primary}${command.file.slice(entry.entry.file.length)}`
-      : primary;
+  // The import of this one file, as `mksync pull --force <path>` plans it,
+  // named by its local path: `--only` resolves that to the entry whatever
+  // layer holds it, where a private layer's repo path is refused.
+  const localPath = resolvedLocal(entry.entry, input.os, input.home);
   const snapshot = await buildSnapshot(
     input.repoRoot,
     input.config,
     input.os,
     input.home,
-    { ...READ_COMMAND, check: false, force: true, only: [only] },
+    { ...READ_COMMAND, check: false, force: true, only: [localPath] },
     process.cwd(),
     process.env,
     input.layers,
@@ -985,7 +1001,6 @@ export async function runSettingRevert(
   if (plan.code !== 0) {
     return { code: plan.code, stdout: writeLines(plan.lines), stderr: "" };
   }
-  const localPath = resolvedLocal(entry.entry, snapshot.os, snapshot.home);
   const local = snapshot.localFiles.get(localPath);
   const localBytes = local?.kind === "file" ? local.bytes : undefined;
   const outcome = revertedPlan(

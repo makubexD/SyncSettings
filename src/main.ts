@@ -562,6 +562,12 @@ async function execute(
                 },
               );
             },
+            offersHold: (path) => {
+              const file = layerEntryFile(path);
+              return config.value.entries.some(
+                (entry) => entry.file === file && entry.merge !== "dir",
+              );
+            },
             offersKeep: (path) => entryOffersKeep(config.value, path),
             runDiff: (only, conflicts) => execute(diffCommand(only, conflicts)),
             runExport: (only, yes, skip, keep) =>

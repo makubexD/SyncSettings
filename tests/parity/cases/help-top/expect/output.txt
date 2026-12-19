@@ -16,7 +16,7 @@ Set up and look after:
   update        replace mksync with the newest release
   machine       list, show or retire machine records
   profile       list, show, change, compare or retire profiles
-  setting       list, move, hold or revert one setting
+  setting       list, move, hold, unhold or revert settings
   statusline    print Claude Code's status line
 
 Options:
@@ -46,7 +46,7 @@ Set up and look after:
   update        replace mksync with the newest release
   machine       list, show or retire machine records
   profile       list, show, change, compare or retire profiles
-  setting       list, move, hold or revert one setting
+  setting       list, move, hold, unhold or revert settings
   statusline    print Claude Code's status line
 
 Options:
@@ -76,7 +76,7 @@ Set up and look after:
   update        replace mksync with the newest release
   machine       list, show or retire machine records
   profile       list, show, change, compare or retire profiles
-  setting       list, move, hold or revert one setting
+  setting       list, move, hold, unhold or revert settings
   statusline    print Claude Code's status line
 
 Options:

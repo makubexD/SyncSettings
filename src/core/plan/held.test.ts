@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { entryHolds, heldDiffers, withHeldKeys } from "./held.ts";
+import { entryHolds, heldDiffers, setsKey, withHeldKeys } from "./held.ts";
 
 const encoder = new TextEncoder();
 const decoder = new TextDecoder();
@@ -145,5 +145,22 @@ describe("heldDiffers", () => {
         keys: [],
       }),
     ).toBe(0);
+  });
+});
+
+describe("setsKey", () => {
+  test("should tell whether a json text sets a key at any depth", () => {
+    expect(setsKey("json", bytes('{"a":{"b":1}}'), "a.b")).toBe(true);
+    expect(setsKey("json", bytes('{"a":{"b":1}}'), "a.c")).toBe(false);
+  });
+
+  test("should tell whether a gitconfig text sets a key", () => {
+    expect(setsKey("gitconfig", bytes("[alias]\n\tco = checkout\n"), "alias.co")).toBe(true);
+    expect(setsKey("gitconfig", bytes("[alias]\n\tco = checkout\n"), "alias.st")).toBe(false);
+  });
+
+  test("should be false for no text or a text its kind can't read", () => {
+    expect(setsKey("json", undefined, "a")).toBe(false);
+    expect(setsKey("json", bytes("{"), "a")).toBe(false);
   });
 });

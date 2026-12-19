@@ -1,0 +1,1 @@
+ERROR: can't read <HOME>/.config/parity/settings.json as json.

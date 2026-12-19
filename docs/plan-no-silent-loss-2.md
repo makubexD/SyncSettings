@@ -3,7 +3,10 @@
 **Done** 2026-12-18. As built, the shared cases are `setting-hold-*`, `setting-unhold-key`, `setting-list-held`,
 `pull-held-json-key-kept`, `export-held-json-key-not-sent`, `held-whole-file-skipped`, `pull-held-gitconfig-key-kept`,
 `diff-held-key-agrees`, `status-held-count`, `setting-revert-key` (dry run, no terminal, write, already),
-`setting-revert-held`, `setting-revert-whole-file` and `push-picker-hold`. The count line covers `whole`, `json` and
+`setting-revert-held`, `setting-revert-whole-file`, `setting-revert-profile-layer`, `setting-revert-unreadable`,
+`setting-hold-folder-file` and `push-picker-hold`. After the `cli-auditor` and `wizard-auditor` passes (2026-12-18):
+a file inside a `dir` entry is held only with its folder (the picker offers no `h` for it), the picker saves its holds
+only once the push goes on and names the undo command, and revert reads a profile-layered file by its local path. The count line covers `whole`, `json` and
 `gitconfig` holds; `dir`, `dconf` and `import` holds are skipped on pull and push but not counted.
 
 Phase 2 of [`plan-no-silent-loss.md`](plan-no-silent-loss.md), gaps F and G. Branch `feat/no-silent-loss-2`. Started
@@ -40,7 +43,7 @@ record's `held`, the first-sync picker's `h`) holds the exact wording; this list
    - pull, setup and import keep the local value (or its absence) and never write a held whole file;
    - push, preview and export never send it: the split leaves the layers' value for that key as it is;
    - status, diff and check don't count it as a change on either side, and print one line after the file lines when
-     something held differs: `<n> setting(s) on hold here differ from the repo (mksync setting list shows them)`
+     something held differs: `<n> setting(s) on hold here differ from the repo (mksync setting list shows the holds)`
      (not "held": the public-repo guard already prints `held until the repo is private`);
    - `setting list` gains a last group, `Held on this machine`, one row per held key or file with its file and key,
      never its value.

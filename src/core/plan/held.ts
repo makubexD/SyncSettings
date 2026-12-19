@@ -265,5 +265,19 @@ export function heldDifferenceCount(
 
 /** The count line, without its indent (contract "What a hold does"). */
 export function heldCountLine(count: number): string {
-  return `${count} setting(s) on hold here differ from the repo (mksync setting list shows them)`;
+  return `${count} setting(s) on hold here differ from the repo (mksync setting list shows the holds)`;
+}
+
+/** Whether `bytes` sets `key` (contract "mksync setting hold", the note on a
+ * key nothing sets): taking the key out changes its settings. */
+export function setsKey(
+  merge: MergeType,
+  bytes: Uint8Array | undefined,
+  key: string,
+): boolean {
+  if (bytes === undefined) {
+    return false;
+  }
+  const without = withHeldKeys(merge, bytes, undefined, [key], "\n");
+  return without !== undefined && !sameSettings(merge, without, bytes);
 }

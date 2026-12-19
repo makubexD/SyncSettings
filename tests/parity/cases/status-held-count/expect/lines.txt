@@ -1,1 +1,1 @@
-1 setting(s) on hold here differ from the repo (mksync setting list shows them)
+1 setting(s) on hold here differ from the repo (mksync setting list shows the holds)

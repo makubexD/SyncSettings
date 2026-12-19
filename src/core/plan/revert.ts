@@ -111,6 +111,15 @@ export function revertedPlan(
   key: string | undefined,
   local: Uint8Array | undefined,
 ): RevertOutcome {
+  // A local file its kind can't read is refused first: the import may plan
+  // nothing for it, which would read as already the repo's.
+  if (
+    key !== undefined &&
+    local !== undefined &&
+    withHeldKeys(merge, local, local, [key], "\n") === undefined
+  ) {
+    return { kind: "unreadable" };
+  }
   const step = plan.steps.find((candidate) =>
     writesLocal(candidate, localPath, key),
   );

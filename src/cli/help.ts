@@ -56,7 +56,7 @@ Set up and look after:
   update        replace mksync with the newest release
   machine       list, show or retire machine records
   profile       list, show, change, compare or retire profiles
-  setting       list, move, hold or revert one setting
+  setting       list, move, hold, unhold or revert settings
   statusline    print Claude Code's status line
 
 Options:
@@ -382,8 +382,8 @@ Examples:
   mksync setting hold claude/settings.json model
   mksync setting list
 
-Exits 0 when held or already held, 1 when the record can't be saved, 2 on a
-usage error.
+Exits 0 when held or already held, 1 with no machine record or when it
+can't be saved, 2 on a usage error.
 `,
   "setting unhold": `usage: mksync setting unhold <file> [<key>]
 
@@ -396,8 +396,8 @@ Arguments:
 Example:
   mksync setting unhold claude/settings.json model
 
-Exits 0 when released or not held, 1 when the record can't be saved, 2 on a
-usage error.
+Exits 0 when released or not held, 1 with no machine record or when it
+can't be saved, 2 on a usage error.
 `,
   "setting revert": `usage: mksync setting revert <file> [<key>] [--dry-run | --yes]
 

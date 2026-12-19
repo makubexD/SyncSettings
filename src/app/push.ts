@@ -86,6 +86,9 @@ export interface PushDeps {
   /** `mksync setting hold` on the whole file at repo path `path` (the
    * picker's `h`). */
   readonly holdFile: (path: string) => Promise<Result>;
+  /** Whether the picker offers `h` for the file at repo path `path`: any
+   * entry but a file inside a `dir` entry, held only as a whole folder. */
+  readonly offersHold: (path: string) => boolean;
   /** Whether the first-sync picker offers `p` for the file at repo path
    * `path`: its entry is `json` or `whole`. */
   readonly offersKeep: (path: string) => boolean;
@@ -197,18 +200,17 @@ const CHOICE_QUESTION =
 const HOLD_QUESTION =
   "  Send this machine's version (s), take the repo's (r), skip (k) or hold it here (h)? [s/r/k/h] ";
 
-/** The picker's question with no `p`: with a record it offers `h` and ends
- * with the suggestion in brackets; without one it offers neither. */
-function choiceQuestion(suggestion: Choice | undefined): string {
-  return suggestion === undefined
-    ? CHOICE_QUESTION
-    : `${HOLD_QUESTION}[${suggestion}] `;
+/** The picker's question with no `p`: `h` where the file can be held, and the
+ * suggestion, when there is one, in brackets at the end. */
+function choiceQuestion(hold: boolean, suggestion: Choice | undefined): string {
+  const question = hold ? HOLD_QUESTION : CHOICE_QUESTION;
+  return suggestion === undefined ? question : `${question}[${suggestion}] `;
 }
 
 /** The picker's line for any other answer, before it asks again. */
 const PICK_CHOICE = "  Pick s, r or k.\n";
 
-/** The same, with a record and no `p`. */
+/** The same, when the question offers `h` and no `p`. */
 const PICK_CHOICE_HOLD = "  Pick s, r, k or h.\n";
 
 /** The same, when the question offers `p` (and `h`). */
@@ -481,6 +483,9 @@ type GuardOutcome =
       readonly take: readonly string[];
       /** The files whose differences stay in the profile (`p`). */
       readonly keep: readonly string[];
+      /** The files to hold on this machine (`h`), also under `skip`; held
+       * only once the push goes on past its checks. */
+      readonly hold?: readonly string[];
       readonly partial: boolean;
       readonly nothingToSend?: boolean;
     };
@@ -489,19 +494,24 @@ type GuardOutcome =
  * hold it here. */
 type Choice = "s" | "p" | "r" | "k" | "h";
 
-/** What one file's question offers: `p` with its profile and the suggestion
- * an empty answer takes, or only `s`, `r` and `k`, with a suggestion when
- * there is a machine record and none without one. */
+/** What one file's question offers: `p` with its profile (and `h`), or only
+ * `s`, `r` and `k`, plus `h` where the file can be held. A suggestion, which
+ * an empty answer takes, comes with a machine record; none without one. */
 type ChoiceOffer =
-  | { readonly keep: false; readonly suggestion: Choice | undefined }
+  | {
+      readonly keep: false;
+      readonly hold: boolean;
+      readonly suggestion: Choice | undefined;
+    }
   | {
       readonly keep: true;
+      readonly hold: true;
       readonly profile: string;
       readonly suggestion: Choice;
     };
 
 /** The choice `answer` names, ignoring case and spaces around it; an empty
- * answer takes the suggestion, and `p` counts only where it is offered. */
+ * answer takes the suggestion, and `p` and `h` count only where offered. */
 export function pickChoice(
   answer: string,
   offer: ChoiceOffer,
@@ -513,9 +523,8 @@ export function pickChoice(
   if (typed === "p") {
     return offer.keep ? "p" : undefined;
   }
-  // `h` needs a record; only a question with no record has no suggestion.
   if (typed === "h") {
-    return offer.keep || offer.suggestion !== undefined ? "h" : undefined;
+    return offer.hold ? "h" : undefined;
   }
   return typed === "s" || typed === "r" || typed === "k" ? typed : undefined;
 }
@@ -530,12 +539,12 @@ async function askOneChoice(
 ): Promise<Choice | undefined> {
   const question = offer.keep
     ? keepQuestion(offer.profile, offer.suggestion)
-    : choiceQuestion(offer.suggestion);
+    : choiceQuestion(offer.hold, offer.suggestion);
   const pick = offer.keep
     ? PICK_CHOICE_KEEP
-    : offer.suggestion === undefined
-      ? PICK_CHOICE
-      : PICK_CHOICE_HOLD;
+    : offer.hold
+      ? PICK_CHOICE_HOLD
+      : PICK_CHOICE;
   for (;;) {
     const answer = await deps.askChoice(question);
     if (answer === undefined) {
@@ -553,26 +562,46 @@ async function askOneChoice(
 function offerFor(path: string, deps: PushDeps): ChoiceOffer {
   const profile = deps.recordProfile();
   if (profile === undefined) {
-    return { keep: false, suggestion: undefined };
+    return { keep: false, hold: false, suggestion: undefined };
   }
   if (!deps.offersKeep(path)) {
-    return { keep: false, suggestion: noKeepSuggestionFor(profile) };
+    return {
+      keep: false,
+      hold: deps.offersHold(path),
+      suggestion: noKeepSuggestionFor(profile),
+    };
   }
-  return { keep: true, profile: profile.name, suggestion: suggestionFor(profile) };
+  return {
+    keep: true,
+    hold: true,
+    profile: profile.name,
+    suggestion: suggestionFor(profile),
+  };
 }
+
+/** The `Held` line's last sentence end, replaced by the undo hint. */
+const HELD_LINE_END = ".\n";
 
 /**
  * Contract "Front door", the picker's `h`: hold the whole file as
- * `mksync setting hold <file>` does and print its line, indented; a hold
- * that can't be saved prints its error. Either way the file is skipped.
+ * `mksync setting hold <file>` does and print its line, indented, with the
+ * command that undoes it; a hold that can't be saved prints its error. Either
+ * way the file was skipped.
  */
 async function holdHere(path: string, deps: PushDeps): Promise<void> {
   const held = await deps.holdFile(path);
-  deps.print(
-    held.code === 0
-      ? { code: 0, stdout: `  ${held.stdout}`, stderr: "" }
-      : { code: 0, stdout: "", stderr: held.stderr },
-  );
+  if (held.code !== 0) {
+    deps.print({ code: 0, stdout: "", stderr: held.stderr });
+    return;
+  }
+  const line = held.stdout.endsWith(HELD_LINE_END)
+    ? held.stdout.slice(0, -HELD_LINE_END.length)
+    : held.stdout.trimEnd();
+  deps.print({
+    code: 0,
+    stdout: `  ${line} (undo: mksync setting unhold ${layerEntryFile(path)}).\n`,
+    stderr: "",
+  });
 }
 
 /** The `?` paths of a diff report, in path order. */
@@ -608,6 +637,7 @@ async function pickFirstSync(
   const take: string[] = [];
   const skip: string[] = [];
   const keep: string[] = [];
+  const hold: string[] = [];
   let ended = false;
   for (const path of unknown) {
     if (ended) {
@@ -631,7 +661,7 @@ async function pickFirstSync(
       keep.push(path);
     }
     if (choice === "h") {
-      await holdHere(path, deps);
+      hold.push(path);
     }
     if (choice !== "s" && choice !== "p") {
       skip.push(path);
@@ -645,6 +675,7 @@ async function pickFirstSync(
     skip,
     take,
     keep,
+    hold,
     partial: skip.length > 0,
     nothingToSend: skip.length === unknown.length,
   };
@@ -985,6 +1016,12 @@ export async function executePush(
   // The commit stages every push path, so a stale `IN` file would be sent.
   if (guard.skip.length > 0 && !cleanBeforeValues) {
     return { code: 1, stdout: "", stderr: IN_BUT_DIRTY };
+  }
+
+  // Contract "Front door": the picker's `h` files are held only now, past
+  // every check that stops the push, so a stopped push holds nothing.
+  for (const path of guard.hold ?? []) {
+    await holdHere(path, deps);
   }
 
   // Contract "Front door": the picker's `r` files are imported before the
