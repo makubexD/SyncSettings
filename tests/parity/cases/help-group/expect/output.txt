@@ -3,6 +3,10 @@ usage: mksync setting <command>
 Commands:
   list          the settings the layers above the base set
   move          move one setting, or one whole file, into another layer
+  hold          keep one setting this machine's own: never sent, never
+                overwritten
+  unhold        end a hold
+  revert        take the repo's value back for one setting
 
 Run mksync setting <command> --help for its options.
 usage: mksync machine <command>

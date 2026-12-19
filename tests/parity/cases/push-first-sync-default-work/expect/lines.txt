@@ -1,6 +1,6 @@
 # 1
 Send this machine's version (s), keep its differences in profile work-1 (p), take the repo's (r), skip (k) or hold it here (h)? [p]
-Send this machine's version (s), take the repo's (r), skip (k) or hold it here (h)? [s/r/k/h] [k]
+Send this machine's version (s), take the repo's (r) or skip (k)? [s/r/k] [k]
 Send this machine's version (s), keep its differences in profile work-1 (p), take the repo's (r), skip (k) or hold it here (h)? [p]
 Nothing to send.
 ! Pick s
