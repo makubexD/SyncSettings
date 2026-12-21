@@ -3,19 +3,23 @@
 # Run it as your own user, not with sudo. Running it again is safe.
 set -euo pipefail
 
-cd "$(dirname "${BASH_SOURCE[0]}")/.."
-REPO_ROOT=$PWD
+# The script's own folder, and the settings repo: the folder given as the
+# argument (the program's built-in copy runs from a temp folder and always
+# names it), else the folder above the script, a clone's bootstrap/. main cds
+# there once the arguments are read.
+SCRIPT_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+REPO_ROOT=$(cd "$SCRIPT_DIR/.." && pwd)
 
 # The program that syncs the config files: the one `mksync setup` ran from
 # (MKSYNC_PROGRAM), so a fresh machine whose bin folder is not on PATH yet still
-# reaches it; else mksync from PATH; else the clone's launcher, which needs Bun
-# or Node (bootstrap already cd'd here).
+# reaches it; else mksync from PATH; else none, and the steps that need it fail
+# with a hint (need_mksync).
 if [[ -n ${MKSYNC_PROGRAM:-} && -x $MKSYNC_PROGRAM ]]; then
     MKSYNC=$MKSYNC_PROGRAM
 elif command -v mksync >/dev/null 2>&1; then
     MKSYNC=mksync
 else
-    MKSYNC=./mksync
+    MKSYNC=''
 fi
 
 # Helpers the steps below call, kept here so bootstrap needs no jq to start.
@@ -71,6 +75,9 @@ PACKAGES_DIR=$REPO_ROOT/packages/linux
 ROOT=${BOOTSTRAP_ROOT:-}
 SUDO=(sudo)
 DRY_RUN=0
+# mksync bootstrap: the package steps only, without import, links, plugins and
+# preview.
+PACKAGES_ONLY=0
 FAILED=()
 INSTALLED=0
 UNCHANGED=0
@@ -107,21 +114,58 @@ run_step() {
 }
 
 usage() {
-    printf 'Usage: %s [--dry-run]\n' "${BASH_SOURCE[0]##*/}"
-    printf 'Restore this machine from the repo. --dry-run prints what would change and changes nothing.\n'
+    printf 'Usage: %s [--dry-run] [--packages-only] [<settings folder>]\n' "${BASH_SOURCE[0]##*/}"
+    printf 'Restore this machine from the settings repo (default: the folder above this script).\n'
+    printf -- '--dry-run prints what would change and changes nothing.\n'
+    printf -- '--packages-only installs the packages and skips import, links, plugins and preview.\n'
 }
 
+# Options, and at most one folder: the settings repo, which must hold
+# packages/linux.
 parse_args() {
-    if (( $# > 1 )); then
-        usage >&2
-        exit 1
+    local arg folder=''
+    for arg in "$@"; do
+        case $arg in
+            --dry-run) DRY_RUN=1 ;;
+            --packages-only) PACKAGES_ONLY=1 ;;
+            -h|--help) usage; exit 0 ;;
+            -*) usage >&2; exit 1 ;;
+            *)
+                if [[ -n $folder ]]; then
+                    usage >&2
+                    exit 1
+                fi
+                folder=$arg
+                ;;
+        esac
+    done
+    if [[ -z $folder ]]; then
+        return 0
     fi
-    case ${1:-} in
-        '') ;;
-        --dry-run) DRY_RUN=1 ;;
-        -h|--help) usage; exit 0 ;;
-        *) usage >&2; exit 1 ;;
-    esac
+    if [[ ! -d $folder/packages/linux ]]; then
+        printf 'ERROR: %s has no packages/linux folder.\n' "$folder" >&2
+        exit 2
+    fi
+    REPO_ROOT=$(cd "$folder" && pwd)
+    PACKAGES_DIR=$REPO_ROOT/packages/linux
+}
+
+# The package check: beside this script in the program's built-in copy, else
+# the clone's scripts/ci/. Run with bash, as a temp copy isn't executable.
+check_packages_script() {
+    if [[ -f $SCRIPT_DIR/check-packages.sh ]]; then
+        printf '%s\n' "$SCRIPT_DIR/check-packages.sh"
+    else
+        printf '%s\n' "$SCRIPT_DIR/../scripts/ci/check-packages.sh"
+    fi
+}
+
+# Fail the step named $1 when there is no program to run (MKSYNC above).
+need_mksync() {
+    if [[ -z $MKSYNC ]]; then
+        status ERROR "$1" 'mksync not found; install it first'
+        return 1
+    fi
 }
 
 # A KEY=VALUE field from the os-release file, with quotes stripped.
@@ -144,7 +188,7 @@ check_machine() {
         printf 'ERROR: bootstrap needs Ubuntu.\n' >&2
         exit 2
     fi
-    if ! scripts/ci/check-packages.sh "$PACKAGES_DIR"; then
+    if ! bash "$(check_packages_script)" "$PACKAGES_DIR"; then
         printf 'ERROR: fix packages/linux first.\n' >&2
         exit 2
     fi
@@ -668,6 +712,7 @@ step_import() {
     if (( DRY_RUN )); then
         return 0
     fi
+    need_mksync import || return 1
     # Under mksync setup, MKSYNC_SETUP_EXISTING is its fourth answer, and this
     # step carries it out here, so the links, plugins and preview after it see
     # the files. Setup already confirmed, so its import doesn't ask again.
@@ -873,6 +918,7 @@ step_preview() {
     if (( NO_SESSION )); then
         return 0
     fi
+    need_mksync preview || return 1
     "$MKSYNC" preview </dev/null || return 1
 }
 
@@ -882,9 +928,14 @@ print_summary() {
     for step in "${FAILED[@]}"; do
         status ERROR "$step" 'failed'
     done
+    # mksync bootstrap has nothing more to point at: the packages were all.
+    if (( PACKAGES_ONLY )); then
+        return 0
+    fi
     printf 'Next: docs/restore.md\n'
     if (( NO_SESSION )); then
-        printf 'Rerun ./bootstrap/linux.sh from a terminal on the desktop to finish.\n'
+        # Only import and preview were skipped, and mksync pull runs both.
+        printf 'Run mksync pull from a terminal on the desktop to finish.\n'
     fi
 }
 
@@ -902,6 +953,7 @@ drop_sudo() {
 
 main() {
     parse_args "$@"
+    cd "$REPO_ROOT"
     check_machine
     WORK=$(mktemp -d)
     trap 'rm -rf "$WORK"' EXIT
@@ -916,11 +968,15 @@ main() {
     run_step npm step_npm
     run_step pipx step_pipx
     run_step tools step_tools
-    run_step import step_import
-    run_step links step_links
-    run_step plugins step_plugins
+    if (( PACKAGES_ONLY == 0 )); then
+        run_step import step_import
+        run_step links step_links
+        run_step plugins step_plugins
+    fi
     run_step vscode step_vscode
-    run_step preview step_preview
+    if (( PACKAGES_ONLY == 0 )); then
+        run_step preview step_preview
+    fi
     print_summary
     (( ${#FAILED[@]} == 0 ))
 }

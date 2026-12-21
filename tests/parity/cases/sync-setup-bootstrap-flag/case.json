@@ -1,5 +1,5 @@
 {
-  "description": "On Ubuntu with an executable bootstrap/linux.sh, the v2 setup with --bootstrap writes the record and the profile, then runs the script without asking the question, and setup ends with its exit code; exit 0 (Machines (program only), mksync setup, bootstrap).",
+  "description": "On Ubuntu (the bootstrap stub in place of the built-in one), the v2 setup with --bootstrap writes the record and the profile, then runs the script without asking the question, and setup ends with its exit code; exit 0 (Machines (program only), mksync setup, bootstrap).",
   "os": [
     "linux"
   ],

@@ -577,12 +577,10 @@ tree_diff() {
 }
 
 # Remove the program files copied into the temp repo, so the repo comparison
-# sees only the case's own files. `scripts` goes too when nothing is left in it.
+# sees only the case's own files.
 strip_engine() {
     local repo=$1
     rm -f "$repo/mksync" "$repo/sync-config.json" "$repo/sync-config.v2.json" "$repo/.user-values.json"
-    rm -rf "$repo/scripts/ci"
-    rmdir "$repo/scripts" 2> /dev/null || true
 }
 
 # The permission bits of a file: GNU and BSD `stat` spell the option differently.
@@ -768,22 +766,23 @@ write_getent_stub() {
     chmod +x "$temp/bin/getent" || die 'making the getent stub executable failed'
 }
 
-# Write the bootstrap stub into the case's repo: `bootstrap/linux.sh` appends
-# `ran <MKSYNC_SETUP_EXISTING>` to $temp/bootstrap.log and prints BOOTSTRAP RAN,
-# then exits 0; it imports nothing, so a case's home shows setup imported nothing. The front
-# door runs the repo's own file, so this is the one stub inside a compared tree;
-# its log stays outside both trees. `$0` is the repo's absolute path, or the
-# relative one the caller ran from the repo root, so its two parents are $temp.
+# Write the bootstrap stub outside both compared trees, for SYNC_BOOTSTRAP_SCRIPT
+# to name in place of the program's built-in bootstrap: it appends
+# `ran <MKSYNC_SETUP_EXISTING> <settings folder> [<options>]` to
+# $temp/bootstrap.log, with the folder as the placeholder <REPO>, prints
+# BOOTSTRAP RAN and exits 0; it imports nothing, so a case's home shows setup
+# imported nothing.
 write_bootstrap_stub() {
     local temp=$1
-    mkdir -p "$temp/repo/bootstrap" || die 'creating the bootstrap stub folder failed'
+    mkdir -p "$temp/bootstrap-stub" || die 'creating the bootstrap stub folder failed'
     # shellcheck disable=SC2016  # the stub's own $ expansions run when the stub runs
     printf '%s\n' \
         '#!/bin/sh' \
-        "printf 'ran %s\\n' \"\${MKSYNC_SETUP_EXISTING-}\" >> \"\${0%/*}/../../bootstrap.log\"" \
+        "folder=\${1-}; [ \"\$folder\" = '$temp/repo' ] && folder='<REPO>'" \
+        '[ $# -gt 0 ] && shift' \
+        "printf 'ran %s %s%s\\n' \"\${MKSYNC_SETUP_EXISTING-}\" \"\$folder\" \"\${*:+ \$*}\" >> '$temp/bootstrap.log'" \
         "printf 'BOOTSTRAP RAN\\n'" \
-        'exit 0' > "$temp/repo/bootstrap/linux.sh" || die 'writing the bootstrap stub failed'
-    chmod +x "$temp/repo/bootstrap/linux.sh" || die 'making the bootstrap stub executable failed'
+        'exit "${PARITY_BOOTSTRAP_EXIT:-0}"' > "$temp/bootstrap-stub/linux.sh" || die 'writing the bootstrap stub failed'
 }
 
 # -- One case ------------------------------------------------------------------
@@ -821,9 +820,6 @@ run_case() {
         # A hard link to the run's own copy: a copy per case costs 100 MB each.
         ln "$work/mksync" "$t/repo/mksync" || die 'copying the program failed'
     fi
-    # The program runs the leak scan from the repo.
-    mkdir -p "$t/repo/scripts"
-    cp -a "$REPO/scripts/ci" "$t/repo/scripts/" || die 'copying scripts/ci failed'
     printf '%s\n' "$config_json" > "$t/repo/$config_file"
     if [[ $(jq -r 'has("values")' "$dir/case.json") == true ]]; then
         jq -c '.values' "$dir/case.json" > "$t/repo/.user-values.json" \
@@ -956,7 +952,12 @@ run_case() {
     if [[ " $stubs " == *' bootstrap '* ]]; then
         bootstrap_stub=true
         write_bootstrap_stub "$t"
+        path_env+=(SYNC_BOOTSTRAP_SCRIPT="$t/bootstrap-stub/linux.sh")
     fi
+    # No case sees the runner's own OS: an os-release that doesn't exist reads
+    # as an unknown system, so CI's Ubuntu never offers the bootstrap. A case
+    # sets SYNC_OS_RELEASE itself to be Ubuntu, after this in `env`.
+    path_env+=(SYNC_OS_RELEASE="$t/no-os-release")
 
     # Optional case env: a string sets the variable, null unsets it. Applied by
     # `env` after HOME is set, so a case can unset HOME or USERPROFILE too.

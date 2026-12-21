@@ -568,7 +568,8 @@ check and reports in the order below:
 ERROR: commit or stash changes outside dotfiles/ first.
 ```
 
-**Leak scan.** `scripts/ci/leak-scan.sh` runs on the sync paths, with `machines/` and `profiles/` replaced by what
+**Leak scan.** The leak scan (`scripts/ci/leak-scan.sh`, built into the program, so the repo needs no copy) runs
+on the sync paths, with `machines/` and `profiles/` replaced by what
 they hold but their records and profiles: the layer folders (`machines/<name>/`, `profiles/<profile>/`) and any other
 file or link. A record and a profile hold values by design once the repo is private, so only the regular files
 `machines/*.json` and `profiles/*.json` aren't scanned; a store folder that can't be listed is scanned whole. Skipping it is not an option: a scan that cannot run stops
@@ -580,7 +581,7 @@ file keeps its drive (`C:\…`): the drive's colon is part of the path, so the l
 | Scan result                                    | Message                                                              |
 | ---------------------------------------------- | -------------------------------------------------------------------- |
 | Exit 1                                         | `ERROR: the leak scan found the lines above; nothing was committed.` |
-| Script or bash missing, or any other exit code | `ERROR: leak scan could not run; nothing was committed.`             |
+| Bash missing, or any other exit code           | `ERROR: leak scan could not run; nothing was committed.`             |
 
 When a rule hits, the scan prints its hit lines, then a blank line, then one hint for each rule that hit, once per
 rule and in the order the rules run. A hint never repeats the matched text.
@@ -615,7 +616,8 @@ scan, the cached values. Besides:
   (`git log -z --name-only`, so a path git would quote is read as it is). While the repo is public, a commit that adds or changes a path under `profiles/` or
   `machines/` is refused with the guard's `refused` line for that path, even when a later commit removed it from the
   index, because pushing the branch would publish it.
-- **The leak scan stays bash.** `mksync` runs `bash scripts/ci/leak-scan.sh`. With no `bash` on `PATH` (a Windows
+- **The leak scan stays bash.** `mksync` writes its built-in copy of `scripts/ci/leak-scan.sh` to a temp folder,
+  runs it with `bash` in the repo root and removes the folder (split S2, [Settings repo](#settings-repo)). With no `bash` on `PATH` (a Windows
   machine without Git Bash) the scan can't run, and the commit stops with that line.
 - **Cached values with a record.** The values searched are the record's and its profile's, where `.user-values.json`
   holds them without one.
@@ -1131,7 +1133,7 @@ that isn't the recorded one: `Repo      : <path>  (using this folder's clone; yo
 | `mksync push [--yes] [--force] [-m <msg>] [path…]` | First runs `git fetch -q origin master`: any commit in `HEAD..origin/master` stops it with `ERROR: origin has updates; run mksync pull first.`, nothing exported (a failed fetch skips this check), unless those commits change none of the files it compares: it then runs `git merge --ff-only origin/master` and prints `  Took <n> commit(s) from origin first; none of them change a file this push sends.` before going on. A commit changes a compared file when it changes `sync-config.json`, a `profiles/<name>.json` or `machines/<name>.json`, or any layer of a file the push's diff labels or leaves out for a missing value; a failed diff or fast-forward stops it as before. Then asks for every value of this machine's entries that nothing fills, picked paths or not (with `--yes`, an unknown one stops it), then the diff guards it (with no sync point it reads the repo's history, and without `--yes` it asks about each `?` file instead): an `IN` file is left alone, a `BOTH` file stops it unless `--force`. Then runs the export without the `IN` files. Picked paths go to the diff and the export as `--only`. Any path, an `IN` file left alone, an `r` or `k` answer to the first-sync question, or a failed diff passed with `--force` makes `mksync commit` run with `--partial`, so that push records no sync point. Nothing changed: `Nothing to send`. Otherwise shows `git status --short` (over `dotfiles`, `packages`, `sync-config.json`, `profiles` and `machines`), asks `Open a PR with these changes? [y/N]`, then runs `mksync commit` | 0, or the failing step's code                                           |
 | `mksync diff [path…]`                              | Fetches `origin master` with the status's 15-second timeout; offline prints `Offline: comparing with the last fetch.` and carries on. Then runs `mksync export --diff` ([Diff](#diff)) and prints it [for people](#mksync-diff-for-people): each changed file under a plain heading, with its changed lines and what to do next. Picked paths go through as `--only`, so only those are labeled and counted. Writes nothing                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        | 0 when nothing differs, 3 when something does, or 1 on an error         |
 | `mksync check`, `mksync preview`                   | The [import check](#import-check) and the [export preview](#export-preview); neither writes anything                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              | 0, 3 from a check that found changes, or 1 on an error                  |
-| `mksync setup [--yes] [--bootstrap] …`             | Doctor first: a `MISSING` line stops setup with exit 1, before the import check or any question. Then the scan, the profiles, the machine record's questions with the import check's and diff's summary above question 4, and on Ubuntu with an executable `bootstrap/linux.sh` `Also restore apps and packages … [y/N]` (`--bootstrap` chooses it). Then the summary, the guard block and `Save these choices and copy the settings?` ([`mksync setup`](#mksync-setup)); only a yes writes anything. The bootstrap runs question 4's choice as its import step; without it, setup acts on question 4. macOS and Windows never ask, and `--bootstrap` there is `ERROR: --bootstrap is Ubuntu only.`, exit 1, before the doctor. Ctrl-C at a question or the review cancels (exit 130); during the run it starts nothing more (exit 130).                                                                                                                                                                                                          | 0, 1 on an error, 2 on a usage error, 130 when cancelled or interrupted |
+| `mksync setup [--yes] [--bootstrap] …`             | Doctor first: a `MISSING` line stops setup with exit 1, before the import check or any question. Then the scan, the profiles, the machine record's questions with the import check's and diff's summary above question 4, and on Ubuntu `Also restore apps and packages … [y/N]` (`--bootstrap` chooses it). Then the summary, the guard block and `Save these choices and copy the settings?` ([`mksync setup`](#mksync-setup)); only a yes writes anything. The bootstrap runs question 4's choice as its import step; without it, setup acts on question 4. macOS and Windows never ask, and `--bootstrap` there is `ERROR: --bootstrap is Ubuntu only.`, exit 1, before the doctor. Ctrl-C at a question or the review cancels (exit 130); during the run it starts nothing more (exit 130).                                                                                                                                                                                                          | 0, 1 on an error, 2 on a usage error, 130 when cancelled or interrupted |
 | `mksync update`                                    | Replaces the installed program with a newer release, checked as the installers check ([Update](#update))                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          | 0, 1 on a failed download or check, 2 run from the clone                |
 | `mksync machine …`, `mksync profile …`             | The machine record, a profile (`mksync profile show`, `mksync profile set`, `mksync profile compare`), the names (`mksync machine list`, `mksync profile list`) and retiring a machine or profile ([Machines](#machines))                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   | as there                                                                |
 | `mksync setting list`, `mksync setting move …`     | Lists the settings the layers above the base set, and moves one setting into another layer ([`mksync setting`](#mksync-setting))                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  | as there                                                                |
@@ -1710,8 +1712,10 @@ finds it as today ([Front door](#front-door)): a config in the working folder or
 - the **starter**: an example `sync-config.json` (`schemaVersion` 2, one example entry), a `.gitignore`, and a
   `.github/workflows/leak-scan.yml` that runs the built-in leak scan on each PR;
 - the **leak scan** (`scripts/ci/leak-scan.sh` today), which `push` runs from the program rather than from the clone;
-- the **Ubuntu bootstrap** (`bootstrap/linux.sh` today), which takes the settings repo's folder as its argument and
-  reads `packages/linux/` there. It stays bash, and its tests keep running it from the source file; one test checks
+- the **Ubuntu bootstrap** (`bootstrap/linux.sh`, with `scripts/ci/check-packages.sh` beside it), which takes the
+  settings repo's folder as its argument and reads `packages/linux/` there. Setup offers it on every Ubuntu machine and
+  runs it as `bash <temp folder>/linux.sh <settings folder>`; `SYNC_BOOTSTRAP_SCRIPT`, when set, names a script to run
+  in its place (the shared cases' stub, as `SYNC_OS_RELEASE` names their os-release). Built in S2 step 3. It stays bash, and its tests keep running it from the source file; one test checks
   the built-in copy equals the source.
 
 Each is updated with the program by `mksync update`, and covered by the release's `SHA256SUMS`.
@@ -1782,8 +1786,19 @@ and packages the repo lists (Ubuntu only)`): runs the built-in bootstrap's packa
 preview steps run only under `setup --bootstrap`. It needs no machine record, so it can run before setup.
 `--dry-run` runs every check and installs nothing, as the script's own `--dry-run` does. It asks nothing itself;
 `sudo` asks for its password, and with no terminal `sudo` fails and the script stops with its `ERROR:` line. On any
-other OS: `ERROR: bootstrap is Ubuntu only.`, exit 1. It ends with the script's exit code, as `setup --bootstrap`
-does, and 130 on Ctrl-C; top-level help's `130 cancelled (setup)` becomes `130 cancelled (setup, bootstrap)`.
+other OS, or a Linux whose os-release `ID` isn't `ubuntu`: `ERROR: bootstrap is Ubuntu only.`, exit 1, before the repo
+lookup (a usage error comes first, exit 2). Then the repo lookup, whose error is the usual one. It runs the script as
+`bash <temp folder>/linux.sh <settings folder> --packages-only [--dry-run]`, with the terminal, and ends with the
+script's exit code, as `setup --bootstrap` does: 130 on Ctrl-C, which reaches the script, not mksync. The script's
+`--packages-only` runs the package steps (apt sources, apt, debs, snaps, fonts, extensions, node, npm, pipx, tools,
+vscode) and skips import, links, plugins and preview. Top-level help's `130 cancelled (setup)` becomes
+`130 cancelled (setup, bootstrap)`. Under `--packages-only` the script's summary (`<n> installed, <n> already there,
+<n> skipped.` and its failed steps) has no `Next:` line. When the script exits 2, stdin isn't a terminal and
+`--dry-run` wasn't given (sudo had no terminal to ask in), mksync adds
+`Run mksync bootstrap from a terminal so sudo can ask for its password.` on stderr after the script's lines, still
+exit 2; it never checks for a terminal before the script, since a cached sudo ticket needs none. Under
+`setup --bootstrap`, a run with no desktop session ends with `Run mksync pull from a terminal on the desktop to
+finish.`, since only the import and preview were skipped. Built in S2 step 4.
 
 **`doctor`** gains two lines after `repo clone with origin`: `settings repo is private` (`WARN the settings repo is
 public; anyone can read it` when `gh repo view --json visibility` says `PUBLIC`; no line when `gh` can't tell), and
@@ -1878,7 +1893,8 @@ works too):
 | `SYNCSETTINGS_RELEASE_URL`        | `https://github.com/makubexD/SyncSettings/releases`                     |
 | `SYNCSETTINGS_TTY`                | stdin if it's a terminal, else `/dev/tty` if readable, else `/dev/null` |
 | `SYNC_ARCH`                       | `uname -m`                                                              |
-| `SYNC_OS_RELEASE` (status, setup) | `/etc/os-release`                                                       |
+| `SYNC_OS_RELEASE` (status, setup, bootstrap) | `/etc/os-release` |
+| `SYNC_BOOTSTRAP_SCRIPT` (setup, bootstrap) | the program's built-in bootstrap; the shared cases name a stub here      |
 
 `install.ps1`, run in PowerShell with a signed-in `gh` as
 `gh api -H 'Accept: application/vnd.github.raw' repos/makubexD/SyncSettings/contents/install.ps1 | Out-String | iex`
@@ -2100,6 +2116,7 @@ Every day:
 
 Set up and look after:
   setup         first run: the machine record, its values, the first sync
+  bootstrap     install the apps and packages the repo lists (Ubuntu only)
   doctor        check what mksync needs
   update        replace mksync with the newest release
   machine       list, show or retire machine records
@@ -2112,7 +2129,7 @@ Options:
   --version     print mksync's version
 
 Exit codes: 0 done, 1 failed, 2 usage error, 3 changes found (check, diff),
-130 cancelled (setup).
+130 cancelled (setup, bootstrap).
 Saying no exits 0 for pull, push and setup, 1 for retire, setting move and
 setting revert.
 A question with no terminal and no answer piped in exits 2; use --yes.
@@ -2280,6 +2297,23 @@ Examples:
 
 Exits 0 when done or stopped, 1 on an error, 2 on a usage error, 130 when
 cancelled.
+```
+
+`mksync bootstrap --help`:
+
+```text
+usage: mksync bootstrap [--dry-run]
+
+Installs the apps and packages the settings repo lists in packages/linux,
+with the Ubuntu bootstrap built into mksync. Settings files stay with mksync
+pull. sudo asks for its password. Ubuntu only.
+
+Options:
+  --dry-run     run every check and install nothing
+
+Exits with the bootstrap's code: 0 done, 1 off Ubuntu, with no settings repo
+found or when a step failed, 2 on a usage error or when this machine can't
+run it (root, not x86_64, the package lists, sudo), 130 when cancelled.
 ```
 
 `mksync update --help`:
@@ -3255,7 +3289,7 @@ Profiles on this machine:
   stderr after it (`none` for an empty list), e.g. a keep whose diff failed:
   `Done: profile, record. Not started: import.` The shared cases can't send a signal, so Ctrl-C is covered by spawned
   runs of the program (`src/app/setup.signal.test.ts`), not by a shared case.
-- **Bootstrap.** On Ubuntu with an executable `bootstrap/linux.sh`, after question 4 and before the summary:
+- **Bootstrap.** On Ubuntu (the os-release `ID` is `ubuntu`), after question 4 and before the summary:
   `Also restore apps and packages from packages/linux (uses sudo)? [y/N] `; `y` chooses it, while an empty answer or
   end of input skips it. `--bootstrap` chooses it without asking, and `--no-bootstrap` or `--yes` alone skips it
   without asking; both flags together stop with `ERROR: --bootstrap and --no-bootstrap can't be used together.`, exit 2. Off Ubuntu `--no-bootstrap` is accepted and does nothing. The `stop` answer to question 4 never asks it. After
@@ -3991,7 +4025,7 @@ cut-over (tag `two-engines-final`).
 | [Package drift](#package-drift)                      | supported                                              | prints nothing                              | prints nothing                                                   |
 | File modes                                           | kept                                                   | kept                                        | not kept: Windows has none                                       |
 | `.user-values.json` access                           | mode 600                                               | mode 600                                    | no inherited access                                              |
-| `mksync setup`                                       | offers `bootstrap/linux.sh` on Ubuntu; `--bootstrap`   | no bootstrap question; `--bootstrap` errors | no bootstrap question; `--bootstrap` errors                      |
+| `mksync setup`                                       | offers the bootstrap on Ubuntu; `--bootstrap`          | no bootstrap question; `--bootstrap` errors | no bootstrap question; `--bootstrap` errors                      |
 | `mksync doctor`                                      | adds the `drift` line                                  | adds `brew`                                 | `bash` hint names Git for Windows                                |
 | `mksync` on `PATH`                                   | `~/.local/bin/mksync`                                  | `~/.local/bin/mksync`                       | `%LOCALAPPDATA%\mksync\mksync.exe`                               |
 | Installer                                            | `install.sh`, `curl … \| bash`, `sudo apt-get install` | `install.sh`, `brew install bash jq`        | `install.ps1`, `irm … \| iex`, winget                            |

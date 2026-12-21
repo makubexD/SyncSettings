@@ -1,0 +1,40 @@
+{
+  "description": "mksync bootstrap on Ubuntu run outside a clone with no clone recorded stops with the repo lookup's error, exit 1, and runs no script (Settings repo, mksync bootstrap; Which clone).",
+  "os": [
+    "linux"
+  ],
+  "git": "remote",
+  "configV2": {
+    "schemaVersion": 2,
+    "modules": {
+      "unsorted": {
+        "description": "Entries converted from v1, not sorted yet."
+      }
+    },
+    "entries": [
+      {
+        "file": "parity/a.conf",
+        "module": "unsorted",
+        "merge": "whole",
+        "localPath": "~/.config/parity/a.conf",
+        "description": "Parity case file"
+      }
+    ]
+  },
+  "env": {
+    "SYNC_OS_RELEASE": "../home/os-release"
+  },
+  "stubs": [
+    "bootstrap"
+  ],
+  "commands": [
+    {
+      "command": "args",
+      "argv": [
+        "bootstrap"
+      ],
+      "cwd": "home",
+      "stderr": true
+    }
+  ]
+}

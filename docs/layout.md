@@ -35,7 +35,7 @@ packages/
     └── *.txt
 
 bootstrap/
-└── linux.sh   Installs from packages/, then runs import
+└── linux.sh   Installs from packages/, then runs import (built into mksync; see below)
 ```
 
 Lists in `packages/` aren't under `dotfiles/`, so no entry owns them and `ORPHAN` doesn't apply. You edit them by hand; see
@@ -59,6 +59,12 @@ package.json         Bun 1.4.4 and the scripts: lint, test, build
 bun.lock             the lockfile; install with bun install --frozen-lockfile
 dist/                build output, gitignored
 ```
+
+Three scripts are sources of the program, not of your settings: `bootstrap/linux.sh`, its package check
+`scripts/ci/check-packages.sh`, and `scripts/ci/leak-scan.sh` are compiled into `mksync` as text. `mksync commit` and
+`push` write the leak scan to a temp folder and run it there; `mksync setup --bootstrap` and `mksync bootstrap` do the
+same with the bootstrap and its check, on the settings folder. So a settings repo needs none of them, and the copies in
+this repo are where they're edited.
 
 One `sync-config.json` (`schemaVersion` 2) holds the config; see [configuration.md](configuration.md).
 

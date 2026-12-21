@@ -1,7 +1,6 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import {
   chmodSync,
-  copyFileSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
@@ -20,19 +19,6 @@ import { executeCommit } from "./commit.ts";
 
 /** The prefix of each test's temp folder, removed after the test. */
 const TEMP_PREFIX = "mksync-commit-";
-
-/** The real scan `commit.sh` runs, copied into the fixture repo so the
- * fixture needs neither the project's scripts nor its own stub. */
-const LEAK_SCAN_SOURCE = join(
-  import.meta.dir,
-  "..",
-  "..",
-  "scripts",
-  "ci",
-  "leak-scan.sh",
-);
-
-const LEAK_SCAN = join("scripts", "ci", "leak-scan.sh");
 
 /** The config file the leak scan requires to exist. */
 const CONFIG_FILE = "sync-config.json";
@@ -68,11 +54,9 @@ const SYNC_POINT_FILE = "last-sync";
 
 const MASTER = "master";
 
-/** What a fixture varies: whether the leak scan is there, what gh answers and
- * whether the clone has an origin to push to. */
+/** What a fixture varies: what gh answers and whether the clone has an origin
+ * to push to. */
 interface FixtureOptions {
-  /** Copy the real leak scan into the clone; false leaves it unable to run. */
-  readonly leakScan?: boolean;
   /** The exit code gh answers with. */
   readonly ghExitCode?: number;
   /** Give the clone an origin, a bare repo beside it, to push to. */
@@ -147,7 +131,7 @@ function fixture(options: FixtureOptions = {}): {
   ghStub: string;
   ghLog: string;
 } {
-  const { leakScan = true, ghExitCode = 0, remote = false } = options;
+  const { ghExitCode = 0, remote = false } = options;
   const folder = mkdtempSync(join(tmpdir(), TEMP_PREFIX));
   tempFolders.push(folder);
 
@@ -159,10 +143,6 @@ function fixture(options: FixtureOptions = {}): {
   git(repoRoot, ["config", MACHINE_ALIAS_KEY, MACHINE_ALIAS]);
 
   writeFileSync(join(repoRoot, CONFIG_FILE), "{}\n");
-  if (leakScan) {
-    mkdirSync(join(repoRoot, "scripts", "ci"), { recursive: true });
-    copyFileSync(LEAK_SCAN_SOURCE, join(repoRoot, LEAK_SCAN));
-  }
   git(repoRoot, ["add", "-A"]);
   git(repoRoot, ["commit", "-q", "-m", "initial"]);
 
@@ -285,34 +265,6 @@ describe("executeCommit", () => {
       expect(result.stderr).toBe(
         `ERROR: run mksync commit from master (current: ${branch}).\n`,
       );
-    },
-  );
-
-  test.skipIf(process.platform === "win32")(
-    "should refuse to commit when the leak scan cannot run (commit-scan-missing)",
-    async () => {
-      // Arrange
-      const { repoRoot, state, ghLog } = fixture({ leakScan: false });
-
-      // Act
-      const result = await executeCommit({
-        repoRoot,
-        config: CONFIG,
-        state,
-        os: "linux",
-        location: stateLocation(state),
-        command: COMMAND,
-      });
-
-      // Assert
-      expect(result.code).toBe(1);
-      expect(result.stderr).toBe(
-        "ERROR: leak scan could not run; nothing was committed.\n",
-      );
-      expect(existsSync(ghLog)).toBe(false);
-      expect(
-        git(repoRoot, ["branch", "--format=%(refname:short)"]).trim(),
-      ).toBe(MASTER);
     },
   );
 

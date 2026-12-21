@@ -33,6 +33,8 @@ const STATUS = { kind: "status" } as const;
 const DOCTOR = { kind: "doctor" } as const;
 
 const UPDATE = { kind: "update" } as const;
+const BOOTSTRAP = { kind: "bootstrap", dryRun: false } as const;
+const BOOTSTRAP_DRY_RUN = { kind: "bootstrap", dryRun: true } as const;
 
 const DIFF = { kind: "diff", paths: [] } as const;
 
@@ -127,6 +129,7 @@ describe("parseArgs help", () => {
     [["profile", "show", "--help"], "profile show"],
     [["profile", "compare", "--help"], "profile compare"],
     [["export", "--help"], "export"],
+    [["bootstrap", "--dry-run", "-h"], "bootstrap"],
     [["commit", "-m", "x", "--help"], "commit"],
   ] as const)("should print help for %j", (argv, topic) => {
     expect(parseArgs(argv)).toEqual(help(topic));
@@ -360,6 +363,29 @@ describe("parseArgs", () => {
 
   test("should refuse a stray argument after update", () => {
     expect(parseArgs(["update", "extra"])).toEqual(unexpectedArgument("extra"));
+  });
+
+  test("should parse bootstrap", () => {
+    expect(parseArgs(["bootstrap"])).toEqual(BOOTSTRAP);
+  });
+
+  test("should parse bootstrap --dry-run, repeated or not", () => {
+    expect(parseArgs(["bootstrap", "--dry-run"])).toEqual(BOOTSTRAP_DRY_RUN);
+    expect(parseArgs(["bootstrap", "--dry-run", "--dry-run"])).toEqual(
+      BOOTSTRAP_DRY_RUN,
+    );
+  });
+
+  test("should refuse an unknown option after bootstrap", () => {
+    expect(parseArgs(["bootstrap", "--force"])).toEqual(
+      unknownOption("--force"),
+    );
+  });
+
+  test("should refuse a stray argument after bootstrap", () => {
+    expect(parseArgs(["bootstrap", "extra"])).toEqual(
+      unexpectedArgument("extra"),
+    );
   });
 
   test("should parse a bare diff", () => {

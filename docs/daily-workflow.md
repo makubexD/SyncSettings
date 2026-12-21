@@ -557,6 +557,10 @@ file: one the repo doesn't have is reported as `EXTRA` and kept.
 On Linux, run it in a terminal on the desktop, because GNOME settings load over the session bus. Their backups go in
 `~/.local/state/sync-settings/dconf/`, and a setting the repo doesn't name stays as it is.
 
+Pull brings settings files only. When the other machine added a package to `packages/linux/`, install it on Ubuntu
+with `mksync bootstrap` (`--dry-run` first to see what it would install); it asks for your `sudo` password and leaves
+your settings files alone.
+
 ## Moving a machine from the old layout
 
 The re-layout moved every file under `dotfiles/<platform>/<tool>/` and split `.gitconfig` into a shared file and a

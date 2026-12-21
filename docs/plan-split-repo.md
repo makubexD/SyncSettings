@@ -24,7 +24,8 @@ which was sanitized, so nothing new is exposed.
    `mksync config migrate`, and setup's new question ("new settings repo or an existing one?"). The `cli` and
    `wizard` skills design the question and any new command before the contract text. Settles the "Open" list below.
    Docs: contract, `design-layers.md`, this plan.
-2. **S2: the program stands alone.** `leak-scan` and the review workflow are embedded or shipped for a settings
+2. **S2: the program stands alone.** **Done** 2026-12-21 ([steps](plan-split-repo-2.md)): the leak scan and the
+   bootstrap are built into the program, and `mksync bootstrap` installs the packages alone. As planned: `leak-scan` and the review workflow are embedded or shipped for a settings
    repo; `bootstrap/linux.sh` takes the settings folder as an argument and ships as a release asset. The shared
    cases already run on settings-only repos; each new rule gets its case first. Docs: `docs/layout.md`,
    `docs/packages.md`.

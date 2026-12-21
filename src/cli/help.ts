@@ -14,6 +14,7 @@ export type HelpTopic =
   | "check"
   | "preview"
   | "setup"
+  | "bootstrap"
   | "update"
   | "statusline"
   | "machine"
@@ -52,6 +53,7 @@ Every day:
 
 Set up and look after:
   setup         first run: the machine record, its values, the first sync
+  bootstrap     install the apps and packages the repo lists (Ubuntu only)
   doctor        check what mksync needs
   update        replace mksync with the newest release
   machine       list, show or retire machine records
@@ -64,7 +66,7 @@ Options:
   --version     print mksync's version
 
 Exit codes: 0 done, 1 failed, 2 usage error, 3 changes found (check, diff),
-130 cancelled (setup).
+130 cancelled (setup, bootstrap).
 Saying no exits 0 for pull, push and setup, 1 for retire, setting move and
 setting revert.
 A question with no terminal and no answer piped in exits 2; use --yes.
@@ -200,6 +202,19 @@ Examples:
 
 Exits 0 when done or stopped, 1 on an error, 2 on a usage error, 130 when
 cancelled.
+`,
+  bootstrap: `usage: mksync bootstrap [--dry-run]
+
+Installs the apps and packages the settings repo lists in packages/linux,
+with the Ubuntu bootstrap built into mksync. Settings files stay with mksync
+pull. sudo asks for its password. Ubuntu only.
+
+Options:
+  --dry-run     run every check and install nothing
+
+Exits with the bootstrap's code: 0 done, 1 off Ubuntu, with no settings repo
+found or when a step failed, 2 on a usage error or when this machine can't
+run it (root, not x86_64, the package lists, sudo), 130 when cancelled.
 `,
   update: `usage: mksync update
 

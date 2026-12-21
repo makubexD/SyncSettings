@@ -185,6 +185,12 @@ folder in the case, so the apt-source and apt-key rows never read the machine's 
 whose `repo/` holds `packages/` without this stub, since export and preview would ask the real managers; so does a
 `packages/` in `unsent/` or `origin/`, unless every command is a `commit`, which never reads them.
 
+With `"stubs": ["bootstrap"]`, `SYNC_BOOTSTRAP_SCRIPT` names a stub outside both compared trees, which the program
+runs in place of its built-in bootstrap: it appends `ran <MKSYNC_SETUP_EXISTING> <settings folder> [<options>]` to the
+case's `bootstrap.log` (the folder as `<REPO>`), which must equal `expect/bootstrap.log`, or stay empty when that file
+is missing. It prints `BOOTSTRAP RAN` and exits 0, or with the code a case sets in `PARITY_BOOTSTRAP_EXIT`. Every case on `run.sh` gets `SYNC_OS_RELEASE` naming a file that doesn't exist, so the runner's own system
+never offers the bootstrap; a case that sets `SYNC_OS_RELEASE` itself is Ubuntu or whatever its file says.
+
 `dconf`, `getent`, `bootstrap` and `packages` are Linux only: `run.ps1` skips a case whose `os` leaves out Windows
 before it looks at the stubs, and fails one that would run on Windows with them.
 
