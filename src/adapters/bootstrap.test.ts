@@ -70,6 +70,7 @@ describe("runBuiltInBootstrap", () => {
 
       // Act
       const code = await runBuiltInBootstrap(SETTINGS_FOLDER, ["--dry-run"], {
+        ...process.env,
         SYNC_BOOTSTRAP_SCRIPT: script,
       });
 
@@ -87,6 +88,7 @@ describe("runBuiltInBootstrap", () => {
 
       // Act
       const code = await runBuiltInBootstrap(SETTINGS_FOLDER, [], {
+        ...process.env,
         SYNC_BOOTSTRAP_SCRIPT: script,
       });
 
