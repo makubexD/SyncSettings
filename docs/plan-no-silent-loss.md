@@ -108,7 +108,8 @@ ever committed: `git log --all -S draft-` finds nothing, and no PR carried it.
    `mksync setting list` shows them in profile `work2` and that a pull keeps them.
 6. **Audit the other machines** (L): a read-only comparison of each `.bak` and dated backup with the live file, on
    work #1 and the personal machine; what they lost gets phase 5's treatment.
-7. **Docs, the project rule, then the private switch** (M): `whole` only for files every machine shares byte for
+7. **Docs, the project rule, then the move to a settings repo** (M; the private switch was replaced on 2026-12-19
+   by the split's S5, [`plan-split-repo.md`](plan-split-repo.md)): `whole` only for files every machine shares byte for
    byte, in `CLAUDE.md` and `docs/configuration.md`; until the switch, copy `<state>` somewhere safe after a push
    that wrote a private layer (`docs/daily-workflow.md`); then `docs/plan-work-machines.md` step 13.
 8. **Day-to-day friction** (N, O, P), found on work #1 on 2026-12-11: setup records the clone's path and every
