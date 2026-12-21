@@ -1569,13 +1569,14 @@ below use the same names for other findings.
 
 ## Open
 
-### The split (S1, [`plan-split-repo.md`](plan-split-repo.md), 2026-12-19)
+### The split ([`plan-split-repo.md`](plan-split-repo.md))
 
-- The starter embedded in the program, or a small public template repo.
-- `bootstrap/linux.sh` as a release asset, or embedded in the program.
-- The schema rule: the program reads `schemaVersion` N and N-1, and `mksync config migrate` rewrites an older
-  settings repo's config through a PR.
-- Where the settings repo's `leak-scan` workflow comes from, and how `doctor` tells it is out of date.
+Decided in S1 (2026-12-21, [contract, "Settings repo"](sync-contract.md#settings-repo)): the starter, the leak scan
+and the Ubuntu bootstrap are built into the program; setup makes or clones the settings repo (`--create-repo`,
+`--clone-repo`, `--repo-folder`); `mksync bootstrap [--dry-run]`; `doctor` checks the repo is private and its
+leak-scan workflow is current; `mksync config migrate` waits for the first config version above 2. Still open:
+
+- Which command refreshes an out-of-date leak-scan workflow in a settings repo (S3).
 - Phase 10 part B's attestation removal, reversed or kept for the public program's releases.
 - The migration order for the work machines, work #2 last.
 

@@ -1694,6 +1694,73 @@ REVERTED vscode settings.json editor.fontSize (backup saved as settings.json.bak
   `sync-config.json` writes it; no period: it is copied).
 - `revert` writes only the local file and its `.bak`: no repo file, no record, no git command.
 
+### Settings repo
+
+Planned in the split ([`plan-split-repo.md`](plan-split-repo.md)); designed with the `cli` and `wizard` skills and
+approved by the user on 2026-12-21. Built in S2 to S4: until a rule here has its shared case and code, the sections
+above describe what the program does. Each rule below gets its shared case before its code.
+
+**Two repos.** The program repo (public) holds the program; it reads no settings from there. A **settings repo**
+(private, one per person) holds `sync-config.json`, `dotfiles/`, `packages/`, `profiles/`, `machines/` and the
+committed values. In every message, help line and doc for users, "the repo" means the settings repo. The program
+finds it as today ([Front door](#front-door)): a config in the working folder or its parents, then `<state>/clone`.
+
+**Built into the program** (decided 2026-12-21, the user's choice A for both):
+
+- the **starter**: an example `sync-config.json` (`schemaVersion` 2, one example entry), a `.gitignore`, and a
+  `.github/workflows/leak-scan.yml` that runs the built-in leak scan on each PR;
+- the **leak scan** (`scripts/ci/leak-scan.sh` today), which `push` runs from the program rather than from the clone;
+- the **Ubuntu bootstrap** (`bootstrap/linux.sh` today), which takes the settings repo's folder as its argument and
+  reads `packages/linux/` there. It stays bash, and its tests keep running it from the source file; one test checks
+  the built-in copy equals the source.
+
+Each is updated with the program by `mksync update`, and covered by the release's `SHA256SUMS`.
+
+**Setup with no settings repo.** When neither lookup finds a config, `mksync setup` no longer stops: it asks first,
+before its other questions. Machines that already have a clone are never asked.
+
+| Step | Asks | Flag | Default | When |
+| --- | --- | --- | --- | --- |
+| repo | `No settings repo found on this machine.` `Make a new private one (from mksync's starter)` or `Use one I already have (clone it)` | `--create-repo` or `--clone-repo` | make a new one | no config found |
+| name | `Name for the new repo` | `--create-repo <name>` | `mksync-settings` | a new one |
+| which | `Which repo? (owner/name)` | `--clone-repo <owner/name>` | none | an existing one |
+| folder | `Folder` | `--repo-folder <path>` | `~/<name>` (the new repo's name, or the cloned repo's name) | no config found |
+
+- `--create-repo` and `--clone-repo` together are a usage error naming both, exit 2. `--repo-folder` without either
+  is a usage error, exit 2. Either flag on a machine that already has a settings repo is a usage error, exit 2:
+  `ERROR: this machine already uses the settings repo at <path>.`
+- A name is letters, digits, `.`, `-` and `_` (GitHub's repo name rule); `owner/name` is one `/` between two such
+  names. A folder that exists and isn't empty is refused at its step, unless it is a clone of that same repo (a rerun).
+- `gh` must be signed in. Setup checks it in its first section, before any question, and stops, exit 1:
+  `ERROR: mksync needs gh signed in to make or clone your settings repo; run gh auth login, then mksync setup again.`
+- Nothing is created before the review. The review lists the step under `This runs:`, with
+  `gh repo create <name> --private` (the starter written to `<folder>`, one first commit, pushed) or
+  `gh repo clone <owner/name> <folder>`, and the equivalent line, e.g. `mksync setup --create-repo mksync-settings`.
+- After a yes, the repo step runs first; setup then goes on with the new folder as its clone and records it in
+  `<state>/clone` when it ends with exit 0. A failure in the repo step stops setup, exit 1, and names what was done.
+  Running setup again with the same answers finishes it: a folder holding the starter with no `origin` gets the
+  remote and the push; a clone of the same repo is used as it is.
+- The lookup error for every other command becomes, exit 1 as today:
+  `ERROR: mksync can't find your settings repo. Run mksync setup to make or clone one.` The moved-folder line stays,
+  with `settings repo` for `SyncSettings clone`.
+- Top-level help's description line becomes `Keeps this machine's settings in step with your settings repo.`
+
+**`mksync bootstrap [--dry-run]`** (a new command, under "Set up and look after": `bootstrap     restore apps and
+packages (Ubuntu only)`): runs the built-in bootstrap on the settings repo's `packages/linux/`. `--dry-run` runs every
+check and installs nothing, as the script's own `--dry-run` does. `setup --bootstrap` runs the same thing. On any
+other OS it refuses as `setup --bootstrap` does. Exit codes: 0 done, 1 the script failed (its own code is not passed
+on), 2 a usage error.
+
+**`doctor`** gains two lines after `repo clone with origin`: `settings repo is private` (`WARN the settings repo is
+public; anyone can read it` when `gh repo view --json visibility` says `PUBLIC`; no line when `gh` can't tell), and
+`leak-scan check is current` (`WARN the repo's leak-scan check is older than this mksync's` when the settings repo's
+workflow differs from the built-in one). Neither changes the exit code. Which command refreshes the workflow is
+decided in S3.
+
+**Config versions.** The program reads `schemaVersion` 2 today ([Config](#config)). From the first version above 2,
+the program reads that version and the one before it, and `mksync config migrate` (designed with that version)
+rewrites an older config through a pull request. Until then there is no `config` command.
+
 ### Install
 
 The installers clone the repo, since the program reads its config there, then install the program from the latest
