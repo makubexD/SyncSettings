@@ -9,12 +9,11 @@
  */
 
 import { endErrorLines } from "../core/error-line.ts";
-import { accessSync, constants as fsConstants, statSync } from "node:fs";
 import { join } from "node:path";
 import { SymlinkRefusal } from "../adapters/atomic.ts";
 import { readOrigin, readSyncPoint } from "../adapters/git.ts";
 import { readOsId } from "../adapters/osname.ts";
-import { run } from "../adapters/process.ts";
+import { runBuiltInBootstrap } from "../adapters/bootstrap.ts";
 import { readScan } from "../adapters/scan.ts";
 import { suggestionSources } from "../adapters/suggest.ts";
 import type { SuggestionSource } from "../adapters/suggest.ts";
@@ -88,9 +87,6 @@ const VALUES_FILE = ".user-values.json";
 
 /** The os-release ID whose machines offer the Ubuntu bootstrap. */
 const UBUNTU = "ubuntu";
-
-/** `bootstrap/linux.sh`, under the repo root. */
-const BOOTSTRAP_SCRIPT = ["bootstrap", "linux.sh"] as const;
 
 /** `setup --bootstrap` off Ubuntu, before doctor runs. */
 const BOOTSTRAP_ONLY_UBUNTU = "ERROR: --bootstrap is Ubuntu only.";
@@ -461,30 +457,13 @@ function isBadRecord(message: string): boolean {
   return message.startsWith(RECORD_ERROR_PREFIX);
 }
 
-/** `[[ -x path ]]` on a regular file, as the bash front door tests the script. */
-function isExecutableFile(path: string): boolean {
-  try {
-    if (!statSync(path).isFile()) {
-      return false;
-    }
-    accessSync(path, fsConstants.X_OK);
-    return true;
-  } catch {
-    return false;
-  }
-}
-
 /**
- * Contract "mksync setup": `bootstrap/linux.sh`, when this machine offers it
- * (Ubuntu, with an executable script); `undefined` otherwise. The flow asks
- * about it before the summary and returns the answer.
+ * Contract "mksync setup": whether this machine offers the bootstrap, which is
+ * built into the program (contract "Settings repo"): Ubuntu, by its
+ * os-release. The flow asks about it before the summary and returns the answer.
  */
-function bootstrapScript(repoRoot: string, os: Os): string | undefined {
-  if (os !== "linux" || readOsId(process.env) !== UBUNTU) {
-    return undefined;
-  }
-  const script = join(repoRoot, ...BOOTSTRAP_SCRIPT);
-  return isExecutableFile(script) ? script : undefined;
+function bootstrapOffered(os: Os): boolean {
+  return os === "linux" && readOsId(process.env) === UBUNTU;
 }
 
 /**
@@ -504,20 +483,16 @@ async function runBootstrap(
   existing: ExistingAction,
   exported: boolean,
 ): Promise<Result | undefined> {
-  const script = bootstrapScript(repoRoot, os);
-  if (script === undefined) {
+  if (!bootstrapOffered(os)) {
     return undefined;
   }
   terminal.closeInput();
-  const bootstrapped = await run([script], {
-    inherit: true,
-    env: {
-      ...bootstrapEnv(process.env, process.execPath),
-      MKSYNC_SETUP_EXISTING: existing,
-      ...(exported ? { MKSYNC_SETUP_EXPORTED: "1" } : {}),
-    },
+  const code = await runBuiltInBootstrap(repoRoot, [], {
+    ...bootstrapEnv(process.env, process.execPath),
+    MKSYNC_SETUP_EXISTING: existing,
+    ...(exported ? { MKSYNC_SETUP_EXPORTED: "1" } : {}),
   });
-  return { code: bootstrapped.code, stdout: "", stderr: "" };
+  return { code, stdout: "", stderr: "" };
 }
 
 /**
@@ -826,7 +801,7 @@ export async function executeSetup(
         today: localDate(new Date()),
         flags: command,
         differ,
-        bootstrapOffered: bootstrapScript(repoRoot, os) !== undefined,
+        bootstrapOffered: bootstrapOffered(os),
         linkedFolders: (profile, record) =>
           readLinkedFolders(home, os, config, profile, record),
         foundLinked: readFoundLinkedPaths(home, os, config),
@@ -873,10 +848,7 @@ export async function executeSetup(
         values: { ...moved.machine, ...outcome.record.values },
       },
     );
-    const script = outcome.bootstrap
-      ? bootstrapScript(repoRoot, os)
-      : undefined;
-    const bootstraps = script !== undefined;
+    const bootstraps = outcome.bootstrap && bootstrapOffered(os);
     const pushes =
       outcome.action === "keep" &&
       (differ.diff?.ok === false || keepExports(differ));

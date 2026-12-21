@@ -1,6 +1,10 @@
 import { describe, expect, test } from "bun:test";
 import { existsSync, readFileSync } from "node:fs";
-import { builtInScript, withScriptFile } from "./script-file.ts";
+import {
+  builtInScript,
+  withScriptFile,
+  withScriptFolder,
+} from "./script-file.ts";
 
 const SCRIPT_TEXT = "#!/usr/bin/env bash\necho hi\n";
 const SCRIPT_NAME = "check.sh";
@@ -77,5 +81,40 @@ describe("builtInScript", () => {
 
     // Assert
     expect(text).toBe(readFileSync(SOURCE, "utf8"));
+  });
+});
+
+describe("withScriptFolder", () => {
+  const FILES = { "main.sh": "echo main\n", "helper.sh": "echo helper\n" };
+
+  test("should write every file into one folder it hands over", async () => {
+    // Act
+    const read = await withScriptFolder(FILES, async (folder) => ({
+      main: readFileSync(`${folder}/main.sh`, "utf8"),
+      helper: readFileSync(`${folder}/helper.sh`, "utf8"),
+      slashes: folder.includes("\\"),
+    }));
+
+    // Assert
+    expect(read).toEqual({
+      main: FILES["main.sh"],
+      helper: FILES["helper.sh"],
+      slashes: false,
+    });
+  });
+
+  test("should remove the folder when the callback throws", async () => {
+    // Arrange
+    let seen = "";
+
+    // Act
+    const run = withScriptFolder(FILES, async (folder) => {
+      seen = folder;
+      throw new Error("boom");
+    });
+
+    // Assert
+    await expect(run).rejects.toThrow("boom");
+    expect(existsSync(seen)).toBe(false);
   });
 });

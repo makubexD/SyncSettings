@@ -16,23 +16,35 @@ const SCRIPT_TMP_PREFIX = "mksync-script-";
 const SCRIPT_MODE = 0o600;
 
 /**
- * Writes `text` to `<temp folder>/<name>`, calls `use` with that path and
- * removes the folder when `use` settles, whether it returns or throws. The
- * path has forward slashes, so Git for Windows' bash reads it as written.
+ * Writes each of `files` (name to text) into one fresh temp folder, calls
+ * `use` with that folder and removes it when `use` settles, whether it
+ * returns or throws. The folder has forward slashes, so Git for Windows' bash
+ * reads paths under it as written.
  */
-export async function withScriptFile<T>(
+export async function withScriptFolder<T>(
+  files: Readonly<Record<string, string>>,
+  use: (folder: string) => Promise<T>,
+): Promise<T> {
+  const folder = mkdtempSync(join(tmpdir(), SCRIPT_TMP_PREFIX));
+  try {
+    for (const [name, text] of Object.entries(files)) {
+      writeFileSync(join(folder, name), text, { mode: SCRIPT_MODE });
+    }
+    return await use(folder.replaceAll("\\", "/"));
+  } finally {
+    rmSync(folder, { recursive: true, force: true });
+  }
+}
+
+/** `withScriptFolder` for one script: `use` gets the file's own path. */
+export function withScriptFile<T>(
   text: string,
   name: string,
   use: (path: string) => Promise<T>,
 ): Promise<T> {
-  const folder = mkdtempSync(join(tmpdir(), SCRIPT_TMP_PREFIX));
-  try {
-    const path = join(folder, name);
-    writeFileSync(path, text, { mode: SCRIPT_MODE });
-    return await use(path.replaceAll("\\", "/"));
-  } finally {
-    rmSync(folder, { recursive: true, force: true });
-  }
+  return withScriptFolder({ [name]: text }, (folder) =>
+    use(`${folder}/${name}`),
+  );
 }
 
 /** What a text import of a script gives: its text as the default export. */
