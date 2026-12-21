@@ -12,8 +12,7 @@ import { endErrorLines } from "../core/error-line.ts";
 import { join } from "node:path";
 import { SymlinkRefusal } from "../adapters/atomic.ts";
 import { readOrigin, readSyncPoint } from "../adapters/git.ts";
-import { readOsId } from "../adapters/osname.ts";
-import { runBuiltInBootstrap } from "../adapters/bootstrap.ts";
+import { isUbuntu, runBuiltInBootstrap } from "../adapters/bootstrap.ts";
 import { readScan } from "../adapters/scan.ts";
 import { suggestionSources } from "../adapters/suggest.ts";
 import type { SuggestionSource } from "../adapters/suggest.ts";
@@ -84,9 +83,6 @@ import type {
 } from "../wizard/setup.ts";
 
 const VALUES_FILE = ".user-values.json";
-
-/** The os-release ID whose machines offer the Ubuntu bootstrap. */
-const UBUNTU = "ubuntu";
 
 /** `setup --bootstrap` off Ubuntu, before doctor runs. */
 const BOOTSTRAP_ONLY_UBUNTU = "ERROR: --bootstrap is Ubuntu only.";
@@ -463,7 +459,7 @@ function isBadRecord(message: string): boolean {
  * os-release. The flow asks about it before the summary and returns the answer.
  */
 function bootstrapOffered(os: Os): boolean {
-  return os === "linux" && readOsId(process.env) === UBUNTU;
+  return isUbuntu(os, process.env);
 }
 
 /**

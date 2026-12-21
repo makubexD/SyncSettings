@@ -226,6 +226,13 @@ export interface StatuslineCommand {
   readonly kind: "statusline";
 }
 
+/** `bootstrap [--dry-run]`: install the packages the settings repo lists, with
+ * the built-in Ubuntu bootstrap (contract "Settings repo"). */
+export interface BootstrapCommand {
+  readonly kind: "bootstrap";
+  readonly dryRun: boolean;
+}
+
 /** `update`: download the latest release and replace the running program. */
 export interface UpdateCommand {
   readonly kind: "update";
@@ -269,6 +276,7 @@ export type ParsedCommand =
   | VersionCommand
   | StatuslineCommand
   | UpdateCommand
+  | BootstrapCommand
   | HelpCommand
   | ParseError;
 
@@ -371,6 +379,7 @@ const COMMAND_TOPICS: readonly HelpTopic[] = [
   "check",
   "preview",
   "setup",
+  "bootstrap",
   "update",
   "statusline",
   "export",
@@ -436,6 +445,10 @@ const MESSAGE_LONG_NEEDS_VALUE = "ERROR: --message needs a value.";
 const STATUSLINE_COMMAND = "statusline";
 
 const UPDATE_COMMAND = "update";
+
+const BOOTSTRAP_COMMAND = "bootstrap";
+
+const BOOTSTRAP_DRY_RUN = "--dry-run";
 
 const SETUP_YES = "--yes";
 
@@ -1516,6 +1529,13 @@ export function parseArgs(typed: readonly string[]): ParsedCommand {
     const extra = argv[1];
     return extra === undefined
       ? { kind: "statusline" }
+      : unexpected(extra);
+  }
+  if (command === BOOTSTRAP_COMMAND) {
+    // A repeated --dry-run counts once, as any flag without a value does.
+    const extra = argv.slice(1).find((arg) => arg !== BOOTSTRAP_DRY_RUN);
+    return extra === undefined
+      ? { kind: "bootstrap", dryRun: argv.includes(BOOTSTRAP_DRY_RUN) }
       : unexpected(extra);
   }
   if (command === UPDATE_COMMAND) {

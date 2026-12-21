@@ -57,6 +57,8 @@ import {
   runSettingMove,
 } from "./app/setting.ts";
 import { executeStatus, fetchOrigin, unsentCount } from "./app/status.ts";
+import { executeBootstrap } from "./app/bootstrap.ts";
+import { isUbuntu, runBuiltInBootstrap } from "./adapters/bootstrap.ts";
 import {
   defaultUpdateDeps,
   executeUpdate,
@@ -95,6 +97,7 @@ import type {
   StatusCommand,
   StatuslineCommand,
   UpdateCommand,
+  BootstrapCommand,
 } from "./cli/parse.ts";
 import { yesNoAnswer } from "./core/answer.ts";
 import type { AnswerDefaults } from "./core/answer.ts";
@@ -310,7 +313,8 @@ type Resolved =
   | CommitCommand
   | SetupCommand
   | StatuslineCommand
-  | UpdateCommand;
+  | UpdateCommand
+  | BootstrapCommand;
 
 type ExecutableCommand =
   | RunCommand
@@ -334,8 +338,15 @@ type ExecutableCommand =
 
 function isResolvedCommand(value: Resolved): value is ExecutableCommand {
   return (
-    "kind" in value && value.kind !== "statusline" && value.kind !== "update"
+    "kind" in value &&
+    value.kind !== "statusline" &&
+    value.kind !== "update" &&
+    value.kind !== "bootstrap"
   );
+}
+
+function isBootstrapCommand(value: Resolved): value is BootstrapCommand {
+  return "kind" in value && value.kind === "bootstrap";
 }
 
 function isStatuslineCommand(value: Resolved): value is StatuslineCommand {
@@ -895,6 +906,8 @@ export function run(argv: readonly string[]): Resolved {
       return parsed;
     case "update":
       return parsed;
+    case "bootstrap":
+      return parsed;
     case "machine-retire":
     case "profile-retire":
     case "profile-set":
@@ -978,6 +991,20 @@ export async function main(argv: readonly string[]): Promise<number> {
   if (isStatuslineCommand(resolved)) {
     process.stdout.write(await statuslineOutput());
     return 0;
+  }
+  if (isBootstrapCommand(resolved)) {
+    // Contract "Settings repo": the script prints its own lines.
+    const result = await executeBootstrap(resolved, {
+      isUbuntu: () => {
+        const os = pickOs(process.env.SYNC_OS, process.platform);
+        return os.ok && isUbuntu(os.value, process.env);
+      },
+      locateRepo: () => locateRepo("pull"),
+      runScript: (repoRoot, args) =>
+        runBuiltInBootstrap(repoRoot, args, process.env),
+    });
+    process.stderr.write(endErrorLines(result.stderr));
+    return result.code;
   }
   if (isUpdateCommand(resolved)) {
     const result = await executeUpdate({

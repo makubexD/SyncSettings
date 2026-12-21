@@ -53,8 +53,9 @@ Checked before writing this plan: `bun build --compile` takes a `.sh` file as a 
   - off Ubuntu, `ERROR: bootstrap is Ubuntu only.`, exit 1;
   - a bad option, exit 2.
 
-  The Ubuntu run is covered by the `tests/linux/bootstrap.sh` stubs, since the shared cases can't fake an Ubuntu
-  machine.
+  As built: step 3's `SYNC_OS_RELEASE` and `SYNC_BOOTSTRAP_SCRIPT` let a shared case fake Ubuntu, so
+  `front-bootstrap-ubuntu` covers the run (the stub logs `<REPO> --packages-only [--dry-run]`); the script's own
+  `--packages-only` is covered by `tests/linux/bootstrap.sh`.
 - The script gains `--packages-only`, used by `mksync bootstrap`: it runs the package steps and skips import, links,
   plugins and preview. `--dry-run` is passed on. The exit code is the script's own, 130 on Ctrl-C.
 - Parser, help and dispatch in `src/cli/` and `src/main.ts`.

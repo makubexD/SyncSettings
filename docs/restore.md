@@ -3,7 +3,7 @@
 This page takes a new machine back to your setup. Bootstrap handles everything the repo can hold. The rest is a short manual
 list, because this repo is public and secrets never go in it.
 
-On Ubuntu, run `./bootstrap/linux.sh`. On Windows, the one-line installer restores your settings; see [Windows](#windows).
+On Ubuntu, setup offers the bootstrap built into `mksync`, and `mksync bootstrap` installs the packages alone. On Windows, the one-line installer restores your settings; see [Windows](#windows).
 On a Mac, see [macOS](#macos): there is no bootstrap, so apps come from Homebrew.
 
 ## Before you lose the machine
@@ -41,8 +41,9 @@ writes nothing, and so does a run with no terminal to answer it: it stops at the
 `ERROR: setup needs a terminal or --yes.`, and the installer ends with `Setup needs a terminal. Run mksync setup when
 ready.` (pass `--yes` to apply without asking).
 Answer yes to `Also restore apps and packages from packages/linux (uses sudo)?`; after the confirm that runs
-`./bootstrap/linux.sh`, described below, whose import step does what question 4 said (back up and replace, keep mine,
-or stop). You can also run the bootstrap yourself from the clone; it then imports as a plain `mksync import` does.
+the bootstrap built into `mksync`, described below, whose import step does what question 4 said (back up and replace,
+keep mine, or stop). To install the apps and packages alone later, run `mksync bootstrap` (`--dry-run` installs
+nothing); it leaves your settings files to `mksync pull`.
 
 On a machine that already has its own changes (a reinstall that kept `HOME`, or a second `setup` after
 `--replace`), read the line above question 4, `Files that are already here?`. `<n> file(s) differ: <i> in, <o> out, <b>
@@ -57,7 +58,7 @@ an `in` file equals an older repo version, and an `unknown` one holds changes no
 keeping it as it does for `out`.
 
 Run it as your own user, not with `sudo`. It installs packages, tools and configs, links the scripts, adds the Claude plugins, and
-ends with `./sync preview`, so the last thing on screen is the state of the machine. Expect it to take a while.
+ends with `mksync preview`, so the last thing on screen is the state of the machine. Expect it to take a while.
 
 ### What it asks
 
@@ -135,11 +136,11 @@ Bootstrap can't do these. Do each one you need:
 Both commands are read-only:
 
 ```bash
-./sync preview
-./bootstrap/linux.sh --dry-run
+mksync preview
+mksync bootstrap --dry-run
 ```
 
-`./sync preview` should print no `DRIFT` line and nothing to send. `--dry-run` should print no `WOULD` line.
+`mksync preview` should print no `DRIFT` line and nothing to send. `--dry-run` should print no `WOULD` line.
 
 Tool pins aren't part of the report, and the tools update themselves, so a restored tool can be older than the one you had
 until it updates.
@@ -181,7 +182,7 @@ the apps behind them (`brew install tmux starship htop gh`, WezTerm, VS Code) yo
 [Before you lose the machine](#before-you-lose-the-machine) and sign in to `gh`.
 
 What's left on Linux only: GNOME settings, the package drift report, and the rest of the Claude Code setup in `~/.claude`
-(settings, hooks, scripts), which still assumes Linux paths. `mksync setup --bootstrap` and `bootstrap/linux.sh` don't
+(settings, hooks, scripts), which still assumes Linux paths. `mksync setup --bootstrap` and `mksync bootstrap` don't
 run on a Mac.
 
 The scripts handle entries whose `platform` is `"macos"`, `"common"`, or a list that names `macos`, and an entry's

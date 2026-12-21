@@ -52,7 +52,7 @@ const TOPICS = Object.keys(HELP_TEXT) as HelpTopic[];
 describe("help texts", () => {
   test("the topics are exactly the contract's", () => {
     expect([...TOPICS].sort() as string[]).toEqual([...TEXTS.keys()].sort());
-    expect(TOPICS.length).toBe(30);
+    expect(TOPICS.length).toBe(31);
   });
 
   for (const topic of TOPICS) {

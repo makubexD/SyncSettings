@@ -8,6 +8,8 @@
  * shared cases' stub, as `SYNC_OS_RELEASE` names their os-release.
  */
 
+import type { Os } from "../core/config/types.ts";
+import { readOsId } from "./osname.ts";
 import { run } from "./process.ts";
 import { builtInScript, withScriptFolder } from "./script-file.ts";
 
@@ -17,6 +19,18 @@ const CHECK_PACKAGES_FILE = "check-packages.sh";
 
 /** The variable naming a script to run in place of the built-in one. */
 const OVERRIDE_VARIABLE = "SYNC_BOOTSTRAP_SCRIPT";
+
+/** The os-release ID of the only machines the bootstrap runs on. */
+const UBUNTU_ID = "ubuntu";
+
+/** Whether the bootstrap can run here: Linux whose os-release (or the file
+ * `SYNC_OS_RELEASE` names) has `ID=ubuntu`. */
+export function isUbuntu(
+  os: Os,
+  env: Readonly<Record<string, string | undefined>>,
+): boolean {
+  return os === "linux" && readOsId(env) === UBUNTU_ID;
+}
 
 /** The bootstrap's files by name, built into the program (`builtInScript`). */
 export async function bootstrapTexts(): Promise<Record<string, string>> {
@@ -38,6 +52,8 @@ export async function bootstrapTexts(): Promise<Record<string, string>> {
  * Runs the bootstrap on `settingsFolder` with `args` after it, in `env` (the
  * child's whole environment), with the terminal inherited, and returns the
  * script's exit code. The built-in copy unless `env` names an override.
+ * Ctrl-C reaches the script, which owns the terminal; mksync waits for it and
+ * ends with its code (130), so the temp folder is still removed.
  */
 export async function runBuiltInBootstrap(
   settingsFolder: string,
@@ -45,13 +61,21 @@ export async function runBuiltInBootstrap(
   env: Readonly<Record<string, string | undefined>>,
 ): Promise<number> {
   const override = env[OVERRIDE_VARIABLE];
-  const runScript = async (script: string): Promise<number> =>
-    (
-      await run(["bash", script, settingsFolder, ...args], {
+  const runScript = async (script: string): Promise<number> => {
+    const waitForScript = (): void => {
+      // The script gets the same SIGINT and decides; mksync only waits.
+    };
+    process.on("SIGINT", waitForScript);
+    try {
+      const result = await run(["bash", script, settingsFolder, ...args], {
         inherit: true,
         env,
-      })
-    ).code;
+      });
+      return result.code;
+    } finally {
+      process.off("SIGINT", waitForScript);
+    }
+  };
   if (override !== undefined && override !== "") {
     return runScript(override);
   }

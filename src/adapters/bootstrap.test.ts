@@ -2,7 +2,7 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { bootstrapTexts, runBuiltInBootstrap } from "./bootstrap.ts";
+import { bootstrapTexts, isUbuntu, runBuiltInBootstrap } from "./bootstrap.ts";
 
 const SOURCE_ROOT = join(import.meta.dir, "..", "..");
 
@@ -94,6 +94,34 @@ describe("runBuiltInBootstrap", () => {
 
       // Assert
       expect(code).toBe(3);
+    },
+  );
+});
+
+describe("isUbuntu", () => {
+  /** An os-release file with `ID=<id>`, for SYNC_OS_RELEASE to name. */
+  function osRelease(id: string): string {
+    const file = join(tempFolder(), "os-release");
+    writeFileSync(file, `PRETTY_NAME="Test"\nID=${id}\n`);
+    return file;
+  }
+
+  test("should be true on Linux when os-release says ubuntu", () => {
+    expect(isUbuntu("linux", { SYNC_OS_RELEASE: osRelease("ubuntu") })).toBe(true);
+  });
+
+  test("should be false on Linux when os-release names another distro", () => {
+    expect(isUbuntu("linux", { SYNC_OS_RELEASE: osRelease("fedora") })).toBe(false);
+  });
+
+  test("should be false on Linux when os-release can't be read", () => {
+    expect(isUbuntu("linux", { SYNC_OS_RELEASE: join(tempFolder(), "none") })).toBe(false);
+  });
+
+  test.each(["windows", "macos"] as const)(
+    "should be false on %s whatever os-release says",
+    (os) => {
+      expect(isUbuntu(os, { SYNC_OS_RELEASE: osRelease("ubuntu") })).toBe(false);
     },
   );
 });

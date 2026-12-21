@@ -83,6 +83,7 @@ for a fork; the [install section](docs/sync-contract.md#install) lists them all.
 | `mksync pull`                                | Gets the latest repo, shows what changes here, and applies it after you say yes                             |
 | `mksync push`                                | Copies this machine's changes into the repo, shows them, and opens a pull request after you say yes         |
 | `mksync setup`                               | First run on a machine. On Ubuntu it also offers to restore your apps and packages                          |
+| `mksync bootstrap`                           | On Ubuntu, installs the apps and packages in `packages/linux/`; your settings files stay with `mksync pull`  |
 | `mksync doctor`                              | Checks the tools, the GitHub sign-in and the setup, and says how to fix what's missing                      |
 | `mksync update`                              | Replaces the `mksync` program with the latest release, if it's newer                                        |
 | `mksync pull <path>`, `mksync push <path>`   | Takes or sends only the files you name, such as `mksync pull ~/.bashrc`                                     |

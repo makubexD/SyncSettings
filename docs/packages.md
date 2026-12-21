@@ -4,9 +4,10 @@
 compares them with the machine and prints a `DRIFT` line for each difference, but it never changes a list and never installs
 anything.
 
-`./bootstrap/linux.sh` installs from these lists on a new machine; see [restore.md](restore.md). It reads them from the
-settings folder named as its argument (`./bootstrap/linux.sh [--dry-run] [<settings folder>]`), by default the folder
-above the script. For the exact drift rules, see
+`mksync bootstrap` installs from these lists on Ubuntu (`--dry-run` installs nothing), and `mksync setup` offers it on a
+new machine; see [restore.md](restore.md). Both run the bootstrap built into `mksync` on your settings folder. From a
+clone, the script also runs as `./bootstrap/linux.sh [--dry-run] [--packages-only] [<settings folder>]`, by default on
+the folder above it. For the exact drift rules, see
 [sync-contract.md](sync-contract.md#package-drift).
 
 ## The lists

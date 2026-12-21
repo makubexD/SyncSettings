@@ -75,6 +75,9 @@ PACKAGES_DIR=$REPO_ROOT/packages/linux
 ROOT=${BOOTSTRAP_ROOT:-}
 SUDO=(sudo)
 DRY_RUN=0
+# mksync bootstrap: the package steps only, without import, links, plugins and
+# preview.
+PACKAGES_ONLY=0
 FAILED=()
 INSTALLED=0
 UNCHANGED=0
@@ -111,9 +114,10 @@ run_step() {
 }
 
 usage() {
-    printf 'Usage: %s [--dry-run] [<settings folder>]\n' "${BASH_SOURCE[0]##*/}"
+    printf 'Usage: %s [--dry-run] [--packages-only] [<settings folder>]\n' "${BASH_SOURCE[0]##*/}"
     printf 'Restore this machine from the settings repo (default: the folder above this script).\n'
     printf -- '--dry-run prints what would change and changes nothing.\n'
+    printf -- '--packages-only installs the packages and skips import, links, plugins and preview.\n'
 }
 
 # Options, and at most one folder: the settings repo, which must hold
@@ -123,6 +127,7 @@ parse_args() {
     for arg in "$@"; do
         case $arg in
             --dry-run) DRY_RUN=1 ;;
+            --packages-only) PACKAGES_ONLY=1 ;;
             -h|--help) usage; exit 0 ;;
             -*) usage >&2; exit 1 ;;
             *)
@@ -958,11 +963,15 @@ main() {
     run_step npm step_npm
     run_step pipx step_pipx
     run_step tools step_tools
-    run_step import step_import
-    run_step links step_links
-    run_step plugins step_plugins
+    if (( PACKAGES_ONLY == 0 )); then
+        run_step import step_import
+        run_step links step_links
+        run_step plugins step_plugins
+    fi
     run_step vscode step_vscode
-    run_step preview step_preview
+    if (( PACKAGES_ONLY == 0 )); then
+        run_step preview step_preview
+    fi
     print_summary
     (( ${#FAILED[@]} == 0 ))
 }
