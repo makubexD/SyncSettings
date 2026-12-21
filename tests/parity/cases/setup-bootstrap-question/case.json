@@ -1,5 +1,5 @@
 {
-  "description": "On Ubuntu with an executable bootstrap/linux.sh, setup asks the bootstrap question before the summary; y chooses it, with --bootstrap in Same as:, and Enter at the confirm applies; the script runs with MKSYNC_SETUP_EXISTING=backup, so it imports as answer 4 says and setup imports nothing after it, exit 0 (mksync setup, Bootstrap, Then).",
+  "description": "On Ubuntu (the bootstrap stub in place of the built-in one), setup asks the bootstrap question before the summary; y chooses it, with --bootstrap in Same as:, and Enter at the confirm applies; the script runs with MKSYNC_SETUP_EXISTING=backup, so it imports as answer 4 says and setup imports nothing after it, exit 0 (mksync setup, Bootstrap, Then).",
   "os": [
     "linux"
   ],

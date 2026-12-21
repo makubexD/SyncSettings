@@ -1,5 +1,5 @@
 {
-  "description": "On Ubuntu with an executable bootstrap/linux.sh, --no-bootstrap skips the bootstrap without asking: no question, ` --no-bootstrap` ends Same as:, and the script never runs, exit 0 (mksync setup, Bootstrap, Same as).",
+  "description": "On Ubuntu (the bootstrap stub in place of the built-in one), --no-bootstrap skips the bootstrap without asking: no question, ` --no-bootstrap` ends Same as:, and the script never runs, exit 0 (mksync setup, Bootstrap, Same as).",
   "os": [
     "linux"
   ],

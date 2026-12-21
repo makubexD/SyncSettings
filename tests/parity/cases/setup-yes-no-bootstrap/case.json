@@ -1,5 +1,5 @@
 {
-  "description": "On Ubuntu with an executable bootstrap/linux.sh, --yes alone means no: the bootstrap question never prints and never reads the empty stdin, ` --no-bootstrap` ends Same as:, and the script never runs, exit 0 (mksync setup, Bootstrap, Same as).",
+  "description": "On Ubuntu (the bootstrap stub in place of the built-in one), --yes alone means no: the bootstrap question never prints and never reads the empty stdin, ` --no-bootstrap` ends Same as:, and the script never runs, exit 0 (mksync setup, Bootstrap, Same as).",
   "os": [
     "linux"
   ],
