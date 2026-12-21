@@ -4,7 +4,9 @@
 compares them with the machine and prints a `DRIFT` line for each difference, but it never changes a list and never installs
 anything.
 
-`./bootstrap/linux.sh` installs from these lists on a new machine; see [restore.md](restore.md). For the exact drift rules, see
+`./bootstrap/linux.sh` installs from these lists on a new machine; see [restore.md](restore.md). It reads them from the
+settings folder named as its argument (`./bootstrap/linux.sh [--dry-run] [<settings folder>]`), by default the folder
+above the script. For the exact drift rules, see
 [sync-contract.md](sync-contract.md#package-drift).
 
 ## The lists
