@@ -17,6 +17,13 @@ const PACKAGES_ONLY = "--packages-only";
 
 const DRY_RUN = "--dry-run";
 
+/** The script's exit when this machine can't run it, sudo's refusal among them. */
+const CANT_RUN_CODE = 2;
+
+/** After exit 2 with no terminal: sudo had nowhere to ask for its password. */
+const SUDO_HINT =
+  "Run mksync bootstrap from a terminal so sudo can ask for its password.";
+
 /** Where the settings repo is, or the lookup's error line. */
 export type RepoLookup =
   | { readonly ok: true; readonly repoRoot: string }
@@ -26,6 +33,8 @@ export type RepoLookup =
 export interface BootstrapDeps {
   /** Whether this machine runs Ubuntu (Linux, os-release `ID=ubuntu`). */
   readonly isUbuntu: () => boolean;
+  /** Whether stdin, which the script inherits, is a terminal sudo can ask in. */
+  readonly stdinIsTerminal: () => boolean;
   readonly locateRepo: () => RepoLookup;
   /** Runs the bootstrap on `repoRoot` with `args`; its exit code. */
   readonly runScript: (
@@ -50,5 +59,11 @@ export async function executeBootstrap(
     PACKAGES_ONLY,
     ...(command.dryRun ? [DRY_RUN] : []),
   ]);
-  return { code, stdout: "", stderr: "" };
+  // Checked after the script, never before: a cached sudo ticket or a
+  // NOPASSWD rule needs no terminal.
+  const sudoHadNoTerminal =
+    code === CANT_RUN_CODE && !command.dryRun && !deps.stdinIsTerminal();
+  return sudoHadNoTerminal
+    ? failure(SUDO_HINT, code)
+    : { code, stdout: "", stderr: "" };
 }

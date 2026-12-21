@@ -1792,7 +1792,13 @@ lookup (a usage error comes first, exit 2). Then the repo lookup, whose error is
 script's exit code, as `setup --bootstrap` does: 130 on Ctrl-C, which reaches the script, not mksync. The script's
 `--packages-only` runs the package steps (apt sources, apt, debs, snaps, fonts, extensions, node, npm, pipx, tools,
 vscode) and skips import, links, plugins and preview. Top-level help's `130 cancelled (setup)` becomes
-`130 cancelled (setup, bootstrap)`. Built in S2 step 4.
+`130 cancelled (setup, bootstrap)`. Under `--packages-only` the script's summary (`<n> installed, <n> already there,
+<n> skipped.` and its failed steps) has no `Next:` line. When the script exits 2, stdin isn't a terminal and
+`--dry-run` wasn't given (sudo had no terminal to ask in), mksync adds
+`Run mksync bootstrap from a terminal so sudo can ask for its password.` on stderr after the script's lines, still
+exit 2; it never checks for a terminal before the script, since a cached sudo ticket needs none. Under
+`setup --bootstrap`, a run with no desktop session ends with `Run mksync pull from a terminal on the desktop to
+finish.`, since only the import and preview were skipped. Built in S2 step 4.
 
 **`doctor`** gains two lines after `repo clone with origin`: `settings repo is private` (`WARN the settings repo is
 public; anyone can read it` when `gh repo view --json visibility` says `PUBLIC`; no line when `gh` can't tell), and
@@ -2305,9 +2311,9 @@ pull. sudo asks for its password. Ubuntu only.
 Options:
   --dry-run     run every check and install nothing
 
-Exits with the bootstrap's code: 0 done, 1 off Ubuntu or when a step failed,
-2 on a usage error or when this machine can't run it (root, the package
-lists, sudo), 130 when cancelled.
+Exits with the bootstrap's code: 0 done, 1 off Ubuntu, with no settings repo
+found or when a step failed, 2 on a usage error or when this machine can't
+run it (root, not x86_64, the package lists, sudo), 130 when cancelled.
 ```
 
 `mksync update --help`:

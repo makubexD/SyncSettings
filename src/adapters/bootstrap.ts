@@ -20,6 +20,9 @@ const CHECK_PACKAGES_FILE = "check-packages.sh";
 /** The variable naming a script to run in place of the built-in one. */
 const OVERRIDE_VARIABLE = "SYNC_BOOTSTRAP_SCRIPT";
 
+/** Contract "Cancel and interrupt": 128 plus SIGINT's number. */
+const INTERRUPTED_CODE = 130;
+
 /** The os-release ID of the only machines the bootstrap runs on. */
 const UBUNTU_ID = "ubuntu";
 
@@ -53,33 +56,39 @@ export async function bootstrapTexts(): Promise<Record<string, string>> {
  * child's whole environment), with the terminal inherited, and returns the
  * script's exit code. The built-in copy unless `env` names an override.
  * Ctrl-C reaches the script, which owns the terminal; mksync waits for it and
- * ends with its code (130), so the temp folder is still removed.
+ * ends with its code (130). A Ctrl-C while the temp folder is written starts
+ * no script and ends with 130 too. Either way the temp folder is removed.
  */
 export async function runBuiltInBootstrap(
   settingsFolder: string,
   args: readonly string[],
   env: Readonly<Record<string, string | undefined>>,
 ): Promise<number> {
-  const override = env[OVERRIDE_VARIABLE];
-  const runScript = async (script: string): Promise<number> => {
-    const waitForScript = (): void => {
-      // The script gets the same SIGINT and decides; mksync only waits.
-    };
-    process.on("SIGINT", waitForScript);
-    try {
-      const result = await run(["bash", script, settingsFolder, ...args], {
-        inherit: true,
-        env,
-      });
-      return result.code;
-    } finally {
-      process.off("SIGINT", waitForScript);
-    }
+  let interrupted = false;
+  const noteInterrupt = (): void => {
+    // During the script it gets the same SIGINT and decides; mksync waits.
+    interrupted = true;
   };
-  if (override !== undefined && override !== "") {
-    return runScript(override);
+  const runScript = async (script: string): Promise<number> => {
+    if (interrupted) {
+      return INTERRUPTED_CODE;
+    }
+    const result = await run(["bash", script, settingsFolder, ...args], {
+      inherit: true,
+      env,
+    });
+    return result.code;
+  };
+  process.on("SIGINT", noteInterrupt);
+  try {
+    const override = env[OVERRIDE_VARIABLE];
+    if (override !== undefined && override !== "") {
+      return await runScript(override);
+    }
+    return await withScriptFolder(await bootstrapTexts(), (folder) =>
+      runScript(`${folder}/${BOOTSTRAP_FILE}`),
+    );
+  } finally {
+    process.off("SIGINT", noteInterrupt);
   }
-  return withScriptFolder(await bootstrapTexts(), (folder) =>
-    runScript(`${folder}/${BOOTSTRAP_FILE}`),
-  );
 }

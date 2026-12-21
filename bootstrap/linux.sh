@@ -928,9 +928,14 @@ print_summary() {
     for step in "${FAILED[@]}"; do
         status ERROR "$step" 'failed'
     done
+    # mksync bootstrap has nothing more to point at: the packages were all.
+    if (( PACKAGES_ONLY )); then
+        return 0
+    fi
     printf 'Next: docs/restore.md\n'
     if (( NO_SESSION )); then
-        printf 'Rerun ./bootstrap/linux.sh from a terminal on the desktop to finish.\n'
+        # Only import and preview were skipped, and mksync pull runs both.
+        printf 'Run mksync pull from a terminal on the desktop to finish.\n'
     fi
 }
 

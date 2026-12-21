@@ -7,9 +7,9 @@ pull. sudo asks for its password. Ubuntu only.
 Options:
   --dry-run     run every check and install nothing
 
-Exits with the bootstrap's code: 0 done, 1 off Ubuntu or when a step failed,
-2 on a usage error or when this machine can't run it (root, the package
-lists, sudo), 130 when cancelled.
+Exits with the bootstrap's code: 0 done, 1 off Ubuntu, with no settings repo
+found or when a step failed, 2 on a usage error or when this machine can't
+run it (root, not x86_64, the package lists, sudo), 130 when cancelled.
 usage: mksync bootstrap [--dry-run]
 
 Installs the apps and packages the settings repo lists in packages/linux,
@@ -19,9 +19,9 @@ pull. sudo asks for its password. Ubuntu only.
 Options:
   --dry-run     run every check and install nothing
 
-Exits with the bootstrap's code: 0 done, 1 off Ubuntu or when a step failed,
-2 on a usage error or when this machine can't run it (root, the package
-lists, sudo), 130 when cancelled.
+Exits with the bootstrap's code: 0 done, 1 off Ubuntu, with no settings repo
+found or when a step failed, 2 on a usage error or when this machine can't
+run it (root, not x86_64, the package lists, sudo), 130 when cancelled.
 Unknown option: --force
 ERROR: unexpected argument extra.
 ERROR: bootstrap is Ubuntu only.

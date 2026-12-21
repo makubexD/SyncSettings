@@ -782,7 +782,7 @@ write_bootstrap_stub() {
         '[ $# -gt 0 ] && shift' \
         "printf 'ran %s %s%s\\n' \"\${MKSYNC_SETUP_EXISTING-}\" \"\$folder\" \"\${*:+ \$*}\" >> '$temp/bootstrap.log'" \
         "printf 'BOOTSTRAP RAN\\n'" \
-        'exit 0' > "$temp/bootstrap-stub/linux.sh" || die 'writing the bootstrap stub failed'
+        'exit "${PARITY_BOOTSTRAP_EXIT:-0}"' > "$temp/bootstrap-stub/linux.sh" || die 'writing the bootstrap stub failed'
 }
 
 # -- One case ------------------------------------------------------------------

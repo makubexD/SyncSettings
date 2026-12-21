@@ -1699,6 +1699,8 @@ case_packages_only() {
     done
     ! grep -q '^claude plugin' "$t/calls" || fail "plugins ran: $(cat "$t/calls")"
     ! grep -q 'mksync not found' "$out" || fail 'a step needed mksync'
+    ! grep -q '^Next:' "$out" || fail "the summary has a Next line: $(cat "$out")"
+    grep -q '^[0-9]* installed, ' "$out" || fail 'the summary is missing'
 }
 
 case_packages_only_dry_run() {
@@ -1768,7 +1770,7 @@ case_restore_no_session() {
     ! grep -q '^sync ' "$t/calls" || fail 'preview ran without a session'
     output_has_status SKIPPED import 'no desktop session; rerun from a terminal on the desktop' \
         || fail 'missing SKIPPED import'
-    grep -Fq 'Rerun ./bootstrap/linux.sh from a terminal on the desktop to finish.' "$out" \
+    grep -Fxq 'Run mksync pull from a terminal on the desktop to finish.' "$out" \
         || fail 'missing rerun line'
 }
 

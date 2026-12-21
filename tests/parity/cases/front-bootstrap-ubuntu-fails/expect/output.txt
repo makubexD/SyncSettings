@@ -1,0 +1,3 @@
+BOOTSTRAP RAN
+Run mksync bootstrap from a terminal so sudo can ask for its password.
+BOOTSTRAP RAN

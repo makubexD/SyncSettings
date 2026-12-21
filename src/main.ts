@@ -999,6 +999,7 @@ export async function main(argv: readonly string[]): Promise<number> {
         const os = pickOs(process.env.SYNC_OS, process.platform);
         return os.ok && isUbuntu(os.value, process.env);
       },
+      stdinIsTerminal: () => process.stdin.isTTY === true,
       locateRepo: () => locateRepo("pull"),
       runScript: (repoRoot, args) =>
         runBuiltInBootstrap(repoRoot, args, process.env),

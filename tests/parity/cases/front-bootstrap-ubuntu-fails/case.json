@@ -1,0 +1,48 @@
+{
+  "description": "mksync bootstrap on Ubuntu ends with the script's exit code when it fails (2 here); with no terminal and no --dry-run it adds Run mksync bootstrap from a terminal so sudo can ask for its password. on stderr after the script's lines, and with --dry-run it adds nothing (Settings repo, mksync bootstrap).",
+  "os": [
+    "linux"
+  ],
+  "git": "remote",
+  "configV2": {
+    "schemaVersion": 2,
+    "modules": {
+      "unsorted": {
+        "description": "Entries converted from v1, not sorted yet."
+      }
+    },
+    "entries": [
+      {
+        "file": "parity/a.conf",
+        "module": "unsorted",
+        "merge": "whole",
+        "localPath": "~/.config/parity/a.conf",
+        "description": "Parity case file"
+      }
+    ]
+  },
+  "env": {
+    "SYNC_OS_RELEASE": "../home/os-release",
+    "PARITY_BOOTSTRAP_EXIT": "2"
+  },
+  "stubs": [
+    "bootstrap"
+  ],
+  "commands": [
+    {
+      "command": "args",
+      "argv": [
+        "bootstrap"
+      ],
+      "stderr": true
+    },
+    {
+      "command": "args",
+      "argv": [
+        "bootstrap",
+        "--dry-run"
+      ],
+      "stderr": true
+    }
+  ]
+}

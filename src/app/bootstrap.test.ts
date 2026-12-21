@@ -9,6 +9,12 @@ const LOOKUP_ERROR =
 
 const UBUNTU_ONLY = "ERROR: bootstrap is Ubuntu only.\n";
 
+const SUDO_HINT =
+  "Run mksync bootstrap from a terminal so sudo can ask for its password.\n";
+
+/** The script's exit when this machine can't run it, sudo's refusal among them. */
+const CANT_RUN_CODE = 2;
+
 /** Deps for an Ubuntu machine with a settings repo, recording each call. */
 function makeDeps(overrides: Partial<BootstrapDeps> = {}): {
   deps: BootstrapDeps;
@@ -17,6 +23,7 @@ function makeDeps(overrides: Partial<BootstrapDeps> = {}): {
   const calls: string[] = [];
   const deps: BootstrapDeps = {
     isUbuntu: () => true,
+    stdinIsTerminal: () => true,
     locateRepo: () => {
       calls.push("locate");
       return { ok: true, repoRoot: REPO_ROOT };
@@ -63,6 +70,38 @@ describe("executeBootstrap", () => {
 
     // Assert
     expect(result.code).toBe(130);
+  });
+
+  test("should add the sudo hint when the script exits 2 with no terminal", async () => {
+    // Arrange
+    const { deps } = makeDeps({
+      stdinIsTerminal: () => false,
+      runScript: async () => CANT_RUN_CODE,
+    });
+
+    // Act
+    const result = await executeBootstrap({ kind: "bootstrap", dryRun: false }, deps);
+
+    // Assert
+    expect(result).toEqual({ code: CANT_RUN_CODE, stdout: "", stderr: SUDO_HINT });
+  });
+
+  test.each([
+    ["at a terminal", true, false, CANT_RUN_CODE],
+    ["with --dry-run, which never asks sudo", false, true, CANT_RUN_CODE],
+    ["when a step failed (exit 1)", false, false, 1],
+  ])("should add no hint %s", async (_label, terminal, dryRun, code) => {
+    // Arrange
+    const { deps } = makeDeps({
+      stdinIsTerminal: () => terminal,
+      runScript: async () => code,
+    });
+
+    // Act
+    const result = await executeBootstrap({ kind: "bootstrap", dryRun }, deps);
+
+    // Assert
+    expect(result).toEqual({ code, stdout: "", stderr: "" });
   });
 
   test("should stop with exit 1 before the repo lookup when the machine isn't Ubuntu", async () => {

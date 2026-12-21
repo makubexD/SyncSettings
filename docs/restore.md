@@ -85,7 +85,7 @@ what isn't.
 
 | `SKIPPED` note                          | Means                                                                                                                    | What to do                                                      |
 | --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------- |
-| `no desktop session`                    | You ran it outside the desktop, so import and preview didn't run                                                         | Rerun from a terminal on the desktop                            |
+| `no desktop session`                    | You ran it outside the desktop, so import and preview didn't run                                                         | Run `mksync pull` from a terminal on the desktop                |
 | `snapd not running`                     | Normal in a container. On a desktop, snapd isn't working                                                                 | Fix snapd and rerun                                             |
 | `code not installed`                    | The VS Code snap didn't install                                                                                          | Fix the snap step first                                         |
 | `differs from the repo`                 | An apt source or key on the machine isn't the repo's copy. Bootstrap keeps it, because a key may have rotated on purpose | Read [Replace a rotated key](packages.md#replace-a-rotated-key) |
