@@ -1,0 +1,78 @@
+{
+  "description": "mksync bootstrap: --help prints its help and runs nothing, exit 0; an unknown option or an argument is a usage error, exit 2; on a machine that isn't Ubuntu it stops with ERROR: bootstrap is Ubuntu only., exit 1, and runs no script (Settings repo, mksync bootstrap; Help).",
+  "git": "remote",
+  "configV2": {
+    "schemaVersion": 2,
+    "modules": {
+      "unsorted": {
+        "description": "Entries converted from v1, not sorted yet."
+      }
+    },
+    "entries": [
+      {
+        "file": "parity/a.conf",
+        "module": "unsorted",
+        "merge": "whole",
+        "localPath": "~/.config/parity/a.conf",
+        "description": "Parity case file"
+      }
+    ]
+  },
+  "stubs": [
+    "bootstrap"
+  ],
+  "commands": [
+    {
+      "command": "args",
+      "argv": [
+        "bootstrap",
+        "--help"
+      ],
+      "stderr": true
+    },
+    {
+      "command": "args",
+      "argv": [
+        "bootstrap",
+        "--dry-run",
+        "-h"
+      ],
+      "stderr": true
+    },
+    {
+      "command": "args",
+      "argv": [
+        "bootstrap",
+        "--force"
+      ],
+      "stderr": true
+    },
+    {
+      "command": "args",
+      "argv": [
+        "bootstrap",
+        "extra"
+      ],
+      "stderr": true
+    },
+    {
+      "command": "args",
+      "argv": [
+        "bootstrap"
+      ],
+      "stderr": true
+    },
+    {
+      "command": "args",
+      "argv": [
+        "bootstrap",
+        "--dry-run"
+      ],
+      "stderr": true
+    }
+  ],
+  "os": [
+    "linux",
+    "macos"
+  ]
+}

@@ -1786,8 +1786,13 @@ and packages the repo lists (Ubuntu only)`): runs the built-in bootstrap's packa
 preview steps run only under `setup --bootstrap`. It needs no machine record, so it can run before setup.
 `--dry-run` runs every check and installs nothing, as the script's own `--dry-run` does. It asks nothing itself;
 `sudo` asks for its password, and with no terminal `sudo` fails and the script stops with its `ERROR:` line. On any
-other OS: `ERROR: bootstrap is Ubuntu only.`, exit 1. It ends with the script's exit code, as `setup --bootstrap`
-does, and 130 on Ctrl-C; top-level help's `130 cancelled (setup)` becomes `130 cancelled (setup, bootstrap)`.
+other OS, or a Linux whose os-release `ID` isn't `ubuntu`: `ERROR: bootstrap is Ubuntu only.`, exit 1, before the repo
+lookup (a usage error comes first, exit 2). Then the repo lookup, whose error is the usual one. It runs the script as
+`bash <temp folder>/linux.sh <settings folder> --packages-only [--dry-run]`, with the terminal, and ends with the
+script's exit code, as `setup --bootstrap` does: 130 on Ctrl-C, which reaches the script, not mksync. The script's
+`--packages-only` runs the package steps (apt sources, apt, debs, snaps, fonts, extensions, node, npm, pipx, tools,
+vscode) and skips import, links, plugins and preview. Top-level help's `130 cancelled (setup)` becomes
+`130 cancelled (setup, bootstrap)`. Built in S2 step 4.
 
 **`doctor`** gains two lines after `repo clone with origin`: `settings repo is private` (`WARN the settings repo is
 public; anyone can read it` when `gh repo view --json visibility` says `PUBLIC`; no line when `gh` can't tell), and
@@ -1882,8 +1887,8 @@ works too):
 | `SYNCSETTINGS_RELEASE_URL`        | `https://github.com/makubexD/SyncSettings/releases`                     |
 | `SYNCSETTINGS_TTY`                | stdin if it's a terminal, else `/dev/tty` if readable, else `/dev/null` |
 | `SYNC_ARCH`                       | `uname -m`                                                              |
-| `SYNC_OS_RELEASE` (status, setup) | `/etc/os-release`                                                       |
-| `SYNC_BOOTSTRAP_SCRIPT` (setup)   | the program's built-in bootstrap; the shared cases name a stub here      |
+| `SYNC_OS_RELEASE` (status, setup, bootstrap) | `/etc/os-release` |
+| `SYNC_BOOTSTRAP_SCRIPT` (setup, bootstrap) | the program's built-in bootstrap; the shared cases name a stub here      |
 
 `install.ps1`, run in PowerShell with a signed-in `gh` as
 `gh api -H 'Accept: application/vnd.github.raw' repos/makubexD/SyncSettings/contents/install.ps1 | Out-String | iex`
@@ -2105,6 +2110,7 @@ Every day:
 
 Set up and look after:
   setup         first run: the machine record, its values, the first sync
+  bootstrap     install the apps and packages the repo lists (Ubuntu only)
   doctor        check what mksync needs
   update        replace mksync with the newest release
   machine       list, show or retire machine records
@@ -2117,7 +2123,7 @@ Options:
   --version     print mksync's version
 
 Exit codes: 0 done, 1 failed, 2 usage error, 3 changes found (check, diff),
-130 cancelled (setup).
+130 cancelled (setup, bootstrap).
 Saying no exits 0 for pull, push and setup, 1 for retire, setting move and
 setting revert.
 A question with no terminal and no answer piped in exits 2; use --yes.
@@ -2285,6 +2291,23 @@ Examples:
 
 Exits 0 when done or stopped, 1 on an error, 2 on a usage error, 130 when
 cancelled.
+```
+
+`mksync bootstrap --help`:
+
+```text
+usage: mksync bootstrap [--dry-run]
+
+Installs the apps and packages the settings repo lists in packages/linux,
+with the Ubuntu bootstrap built into mksync. Settings files stay with mksync
+pull. sudo asks for its password. Ubuntu only.
+
+Options:
+  --dry-run     run every check and install nothing
+
+Exits with the bootstrap's code: 0 done, 1 off Ubuntu or when a step failed,
+2 on a usage error or when this machine can't run it (root, the package
+lists, sudo), 130 when cancelled.
 ```
 
 `mksync update --help`:

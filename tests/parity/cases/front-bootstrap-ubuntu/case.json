@@ -1,0 +1,30 @@
+{
+  "description": "mksync bootstrap on Ubuntu runs the bootstrap on the settings folder with --packages-only, and --dry-run passes on; it ends with the script's exit code, 0 here (Settings repo, mksync bootstrap).",
+  "os": ["linux"],
+  "git": "remote",
+  "configV2": {
+    "schemaVersion": 2,
+    "modules": {
+      "unsorted": {
+        "description": "Entries converted from v1, not sorted yet."
+      }
+    },
+    "entries": [
+      {
+        "file": "parity/a.conf",
+        "module": "unsorted",
+        "merge": "whole",
+        "localPath": "~/.config/parity/a.conf",
+        "description": "Parity case file"
+      }
+    ]
+  },
+  "env": {
+    "SYNC_OS_RELEASE": "../home/os-release"
+  },
+  "stubs": ["bootstrap"],
+  "commands": [
+    { "command": "args", "argv": ["bootstrap"], "stderr": true },
+    { "command": "args", "argv": ["bootstrap", "--dry-run"], "stderr": true }
+  ]
+}

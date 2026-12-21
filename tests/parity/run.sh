@@ -768,9 +768,10 @@ write_getent_stub() {
 
 # Write the bootstrap stub outside both compared trees, for SYNC_BOOTSTRAP_SCRIPT
 # to name in place of the program's built-in bootstrap: it appends
-# `ran <MKSYNC_SETUP_EXISTING> <settings folder>` to $temp/bootstrap.log, with
-# the folder as the placeholder <REPO>, prints BOOTSTRAP RAN and exits 0; it
-# imports nothing, so a case's home shows setup imported nothing.
+# `ran <MKSYNC_SETUP_EXISTING> <settings folder> [<options>]` to
+# $temp/bootstrap.log, with the folder as the placeholder <REPO>, prints
+# BOOTSTRAP RAN and exits 0; it imports nothing, so a case's home shows setup
+# imported nothing.
 write_bootstrap_stub() {
     local temp=$1
     mkdir -p "$temp/bootstrap-stub" || die 'creating the bootstrap stub folder failed'
@@ -778,7 +779,8 @@ write_bootstrap_stub() {
     printf '%s\n' \
         '#!/bin/sh' \
         "folder=\${1-}; [ \"\$folder\" = '$temp/repo' ] && folder='<REPO>'" \
-        "printf 'ran %s %s\\n' \"\${MKSYNC_SETUP_EXISTING-}\" \"\$folder\" >> '$temp/bootstrap.log'" \
+        '[ $# -gt 0 ] && shift' \
+        "printf 'ran %s %s%s\\n' \"\${MKSYNC_SETUP_EXISTING-}\" \"\$folder\" \"\${*:+ \$*}\" >> '$temp/bootstrap.log'" \
         "printf 'BOOTSTRAP RAN\\n'" \
         'exit 0' > "$temp/bootstrap-stub/linux.sh" || die 'writing the bootstrap stub failed'
 }
