@@ -1,7 +1,6 @@
 # Split: a public program repo and a private settings repo
 
-Chosen by the user on 2026-12-19 ([`decision-split-repo.md`](decision-split-repo.md)). This plan waits for the user's
-approval before any phase starts. Each phase's step plan (`plan-split-repo-<n>.md`) is written when it starts and ends
+Chosen by the user on 2026-12-19 ([`decision-split-repo.md`](decision-split-repo.md)); plan approved on 2026-12-21. Each phase's step plan (`plan-split-repo-<n>.md`) is written when it starts and ends
 with a docs step. Development comes first: nothing here runs on the real machines until S5 and the final machine
 round.
 
@@ -19,7 +18,8 @@ which was sanitized, so nothing new is exposed.
 
 ## Phases
 
-1. **S1: design and contract.** `docs/sync-contract.md` gains "Two repos": where the program finds the settings, the
+1. **S1: design and contract.** **Done** 2026-12-21: [contract, "Settings repo"](sync-contract.md#settings-repo),
+   designed with the `cli` and `wizard` skills and approved by the user. As planned: `docs/sync-contract.md` gains "Two repos": where the program finds the settings, the
    wording for "the repo" in every message (program repo or settings repo), the schema N/N-1 rule and
    `mksync config migrate`, and setup's new question ("new settings repo or an existing one?"). The `cli` and
    `wizard` skills design the question and any new command before the contract text. Settles the "Open" list below.
@@ -57,17 +57,26 @@ which was sanitized, so nothing new is exposed.
 - **Phase 10, part B's attestation removal** can be reversed for the public program releases; decided in S1.
 - **No-silent-loss phase 4** (finer merges) is independent and can run before or after.
 
-## Open (settled in S1)
+## Decided in S1 (2026-12-21)
 
-- The starter embedded in the program, or a small public template repo. Embedded keeps it versioned with the
-  program; a template needs `gh repo create --template` and can drift.
-- `bootstrap/linux.sh` as a release asset, or embedded in the program.
-- The schema rule: the program reads `schemaVersion` N and N-1; `mksync config migrate` rewrites an older settings
-  repo's config through a PR; a newer one already stops with exit 2 and "run mksync update".
-- Where the starter's `leak-scan` workflow comes from, and how `doctor` tells it is out of date.
-- The migration order for the work machines, work #2 last.
+- The starter, the leak scan and the Ubuntu bootstrap are built into the program (the user's choice A for both):
+  versioned with it, one checksum, checkable offline by `doctor`.
+- Setup asks "make a new private one or use one I already have" only when no settings repo is found; flags
+  `--create-repo <name>`, `--clone-repo <owner/name>`, `--repo-folder <path>`; defaults `mksync-settings` and
+  `~/<name>`. Nothing is created before the review; a rerun finishes a half-done step. After the
+  `cli-auditor` and `wizard-auditor` passes (13 fixes, approved 2026-12-21): `--yes` never makes or clones a repo,
+  names are checked with GitHub before the review, the review defaults to no when a repo will be made, and
+  `bootstrap` ends with the script's exit code as `setup --bootstrap` does.
+- `mksync bootstrap [--dry-run]` runs the built-in bootstrap; `setup --bootstrap` runs the same.
+- `mksync config migrate` waits for the first config version above 2; the N and N-1 rule starts then.
+- "The repo" in messages means the settings repo.
+
+## Open
+
+- Which command refreshes an out-of-date leak-scan workflow in a settings repo (S3).
+- Phase 10 part B's attestation removal, reversed or kept for the public program's releases (S4).
+- The migration order for the work machines, work #2 last (S5).
 
 ## Needs the user
 
-- Approval of this plan before S1 starts.
 - S5: the new private repo's name, and each machine's re-point in the final round.
