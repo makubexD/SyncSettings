@@ -1,7 +1,6 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import {
   chmodSync,
-  mkdirSync,
   mkdtempSync,
   readFileSync,
   rmSync,
@@ -9,7 +8,12 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { findBash, hasScanBash, runLeakScan } from "./leakscan.ts";
+import {
+  findBash,
+  hasScanBash,
+  leakScanText,
+  runLeakScan,
+} from "./leakscan.ts";
 
 const SYNC_PATHS = ["dotfiles", "sync-config.json"];
 
@@ -26,21 +30,15 @@ function tempFolder(): string {
 interface ScanFixture {
   readonly root: string;
   readonly log: string;
+  readonly scan: string;
 }
 
-/** A repo with a fake `scripts/ci/leak-scan.sh` that logs its call and runs
- * `body`. */
+/** A repo and a stand-in scan script that logs its call and runs `body`. */
 function repoWithScan(body: string): ScanFixture {
   const root = tempFolder();
-  const log = join(tempFolder(), "scan.log");
-  const script = join(root, "scripts", "ci", "leak-scan.sh");
-  mkdirSync(join(root, "scripts", "ci"), { recursive: true });
-  writeFileSync(
-    script,
-    `#!/usr/bin/env bash\nprintf '%s|%s\\n' "$PWD" "$*" >> '${log}'\n${body}\n`,
-  );
-  chmodSync(script, 0o755);
-  return { root, log };
+  const log = join(tempFolder(), "scan.log").replaceAll("\\", "/");
+  const scan = `#!/usr/bin/env bash\nprintf '%s|%s\\n' "$PWD" "$*" >> '${log}'\n${body}\n`;
+  return { root, log, scan };
 }
 
 afterEach(() => {
@@ -55,10 +53,10 @@ afterEach(() => {
 describe("runLeakScan", () => {
   test("should report a scan that exits 0 as clean", async () => {
     // Arrange
-    const { root } = repoWithScan("exit 0");
+    const { root, scan } = repoWithScan("exit 0");
 
     // Act
-    const result = await runLeakScan(root, SYNC_PATHS);
+    const result = await runLeakScan(root, SYNC_PATHS, scan);
 
     // Assert
     expect(result.kind).toBe("clean");
@@ -68,10 +66,10 @@ describe("runLeakScan", () => {
 
   test("should report exit 1 as hits with the scan's output", async () => {
     // Arrange
-    const { root } = repoWithScan(`printf '%s\\n' '${HIT_LINE}'\nexit 1`);
+    const { root, scan } = repoWithScan(`printf '%s\\n' '${HIT_LINE}'\nexit 1`);
 
     // Act
-    const result = await runLeakScan(root, SYNC_PATHS);
+    const result = await runLeakScan(root, SYNC_PATHS, scan);
 
     // Assert
     expect(result.kind).toBe("hits");
@@ -81,10 +79,10 @@ describe("runLeakScan", () => {
 
   test("should report any other exit as could not run", async () => {
     // Arrange
-    const { root } = repoWithScan("printf 'ERROR: scan failed\\n' >&2\nexit 2");
+    const { root, scan } = repoWithScan("printf 'ERROR: scan failed\\n' >&2\nexit 2");
 
     // Act
-    const result = await runLeakScan(root, SYNC_PATHS);
+    const result = await runLeakScan(root, SYNC_PATHS, scan);
 
     // Assert
     expect(result.kind).toBe("could-not-run");
@@ -92,27 +90,26 @@ describe("runLeakScan", () => {
     expect(result.stderr).toContain("ERROR: scan failed");
   });
 
-  test("should report a missing script as could not run", async () => {
+  test("should carry scripts/ci/leak-scan.sh byte for byte", async () => {
     // Arrange
-    const root = tempFolder();
-
-    // Act
-    const result = await runLeakScan(root, SYNC_PATHS);
+    const source = readFileSync(
+      join(import.meta.dir, "..", "..", "scripts", "ci", "leak-scan.sh"),
+      "utf8",
+    );
 
     // Assert
-    expect(result.kind).toBe("could-not-run");
-    expect(result.code).toBe(-1);
+    expect(await leakScanText()).toBe(source);
   });
 
   test.skipIf(process.platform === "win32")(
     "should run the script in the repo root with the given paths",
     async () => {
       // Arrange
-      const { root, log } = repoWithScan("exit 0");
+      const { root, log, scan } = repoWithScan("exit 0");
       const expected = `${root}|${SYNC_PATHS.join(" ")}`;
 
       // Act
-      await runLeakScan(root, SYNC_PATHS);
+      await runLeakScan(root, SYNC_PATHS, scan);
 
       // Assert
       expect(readFileSync(log, "utf8").trim()).toBe(expected);

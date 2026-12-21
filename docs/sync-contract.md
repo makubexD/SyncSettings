@@ -568,7 +568,8 @@ check and reports in the order below:
 ERROR: commit or stash changes outside dotfiles/ first.
 ```
 
-**Leak scan.** `scripts/ci/leak-scan.sh` runs on the sync paths, with `machines/` and `profiles/` replaced by what
+**Leak scan.** The leak scan (`scripts/ci/leak-scan.sh`, built into the program, so the repo needs no copy) runs
+on the sync paths, with `machines/` and `profiles/` replaced by what
 they hold but their records and profiles: the layer folders (`machines/<name>/`, `profiles/<profile>/`) and any other
 file or link. A record and a profile hold values by design once the repo is private, so only the regular files
 `machines/*.json` and `profiles/*.json` aren't scanned; a store folder that can't be listed is scanned whole. Skipping it is not an option: a scan that cannot run stops
@@ -580,7 +581,7 @@ file keeps its drive (`C:\…`): the drive's colon is part of the path, so the l
 | Scan result                                    | Message                                                              |
 | ---------------------------------------------- | -------------------------------------------------------------------- |
 | Exit 1                                         | `ERROR: the leak scan found the lines above; nothing was committed.` |
-| Script or bash missing, or any other exit code | `ERROR: leak scan could not run; nothing was committed.`             |
+| Bash missing, or any other exit code           | `ERROR: leak scan could not run; nothing was committed.`             |
 
 When a rule hits, the scan prints its hit lines, then a blank line, then one hint for each rule that hit, once per
 rule and in the order the rules run. A hint never repeats the matched text.
@@ -615,7 +616,8 @@ scan, the cached values. Besides:
   (`git log -z --name-only`, so a path git would quote is read as it is). While the repo is public, a commit that adds or changes a path under `profiles/` or
   `machines/` is refused with the guard's `refused` line for that path, even when a later commit removed it from the
   index, because pushing the branch would publish it.
-- **The leak scan stays bash.** `mksync` runs `bash scripts/ci/leak-scan.sh`. With no `bash` on `PATH` (a Windows
+- **The leak scan stays bash.** `mksync` writes its built-in copy of `scripts/ci/leak-scan.sh` to a temp folder,
+  runs it with `bash` in the repo root and removes the folder (split S2, [Settings repo](#settings-repo)). With no `bash` on `PATH` (a Windows
   machine without Git Bash) the scan can't run, and the commit stops with that line.
 - **Cached values with a record.** The values searched are the record's and its profile's, where `.user-values.json`
   holds them without one.

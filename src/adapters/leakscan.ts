@@ -1,16 +1,25 @@
 /**
- * The leak scan `commit.sh` runs before anything is committed: the bash
- * script `scripts/ci/leak-scan.sh`, kept in bash by decision 4 of the phase 8
- * plan. The program runs it the same way and keeps its three outcomes apart.
+ * The leak scan run before anything is committed: the bash script
+ * `scripts/ci/leak-scan.sh`, kept in bash by decision 4 of the phase 8 plan.
+ * Contract "Settings repo": the program carries it, so a settings repo needs
+ * no copy. It runs the same way and keeps its three outcomes apart.
  */
 
 import { existsSync } from "node:fs";
-import { join, win32 } from "node:path";
+import { win32 } from "node:path";
 import { decode, run, which } from "./process.ts";
+import { builtInScript, withScriptFile } from "./script-file.ts";
 
-/** The repo-relative scan script, run through `bash` (never executed). Forward
- * slashes, so Git for Windows' bash reads the same path. */
-const SCAN_SCRIPT = "scripts/ci/leak-scan.sh";
+/** The scan script's text, built into the program (`builtInScript`). */
+export function leakScanText(): Promise<string> {
+  return builtInScript(
+    () => import("../../scripts/ci/leak-scan.sh", { with: { type: "text" } }),
+    new URL("../../scripts/ci/leak-scan.sh", import.meta.url),
+  );
+}
+
+/** The file name the scan runs under, in its temp folder. */
+const SCAN_FILE_NAME = "leak-scan.sh";
 
 /** Git for Windows keeps `bash.exe` in `<root>\bin`. */
 const GIT_BASH = win32.join("bin", "bash.exe");
@@ -79,25 +88,19 @@ function kindOf(code: number): LeakScanKind {
 }
 
 /**
- * Run `bash scripts/ci/leak-scan.sh <paths>` in the repo root, as
- * `commit.sh`'s `run_leak_scan` does: repo-relative paths, the scan's own
- * output left to the caller. Exit 0 is clean, exit 1 is hits (its stdout is
- * the `<file>:<line>: <rule>` lines), and a missing script, a missing bash or
- * any other exit is could-not-run. Never throws. On Windows the bash is Git's
- * (`findBash`), so a machine without Git for Windows is could-not-run.
+ * Run the built-in scan (`scanText`, the scan script's text unless a test
+ * passes another) as `bash <temp file> <paths>` in the repo root:
+ * repo-relative paths, the scan's own output left to the caller. Exit 0 is
+ * clean, exit 1 is hits (its stdout is the `<file>:<line>: <rule>` lines),
+ * and a missing bash or any other exit is could-not-run. On Windows the bash
+ * is Git's (`findBash`), so a machine without Git for Windows is
+ * could-not-run.
  */
 export async function runLeakScan(
   repoRoot: string,
   paths: readonly string[],
+  scanText?: string,
 ): Promise<LeakScanResult> {
-  if (!existsSync(join(repoRoot, SCAN_SCRIPT))) {
-    return {
-      kind: "could-not-run",
-      code: FAILED_TO_START,
-      stdout: "",
-      stderr: "",
-    };
-  }
   const bash = findBash(process.platform, which("git"), existsSync);
   if (bash === undefined) {
     return {
@@ -107,11 +110,14 @@ export async function runLeakScan(
       stderr: "",
     };
   }
-  const result = await run([bash, SCAN_SCRIPT, ...paths], {
-    cwd: repoRoot,
-    stdout: "pipe",
-    stderr: "pipe",
-  });
+  const text = scanText ?? (await leakScanText());
+  const result = await withScriptFile(text, SCAN_FILE_NAME, (script) =>
+    run([bash, script, ...paths], {
+      cwd: repoRoot,
+      stdout: "pipe",
+      stderr: "pipe",
+    }),
+  );
   if (result.notStarted === true) {
     // A bash that would not start is "could not run".
     return {

@@ -577,12 +577,10 @@ tree_diff() {
 }
 
 # Remove the program files copied into the temp repo, so the repo comparison
-# sees only the case's own files. `scripts` goes too when nothing is left in it.
+# sees only the case's own files.
 strip_engine() {
     local repo=$1
     rm -f "$repo/mksync" "$repo/sync-config.json" "$repo/sync-config.v2.json" "$repo/.user-values.json"
-    rm -rf "$repo/scripts/ci"
-    rmdir "$repo/scripts" 2> /dev/null || true
 }
 
 # The permission bits of a file: GNU and BSD `stat` spell the option differently.
@@ -821,9 +819,6 @@ run_case() {
         # A hard link to the run's own copy: a copy per case costs 100 MB each.
         ln "$work/mksync" "$t/repo/mksync" || die 'copying the program failed'
     fi
-    # The program runs the leak scan from the repo.
-    mkdir -p "$t/repo/scripts"
-    cp -a "$REPO/scripts/ci" "$t/repo/scripts/" || die 'copying scripts/ci failed'
     printf '%s\n' "$config_json" > "$t/repo/$config_file"
     if [[ $(jq -r 'has("values")' "$dir/case.json") == true ]]; then
         jq -c '.values' "$dir/case.json" > "$t/repo/.user-values.json" \

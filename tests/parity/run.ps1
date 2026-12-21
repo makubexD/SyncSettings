@@ -947,13 +947,13 @@ function Copy-Tree {
 }
 
 # Remove the engine files copied into the temp repo, so the repo comparison sees
-# only the case's own files. `scripts` goes too when nothing is left in it.
+# only the case's own files.
 # Windows can hold a just-run mksync.exe open for a moment after the process
 # exits (an antivirus scan, a handle not yet closed), so a delete is retried
 # for a few seconds before the case fails.
 function Remove-Engine {
     param([string]$RepoDir)
-    foreach ($rel in @('mksync.exe', 'sync-config.json', 'sync-config.v2.json', '.user-values.json', 'scripts\ci')) {
+    foreach ($rel in @('mksync.exe', 'sync-config.json', 'sync-config.v2.json', '.user-values.json')) {
         $path = Join-Path $RepoDir $rel
         for ($try = 1; (Test-Path -LiteralPath $path) -and $try -le 40; $try++) {
             Remove-Item -LiteralPath $path -Recurse -Force -ErrorAction SilentlyContinue
@@ -963,13 +963,6 @@ function Remove-Engine {
         }
         if (Test-Path -LiteralPath $path) {
             Die "engine file still locked after 10 s: $rel"
-        }
-    }
-    $scriptsDir = Join-Path $RepoDir 'scripts'
-    if (Test-Path -LiteralPath $scriptsDir -PathType Container) {
-        $left = @(Get-ChildItem -LiteralPath $scriptsDir -Force -ErrorAction SilentlyContinue)
-        if ($left.Count -eq 0) {
-            Remove-Item -LiteralPath $scriptsDir -Force -ErrorAction SilentlyContinue
         }
     }
 }
@@ -1253,11 +1246,8 @@ function Run-Case {
         New-Item -ItemType Directory -Path $localDir -Force | Out-Null
         New-Item -ItemType Directory -Path $emptyDir -Force | Out-Null
 
-        # Program files (scripts\ci too: later cases need leak-scan).
+        # Program files: the program has the leak scan built in.
         New-Item -ItemType HardLink -Path (Join-Path $repoDir 'mksync.exe') -Value $script:engineShared -ErrorAction Stop | Out-Null
-        # The program runs the leak scan from the repo, as run.sh copies it.
-        New-Item -ItemType Directory -Path (Join-Path $repoDir 'scripts') -Force | Out-Null
-        Copy-Item -LiteralPath (Join-Path $Repo 'scripts\ci') -Destination (Join-Path $repoDir 'scripts\ci') -Recurse -Force
 
         # Config and values
         $configJson = $Case.configV2 | ConvertTo-Json -Depth 32 -Compress
