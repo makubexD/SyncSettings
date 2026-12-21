@@ -13,11 +13,20 @@ Newest first. Each release is a `v<x.y.z>` tag on `master`; update a machine wit
 - `mksync setting revert <file> [<key>]`: takes the repo's value back for one key or one whole file on this machine,
   with a preview and a question (`--dry-run`, `--yes`), keeping a `.bak`. A held setting is refused.
 - The no-sync-point push picker offers `h`, hold it here, on a machine with a record.
+- `mksync bootstrap [--dry-run]` installs the apps and packages `packages/linux/` lists, on Ubuntu, with the bootstrap
+  built into `mksync`; your settings files stay with `mksync pull`. Off Ubuntu it stops with
+  `ERROR: bootstrap is Ubuntu only.`, exit 1, and it ends with the script's exit code. The script gains
+  `--packages-only` for it, and takes the settings folder as its argument.
 
 ### Changed
 
 - With a record, the picker's question ends `skip (k) or hold it here (h)?`, `[s/r/k/h]` where it offers no `p`, and
   its retry line names `h`.
+- The leak scan and the Ubuntu bootstrap are built into `mksync`: commit, push and `setup --bootstrap` no longer need
+  `scripts/ci/leak-scan.sh` or `bootstrap/linux.sh` in the repo they run on. Setup offers the bootstrap on every
+  Ubuntu machine.
+- After a bootstrap with no desktop session, the last line is `Run mksync pull from a terminal on the desktop to
+  finish.`
 
 ## v1.17.0 (2026-12-18)
 

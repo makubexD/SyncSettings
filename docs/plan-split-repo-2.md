@@ -1,5 +1,12 @@
 # Split S2: the program stands alone
 
+**Done** 2026-12-21 ([PR #185](https://github.com/makubexD/SyncSettings/pull/185)). As built: the leak scan, the bootstrap
+and its package check are text imports in the program, run from a temp folder; `mksync bootstrap [--dry-run]` runs
+the bootstrap with `--packages-only`. The shared cases are `front-bootstrap`, `front-bootstrap-windows`,
+`front-bootstrap-ubuntu`, `front-bootstrap-ubuntu-fails`, `front-bootstrap-ubuntu-no-repo` and `help-top`, with the
+runner's bootstrap stub named by `SYNC_BOOTSTRAP_SCRIPT`; `tests/linux/bootstrap.sh` adds `folder-*`,
+`restore-no-mksync` and `packages-only*`. The `cli-auditor` pass found CLI-1..4 (UX and tests), all applied.
+
 Phase S2 of [`plan-split-repo.md`](plan-split-repo.md); the rules are the contract's
 ["Settings repo"](sync-contract.md#settings-repo) section. Branch `feat/split-s2`. Started 2026-12-21. Nothing here
 touches a real machine or GitHub: every run uses a temp home and a throwaway clone.
