@@ -63,7 +63,10 @@ which was sanitized, so nothing new is exposed.
   versioned with it, one checksum, checkable offline by `doctor`.
 - Setup asks "make a new private one or use one I already have" only when no settings repo is found; flags
   `--create-repo <name>`, `--clone-repo <owner/name>`, `--repo-folder <path>`; defaults `mksync-settings` and
-  `~/<name>`. Nothing is created before the review; a rerun finishes a half-done step.
+  `~/<name>`. Nothing is created before the review; a rerun finishes a half-done step. After the
+  `cli-auditor` and `wizard-auditor` passes (13 fixes, approved 2026-12-21): `--yes` never makes or clones a repo,
+  names are checked with GitHub before the review, the review defaults to no when a repo will be made, and
+  `bootstrap` ends with the script's exit code as `setup --bootstrap` does.
 - `mksync bootstrap [--dry-run]` runs the built-in bootstrap; `setup --bootstrap` runs the same.
 - `mksync config migrate` waits for the first config version above 2; the N and N-1 rule starts then.
 - "The repo" in messages means the settings repo.
