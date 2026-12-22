@@ -72,9 +72,14 @@ which was sanitized, so nothing new is exposed.
 - `mksync config migrate` waits for the first config version above 2; the N and N-1 rule starts then.
 - "The repo" in messages means the settings repo.
 
+## Decided at the start of S3 (2026-12-22)
+
+- `mksync push` refreshes an out-of-date leak-scan workflow in the settings repo, in the same pull request; the
+  starter's workflow fetches `leak-scan.sh` pinned to mksync's release tag and SHA-256
+  ([steps](plan-split-repo-3.md)).
+
 ## Open
 
-- Which command refreshes an out-of-date leak-scan workflow in a settings repo (S3).
 - Phase 10 part B's attestation removal, reversed or kept for the public program's releases (S4).
 - The migration order for the work machines, work #2 last (S5).
 

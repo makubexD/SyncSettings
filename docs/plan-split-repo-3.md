@@ -1,0 +1,104 @@
+# Split S3: setup makes or clones the settings repo
+
+Phase S3 of [`plan-split-repo.md`](plan-split-repo.md); the rules are the contract's
+["Settings repo"](sync-contract.md#settings-repo) section, designed with the `cli` and `wizard` skills and approved in S1.
+Branch `feat/split-s3`. Started 2026-12-22. Nothing here reaches a real machine or the real GitHub account: every run
+uses a temp home and the shared cases' `gh` stub, which makes and clones repos in the case's temp folder. Nothing is
+made for real until S5.
+
+## Decided at the start (the user, 2026-12-22)
+
+- **The leak-scan check refreshes through `mksync push`** (settles the plan's "Open" item). When the settings repo has
+  `.github/workflows/leak-scan.yml` and it differs from the built-in one, push writes the built-in copy, lists it with
+  its other changes and sends it in the same pull request. A repo with no such file (the program repo today) is left
+  alone: push never adds a workflow. Doctor's WARN line ends `; mksync push updates it.`
+- **The starter's check fetches the scan, pinned.** `leak-scan.yml` downloads `scripts/ci/leak-scan.sh` from the
+  program repo at this mksync's release tag and checks its SHA-256, both written into the workflow when mksync makes
+  it. A new mksync version gives a new workflow, which doctor's `leak-scan check is current` line reports.
+
+## Step 1: The lookup lines and the help description `[inline: CLI-10 of the S1 audit, approved]`
+
+- Shared cases first: `front-clone-unknown`, `front-clone-gone` and `help-top` take the contract's new lines
+  (`ERROR: mksync can't find your settings repo. Run mksync setup to make or clone one.`, `ERROR: your settings repo
+  is no longer at <path>. …`, `Keeps this machine's settings in step with your settings repo.`). `front-clone-unknown-setup`
+  stays as it is until step 3, where setup stops using the lookup error.
+- Code: `src/adapters/clone.ts` (one unknown line for every command; the setup advice goes), `src/cli/help.ts`.
+- Docs: contract (Front door, help block), `docs/daily-workflow.md`.
+
+## Step 2: The starter is built in `[worker]`
+
+- Sources in this repo: `starter/sync-config.json` (`schemaVersion` 2, one example entry), `starter/gitignore` (served
+  as `.gitignore`), `starter/leak-scan.yml` (a template with the release tag and the script's SHA-256 to fill in).
+  They sit outside `.github/`, so this repo's CI never runs the template.
+- `src/adapters/starter.ts`: text imports as `leakscan.ts` does (`src/text-imports.d.ts` gains the extensions it
+  needs; checked under `bun build --compile` for the three targets first), and `starterFiles(version)` returning the
+  three paths and their bytes, the workflow filled in.
+- Unit tests: each built-in text equals its source; the filled workflow names `v<version>` and the SHA-256 of the
+  built-in `leak-scan.sh`; the example config passes `loadConfig`.
+- Docs: `docs/layout.md` (`starter/` among the built-in sources).
+
+## Step 3: Setup's repo flags and the stops before any question `[inline: cli skill]`
+
+- Shared cases first (no network needed, so no new stub): `--create-repo`, `--clone-repo`, `--repo-folder` usage
+  errors (both repo flags, a bad name, not `owner/name`, a missing value, a folder that isn't empty); a machine with
+  a repo given a repo flag (exit 1 and the hint); `--repo-folder` alone ignored there; `--yes` with no repo and no
+  repo flag (exit 2); no terminal and no repo (the new no-terminal line, exit 2); the moved-folder stop for setup.
+  `front-clone-unknown-setup` changes here: setup with no repo no longer stops at the lookup.
+- Code: `src/cli/parse.ts` (`SETUP_VALUE_FLAGS`, the clash), `src/cli/setup-checks.ts` (name and `owner/name`
+  checks), `src/main.ts` (setup goes on with no repo found), `src/cli/help.ts` (setup's usage and options).
+- Docs: contract (setup's help block), `docs/sync-contract.md` "mksync setup".
+
+## Step 4: The `gh` stub makes and clones repos `[inline: runner changes, both runners]`
+
+- `tests/parity/run.sh` and `run.ps1`: a case's `ghRepos` (`owner/name` to `{ "visibility", "from" }`, where `from`
+  is `empty`, missing, or a folder of the case holding a settings repo) answers `gh repo view <repo>
+  [--json visibility]`, and `gh api` for its `sync-config.json`; `gh repo create <name> --private --source <folder>
+  --push` makes a bare repo in the case's temp folder and pushes to it; `gh repo clone <repo> <folder>` clones from
+  it. `ghAuth` (`signed-in`, `signed-out`, `missing`) answers `gh auth status`. Every call stays in `gh.log`.
+- `tests/parity/README.md` documents the keys. No case's behaviour changes in this step.
+
+## Step 5: The repo steps of the wizard `[inline: wizard skill]`
+
+- Shared cases first: the `gh` checks (missing, signed out) after the doctor lines; the name step's refusal of a
+  repo that exists and isn't empty, asked again, and exit 1 from a flag; the which step's refusal of a repo it can't
+  read as a settings repo; back from name or which to the repo step; the folder default following the name; the
+  review's first line and `Same as:` (`--create-repo`, `--clone-repo`, `--repo-folder` when it isn't the default);
+  the review's `[y/N]` when a repo will be made.
+- Code: `src/wizard/setup-steps.ts` (four rows before the profile row, on the engine), `src/wizard/setup.ts`,
+  `src/wizard/setup-review.ts`. The rows run only when no config was found; the rest of setup then reads the chosen
+  folder's config.
+- Unit tests: the rows on the scripted prompter (given flags skip, back, switching drops the other answer).
+- Docs: contract (statuses), `docs/daily-workflow.md` (a new machine with no repo).
+
+## Step 6: The repo run step `[inline]`
+
+- Shared cases first, on the stub: a new repo (the starter in the folder, one commit `Start from mksync's starter`,
+  `gh repo create … --push`, `<state>/clone` recorded, then the record and the first sync as today); an existing
+  one (`gh repo clone`); a failed create (`Done:` line and `Run mksync setup again; it will use <folder>.`); the
+  rerun that finishes a half-done create (the starter commit accepted; an empty remote gets the push); a clone of the
+  same repo used as it is; Ctrl-C lists `repo` (spawned runs, as `setup.signal.test.ts` does).
+- Code: `src/app/setup.ts` (`repo` first in `RunStepName`), a `src/adapters/gh.ts` `repoCreate` and `repoClone`.
+- Docs: contract, `docs/restore.md` (a new machine starts with `mksync setup`).
+
+## Step 7: Doctor's two lines and push's refresh `[inline: cli skill]`
+
+- Shared cases first: `settings repo is private` (OK, WARN when `PUBLIC`, no line when `gh` can't tell) and
+  `leak-scan check is current` (OK, WARN when it differs, no line when the repo has none) in the `doctor-*` cases,
+  and inside setup's doctor block, where setup's own visibility read is reused so its cases' `gh.log` gains nothing;
+  a push whose repo has an old `leak-scan.yml` sends the new one in its pull request; one with none adds nothing.
+- Code: `src/core/front/doctor.ts`, `src/app/doctor.ts`, `src/app/push.ts` (and its status paths).
+- Docs: contract (doctor, push), `docs/daily-workflow.md`.
+
+## Step 8: Docs, audits and the PR `[inline: user-facing docs]`
+
+- `README.md` (a new machine: `mksync setup` makes or clones your settings repo), `CHANGELOG.md` Unreleased, this
+  plan **Done** with the cases as built, `plan-split-repo.md` (S3 **Done**, "Open" item settled).
+- `cli-auditor` and `wizard-auditor` passes; their findings shown before any change.
+- Full local run, leak-scan, then the PR. It touches no workflow file (the template lives in `starter/`).
+
+## Risks
+
+- A workflow made by a build that isn't a release names a tag whose script may differ, so its check fails on the
+  settings repo. Settings repos are made from releases only (S5); the unit test pins the tag to the build's version.
+- About 190 cases stub `gh`; a new `gh` call in setup or doctor changes their `gh.log`. Steps 5 and 7 add calls only
+  where no config was found, or reuse a read setup already makes.
