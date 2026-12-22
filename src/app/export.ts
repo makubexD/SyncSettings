@@ -1863,13 +1863,13 @@ function refusedText(paths: readonly string[]): string {
     .join("\n");
 }
 
-/** Contract "Public-repo guard (program only)", Held: the line and the paths. */
 /** Contract "Settings repo": the line push prints when it writes this
  * mksync's leak-scan check over an older one, and preview prints first. */
 export const LEAK_SCAN_UPDATED_LINE = writeLines([
   formatLine("UPDATED", LEAK_SCAN_WORKFLOW, "this mksync's leak-scan check"),
 ]);
 
+/** Contract "Public-repo guard (program only)", Held: the line and the paths. */
 function heldText(paths: readonly string[]): string {
   return writeLines([
     `held until the repo is private: ${paths.length} file(s)`,

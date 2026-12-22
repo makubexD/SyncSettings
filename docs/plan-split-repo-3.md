@@ -11,7 +11,7 @@ made for real until S5.
 - **The leak-scan check refreshes through `mksync push`** (settles the plan's "Open" item). When the settings repo has
   `.github/workflows/leak-scan.yml` and it differs from the built-in one, push writes the built-in copy, lists it with
   its other changes and sends it in the same pull request. A repo with no such file (the program repo today) is left
-  alone: push never adds a workflow. Doctor's WARN line ends `; mksync push updates it.`
+  alone: push never adds a workflow. Doctor's WARN line ends `; mksync push updates it` (no period since step 8, CLI-5).
 - **The starter's check fetches the scan, pinned.** `leak-scan.yml` downloads `scripts/ci/leak-scan.sh` from the
   program repo at this mksync's release tag and checks its SHA-256, both written into the workflow when mksync makes
   it. A new mksync version gives a new workflow, which doctor's `leak-scan check is current` line reports.
@@ -129,6 +129,8 @@ end of input is checked as a typed one (`setup-repo-default-folder-full`). CLI-1
 (`preview-leak-scan-old`). CLI-2/3: `doctor-repo-public`, `doctor-repo-internal` (only `PRIVATE` says private; the
 runners accept `INTERNAL`). CLI-4: help says `(asked with no flag: mksync-settings)`. CLI-5: no period on the
 leak-scan WARN. CLI-6: contract wording and the troubleshooting rows in `daily-workflow.md`.
+The re-audits found the fixes correct and 3 follow-ups, also approved and done: CLI-7, the case
+`setup-repo-default-name-taken`; CLI-8, this plan's WARN quote; CLI-9, a doc comment put back above `heldText`.
 
 ## Risks
 
