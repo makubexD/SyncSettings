@@ -1,0 +1,5 @@
+  OK       git
+  WARN     gh: needed for push; see https://cli.github.com
+  OK       bash
+  Ready.
+ERROR: mksync needs gh to make or clone your settings repo; install it from https://cli.github.com, then run mksync setup again.

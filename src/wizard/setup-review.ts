@@ -59,6 +59,15 @@ export interface SetupAnswers {
   /** The `kept on` answers, in question order. */
   readonly layers: readonly LayerAnswer[];
   readonly values: readonly SetupValueAnswer[];
+  /** Contract "Settings repo": the repo setup makes or clones first. */
+  readonly repo?: RepoReview;
+}
+
+/** The review's repo lines: `This will:`'s first line and the flags
+ * `Same as:` starts with. */
+export interface RepoReview {
+  readonly willLine: string;
+  readonly sameAs: string;
 }
 
 /** What the import check and the diff told setup before the questions. */
@@ -68,6 +77,8 @@ export interface ReviewFacts {
   readonly replaced: readonly string[];
   /** A guard block is printed: the diff found this machine's changes. */
   readonly guarded: boolean;
+  /** Contract "Settings repo": the repo step will run. */
+  readonly newRepo?: boolean;
 }
 
 /** The counts `This will:` reads. */
@@ -132,7 +143,9 @@ export function confirmKind(
   answers: Pick<SetupAnswers, "existing">,
   facts: ReviewFacts,
 ): ConfirmKind {
-  return facts.guarded || showsReplaced(answers, facts) ? "y/N" : "Y/n";
+  return facts.guarded || facts.newRepo === true || showsReplaced(answers, facts)
+    ? "y/N"
+    : "Y/n";
 }
 
 /** Contract "This will": the files lines for the fourth answer. */
@@ -190,6 +203,7 @@ function linkedLine(profile: string, answer: LinkedAnswer): string[] {
  */
 export function willLines(answers: SetupAnswers, counts: ReviewCounts): string {
   const lines = [
+    ...(answers.repo === undefined ? [] : [answers.repo.willLine]),
     `save this machine's record (profile ${answers.profile})`,
     ...filesLines(answers.existing, counts),
     ...(answers.bootstrap === "yes" ? [BOOTSTRAP_LINE] : []),
@@ -298,7 +312,7 @@ export function sameAsLine(answers: SetupAnswers, os: Os): string {
         ? " --bootstrap"
         : " --no-bootstrap";
   return (
-    `Same as: mksync setup --profile ${answers.profile}${label}${reach} --${answers.machine.flag} ${answers.machine.name} --claude ${answers.claude} --mode ${answers.mode} --existing ${answers.existing}${alias}${bootstrap}${linkedFlags(answers.linked, os)}${layerFlags(answers.layers, os)}${valueFlags(answers.values, os)}\n` +
+    `Same as: mksync setup${answers.repo?.sameAs ?? ""} --profile ${answers.profile}${label}${reach} --${answers.machine.flag} ${answers.machine.name} --claude ${answers.claude} --mode ${answers.mode} --existing ${answers.existing}${alias}${bootstrap}${linkedFlags(answers.linked, os)}${layerFlags(answers.layers, os)}${valueFlags(answers.values, os)}\n` +
     valueLeftOut(answers.values, os)
   );
 }

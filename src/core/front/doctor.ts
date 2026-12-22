@@ -120,6 +120,9 @@ const MISSING_NEXT_SETUP =
 export interface DoctorOptions {
   /** Inside `mksync setup`: no no-record WARN, and the stop line names setup. */
   readonly insideSetup?: boolean;
+  /** Contract "Settings repo": setup with no settings repo yet, so only the
+   * tools' lines (git, brew, gh, bash) print. */
+  readonly noRepo?: boolean;
 }
 
 const READY = "  Ready.";
@@ -355,17 +358,21 @@ export function doctorLines(
   if (f.os === "macos") {
     lines.push(brewLine(f));
   }
-  lines.push(
-    ghLine(f),
-    ...gitLoginLines(f.gitLogin),
-    f.origin
-      ? checkLine("OK", "repo clone with origin")
-      : checkLine("WARN", "repo has no origin remote"),
-    ...recordLines(f.record, insideSetup),
-    valuesLine(f.unsetValues, f.record),
-    ...gitConfigLines(f.os, f.gitFacts),
-    bashLine(f),
-  );
+  if (options.noRepo === true) {
+    lines.push(ghLine(f), bashLine(f));
+  } else {
+    lines.push(
+      ghLine(f),
+      ...gitLoginLines(f.gitLogin),
+      f.origin
+        ? checkLine("OK", "repo clone with origin")
+        : checkLine("WARN", "repo has no origin remote"),
+      ...recordLines(f.record, insideSetup),
+      valuesLine(f.unsetValues, f.record),
+      ...gitConfigLines(f.os, f.gitFacts),
+      bashLine(f),
+    );
+  }
   if (f.os === "linux" && f.drift !== undefined && f.drift > 0) {
     lines.push(
       checkLine(

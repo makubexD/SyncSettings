@@ -1,0 +1,25 @@
+  OK       git
+  OK       gh (signed in)
+  OK       bash
+  Ready.
+No settings repo found on this machine.
+Your settings repo? 1) make a new private one (from mksync's starter)  2) use one I already have (clone it) [1] Name for the new repo [mksync-settings] parity-user/taken already exists; pick another name.
+Name for the new repo [mksync-settings] Folder for your settings repo on this machine [~/mksync-settings] 
+Scanning this machine...
+  OS         linux
+  Hostname   wk1-laptop
+  Domain     none
+  Git email  none
+  Tools      git, gh, claude (not found: jq, code, tmux, starship, wezterm, htop, rtk)
+  Files      0 of 1 linux entries already exist here
+
+Profiles on this machine:
+  1) personal
+
+Machine wk1-laptop: profile personal, none, pull only.
+This will:
+  - make a private GitHub repo parity-user/mksync-settings from mksync's starter, in ~/mksync-settings
+  - save this machine's record (profile personal)
+  - leave every file as it is
+Same as: mksync setup --create-repo mksync-settings --profile personal --reach all --name wk1-laptop --claude none --mode pull-only --existing stop
+Save these choices? [y/N] Stopped: nothing was written.

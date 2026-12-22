@@ -20,9 +20,7 @@ const USAGE_CODE = 2;
 /** An error that isn't a usage error. */
 const ERROR_CODE = 1;
 
-/** Setup's no-terminal line when it would ask the repo step first. */
-export const NO_TERMINAL_NO_REPO =
-  "ERROR: mksync setup needs a terminal, or --create-repo <name> or --clone-repo <owner/name> with --yes.";
+export { NO_TERMINAL_NO_REPO } from "../wizard/repo-steps.ts";
 
 /** `--yes` never makes or clones a repo: it needs a repo flag. */
 const YES_NEEDS_REPO_FLAG =
@@ -60,6 +58,9 @@ export function alreadyHasRepo(
  * `--repo-folder` as a path: `~` at the start is `home`, a relative path is
  * taken from `cwd`. `separator` joins the parts, as the OS spells paths.
  */
+/** The Windows home as the folder step shows it, `%USERPROFILE%`. */
+export const WINDOWS_HOME = "%USERPROFILE%";
+
 export function repoFolderPath(
   given: string,
   home: string,
@@ -70,8 +71,11 @@ export function repoFolderPath(
   if (isAbsolute) {
     return given;
   }
-  if (given === HOME_PREFIX) {
+  if (given === HOME_PREFIX || given === WINDOWS_HOME) {
     return home;
+  }
+  if (given.startsWith(`${WINDOWS_HOME}\\`)) {
+    return `${home}${separator}${given.slice(WINDOWS_HOME.length + 1)}`;
   }
   if (given.startsWith(`${HOME_PREFIX}/`) || given.startsWith(`${HOME_PREFIX}\\`)) {
     return `${home}${separator}${given.slice(HOME_PREFIX.length + 1)}`;

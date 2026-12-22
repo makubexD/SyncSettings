@@ -1,0 +1,5 @@
+  OK       git
+  OK       gh (signed in)
+  OK       bash
+  Ready.
+ERROR: can't read parity-user/notsettings as a settings repo.

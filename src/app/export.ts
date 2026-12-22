@@ -339,6 +339,9 @@ export async function previewTail(
  * questions on, and shares its terminal so the answers left for its PR
  * question aren't lost when the export's reader closes. */
 export interface ExecuteOptions {
+  /** Contract "Settings repo": the repo to run against, in place of the
+   * lookup (setup's temp copy, then the folder it moved to). */
+  readonly repoRoot?: string;
   readonly moves?: boolean;
   /** Push's value questions only, before its guard (`askPushValues`). */
   readonly askValues?: boolean;

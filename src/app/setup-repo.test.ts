@@ -48,6 +48,8 @@ describe("repoFolderPath", () => {
     ["a path under ~", "~/settings", "/home/user/settings"],
     ["a relative path", "full", "/work/full"],
     ["an absolute path", "/srv/settings", "/srv/settings"],
+    ["%USERPROFILE% alone", "%USERPROFILE%", HOME],
+    ["a path under %USERPROFILE%", `%USERPROFILE%${String.fromCharCode(92)}settings`, "/home/user/settings"],
   ])("should resolve %s", (_label, given, want) => {
     // Act
     const path = repoFolderPath(given, HOME, CWD, "/");

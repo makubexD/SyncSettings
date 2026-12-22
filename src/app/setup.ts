@@ -70,6 +70,7 @@ import {
 import type { Values } from "../core/values/sanitize.ts";
 import { runSetup } from "../wizard/setup.ts";
 import type { SetupInput } from "../wizard/setup.ts";
+import type { RepoReview } from "../wizard/setup-review.ts";
 import { colourOn, isTerminal, unicodeOn } from "../wizard/style.ts";
 import { COPIED_TO_REPO, SAVED_HERE_ONLY } from "../core/plan/run.ts";
 import type {
@@ -206,7 +207,7 @@ async function readDiffer(
 /** Decided 11: the terminal adapter when stdin and stdout are both
  * terminals and `TERM` isn't `dumb`, with colour and symbols by the
  * environment; else the plain prompts. */
-function terminalChoice(
+export function terminalChoice(
   env: Readonly<Record<string, string | undefined>>,
 ): Pick<SetupInput, "prompter" | "terminalStyle"> {
   const stdoutTty = process.stdout.isTTY === true;
@@ -701,6 +702,20 @@ function pulledCountLine(count: number): string {
 }
 
 /**
+ * Contract "Settings repo": the repo setup makes or clones first. Setup runs
+ * against its temp copy, with the terminal the repo steps asked on; the
+ * `repo` run step moves the copy to `folder` (and makes a new repo on
+ * GitHub), and the later steps run there.
+ */
+export interface NewRepo {
+  readonly review: RepoReview;
+  readonly folder: string;
+  readonly terminal: SetupTerminal;
+  /** The `repo` run step. */
+  readonly make: () => Promise<Result>;
+}
+
+/**
  * Run `mksync setup` end to end: run the doctor, read the store and the scan,
  * run the flow, write the record and profile with `.user-values.json` and the
  * values the flow asked, run the Ubuntu bootstrap when the flow chose it, then
@@ -713,9 +728,17 @@ export async function executeSetup(
   home: string,
   state: string,
   command: SetupCommand,
-  execute: (command: RunCommand, options?: ExecuteOptions) => Promise<Result>,
+  executeHere: (command: RunCommand, options?: ExecuteOptions) => Promise<Result>,
   sync: SetupSync,
+  newRepo?: NewRepo,
 ): Promise<Result> {
+  // Contract "Settings repo": a new repo's copy moves at the `repo` run step,
+  // so every run step after it reads the folder it moved to.
+  let root = repoRoot;
+  const execute: typeof executeHere =
+    newRepo === undefined
+      ? executeHere
+      : (command, options) => executeHere(command, { ...options, repoRoot: root });
   // Contract "mksync setup": `--bootstrap` is Ubuntu only, refused before the
   // doctor asks or prints anything.
   const refusal = bootstrapRefusal(os, command);
@@ -726,20 +749,22 @@ export async function executeSetup(
   if (!before.ok) {
     return before.result;
   }
-  const stopped = await doctorFirst(
-    repoRoot,
-    startConfig,
-    os,
-    home,
-    before.doctorLayers,
-  );
+  // Contract "Settings repo": a new repo's doctor ran before the repo steps,
+  // and its copy is fresh, so there is nothing to fast-forward.
+  const stopped =
+    newRepo === undefined
+      ? await doctorFirst(repoRoot, startConfig, os, home, before.doctorLayers)
+      : undefined;
   if (stopped !== undefined) {
     return stopped;
   }
   // Contract "mksync setup", a clone behind origin: after the checks, before
   // the scan. A pull changed the repo, so its config, profiles and layers are
   // read again.
-  const forwarded = await fastForwardFirst(sync, startConfig);
+  const forwarded =
+    newRepo === undefined
+      ? await fastForwardFirst(sync, startConfig)
+      : ({ ok: true, config: startConfig, stdout: "", pulled: false } as const);
   if (!forwarded.ok) {
     return forwarded.result;
   }
@@ -782,7 +807,7 @@ export async function executeSetup(
     // its `Values:` block shows every guess before anything is written.
     suggest: (rules) => suggestionSources(rules, { repoRoot }),
   };
-  const terminal = setupTerminal({ cancelOnInterrupt: true });
+  const terminal = newRepo?.terminal ?? setupTerminal({ cancelOnInterrupt: true });
   // The SIGINT listener and the reader go if the run throws, too.
   let outcome: Awaited<ReturnType<typeof runSetup>>;
   try {
@@ -804,6 +829,7 @@ export async function executeSetup(
         linkedKey: (path) => linkedFolderKey(path, home),
         values: (choice) => setupValues(valueSources, choice),
         ...terminalChoice(process.env),
+        ...(newRepo === undefined ? {} : { repo: newRepo.review }),
       },
       terminal.io,
     );
@@ -853,6 +879,20 @@ export async function executeSetup(
     // acts on question 4 itself and ends setup with its exit code; otherwise
     // setup acts on it.
     const steps: RunStep[] = [
+      ...(newRepo === undefined
+        ? []
+        : [
+            {
+              name: "repo",
+              run: async () => {
+                const made = await newRepo.make();
+                if (made.code === 0) {
+                  root = newRepo.folder;
+                }
+                return made;
+              },
+            } satisfies RunStep,
+          ]),
       {
         name: "profile",
         run: async () =>
@@ -917,7 +957,7 @@ export async function executeSetup(
               name: "bootstrap",
               run: async () =>
                 (await runBootstrap(
-                  repoRoot,
+                  root,
                   os,
                   terminal,
                   outcome.action,
@@ -950,7 +990,7 @@ const NO_OUTPUT: Result = { code: 0, stdout: "", stderr: "" };
 /** Contract "Cancel and interrupt": the run steps after the confirm, in
  * order. */
 export type RunStepName =
-  "profile" | "record" | "push" | "import" | "bootstrap";
+  "repo" | "profile" | "record" | "push" | "import" | "bootstrap";
 
 /** One run step: its result, with empty output for output the terminal
  * already got. */

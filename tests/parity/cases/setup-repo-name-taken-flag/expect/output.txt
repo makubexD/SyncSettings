@@ -1,0 +1,5 @@
+  OK       git
+  OK       gh (signed in)
+  OK       bash
+  Ready.
+ERROR: parity-user/taken already exists; pick another name.

@@ -15,6 +15,11 @@ made for real until S5.
 - **The starter's check fetches the scan, pinned.** `leak-scan.yml` downloads `scripts/ci/leak-scan.sh` from the
   program repo at this mksync's release tag and checks its SHA-256, both written into the workflow when mksync makes
   it. A new mksync version gives a new workflow, which doctor's `leak-scan check is current` line reports.
+- **Setup asks against a temp copy, with one review.** With no repo, the repo steps run first; then the starter
+  (written and committed in a temp folder) or a read-only clone of the existing repo (in a temp folder) serves every
+  later question, and setup's one review shows the repo line first. Only a yes moves the copy into the chosen folder
+  and, for a new repo, makes it on GitHub. A no or Ctrl-C deletes the temp copy. The repo answers are asked before the
+  rest and aren't in the review's "change an answer" list: changing them means a new copy.
 
 ## Step 1: The lookup lines and the help description `[inline: CLI-10 of the S1 audit, approved]`
 
@@ -69,6 +74,13 @@ made for real until S5.
   folder's config.
 - Unit tests: the rows on the scripted prompter (given flags skip, back, switching drops the other answer).
 - Docs: contract (statuses), `docs/daily-workflow.md` (a new machine with no repo).
+- Built (2026-12-22): cases `setup-repo-gh-missing` (linux: Windows' gh line names winget), `setup-repo-gh-signed-out`,
+  `setup-repo-name-taken-flag`, `setup-repo-clone-unreadable-flag`, `setup-repo-clone-review` (windows) and
+  `setup-repo-create-review` (linux). Back is the terminal adapter's (`<`); the plain prompts have none, so back and
+  switching are unit tests (`src/wizard/repo-steps.test.ts`). The temp copy and its move (`src/adapters/settings-repo.ts`,
+  `src/app/setup-new-repo.ts`) came into this step with the decision; step 6 keeps the run step's failure line, the
+  rerun and Ctrl-C. Under the runner, git's `insteadOf` rewrites the clone's origin to a local path, so setup reads no
+  visibility for a cloned copy there; with real GitHub it does.
 
 ## Step 6: The repo run step `[inline]`
 

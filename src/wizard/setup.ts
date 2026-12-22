@@ -41,6 +41,7 @@ import {
 import type {
   LinkedAnswer,
   ConfirmKind,
+  RepoReview,
   ReviewFacts,
   SetupAnswers,
 } from "./setup-review.ts";
@@ -264,6 +265,9 @@ export interface SetupInput {
   readonly prompter?: "plain" | "terminal";
   /** The terminal adapter's colour and symbols; all off when absent. */
   readonly terminalStyle?: TerminalStyle;
+  /** Contract "Settings repo": the repo this run makes or clones first, for
+   * the review's lines; none when the machine already has one. */
+  readonly repo?: RepoReview;
 }
 
 /** The terminal: text out, one answer line in, `undefined` at end of input. */
@@ -340,6 +344,8 @@ const CONFIRM_STOP_QUESTION = "Save these choices? [Y/n] ";
 
 /** Contract "Confirm": after a guard block or the replace list the default
  * is no. */
+const CONFIRM_STOP_GUARDED_QUESTION = "Save these choices? [y/N] ";
+
 const CONFIRM_GUARDED_QUESTION =
   "Save these choices and copy the settings? [y/N] ";
 
@@ -912,6 +918,7 @@ export async function runSetup(
         return layer === undefined ? [] : [{ placeholder, layer }];
       }),
       values: valueAnswers,
+      ...(input.repo === undefined ? {} : { repo: input.repo }),
     };
     const aliasLine = alias === undefined ? "" : `Public name: ${alias}\n`;
     const shownLabel = profile.label;
@@ -930,6 +937,7 @@ export async function runSetup(
       hasSyncPoint: input.differ.hasSyncPoint,
       replaced: input.differ.replaced,
       guarded: guard !== undefined,
+      newRepo: input.repo !== undefined,
     };
     if (showsReplaced(answers, facts)) {
       io.write(replacedBlock(facts.replaced));
@@ -954,7 +962,10 @@ export async function runSetup(
       },
       guard,
       kind: confirmKind(answers, facts),
-      guardedDefault: guard !== undefined || showsReplaced(answers, facts),
+      guardedDefault:
+        guard !== undefined ||
+        input.repo !== undefined ||
+        showsReplaced(answers, facts),
       mode,
     };
   };
@@ -983,10 +994,12 @@ export async function runSetup(
         : stop(guardRefusalText(guard, mode), 1);
     }
     const question =
-      kind === "y/N"
-        ? CONFIRM_GUARDED_QUESTION
-        : action === "stop"
-          ? CONFIRM_STOP_QUESTION
+      action === "stop"
+        ? kind === "y/N"
+          ? CONFIRM_STOP_GUARDED_QUESTION
+          : CONFIRM_STOP_QUESTION
+        : kind === "y/N"
+          ? CONFIRM_GUARDED_QUESTION
           : CONFIRM_QUESTION;
     io.write(question);
     const line = await io.readLine();

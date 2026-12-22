@@ -1,5 +1,6 @@
 import { readdirSync, statSync, unlinkSync } from "node:fs";
-import { NoTerminalStop, noTerminalLine } from "./app/terminal.ts";
+import { NoTerminalStop, noTerminalLine, replayFirst } from "./app/terminal.ts";
+import { setupNewRepo } from "./app/setup-new-repo.ts";
 import { alreadyHasRepo, NO_TERMINAL_NO_REPO, noRepoStop } from "./app/setup-repo.ts";
 import { endErrorLines } from "./core/error-line.ts";
 import { dirname, join, sep } from "node:path";
@@ -440,7 +441,10 @@ function folderHasEntries(path: string): boolean {
  */
 async function setupWithoutRepo(command: SetupCommand): Promise<Result> {
   const os = pickOs(process.env.SYNC_OS, process.platform);
-  const home = os.ok ? homeFolder(os.value, process.env) : undefined;
+  if (!os.ok) {
+    return failure(os.error.message, os.error.code);
+  }
+  const home = homeFolder(os.value, process.env);
   if (home === undefined) {
     return failure(unknownClone("setup"));
   }
@@ -453,22 +457,31 @@ async function setupWithoutRepo(command: SetupCommand): Promise<Result> {
   if (stopped !== undefined) {
     return stopped;
   }
+  // Contract "Settings repo": with no terminal and nothing piped in, the
+  // no-terminal line comes before the doctor; a piped line is the first answer.
+  const terminal = setupTerminal({ cancelOnInterrupt: true });
+  let first: string | undefined;
   if (command.yes !== true && process.stdin.isTTY !== true) {
-    const terminal = setupTerminal();
     try {
-      await terminal.io.readLine();
+      first = await terminal.io.readLine();
     } catch (error) {
+      terminal.close();
       if (error instanceof NoTerminalStop) {
         return failure(NO_TERMINAL_NO_REPO, 2);
       }
       throw error;
-    } finally {
-      terminal.close();
     }
   }
-  // shortcut: the repo steps come in split S3 steps 5 and 6; until then setup
-  // with no repo, past these stops, still ends with the lookup's line.
-  return failure(unknownClone("setup"));
+  return setupNewRepo(command, {
+    os: os.value,
+    home,
+    state: stateFolder(os.value, home, process.env),
+    cwd: process.cwd(),
+    separator: sep,
+    version: pkg.version,
+    terminal: replayFirst(terminal, first),
+    execute,
+  });
 }
 
 /** Run the command against the repo `locateRepo` finds. */
@@ -476,7 +489,18 @@ async function execute(
   command: ExecutableCommand,
   options?: ExecuteOptions,
 ): Promise<Result> {
-  const located = locateRepo(command.kind === "setup" ? "setup" : "pull");
+  // Contract "Settings repo": setup's temp copy, then its folder, in place of
+  // the lookup.
+  const located: LocatedRepo =
+    options?.repoRoot === undefined
+      ? locateRepo(command.kind === "setup" ? "setup" : "pull")
+      : {
+          ok: true,
+          repoRoot: options.repoRoot,
+          fromWorkingFolder: false,
+          recorded: undefined,
+          state: undefined,
+        };
   if (!located.ok) {
     return command.kind === "setup" && located.none
       ? setupWithoutRepo(command)

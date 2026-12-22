@@ -398,3 +398,31 @@ export async function executeDoctor(input: DoctorInput): Promise<Result> {
   });
   return { code: report.code, stdout: writeLines(report.lines), stderr: "" };
 }
+
+/**
+ * Contract "Settings repo": the doctor `mksync setup` runs before it makes or
+ * clones a settings repo, with the tools' lines only (no repo to check yet),
+ * and gh's state, which the repo step needs.
+ */
+export async function executeDoctorNoRepo(
+  os: Os,
+): Promise<{ readonly result: Result; readonly gh: GhFact }> {
+  const gh = await ghFact(process.env);
+  const gitPath = which("git");
+  const facts: DoctorFacts = {
+    os,
+    packageManager: packageManager(os),
+    git: gitPath !== null,
+    gh,
+    origin: false,
+    record: false,
+    unsetValues: 0,
+    bash: hasScanBash(process.platform, gitPath, existsSync, onPath),
+    drift: undefined,
+  };
+  const report = doctorLines(facts, { insideSetup: true, noRepo: true });
+  return {
+    result: { code: report.code, stdout: writeLines(report.lines), stderr: "" },
+    gh,
+  };
+}

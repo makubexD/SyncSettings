@@ -1,0 +1,5 @@
+  OK       git
+  WARN     gh: not signed in; run gh auth login
+  OK       bash
+  Ready.
+ERROR: mksync needs gh signed in to make or clone your settings repo; run gh auth login, then mksync setup again.

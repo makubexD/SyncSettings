@@ -1733,6 +1733,15 @@ to make a second repo.
 | which | `Which repo? (owner/name)` | `The settings repo you made on another machine, e.g. you/mksync-settings.` | `--clone-repo <owner/name>` | none | an existing one |
 | folder | `Folder for your settings repo on this machine` | `mksync remembers it; you can run mksync from any folder.` | `--repo-folder <path>` | `~/<name>` (`%USERPROFILE%\<name>` on Windows): the new repo's name, or the cloned repo's | no config found |
 
+- **Prompts** (the plain form; the terminal form shows the same choices as a menu). The repo step prints
+  `No settings repo found on this machine.` on its own line, then asks
+  `Your settings repo? 1) make a new private one (from mksync's starter)  2) use one I already have (clone it) [1] `
+  (a wrong answer: `Pick 1 or 2.`). Then `Name for the new repo [mksync-settings] `, `Which repo? (owner/name) `
+  and `Folder for your settings repo on this machine [~/<name>] ` (`[%USERPROFILE%\<name>]` on Windows, which the
+  folder step also takes as the home folder). A bad name is refused as the flag is, without `ERROR: --create-repo:`
+  (`<name> isn't a valid repo name (letters, digits, . - and _).`), and the step asks again; an empty which answer gets
+  `Type owner/name, e.g. you/mksync-settings.`; a folder that isn't empty gets `<folder> exists and isn't empty.`
+  End of input takes the default; at the which step, which has none, it stops with the no-terminal line, exit 2.
 - **Flags.** Each takes a required value: `--create-repo` with no value, or followed by another option, is a usage
   error. A flag answers only its own step: `--repo-folder` alone answers the folder step, and the repo step is still
   asked. `~` at the start of `--repo-folder` is the home folder; a relative path is taken from the working folder.
@@ -1760,7 +1769,9 @@ to make a second repo.
   any question, and stops, exit 1:
   `ERROR: mksync needs gh to make or clone your settings repo; install it from https://cli.github.com, then run mksync setup again.`
   or `ERROR: mksync needs gh signed in to make or clone your settings repo; run gh auth login, then mksync setup again.`
-  The usage errors and the `--yes` and no-terminal lines above come first: they need no network.
+  The usage errors and the `--yes` and no-terminal lines above come first: they need no network. With no settings
+  repo the doctor prints only the lines that need none: git, brew on macOS, gh, and the leak scan's bash, then its
+  verdict.
 - **Checked before the review (read only).** At the name step, `gh repo view <you>/<name>`: a repo that exists and
   isn't empty is refused with `<you>/<name> already exists; pick another name.` and the step asks again (from a flag:
   exit 1). At the which step, `gh repo view <owner/name>` and its `sync-config.json`: a repo that can't be read, or
@@ -1771,10 +1782,15 @@ to make a second repo.
   starter, in <folder>` or `clone <owner/name> into <folder>`. `Same as:` starts with `--create-repo <name>` or
   `--clone-repo <owner/name>`, then `--repo-folder <path>` when it isn't the default, then setup's other flags.
   When the repo step will run, the review's answer defaults to no (`[y/N]`).
+- **A temp copy answers the rest** (decided 2026-12-22). After the repo steps, and before any other question, setup
+  makes its copy in a temp folder: a new repo's starter, written and committed there (one commit, `Start from
+  mksync's starter`, signed as `<you> <<you>@users.noreply.github.com>` when git has no `user.email`), or
+  `gh repo clone <owner/name>` of an existing one. Every later question, the diff and the review read that copy.
+  Nothing outside the temp folder is written before the review's yes; a no, Ctrl-C or a stop deletes it. The repo
+  answers are not in the review's "Change an answer" list, and Back from the profile question doesn't reach them.
 - **Running.** `repo` is the first run step, in the `Done: … Not started: …` and `Interrupted during …` lists.
-  A new repo: the starter is written to `<folder>` and committed there first (one commit, `Start from mksync's
-  starter`), then `gh repo create <name> --private --source <folder> --push`. An existing one:
-  `gh repo clone <owner/name> <folder>`. Setup then goes on with that folder as its clone, and records it in
+  It moves the temp copy into `<folder>`; for a new repo it then runs
+  `gh repo create <name> --private --source <folder> --push`. Setup then goes on with that folder as its clone, and records it in
   `<state>/clone` when it ends with exit 0. When the repo step or a later step fails, setup adds
   `Run mksync setup again; it will use <folder>.` after its `Done:` line.
 - **Rerun.** Setup with the same answers finishes a half-done create: the starter folder with its one commit is

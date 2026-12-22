@@ -114,6 +114,21 @@ nothing after it and says which steps didn't start. Scripts, pipes and `TERM=dum
 `NO_COLOR` turns colour off, and boxes use plain ASCII unless the terminal is UTF-8 (Windows Terminal, or a UTF-8
 locale).
 
+On a machine with no settings repo yet, setup needs `gh` signed in (`gh auth login`), then asks for the repo first:
+make a new private one from mksync's starter, or use one you already have (`owner/name`), and the folder to keep it in
+(`~/<name>` by default). It asks the rest against a temporary copy, so the review shows the repo first and Enter is No:
+
+```text
+This will:
+  - clone you/mksync-settings into ~/mksync-settings
+  - save this machine's record (profile personal)
+  …
+Same as: mksync setup --clone-repo you/mksync-settings --profile personal …
+```
+
+A no, or Ctrl-C, leaves no folder and nothing on GitHub. Only a yes puts the repo in its folder (and makes a new one on
+GitHub); after that mksync finds it from any folder.
+
 ## Before you pull or push
 
 Three dry runs show what would happen, and none of them writes anything:
