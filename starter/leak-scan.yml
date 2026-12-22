@@ -1,0 +1,25 @@
+# The leak scan mksync runs before each push, run again on each pull request.
+# Written by mksync {{VERSION}}; mksync push updates it after an mksync update.
+name: leak-scan
+on:
+  pull_request:
+  push:
+    branches: [master]
+permissions:
+  contents: read
+jobs:
+  leak-scan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Leak scan
+        run: |
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/leak-scan.sh" \
+            "https://raw.githubusercontent.com/{{PROGRAM_REPO}}/v{{VERSION}}/scripts/ci/leak-scan.sh"
+          echo "{{SHA256}}  $RUNNER_TEMP/leak-scan.sh" | sha256sum -c -
+          # The scan's default paths, those this repo has: a new repo has no dotfiles yet.
+          set -- sync-config.json
+          for path in dotfiles packages; do
+            if [ -e "$path" ]; then set -- "$@" "$path"; fi
+          done
+          bash "$RUNNER_TEMP/leak-scan.sh" "$@"
