@@ -5,6 +5,7 @@
  * flags, a bad name, not `owner/name`).
  */
 
+import { sameFolder } from "../adapters/clone.ts";
 import type { Result } from "./export.ts";
 import type { SetupFlags } from "../wizard/setup.ts";
 
@@ -35,6 +36,58 @@ const HOME_PREFIX = "~";
 
 function stop(lines: readonly string[], code: number): Result {
   return { code, stdout: "", stderr: lines.map((line) => `${line}\n`).join("") };
+}
+
+/** Where the lookup found the repo, as `locateClone` tells it. */
+export interface FoundRepo {
+  readonly repoRoot: string;
+  /** The folder `<state>/clone` names, if any. */
+  readonly recorded: string | undefined;
+}
+
+/** What setup does with a half-done setup's starter: finish it, or stop
+ * because another folder still holds the machine's settings repo. */
+export type HalfDone =
+  | { readonly kind: "finish" }
+  | { readonly kind: "elsewhere"; readonly repo: string };
+
+/**
+ * Contract "Settings repo", Rerun: the repo the lookup found (in the working
+ * folder or through `<state>/clone`) is a half-done setup's starter
+ * (`isStarter`). Setup finishes it unless `<state>/clone` names another folder
+ * that still holds a settings repo (`holdsRepo`) that isn't a half-done
+ * starter too; `undefined` for any other repo, which setup takes as the
+ * machine's settings repo.
+ */
+export function halfDoneSetup(
+  found: FoundRepo,
+  isStarter: (folder: string) => boolean,
+  holdsRepo: (folder: string) => boolean,
+): HalfDone | undefined {
+  if (!isStarter(found.repoRoot)) {
+    return undefined;
+  }
+  const { recorded } = found;
+  return recorded !== undefined &&
+    !sameFolder(recorded, found.repoRoot) &&
+    holdsRepo(recorded) &&
+    !isStarter(recorded)
+    ? { kind: "elsewhere", repo: recorded }
+    : { kind: "finish" };
+}
+
+/**
+ * Contract "Settings repo", Rerun: setup in the half-done `folder` while
+ * `<state>/clone` names the settings repo at `repo`: stop, exit 1, naming both.
+ */
+export function halfDoneElsewhere(folder: string, repo: string): Result {
+  return stop(
+    [
+      `ERROR: this machine already uses the settings repo at ${repo}.`,
+      `${folder} holds a setup that didn't finish; run mksync setup from another folder to use ${repo}, or delete ${folder}.`,
+    ],
+    ERROR_CODE,
+  );
 }
 
 /**

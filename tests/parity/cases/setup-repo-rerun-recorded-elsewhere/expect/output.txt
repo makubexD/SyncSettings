@@ -1,0 +1,52 @@
+  OK       git
+  OK       gh (signed in)
+  OK       bash
+  Ready.
+Scanning this machine...
+  OS         linux
+  Hostname   wk1-laptop
+  Domain     none
+  Git email  none
+  Tools      git, gh, claude (not found: jq, code, tmux, starship, wezterm, htop, rtk)
+  Files      0 of 1 linux entries already exist here
+
+Profiles on this machine:
+  1) personal
+
+Machine wk1-laptop: profile personal, none, pull only.
+This will:
+  - make a private GitHub repo parity-user/mksync-settings from mksync's starter, in other
+  - save this machine's record (profile personal)
+  - leave every file as it is
+Same as: mksync setup --create-repo mksync-settings --repo-folder other --profile personal --reach all --name wk1-laptop --claude none --mode pull-only --existing stop
+ERROR: gh couldn't make mksync-settings on GitHub: HTTP 502: Bad Gateway (https://api.github.com/user/repos)
+Done: none. Not started: profile, record.
+Run mksync setup again; it will use <HOME>/other.
+  OK       git
+  OK       gh (signed in)
+  OK       bash
+  Ready.
+Scanning this machine...
+  OS         linux
+  Hostname   wk1-laptop
+  Domain     none
+  Git email  none
+  Tools      git, gh, claude (not found: jq, code, tmux, starship, wezterm, htop, rtk)
+  Files      0 of 1 linux entries already exist here
+
+Profiles on this machine:
+  1) personal
+
+Machine wk1-laptop: profile personal, none, pull only.
+This will:
+  - make a private GitHub repo parity-user/settings2 from mksync's starter, in settings
+  - save this machine's record (profile personal)
+  - leave every file as it is
+Same as: mksync setup --create-repo settings2 --repo-folder settings --profile personal --reach all --name wk1-laptop --claude none --mode pull-only --existing stop
+Stopped: the record is written, no file was changed.
+
+Done. Your files were left as they are; mksync diff shows what differs.
+ERROR: this machine already uses the settings repo at <HOME>/settings.
+<HOME>/other holds a setup that didn't finish; run mksync setup from another folder to use <HOME>/settings, or delete <HOME>/other.
+ERROR: this machine already uses the settings repo at <HOME>/settings.
+<HOME>/other holds a setup that didn't finish; run mksync setup from another folder to use <HOME>/settings, or delete <HOME>/other.

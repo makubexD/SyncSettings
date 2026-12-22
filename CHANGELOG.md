@@ -21,7 +21,7 @@ Newest first. Each release is a `v<x.y.z>` tag on `master`; update a machine wit
   mksync's starter: a `sync-config.json`, a `.gitignore` and a leak-scan check pinned to this release) or clones one
   (`--clone-repo <owner/name>`), into `--repo-folder <path>` (default `~/<name>`). It asks against a temporary copy
   and makes nothing before `Run`; a failed run says `Run mksync setup again; it will use <folder>.` and the rerun,
-  from any folder, picks up from there. With no terminal it stops with exit 2 and names the flags.
+  from any folder (that one included), picks up from there. With no terminal it stops with exit 2 and names the flags.
 - `mksync doctor` says `OK settings repo is private` (or warns when it is public) and `OK leak-scan check is current`
   (or warns when it is older than this mksync's). Neither changes the exit code.
 - `mksync push` writes this mksync's leak-scan check over an older one, lists it as `UPDATED

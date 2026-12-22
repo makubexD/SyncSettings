@@ -205,8 +205,10 @@ validate_case() {
         || die 'stdin must be a string'
     jq -e 'all(.commands[]; if has("stderr") then (.stderr | type) == "boolean" else true end)' "$json" > /dev/null 2>&1 \
         || die 'stderr must be a boolean'
-    jq -e 'all(.commands[]; if has("cwd") then .cwd == "home" else true end)' "$json" > /dev/null 2>&1 \
-        || die 'cwd must be "home"'
+    jq -e 'all(.commands[]; if has("cwd") then (.cwd | type) == "string"
+            and (.cwd == "home" or (.cwd | test("\\Ahome(/[A-Za-z0-9._-]*[A-Za-z0-9_-][A-Za-z0-9._-]*)+\\z")))
+          else true end)' "$json" > /dev/null 2>&1 \
+        || die 'cwd must be "home" or "home/<folder>"'
     jq -e 'all(.commands[]; if has("output") then .output == "all" else true end)' "$json" > /dev/null 2>&1 \
         || die 'output must be "all"'
     jq -e 'if has("env") then
@@ -269,6 +271,10 @@ validate_case() {
         || die 'ghRepos and ghSignedOut need "stubs": ["gh"]'
     jq -e 'if has("ghSignedOut") then (.ghSignedOut | type) == "boolean" else true end' "$json" > /dev/null 2>&1 \
         || die 'ghSignedOut must be a boolean'
+    jq -e 'if has("ghCreateFails") then (.ghCreateFails | type) == "boolean" else true end' "$json" > /dev/null 2>&1 \
+        || die 'ghCreateFails must be a boolean'
+    jq -e '(has("ghCreateFails") | not) or has("ghRepos")' "$json" > /dev/null 2>&1 \
+        || die 'ghCreateFails needs ghRepos'
     while IFS= read -r from; do
         [[ -d $(dirname "$json")/$from ]] || die "ghRepos names a folder the case doesn't have: $from"
     done < <(jq -r '(.ghRepos // {}) | .[] | .from // empty' "$json")
@@ -704,7 +710,8 @@ setup_git() {
 # `auth token [--hostname github.com] --user <name>` prints tok-<name> for a listed name, else exits 1.
 # With $temp/gh-repos (the case's ghRepos, made by make_gh_repos) it also
 # answers repo view, the raw contents api, repo create and repo clone, and with
-# $temp/gh-signed-out `auth status` exits 1; tests/parity/README.md has the rules.
+# $temp/gh-signed-out `auth status` exits 1, and with $temp/gh-create-fails the
+# first repo create fails; tests/parity/README.md has the rules.
 write_gh_stub() {
     local temp=$1
     shift
@@ -771,6 +778,12 @@ if [ -d "$repos" ] && [ "$1" = "api" ]; then
     esac
 fi
 if [ -d "$repos" ] && [ "$1 $2" = "repo create" ]; then
+    # ghCreateFails: the first repo create fails before GitHub has the repo.
+    if [ -f "$d/gh-create-fails" ]; then
+        rm -f "$d/gh-create-fails"
+        echo 'HTTP 502: Bad Gateway (https://api.github.com/user/repos)' >&2
+        exit 1
+    fi
     r="parity-user/$3"
     source=
     prev=
@@ -1100,6 +1113,9 @@ run_case() {
         if [[ $(jq -r '.ghSignedOut // false' "$dir/case.json") == true ]]; then
             : > "$t/gh-signed-out" || die 'writing the gh signed-out mark failed'
         fi
+        if [[ $(jq -r '.ghCreateFails // false' "$dir/case.json") == true ]]; then
+            : > "$t/gh-create-fails" || die 'writing the gh create-fails mark failed'
+        fi
     fi
     if [[ " $stubs " == *' dconf '* ]]; then
         dconf_stub=true
@@ -1260,10 +1276,17 @@ run_case() {
         # also keeps stderr apart, so only stdout reaches the output; otherwise
         # both streams are merged as before.
         stderr_mode=$(jq -r ".commands[$i].stderr // false" "$dir/case.json")
-        # "cwd": "home" runs the program from the case's home, outside the clone.
+        # "cwd": "home" runs the program from the case's home, outside the
+        # clone; "home/<folder>" from that folder under it, which an earlier
+        # command made.
         run_dir=$t/repo
-        if [[ $(jq -r ".commands[$i].cwd // empty" "$dir/case.json") == home ]]; then
+        cwd_value=$(jq -r ".commands[$i].cwd // empty" "$dir/case.json")
+        if [[ $cwd_value == home ]]; then
             run_dir=$t/home
+            args[0]=$t/repo/mksync
+        elif [[ -n $cwd_value ]]; then
+            run_dir=$t/$cwd_value
+            [[ -d $run_dir ]] || die "cwd names a folder that is not there: $cwd_value"
             args[0]=$t/repo/mksync
         fi
         all_output=$(jq -r ".commands[$i] | has(\"output\")" "$dir/case.json")

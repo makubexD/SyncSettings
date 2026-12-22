@@ -1,0 +1,36 @@
+# Your values (names, emails, paths) stay on each machine.
+.user-values.json
+
+# Never sync sensitive files.
+*.pem
+*.key
+*.pfx
+*.p12
+id_rsa*
+id_ed25519*
+id_ecdsa*
+id_dsa*
+*.credential*
+credentials
+credentials.json
+.env
+.env.*
+*.env
+*.secret*
+*.token*
+.git-credentials
+.netrc
+.npmrc
+.pgpass
+hosts.yml
+auth.json
+secrets.yaml
+token
+
+# Backups import makes.
+*.bak
+
+# OS noise.
+Thumbs.db
+desktop.ini
+.DS_Store

@@ -233,6 +233,110 @@ describe("repoSteps defaults taken without asking", () => {
   });
 });
 
+describe("repoSteps in a half-done setup's folder", () => {
+  /** Setup run from inside `/work/half`, which a half-done create left. */
+  const HALF = "/work/half";
+  /** As `reusableFolder` reads it: a starter with no `origin` is finished
+   * under any new name, never as a clone. */
+  const HALF_CHECKS: RepoChecks = {
+    ...CHECKS,
+    folderPath: (given) => (given.startsWith("/") ? given : CHECKS.folderPath(given)),
+    reuses: (path, target) => path === HALF && target.kind === "create",
+  };
+  /** A starter whose `origin` is already `you/mksync-settings`: only that name. */
+  const HALF_WITH_ORIGIN: RepoChecks = {
+    ...HALF_CHECKS,
+    reuses: (path, target) => path === HALF && target.kind === "create" && target.name === "mksync-settings",
+  };
+  const HALF_LINE = `note Setup didn't finish in ${HALF}; answer as before to finish it.`;
+
+  test("should say setup didn't finish there in place of no settings repo found", async () => {
+    // Act
+    const { log } = await run({ halfDone: HALF }, [say(""), say(""), say("")], HALF_CHECKS);
+
+    // Assert
+    expect(log).toEqual([HALF_LINE, "ask settings repo", "ask repo name", "ask folder"]);
+  });
+
+  test("should suggest that folder when every answer is empty", async () => {
+    // Act
+    const { result } = await run({ halfDone: HALF }, [say(""), say(""), say("")], HALF_CHECKS);
+
+    // Assert
+    expect(result.kind === "done" && repoChoice(result.state, HALF_CHECKS, false)).toEqual({
+      kind: "create",
+      name: "mksync-settings",
+      folder: HALF,
+      folderFlag: HALF,
+    });
+  });
+
+  test("should take that folder when --yes answers the folder", async () => {
+    // Act
+    const { result } = await run(
+      { halfDone: HALF, createRepo: "mksync-settings", yes: true },
+      [],
+      HALF_CHECKS,
+    );
+
+    // Assert
+    expect(result.kind === "done" && result.state.folder).toBe(HALF);
+  });
+
+  test.each([
+    ["a clone of a starter with no origin", { cloneRepo: "you/settings" }, HALF_CHECKS, "~/settings"],
+    ["a clone of a starter with its origin", { cloneRepo: "you/settings" }, HALF_WITH_ORIGIN, "~/settings"],
+    ["another name than the starter's origin", { createRepo: "mine" }, HALF_WITH_ORIGIN, "~/mine"],
+  ] as const)("should suggest the usual folder when setup can't finish that one for %s", async (_label, repo, checks, want) => {
+    // Act
+    const { result } = await run({ halfDone: HALF, ...repo, yes: true }, [], checks);
+
+    // Assert
+    expect(result.kind === "done" && result.state.folder).toBe(want);
+  });
+
+  test("should suggest that folder for any new name when the starter has no origin", async () => {
+    // Act
+    const { result } = await run({ halfDone: HALF, createRepo: "mine", yes: true }, [], HALF_CHECKS);
+
+    // Assert
+    expect(result.kind === "done" && result.state.folder).toBe(HALF);
+  });
+
+  test("should check that folder once per repo when the question is asked and answered", async () => {
+    // Arrange
+    const asked: string[] = [];
+    const counting: RepoChecks = {
+      ...HALF_CHECKS,
+      reuses: (path, target) => {
+        asked.push(`${path} ${target.kind === "create" ? target.name : target.which}`);
+        return HALF_CHECKS.reuses(path, target);
+      },
+    };
+
+    // Act
+    await run({ halfDone: HALF }, [say(""), say(""), say("")], counting);
+
+    // Assert
+    expect(asked).toEqual([`${HALF} mksync-settings`]);
+  });
+
+  test("should keep the default's form when that folder is the default's", async () => {
+    // Arrange
+    const atDefault: RepoChecks = {
+      ...HALF_CHECKS,
+      folderHasEntries: (path) => path === `${HOME}/mksync-settings`,
+      reuses: (path) => path === `${HOME}/mksync-settings`,
+    };
+
+    // Act
+    const { result } = await run({ halfDone: `${HOME}/mksync-settings` }, [say(""), say(""), say("")], atDefault);
+
+    // Assert
+    expect(result.kind === "done" && result.state.folder).toBe("~/mksync-settings");
+  });
+});
+
 describe("defaultFolder", () => {
   test.each([
     ["Linux and macOS", false, "~/s"],

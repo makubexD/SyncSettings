@@ -85,6 +85,9 @@ export interface RepoFlags {
   readonly cloneRepo?: string;
   readonly repoFolder?: string;
   readonly yes?: boolean;
+  /** The folder of a half-done setup's starter that setup was run from, as
+   * an absolute path: the folder step suggests it. */
+  readonly halfDone?: string | undefined;
 }
 
 /** A stop: the line and its exit code. */
@@ -102,6 +105,12 @@ export const DEFAULT_REPO_NAME = "mksync-settings";
 const GROUP = "repo";
 
 export const REPO_FOUND_NONE = "No settings repo found on this machine.";
+
+/** Contract "Settings repo", Rerun: in place of `REPO_FOUND_NONE` when setup
+ * runs from a half-done setup's starter. */
+export function halfDoneLine(folder: string): string {
+  return `Setup didn't finish in ${folder}; answer as before to finish it.`;
+}
 
 export const REPO_QUESTION =
   "Your settings repo? 1) make a new private one (from mksync's starter)  2) use one I already have (clone it)";
@@ -145,6 +154,8 @@ export function defaultFolder(name: string, windows: boolean): string {
 }
 
 function repoRow(flags: RepoFlags): RepoStep {
+  const found =
+    flags.halfDone === undefined ? REPO_FOUND_NONE : halfDoneLine(flags.halfDone);
   const answer = (state: RepoAnswers, kind: RepoKind): { next: RepoAnswers } =>
     // Switching between a new and an existing repo drops the other's answer.
     ({ next: kind === state.kind ? state : { kind, ...(state.folder === undefined ? {} : { folder: state.folder }) } });
@@ -152,7 +163,7 @@ function repoRow(flags: RepoFlags): RepoStep {
     id: "repo",
     kind: "choice",
     flag: "--create-repo",
-    before: (_state, asking) => (asking ? REPO_FOUND_NONE : undefined),
+    before: (_state, asking) => (asking ? found : undefined),
     question: () => ({
       asks: `${REPO_QUESTION} [1] `,
       title: "settings repo",
@@ -252,17 +263,35 @@ function whichRow(checks: RepoChecks): RepoStep {
 }
 
 function folderRow(flags: RepoFlags, checks: RepoChecks, name: string): RepoStep {
-  const suggested = defaultFolder(name, flags.windows === true);
+  const usual = defaultFolder(name, flags.windows === true);
+  // Windows paths ignore case, as `sameFolder` in `adapters/clone.ts` reads them.
+  const same = (a: string, b: string): boolean =>
+    flags.windows === true ? a.toLowerCase() === b.toLowerCase() : a === b;
+  /** True when the folder at `path` holds what a half-done setup left for the
+   * repo chosen so far. */
+  const reusable = (path: string, state: RepoAnswers): boolean => {
+    const target = repoTarget(state);
+    return target !== undefined && checks.reuses(path, target);
+  };
   /** True when `folder` isn't empty and isn't what a half-done setup left. */
   const refused = (folder: string, state: RepoAnswers): boolean => {
     const path = checks.folderPath(folder);
-    const target = repoTarget(state);
-    return checks.folderHasEntries(path) && !(target !== undefined && checks.reuses(path, target));
+    return checks.folderHasEntries(path) && !reusable(path, state);
   };
+  // Contract "Settings repo", Rerun: run from a half-done setup's starter, the
+  // step suggests that folder when setup can finish it for the repo chosen (in
+  // the default's form when it is the default's own folder); else the usual.
+  const suggestedFor = (state: RepoAnswers): string =>
+    flags.halfDone !== undefined &&
+    !same(checks.folderPath(usual), flags.halfDone) &&
+    reusable(flags.halfDone, state)
+      ? flags.halfDone
+      : usual;
   // Contract "Settings repo": the suggestion taken without asking stops when
   // a typed one would be asked again.
-  const takeSuggested = (state: RepoAnswers): Next<RepoAnswers, RepoStop> =>
-    refused(suggested, state)
+  const takeSuggested = (state: RepoAnswers): Next<RepoAnswers, RepoStop> => {
+    const suggested = suggestedFor(state);
+    return refused(suggested, state)
       ? {
           stop: {
             message: `ERROR: ${suggested} exists and isn't empty; pass --repo-folder <path>.`,
@@ -270,15 +299,16 @@ function folderRow(flags: RepoFlags, checks: RepoChecks, name: string): RepoStep
           },
         }
       : { next: { ...state, folder: suggested } };
+  };
   return {
     id: "folder",
     kind: "text",
     flag: "--repo-folder",
-    question: () => ({
-      asks: `Folder for your settings repo on this machine [${suggested}] `,
+    question: (state) => ({
+      asks: `Folder for your settings repo on this machine [${suggestedFor(state)}] `,
       title: "folder",
       hint: FOLDER_HINT,
-      suggestion: suggested,
+      suggestion: suggestedFor(state),
       group: GROUP,
     }),
     given: (state) => {
@@ -288,7 +318,7 @@ function folderRow(flags: RepoFlags, checks: RepoChecks, name: string): RepoStep
       return flags.yes === true ? takeSuggested(state) : undefined;
     },
     read: (text, state) => {
-      const folder = text === "" ? suggested : text;
+      const folder = text === "" ? suggestedFor(state) : text;
       return refused(folder, state)
         ? { retry: `${folder} exists and isn't empty.` }
         : { next: { ...state, folder } };
@@ -297,8 +327,29 @@ function folderRow(flags: RepoFlags, checks: RepoChecks, name: string): RepoStep
   };
 }
 
+/** `checks` with `reuses` worked out once per folder and repo: it runs git
+ * several times, and the folder step asks it for the question, the suggestion
+ * and the answer. Nothing is written before the review, so the answer holds. */
+function onceEach(checks: RepoChecks): RepoChecks {
+  const known = new Map<string, boolean>();
+  return {
+    ...checks,
+    reuses: (path, target) => {
+      const key = `${path}\0${target.kind}\0${target.kind === "create" ? target.name : target.which}`;
+      const cached = known.get(key);
+      if (cached !== undefined) {
+        return cached;
+      }
+      const answer = checks.reuses(path, target);
+      known.set(key, answer);
+      return answer;
+    },
+  };
+}
+
 /** The steps still to ask for the answers so far, in order. */
-export function repoSteps(flags: RepoFlags, checks: RepoChecks): Table<RepoAnswers, RepoStop> {
+export function repoSteps(flags: RepoFlags, given: RepoChecks): Table<RepoAnswers, RepoStop> {
+  const checks = onceEach(given);
   return async (state) => {
     const rows: RepoStep[] = [repoRow(flags)];
     if (state.kind === "create" && flags.createRepo === undefined) {

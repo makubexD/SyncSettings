@@ -1,9 +1,15 @@
 import { unlinkSync } from "node:fs";
 import { NoTerminalStop, noTerminalLine, replayFirst } from "./app/terminal.ts";
 import { setupNewRepo } from "./app/setup-new-repo.ts";
-import { folderHasEntries, reusableFolder } from "./adapters/settings-repo.ts";
+import { folderHasEntries, halfDoneStarter, reusableFolder } from "./adapters/settings-repo.ts";
 import { LEAK_SCAN_WORKFLOW, refreshLeakScan } from "./adapters/starter.ts";
-import { alreadyHasRepo, NO_TERMINAL_NO_REPO, noRepoStop } from "./app/setup-repo.ts";
+import {
+  alreadyHasRepo,
+  halfDoneElsewhere,
+  halfDoneSetup,
+  NO_TERMINAL_NO_REPO,
+  noRepoStop,
+} from "./app/setup-repo.ts";
 import { endErrorLines } from "./core/error-line.ts";
 import { dirname, join, sep } from "node:path";
 import pkg from "../package.json" with { type: "json" };
@@ -29,7 +35,7 @@ import {
 } from "./adapters/store.ts";
 import { readAllStdin } from "./adapters/process.ts";
 import { readIdentity } from "./adapters/scan.ts";
-import { buildSnapshot, loadConfig, loadLayers } from "./adapters/snapshot.ts";
+import { buildSnapshot, findRepoRoot, loadConfig, loadLayers } from "./adapters/snapshot.ts";
 import {
   locateClone,
   recordClone,
@@ -432,7 +438,10 @@ function locateRepo(advice: CloneAdvice): LocatedRepo {
  * recorded. The repo stops first, then the no-terminal stop: with stdin not a
  * terminal and nothing piped in, setup names the repo flags, exit 2.
  */
-async function setupWithoutRepo(command: SetupCommand): Promise<Result> {
+async function setupWithoutRepo(
+  command: SetupCommand,
+  halfDone?: string,
+): Promise<Result> {
   const os = pickOs(process.env.SYNC_OS, process.platform);
   if (!os.ok) {
     return failure(os.error.message, os.error.code);
@@ -485,7 +494,15 @@ async function setupWithoutRepo(command: SetupCommand): Promise<Result> {
     version: pkg.version,
     terminal: replayFirst(terminal, first),
     execute,
+    halfDone,
   });
+}
+
+/** True when `folder` is a repo's top folder, as `locateClone` checks the
+ * recorded clone. */
+function holdsRepo(folder: string): boolean {
+  const root = findRepoRoot(folder);
+  return root !== undefined && sameFolder(root, folder);
 }
 
 /** Run the command against the repo `locateRepo` finds. */
@@ -512,6 +529,15 @@ async function execute(
   }
   const repoRoot = located.repoRoot;
   if (command.kind === "setup") {
+    // Contract "Settings repo", Rerun: a half-done setup's starter isn't a
+    // settings repo; setup finishes it, unless another folder still holds one.
+    const halfDone = halfDoneSetup(located, halfDoneStarter, holdsRepo);
+    if (halfDone?.kind === "finish") {
+      return setupWithoutRepo(command, repoRoot);
+    }
+    if (halfDone?.kind === "elsewhere") {
+      return halfDoneElsewhere(repoRoot, halfDone.repo);
+    }
     const refused = alreadyHasRepo(command, repoRoot);
     if (refused !== undefined) {
       return refused;

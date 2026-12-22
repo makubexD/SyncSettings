@@ -151,6 +151,22 @@ export function reusableFolder(
     : undefined;
 }
 
+/**
+ * Contract "Settings repo", Rerun: `folder` is a repo whose only commit is the
+ * starter's and that was never pushed (no `origin/master`), as a half-done
+ * create leaves it. Setup finishes it rather than taking it as a settings repo.
+ */
+export function halfDoneStarter(folder: string): boolean {
+  const top = gitText(folder, ["rev-parse", "--show-toplevel"]);
+  if (top === undefined || !sameFolder(top, folder)) {
+    return false;
+  }
+  return (
+    gitText(folder, ["log", "--format=%s", "-n", "2"]) === STARTER_COMMIT &&
+    gitText(folder, ["rev-parse", "-q", "--verify", "refs/remotes/origin/master"]) === undefined
+  );
+}
+
 /** True when `owner/name` can be read and holds a `sync-config.json`. */
 export function readableSettingsRepo(which: string): boolean {
   return (

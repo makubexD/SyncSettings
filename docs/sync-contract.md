@@ -1729,13 +1729,13 @@ to make a second repo.
 
 | Step | Asks | Hint | Flag | Default | When |
 | --- | --- | --- | --- | --- | --- |
-| repo | `No settings repo found on this machine.` `Make a new private one (from mksync's starter)` or `Use one I already have (clone it)` | `Your settings live in a private GitHub repo that only you can read.` | `--create-repo` or `--clone-repo` | make a new one | no config found |
+| repo | `No settings repo found on this machine.` (or the half-done line, see Rerun) `Make a new private one (from mksync's starter)` or `Use one I already have (clone it)` | `Your settings live in a private GitHub repo that only you can read.` | `--create-repo` or `--clone-repo` | make a new one | no config found, or a half-done setup |
 | name | `Name for the new repo` | `Letters, digits, . - and _; it is made private under your GitHub account.` | `--create-repo <name>` | `mksync-settings` | a new one |
 | which | `Which repo? (owner/name)` | `The settings repo you made on another machine, e.g. you/mksync-settings.` | `--clone-repo <owner/name>` | none | an existing one |
-| folder | `Folder for your settings repo on this machine` | `mksync remembers it; you can run mksync from any folder.` | `--repo-folder <path>` | `~/<name>` (`%USERPROFILE%\<name>` on Windows): the new repo's name, or the cloned repo's | no config found |
+| folder | `Folder for your settings repo on this machine` | `mksync remembers it; you can run mksync from any folder.` | `--repo-folder <path>` | `~/<name>` (`%USERPROFILE%\<name>` on Windows): the new repo's name, or the cloned repo's; or the half-done folder (see Rerun) | no config found, or a half-done setup |
 
 - **Prompts** (the plain form; the terminal form shows the same choices as a menu). The repo step prints
-  `No settings repo found on this machine.` on its own line, then asks
+  `No settings repo found on this machine.` on its own line (in a half-done setup, its line: see Rerun), then asks
   `Your settings repo? 1) make a new private one (from mksync's starter)  2) use one I already have (clone it) [1] `
   (a wrong answer: `Pick 1 or 2.`). Then `Name for the new repo [mksync-settings] `, `Which repo? (owner/name) `
   and `Folder for your settings repo on this machine [~/<name>] ` (`[%USERPROFILE%\<name>]` on Windows, which the
@@ -1764,7 +1764,7 @@ to make a second repo.
   `ERROR: this machine already uses the settings repo at <path>.` (its absolute path), checked before the doctor, and the
   hint `mksync setup uses it; to start
   over with another, move that folder away first.` `--repo-folder` alone is ignored there, as an answer to a step
-  that isn't asked.
+  that isn't asked. A half-done setup's starter isn't a settings repo (see Rerun).
 - **`--yes` never answers the repo step.** It changes GitHub, so it needs its own flag: `mksync setup --yes` with no
   settings repo, and neither `--create-repo` nor `--clone-repo`, stops before anything else, exit 2:
   `ERROR: mksync setup --yes needs --create-repo <name> or --clone-repo <owner/name>; no settings repo was found.`
@@ -1785,9 +1785,10 @@ to make a second repo.
   existing repo drops the other's answer. The folder's default follows the name until the user types a folder.
 - **Review.** Under `This will:`, a first line in plain words: `make a private GitHub repo <you>/<name> from mksync's
   starter, in <folder>` or `clone <owner/name> into <folder>`. `Same as:` starts with `--create-repo <name>` or
-  `--clone-repo <owner/name>`, then `--repo-folder <path>` when it isn't the default, then setup's other flags. Each
-  value follows the quoting rule of [`Same as:`](#mksync-setup) (`--repo-folder '~/my settings'`); mksync reads the
-  quoted `~` itself.
+  `--clone-repo <owner/name>`, then `--repo-folder <path>` when it isn't the usual default (`~/<name>`,
+  `%USERPROFILE%\<name>` on Windows; a half-done folder suggested at the folder step is shown), then setup's other
+  flags. Each value follows the quoting rule of [`Same as:`](#mksync-setup) (`--repo-folder '~/my settings'`); mksync
+  reads the quoted `~` itself.
   When the repo step will run, the review's answer defaults to no (`[y/N]`).
 - **A temp copy answers the rest** (decided 2026-12-22). After the repo steps, and before any other question, setup
   makes its copy in a temp folder: a new repo's starter, written and committed there (one commit, `Start from
@@ -1803,13 +1804,23 @@ to make a second repo.
   succeeds (GitHub has the repo, or the clone is in its folder), so a rerun after a later failure finds it from any
   folder; a step that fails records nothing, and the rerun finds the folder through the folder step. A failed step prints its `ERROR:` line (`ERROR: gh couldn't make <name> on GitHub: <gh's first line>`, `ERROR:
   git couldn't push to <you>/<name>.`); when the repo step or a later one fails after the folder holds the repo,
-  setup adds `Run mksync setup again; it will use <folder>.` after its `Done:` line.
+  setup adds `Run mksync setup again; it will use <folder>.` (its absolute path) after its `Done:` line.
 - **Rerun.** Setup with the same answers finishes a half-done one. The folder step (and `--repo-folder`) takes a
   folder that isn't empty when it holds the starter a half-done create left (a git repo whose only commit is `Start
   from mksync's starter`, with no `origin` or one at `https://github.com/<you>/<name>.git`) or a clone of the same
   repo (its `origin` is `https://github.com/<owner/name>.git`). Setup then asks against that folder, with no temp copy,
   and the repo step only makes the new repo on GitHub (or, for a clone, does nothing); a starter folder that already
-  has its `origin` only gets the push.
+  has its `origin` only gets the push. Setup finishes it too when the lookup finds such a starter, as the working
+  folder (or one of its parents) or through `<state>/clone` (which a pull or push run there writes): a starter whose
+  only commit is `Start from mksync's starter` and that was never pushed (no `origin/master`) is a half-done setup, not
+  a settings repo. Setup then runs as with no settings repo, except that `No settings repo found on this machine.`
+  becomes `Setup didn't finish in <folder>; answer as before to finish it.` (its absolute path), and the folder step
+  suggests that folder (`--yes` takes it) when setup can finish it for the repo chosen; otherwise it suggests the
+  usual default. When `<state>/clone` names another folder that still holds a settings repo (not a half-done
+  starter itself), setup in the half-done one stops, exit 1, with or without a repo flag:
+  `ERROR: this machine already uses the settings repo at <repo>.` then
+  `<folder> holds a setup that didn't finish; run mksync setup from another folder to use <repo>, or delete <folder>.`
+  (both absolute paths). A starter that was pushed is a settings repo.
 - **The lookup error** for every other command becomes, exit 1 as today:
   `ERROR: mksync can't find your settings repo. Run mksync setup to make or clone one.` The moved-folder line
   becomes `ERROR: your settings repo is no longer at <path>. Go to its new folder and run mksync pull once there;
