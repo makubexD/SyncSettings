@@ -1,0 +1,50 @@
+  OK       git
+  OK       gh (signed in)
+  OK       bash
+  Ready.
+Scanning this machine...
+  OS         windows
+  Hostname   wk1-laptop
+  Domain     none
+  Git email  none
+  Tools      git, gh, claude (not found: jq, code, tmux, starship, wezterm, htop, rtk)
+  Files      0 of 1 windows entries already exist here
+
+Profiles on this machine:
+  1) personal
+
+Machine wk1-laptop: profile personal, none, pull only.
+This will:
+  - make a private GitHub repo parity-user/mksync-settings from mksync's starter, in settings
+  - save this machine's record (profile personal)
+  - leave every file as it is
+Same as: mksync setup --create-repo mksync-settings --repo-folder settings --profile personal --reach all --name wk1-laptop --claude none --mode pull-only --existing stop
+ERROR: gh couldn't make mksync-settings on GitHub: HTTP 502: Bad Gateway (https://api.github.com/user/repos)
+Done: none. Not started: profile, record.
+Run mksync setup again; it will use <HOME>\settings.
+  OK       git
+  OK       gh (signed in)
+  OK       bash
+  Ready.
+Setup didn't finish in <HOME>\settings; answer as before to finish it.
+Your settings repo? 1) make a new private one (from mksync's starter)  2) use one I already have (clone it) [1] Name for the new repo [mksync-settings] Folder for your settings repo on this machine [<HOME>\settings] 
+Scanning this machine...
+  OS         windows
+  Hostname   wk1-laptop
+  Domain     none
+  Git email  none
+  Tools      git, gh, claude (not found: jq, code, tmux, starship, wezterm, htop, rtk)
+  Files      0 of 1 windows entries already exist here
+
+Profiles on this machine:
+  1) personal
+
+Machine wk1-laptop: profile personal, none, pull only.
+This will:
+  - make a private GitHub repo parity-user/mksync-settings from mksync's starter, in <HOME>\settings
+  - save this machine's record (profile personal)
+  - leave every file as it is
+Same as: mksync setup --create-repo mksync-settings --repo-folder '<HOME>\settings' --profile personal --reach all --name wk1-laptop --claude none --mode pull-only --existing stop
+Save these choices? [y/N] Stopped: the record is written, no file was changed.
+
+Done. Your files were left as they are; mksync diff shows what differs.

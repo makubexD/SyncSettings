@@ -70,6 +70,9 @@ export interface NewRepoDeps {
   /** The terminal, its first piped line already put back. */
   readonly terminal: SetupTerminal;
   readonly execute: (command: RunCommand, options?: ExecuteOptions) => Promise<Result>;
+  /** The half-done setup's starter setup was run from, if any (contract
+   * "Settings repo", Rerun): the folder step suggests it. */
+  readonly halfDone?: string | undefined;
 }
 
 /** A new repo's setup skips the fast-forward (its copy is fresh), so none
@@ -197,7 +200,7 @@ export async function setupNewRepo(
         ? plainPrompter(terminal.io)
         : terminalPrompter(terminal.io, style.terminalStyle);
     const asked = await runSteps(
-      repoSteps({ ...command, windows }, checks),
+      repoSteps({ ...command, windows, halfDone: deps.halfDone }, checks),
       {},
       prompter,
       terminal.io.signal,
@@ -272,7 +275,9 @@ export async function setupNewRepo(
           ),
         },
       );
-      return inFolder.value ? withRerunLine(finished, shown) : finished;
+      // Contract "Settings repo", Running: the rerun line names the folder by
+      // its full path, which holds from any folder.
+      return inFolder.value ? withRerunLine(finished, choice.folder) : finished;
     } finally {
       copy?.remove();
     }

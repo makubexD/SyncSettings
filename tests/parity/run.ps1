@@ -350,8 +350,8 @@ function Validate-Case {
         }
 
         $cwdProp = $cmd.PSObject.Properties['cwd']
-        if ($null -ne $cwdProp -and $cwdProp.Value -cne 'home') {
-            Die 'cwd must be "home"'
+        if ($null -ne $cwdProp -and -not ($cwdProp.Value -is [string] -and ($cwdProp.Value -ceq 'home' -or $cwdProp.Value -cmatch '\Ahome(/[A-Za-z0-9._-]*[A-Za-z0-9_-][A-Za-z0-9._-]*)+\z'))) {
+            Die 'cwd must be "home" or "home/<folder>"'
         }
 
         $outputProp = $cmd.PSObject.Properties['output']
@@ -521,6 +521,16 @@ function Validate-Case {
         }
         if (-not $hasGhStub) {
             Die 'ghRepos and ghSignedOut need "stubs": ["gh"]'
+        }
+    }
+
+    $ghCreateFailsProp = $case.PSObject.Properties['ghCreateFails']
+    if ($null -ne $ghCreateFailsProp) {
+        if ($ghCreateFailsProp.Value -isnot [bool]) {
+            Die 'ghCreateFails must be a boolean'
+        }
+        if ($null -eq $case.PSObject.Properties['ghRepos']) {
+            Die 'ghCreateFails needs ghRepos'
         }
     }
 
@@ -1288,6 +1298,14 @@ public static class GhStub
         }
         if (args.Length >= 3 && args[0] == "repo" && args[1] == "create")
         {
+            // ghCreateFails: the first repo create fails before GitHub has the repo.
+            string createFails = Path.Combine(Path.GetDirectoryName(repos), "gh-create-fails");
+            if (File.Exists(createFails))
+            {
+                File.Delete(createFails);
+                Console.Error.Write("HTTP 502: Bad Gateway (https://api.github.com/user/repos)\r\n");
+                return 1;
+            }
             string repo = "parity-user/" + args[2];
             string source = null;
             for (int i = 3; i + 1 < args.Length; i++) if (args[i] == "--source") source = args[i + 1];
@@ -1631,6 +1649,10 @@ function Run-Case {
             if ($null -ne $ghSignedOutCase -and $ghSignedOutCase.Value) {
                 [IO.File]::WriteAllText((Join-Path $t 'gh-signed-out'), '')
             }
+            $ghCreateFailsCase = $Case.PSObject.Properties['ghCreateFails']
+            if ($null -ne $ghCreateFailsCase -and $ghCreateFailsCase.Value) {
+                [IO.File]::WriteAllText((Join-Path $t 'gh-create-fails'), '')
+            }
         }
         $ghReposCase = $Case.PSObject.Properties['ghRepos']
         if ($null -ne $ghReposCase) {
@@ -1889,11 +1911,18 @@ function Run-Case {
             # A name and its value before the command, restored after it: $null
             # marks a variable that was not set.
             $savedEnv = New-Object System.Collections.Generic.List[object]
-            # "cwd": "home" runs the program from the case's home, outside the clone.
+            # "cwd": "home" runs the program from the case's home, outside the
+            # clone; "home/<folder>" from that folder under it, which an earlier
+            # command made.
             $runDir = $repoDir
             $cwdProp = $cmdObj.PSObject.Properties['cwd']
             if ($null -ne $cwdProp -and $cwdProp.Value -ceq 'home') {
                 $runDir = $homeDir
+            } elseif ($null -ne $cwdProp) {
+                $runDir = Join-Path $homeDir ($cwdProp.Value.Substring(5) -replace '/', '\')
+                if (-not (Test-Path -LiteralPath $runDir -PathType Container)) {
+                    Die ('cwd names a folder that is not there: ' + $cwdProp.Value)
+                }
             }
             Push-Location $runDir
             try {

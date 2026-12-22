@@ -131,6 +131,34 @@ runners accept `INTERNAL`). CLI-4: help says `(asked with no flag: mksync-settin
 leak-scan WARN. CLI-6: contract wording and the troubleshooting rows in `daily-workflow.md`.
 The re-audits found the fixes correct and 3 follow-ups, also approved and done: CLI-7, the case
 `setup-repo-default-name-taken`; CLI-8, this plan's WARN quote; CLI-9, a doc comment put back above `heldText`.
+- Found after the merge (2026-12-22, fix approved by the user as option A): a rerun started from inside the folder a
+  failed `gh repo create` left took the starter as a settings repo, so it skipped the repo step (or, with a repo
+  flag, stopped with `already uses`). Setup now finishes it there: a never-pushed starter that `<state>/clone`
+  doesn't name is a half-done setup, and the folder step suggests it. Case `setup-repo-rerun-inside` (windows), with
+  the runners' new `ghCreateFails` key and `"cwd": "home/<folder>"`. The audits of the fix found 8 more gaps, all
+  approved and done:
+  - WIZ-1: a pull run inside the starter records it, and setup still finishes it (`setup-repo-rerun-after-pull`).
+  - CLI-1: with another live settings repo recorded, setup inside the starter stops with that repo's `already uses`
+    line (`setup-repo-rerun-recorded-elsewhere`).
+  - WIZ-2: the folder step suggests the starter only when setup can finish it for the repo chosen.
+  - CLI-2: the rerun line names the folder by its full path.
+  - WIZ-3, CLI-3: `--yes` alone, the pushed and recorded boundary (`setup-repo-rerun-inside`) and piped answers from a
+    folder under the starter (`setup-repo-rerun-piped`).
+  - CLI-4: the contract's repo-step table names the half-done variants.
+  - CLI-5: both runners check `cwd` the same way.
+
+  The re-audits found 8 more, all approved (2026-12-22, the stop as option A) and done:
+  - WIZ-4, CLI-7: a recorded folder that is itself a half-done starter doesn't count as a settings repo elsewhere
+    (unit test only: the runner's `ghCreateFails` fails one create, and this needs two).
+  - WIZ-5, CLI-6: that stop now names both folders: `<folder> holds a setup that didn't finish; run mksync setup
+    from another folder to use <repo>, or delete <folder>.` (troubleshooting row added).
+  - WIZ-6: the folder step works out the reuse check once per folder and repo.
+  - WIZ-7: the unit tests' reuse stub reads a starter as `reusableFolder` does (no origin: any new name).
+  - WIZ-8: plain `setup` with no terminal inside the starter, exit 2 (`setup-repo-rerun-inside`).
+  - CLI-8: `setup-repo-rerun-recorded-elsewhere` runs on Linux, so `run.sh`'s new keys run in CI.
+  - CLI-9: the contract's `Same as:` and the steps' When column cover the half-done case.
+  - CLI-10: pull and push inside a half-done setup don't point to setup: left in the design's Open list.
+  - Final audits: CLI-11, the `Same as:` default names the Windows form too. Wizard: none.
 
 ## Risks
 

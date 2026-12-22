@@ -1,6 +1,8 @@
 import { describe, expect, test } from "bun:test";
 import {
   alreadyHasRepo,
+  halfDoneElsewhere,
+  halfDoneSetup,
   NO_TERMINAL_NO_REPO,
   noRepoStop,
   repoFolderPath,
@@ -123,5 +125,52 @@ describe("NO_TERMINAL_NO_REPO", () => {
     expect(NO_TERMINAL_NO_REPO).toBe(
       "ERROR: mksync setup needs a terminal, or --create-repo <name> or --clone-repo <owner/name> with --yes.",
     );
+  });
+});
+
+describe("halfDoneSetup", () => {
+  /** The found repo is the starter a half-done create left; `/home/user/live`
+   * still holds a settings repo, `/home/user/gone` no longer does. */
+  const STARTER = (folder: string): boolean => folder === REPO;
+  const HOLDS_REPO = (folder: string): boolean => folder === "/home/user/live";
+  const FOUND = { repoRoot: REPO, recorded: undefined };
+  const FINISH = { kind: "finish" } as const;
+
+  test.each([
+    ["nothing is recorded", FOUND],
+    ["the record names that folder (a pull ran there)", { ...FOUND, recorded: REPO }],
+    ["the record names a folder that no longer holds a repo", { ...FOUND, recorded: "/home/user/gone" }],
+  ] as const)("should finish the half-done starter when %s", (_label, found) => {
+    expect(halfDoneSetup(found, STARTER, HOLDS_REPO)).toEqual(FINISH);
+  });
+
+  test("should name the recorded repo when another folder still holds one", () => {
+    expect(halfDoneSetup({ ...FOUND, recorded: "/home/user/live" }, STARTER, HOLDS_REPO)).toEqual({
+      kind: "elsewhere",
+      repo: "/home/user/live",
+    });
+  });
+
+  test("should leave a repo that isn't a half-done starter alone", () => {
+    expect(halfDoneSetup(FOUND, () => false, HOLDS_REPO)).toBeUndefined();
+  });
+
+  test("should finish when the recorded folder is a half-done starter too", () => {
+    const OTHER_STARTER = "/home/user/other";
+    const starters = (folder: string): boolean => folder === REPO || folder === OTHER_STARTER;
+    const holds = (folder: string): boolean => folder === OTHER_STARTER;
+    expect(halfDoneSetup({ ...FOUND, recorded: OTHER_STARTER }, starters, holds)).toEqual(FINISH);
+  });
+});
+
+describe("halfDoneElsewhere", () => {
+  test("should stop, exit 1, naming both folders when another folder holds the settings repo", () => {
+    expect(halfDoneElsewhere(REPO, "/home/user/live")).toEqual({
+      code: 1,
+      stdout: "",
+      stderr:
+        "ERROR: this machine already uses the settings repo at /home/user/live.\n" +
+        `${REPO} holds a setup that didn't finish; run mksync setup from another folder to use /home/user/live, or delete ${REPO}.\n`,
+    });
   });
 });

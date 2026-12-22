@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
   folderHasEntries,
+  halfDoneStarter,
   moveCopy,
   nameCheck,
   reusableFolder,
@@ -184,5 +185,78 @@ describe("reusableFolder", () => {
 
   test("should not reuse a folder that isn't a repo", () => {
     expect(reusableFolder(scratch, { kind: "create", name: "s" }, "you")).toBeUndefined();
+  });
+});
+
+describe("halfDoneStarter", () => {
+  let scratch: string;
+
+  beforeEach(() => {
+    scratch = mkdtempSync(join(tmpdir(), "settings-repo-test-"));
+  });
+
+  afterEach(() => {
+    rmSync(scratch, { recursive: true, force: true });
+  });
+
+  /** A git repo at `scratch/<name>` with one commit per subject. */
+  function repo(name: string, subjects: readonly string[]): string {
+    const root = join(scratch, name);
+    spawnSync("git", ["init", "-q", "-b", "master", root]);
+    subjects.forEach((subject, index) => {
+      writeFileSync(join(root, "sync-config.json"), `{"n": ${index}}\n`);
+      git(root, ["add", "-A"]);
+      git(root, ["-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "-q", "-m", subject]);
+    });
+    return root;
+  }
+
+  /** `root` pushed to a bare repo at `scratch/remote.git` as its origin. */
+  function pushed(root: string): void {
+    const bare = join(scratch, "remote.git");
+    spawnSync("git", ["init", "-q", "--bare", "-b", "master", bare]);
+    git(root, ["remote", "add", "origin", bare]);
+    git(root, ["push", "-q", "-u", "origin", "master"]);
+  }
+
+  test("should be true when the starter was never pushed and has no origin", () => {
+    // Arrange
+    const root = repo("a", [STARTER_COMMIT]);
+
+    // Act / Assert
+    expect(halfDoneStarter(root)).toBe(true);
+  });
+
+  test("should be true when the starter has its origin but the push never landed", () => {
+    // Arrange
+    const root = repo("a", [STARTER_COMMIT]);
+    git(root, ["remote", "add", "origin", "https://github.com/you/s.git"]);
+
+    // Act / Assert
+    expect(halfDoneStarter(root)).toBe(true);
+  });
+
+  test("should be false when the starter was pushed", () => {
+    // Arrange
+    const root = repo("a", [STARTER_COMMIT]);
+    pushed(root);
+
+    // Act / Assert
+    expect(halfDoneStarter(root)).toBe(false);
+  });
+
+  test.each([
+    ["another first commit", ["Something else"]],
+    ["a commit after the starter", [STARTER_COMMIT, "Later"]],
+  ] as const)("should be false when the repo has %s", (_label, subjects) => {
+    // Arrange
+    const root = repo("a", subjects);
+
+    // Act / Assert
+    expect(halfDoneStarter(root)).toBe(false);
+  });
+
+  test("should be false when the folder isn't a repo", () => {
+    expect(halfDoneStarter(scratch)).toBe(false);
   });
 });

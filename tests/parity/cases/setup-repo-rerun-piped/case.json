@@ -1,0 +1,95 @@
+{
+  "description": "setup run with piped answers and no repo flag from a folder under the starter a failed gh repo create left says setup didn't finish there, suggests that folder, and taking every default finishes it (Settings repo, Rerun).",
+  "os": [
+    "windows"
+  ],
+  "git": "remote",
+  "configV2": {
+    "schemaVersion": 2,
+    "excludePatterns": [
+      "*.bak"
+    ],
+    "modules": {
+      "unsorted": {
+        "description": "Entries converted from v1, not sorted yet."
+      }
+    },
+    "entries": [
+      {
+        "file": "parity/a.conf",
+        "module": "unsorted",
+        "merge": "whole",
+        "localPath": "~/.config/parity/a.conf",
+        "description": "Parity case file"
+      }
+    ]
+  },
+  "env": {
+    "SYNC_HOSTNAME": "wk1-laptop",
+    "SYNC_DOMAIN": "",
+    "SYNC_TOOLS": "git,gh,claude"
+  },
+  "stubs": [
+    "gh"
+  ],
+  "ghRepos": {
+    "parity-user/taken": {
+      "visibility": "PRIVATE",
+      "from": "seed"
+    }
+  },
+  "ghCreateFails": true,
+  "commands": [
+    {
+      "command": "args",
+      "argv": [
+        "setup",
+        "--create-repo",
+        "mksync-settings",
+        "--repo-folder",
+        "settings",
+        "--profile",
+        "personal",
+        "--reach",
+        "all",
+        "--name",
+        "wk1-laptop",
+        "--claude",
+        "none",
+        "--mode",
+        "pull-only",
+        "--existing",
+        "stop",
+        "--no-bootstrap",
+        "--yes"
+      ],
+      "cwd": "home",
+      "stderr": true
+    },
+    {
+      "command": "args",
+      "argv": [
+        "setup",
+        "--profile",
+        "personal",
+        "--reach",
+        "all",
+        "--name",
+        "wk1-laptop",
+        "--claude",
+        "none",
+        "--mode",
+        "pull-only",
+        "--existing",
+        "stop",
+        "--no-bootstrap"
+      ],
+      "cwd": "home/settings/.github",
+      "stderr": true,
+      "stdin": "\n\n\ny"
+    }
+  ],
+  "unchecked": [
+    "home/settings/.github/workflows/leak-scan.yml"
+  ]
+}

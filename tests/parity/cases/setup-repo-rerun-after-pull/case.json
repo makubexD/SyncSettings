@@ -1,0 +1,107 @@
+{
+  "description": "after a gh repo create that failed, a pull run inside the starter writes it as the clone; setup run again from home with the same flags still finishes it, makes the repo on GitHub and goes on (Settings repo, Rerun).",
+  "os": [
+    "windows"
+  ],
+  "git": "remote",
+  "configV2": {
+    "schemaVersion": 2,
+    "excludePatterns": [
+      "*.bak"
+    ],
+    "modules": {
+      "unsorted": {
+        "description": "Entries converted from v1, not sorted yet."
+      }
+    },
+    "entries": [
+      {
+        "file": "parity/a.conf",
+        "module": "unsorted",
+        "merge": "whole",
+        "localPath": "~/.config/parity/a.conf",
+        "description": "Parity case file"
+      }
+    ]
+  },
+  "env": {
+    "SYNC_HOSTNAME": "wk1-laptop",
+    "SYNC_DOMAIN": "",
+    "SYNC_TOOLS": "git,gh,claude"
+  },
+  "stubs": [
+    "gh"
+  ],
+  "ghRepos": {
+    "parity-user/taken": {
+      "visibility": "PRIVATE",
+      "from": "seed"
+    }
+  },
+  "ghCreateFails": true,
+  "commands": [
+    {
+      "command": "args",
+      "argv": [
+        "setup",
+        "--create-repo",
+        "mksync-settings",
+        "--repo-folder",
+        "settings",
+        "--profile",
+        "personal",
+        "--reach",
+        "all",
+        "--name",
+        "wk1-laptop",
+        "--claude",
+        "none",
+        "--mode",
+        "pull-only",
+        "--existing",
+        "stop",
+        "--no-bootstrap",
+        "--yes"
+      ],
+      "cwd": "home",
+      "stderr": true
+    },
+    {
+      "command": "args",
+      "argv": [
+        "pull"
+      ],
+      "cwd": "home/settings",
+      "stderr": true
+    },
+    {
+      "command": "args",
+      "argv": [
+        "setup",
+        "--create-repo",
+        "mksync-settings",
+        "--repo-folder",
+        "settings",
+        "--profile",
+        "personal",
+        "--reach",
+        "all",
+        "--name",
+        "wk1-laptop",
+        "--claude",
+        "none",
+        "--mode",
+        "pull-only",
+        "--existing",
+        "stop",
+        "--no-bootstrap",
+        "--yes"
+      ],
+      "cwd": "home",
+      "stderr": true
+    }
+  ],
+  "unchecked": [
+    "home/settings/.github/workflows/leak-scan.yml"
+  ]
+}

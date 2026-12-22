@@ -2453,6 +2453,11 @@ the merged result`, `no value at <path>`) prints the key path without `escapeCon
   - _A reason for an unreadable `<state>/clone`._ Any read error counts as no clone recorded; EACCES or EISDIR could
     name the file instead. Likewise an invalid `SYNC_OS` or a missing home outside a clone reports the unknown-clone
     line, not the OS or home error.
+- **Pull or push inside a half-done setup (CLI audit of the setup rerun fix, 2026-12-22).** In the folder a failed
+  `gh repo create` left, `mksync pull` stops with `ERROR: pull needs the repo clone on master with an origin remote.`
+  and push with its own line; neither says that `mksync setup` finishes it. Fix: when the clone is a half-done starter
+  (`halfDoneStarter`), print `Setup didn't finish in <folder>; run mksync setup to finish it.` instead, exit 1.
+
 ### Confirm on Windows
 
 - **Ctrl-C in setup (friendly phase 3, 2026-11-29). Checked in the VM (2026-11-30, Windows 11, PowerShell 5.1,
