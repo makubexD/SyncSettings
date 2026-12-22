@@ -1,1 +1,1 @@
-ERROR: mksync can't find your SyncSettings clone. Go to the clone's folder and run mksync pull once there; mksync remembers it.
+ERROR: mksync can't find your settings repo. Run mksync setup to make or clone one.

@@ -25,16 +25,20 @@ const ADVICE_STEP: Readonly<Record<CloneAdvice, string>> = {
   setup: "run mksync setup there",
 };
 
-/** The contract's line when no clone is found or recorded. */
+/** The contract's line when no settings repo is found or recorded. Setup
+ * keeps its own line until it can make or clone one (split S3 step 3). */
 export function unknownClone(advice: CloneAdvice = "pull"): string {
-  return `ERROR: mksync can't find your SyncSettings clone. Go to the clone's folder and ${ADVICE_STEP[advice]}; mksync remembers it.`;
+  return advice === "setup"
+    ? `ERROR: mksync can't find your SyncSettings clone. Go to the clone's folder and ${ADVICE_STEP.setup}; mksync remembers it.`
+    : "ERROR: mksync can't find your settings repo. Run mksync setup to make or clone one.";
 }
 
 export const UNKNOWN_CLONE = unknownClone("pull");
 
-/** The contract's line for a recorded clone whose folder holds no config. */
-export function goneClone(path: string, advice: CloneAdvice = "pull"): string {
-  return `ERROR: your SyncSettings clone is no longer at ${path}. Go to its new folder and ${ADVICE_STEP[advice]}; mksync remembers it.`;
+/** The contract's line for a recorded clone whose folder holds no config:
+ * the same for every command, setup included. */
+export function goneClone(path: string): string {
+  return `ERROR: your settings repo is no longer at ${path}. Go to its new folder and ${ADVICE_STEP.pull}; mksync remembers it.`;
 }
 
 /** Where the repo came from, or the line the command stops with. */
@@ -97,7 +101,7 @@ export function locateClone(
   }
   const repoRoot = findRepoRoot(recorded);
   if (repoRoot === undefined || !sameFolder(repoRoot, recorded)) {
-    return { ok: false, message: goneClone(recorded, advice) };
+    return { ok: false, message: goneClone(recorded) };
   }
   return { ok: true, repoRoot, fromWorkingFolder: false, recorded };
 }

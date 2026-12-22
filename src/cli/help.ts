@@ -41,7 +41,7 @@ export type HelpTopic =
 export const HELP_TEXT: Readonly<Record<HelpTopic, string>> = {
   top: `usage: mksync <command> [<args>]
 
-Keeps this machine's settings in step with the repo.
+Keeps this machine's settings in step with your settings repo.
 
 Every day:
   status        where this machine stands, and the next command

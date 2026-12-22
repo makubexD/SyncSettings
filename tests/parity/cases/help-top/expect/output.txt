@@ -1,6 +1,6 @@
 usage: mksync <command> [<args>]
 
-Keeps this machine's settings in step with the repo.
+Keeps this machine's settings in step with your settings repo.
 
 Every day:
   status        where this machine stands, and the next command
@@ -31,7 +31,7 @@ setting revert.
 A question with no terminal and no answer piped in exits 2; use --yes.
 usage: mksync <command> [<args>]
 
-Keeps this machine's settings in step with the repo.
+Keeps this machine's settings in step with your settings repo.
 
 Every day:
   status        where this machine stands, and the next command
@@ -62,7 +62,7 @@ setting revert.
 A question with no terminal and no answer piped in exits 2; use --yes.
 usage: mksync <command> [<args>]
 
-Keeps this machine's settings in step with the repo.
+Keeps this machine's settings in step with your settings repo.
 
 Every day:
   status        where this machine stands, and the next command

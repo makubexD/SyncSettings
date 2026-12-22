@@ -1116,12 +1116,13 @@ file is never synced, and writing it can't fail a run: a failed write is skipped
 clone the command stops, exit 1, before anything else:
 
 ```text
-ERROR: mksync can't find your SyncSettings clone. Go to the clone's folder and run mksync pull once there; mksync remembers it.
-ERROR: your SyncSettings clone is no longer at <path>. Go to its new folder and run mksync pull once there; mksync remembers it.
+ERROR: mksync can't find your settings repo. Run mksync setup to make or clone one.
+ERROR: your settings repo is no longer at <path>. Go to its new folder and run mksync pull once there; mksync remembers it.
 ```
 
-The second line is for a `<state>/clone` whose folder no longer holds a config. `mksync setup` prints `run mksync setup
-there` in place of `run mksync pull once there`: a new machine runs setup before any pull. The installers run setup inside the
+The second line is for a `<state>/clone` whose folder no longer holds a config. Until S3 step 3, `mksync setup` with
+nothing found prints `ERROR: mksync can't find your SyncSettings clone. Go to the clone's folder and run mksync setup
+there; mksync remembers it.` The installers run setup inside the
 clone ([Install](#install)), so a fresh install records it. `status` marks a working-folder clone
 that isn't the recorded one: `Repo      : <path>  (using this folder's clone; your usual one is <recorded>)`.
 
@@ -2104,7 +2105,7 @@ The top level (`mksync --help`, `mksync -h`):
 ```text
 usage: mksync <command> [<args>]
 
-Keeps this machine's settings in step with the repo.
+Keeps this machine's settings in step with your settings repo.
 
 Every day:
   status        where this machine stands, and the next command
