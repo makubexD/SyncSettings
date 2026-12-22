@@ -681,7 +681,7 @@ describe("doctorLines settings repo lines", () => {
     // Act / Assert
     expect(repoLines(f)).toEqual([
       "  WARN     the settings repo is public; anyone can read it",
-      "  WARN     the repo's leak-scan check is older than this mksync's; mksync push updates it.",
+      "  WARN     the repo's leak-scan check is older than this mksync's; mksync push updates it",
     ]);
     expect(doctorLines(f).code).toBe(0);
   });

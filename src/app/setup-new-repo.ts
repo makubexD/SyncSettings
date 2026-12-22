@@ -103,21 +103,27 @@ export function withRerunLine(result: Result, folder: string): Result {
 const DONE_STEP: Result = { code: 0, stdout: "", stderr: "" };
 
 /** How the `repo` run step reaches GitHub for a new repo. */
-type NewRepoWay = "create" | "push" | "none";
+export type NewRepoWay = "create" | "push" | "none";
 
 /**
  * The `repo` run step: the temp copy moves into its folder (a rerun's folder
  * is already there), then a new repo is made on GitHub from it, or pushed to
  * when `<you>/<name>` is there and empty. `inFolder` turns true once the
- * folder holds the repo, for the rerun line.
+ * folder holds the repo, for the rerun line; `made` runs once the step
+ * succeeded, so a later failure's rerun finds the folder from anywhere.
  */
-function makeStep(
+export function makeStep(
   choice: RepoChoice,
   copy: Extract<TempCopy, { ok: true }> | undefined,
   way: NewRepoWay,
   you: string,
   inFolder: { value: boolean },
+  made: () => void,
 ): () => Promise<Result> {
+  const done = (): Result => {
+    made();
+    return DONE_STEP;
+  };
   return async () => {
     if (copy !== undefined) {
       try {
@@ -129,18 +135,18 @@ function makeStep(
     }
     inFolder.value = true;
     if (choice.kind === "clone" || way === "none") {
-      return DONE_STEP;
+      return done();
     }
     if (way === "push") {
       return (await pushStarter(choice.folder, `${you}/${choice.name}`))
-        ? DONE_STEP
+        ? done()
         : failure(`ERROR: git couldn't push to ${you}/${choice.name}.`);
     }
-    const made = await createOnGitHub(choice.name, choice.folder);
-    if (made.ok) {
-      return DONE_STEP;
+    const created = await createOnGitHub(choice.name, choice.folder);
+    if (created.ok) {
+      return done();
     }
-    const reason = made.stderr.split(/\r?\n/)[0]?.trim() || "no answer";
+    const reason = created.stderr.split(/\r?\n/)[0]?.trim() || "no answer";
     return failure(`ERROR: gh couldn't make ${choice.name} on GitHub: ${reason}`);
   };
 }
@@ -257,16 +263,15 @@ export async function setupNewRepo(
         {
           review: {
             willLine: repoWillLine(choice, you, shown),
-            sameAs: repoSameAs(choice),
+            sameAs: repoSameAs(choice, deps.os),
           },
           folder: choice.folder,
           terminal,
-          make: makeStep(choice, copy, way, you, inFolder),
+          make: makeStep(choice, copy, way, you, inFolder, () =>
+            recordClone(deps.state, choice.folder, undefined),
+          ),
         },
       );
-      if (finished.code === 0) {
-        recordClone(deps.state, choice.folder, undefined);
-      }
       return inFolder.value ? withRerunLine(finished, shown) : finished;
     } finally {
       copy?.remove();

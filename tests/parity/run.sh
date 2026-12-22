@@ -259,12 +259,12 @@ validate_case() {
                 (.key | test("^[A-Za-z0-9-]+/[A-Za-z0-9._-]+$"))
                 and (.value | type) == "object"
                 and ((.value | keys) - ["visibility", "from"] | length) == 0
-                and (.value.visibility == "PRIVATE" or .value.visibility == "PUBLIC")
+                and (.value.visibility == "PRIVATE" or .value.visibility == "PUBLIC" or .value.visibility == "INTERNAL")
                 and ((.value | has("from") | not)
                     or ((.value.from | type) == "string" and (.value.from | test("^[A-Za-z0-9_-]+$"))
                         and ([.value.from] | inside(["repo", "home", "expect", "state", "past", "origin", "unsent", "dconf", "packages"]) | not))))
           else true end' "$json" > /dev/null 2>&1 \
-        || die 'ghRepos must map owner/name to { "visibility": "PRIVATE" or "PUBLIC", "from": <case folder> }'
+        || die 'ghRepos must map owner/name to { "visibility": "PRIVATE", "PUBLIC" or "INTERNAL", "from": <case folder> }'
     jq -e '((has("ghRepos") or has("ghSignedOut")) | not) or ((.stubs // []) | any(. == "gh"))' "$json" > /dev/null 2>&1 \
         || die 'ghRepos and ghSignedOut need "stubs": ["gh"]'
     jq -e 'if has("ghSignedOut") then (.ghSignedOut | type) == "boolean" else true end' "$json" > /dev/null 2>&1 \

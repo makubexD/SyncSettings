@@ -124,7 +124,7 @@ function settingsRepoLines(f: DoctorFacts): readonly string[] {
         ? checkLine("OK", "leak-scan check is current")
         : checkLine(
             "WARN",
-            "the repo's leak-scan check is older than this mksync's; mksync push updates it.",
+            "the repo's leak-scan check is older than this mksync's; mksync push updates it",
           ),
     );
   }

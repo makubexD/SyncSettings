@@ -22,8 +22,7 @@ import type { Result as CoreResult } from "../core/config/types.ts";
 import type { Reach } from "../core/config/profile.ts";
 import type { MachineChanges } from "../core/plan/types.ts";
 import { groupLines } from "./guard.ts";
-import { layerEntryFile, writeLines } from "./export.ts";
-import { formatLine } from "../core/status.ts";
+import { LEAK_SCAN_UPDATED_LINE, layerEntryFile, writeLines } from "./export.ts";
 import { LEAK_SCAN_WORKFLOW } from "../adapters/starter.ts";
 import type { SyncPointWrite } from "./commit.ts";
 import type { DiffReport, Result } from "./export.ts";
@@ -844,8 +843,6 @@ function exportedOnly(
   };
 }
 
-const LINE_END = "\n";
-
 /**
  * Contract "Settings repo": after the export, an older leak-scan check is
  * written over and listed, so it goes with this push and a decline puts it
@@ -860,7 +857,7 @@ async function refreshedLeakScan(
   }
   deps.print({
     code: 0,
-    stdout: `${formatLine("UPDATED", LEAK_SCAN_WORKFLOW, "this mksync's leak-scan check")}${LINE_END}`,
+    stdout: LEAK_SCAN_UPDATED_LINE,
     stderr: "",
   });
   return true;

@@ -392,10 +392,14 @@ async function settingsRepoVisibility(
     VISIBILITY_TIMEOUT_MS,
   );
   const visibility = /"visibility"\s*:\s*"([A-Z]+)"/.exec(result.stdout)?.[1];
-  if (!result.ok || visibility === undefined) {
+  if (!result.ok) {
     return undefined;
   }
-  return visibility === "PUBLIC" ? "public" : "private";
+  // Only these two are sure: an organization's INTERNAL repo is neither.
+  if (visibility === "PRIVATE") {
+    return "private";
+  }
+  return visibility === "PUBLIC" ? "public" : undefined;
 }
 
 export async function executeDoctor(input: DoctorInput): Promise<Result> {

@@ -1743,6 +1743,10 @@ to make a second repo.
   (`<name> isn't a valid repo name (letters, digits, . - and _).`), and the step asks again; an empty which answer gets
   `Type owner/name, e.g. you/mksync-settings.`; a folder that isn't empty gets `<folder> exists and isn't empty.`
   End of input takes the default; at the which step, which has none, it stops with the no-terminal line, exit 2.
+  A default taken without asking (end of input, or `--yes` at the folder step) is checked as a typed answer is, and a
+  refusal stops instead of asking again: `ERROR: <you>/<name> already exists; pick another name.` (exit 1, as from
+  the flag) or `ERROR: <folder> exists and isn't empty; pass --repo-folder <path>.` (exit 2), `<folder>` as the
+  prompt shows it. A folder a half-done setup left passes, as a typed one does.
 - **Flags.** Each takes a required value: `--create-repo` with no value, or followed by another option, is a usage
   error. A flag answers only its own step: `--repo-folder` alone answers the folder step, and the repo step is still
   asked. `~` at the start of `--repo-folder` is the home folder; a relative path is taken from the working folder.
@@ -1752,7 +1756,7 @@ to make a second repo.
   `ERROR: --clone-repo: <value> isn't owner/name.`;
   `ERROR: --repo-folder: <path> exists and isn't empty.` (unless it is a clone of that same repo, or the starter a
   half-done create left: a rerun).
-  The first four come from the parser, as a repeated flag (`ERROR: --create-repo is repeated.`) and a missing value
+  The first three come from the parser, as a repeated flag (`ERROR: --create-repo is repeated.`) and a missing value
   (`ERROR: --create-repo needs a value.`) do. The folder check runs only when no settings repo is found, after the
   moved-folder stop, and names the folder as it was given. A repo name is 1 to 100 of those characters, and not `.` or
   `..`; `owner/name` is one `/` between an owner (letters, digits and `-`) and a valid name.
@@ -1781,7 +1785,9 @@ to make a second repo.
   existing repo drops the other's answer. The folder's default follows the name until the user types a folder.
 - **Review.** Under `This will:`, a first line in plain words: `make a private GitHub repo <you>/<name> from mksync's
   starter, in <folder>` or `clone <owner/name> into <folder>`. `Same as:` starts with `--create-repo <name>` or
-  `--clone-repo <owner/name>`, then `--repo-folder <path>` when it isn't the default, then setup's other flags.
+  `--clone-repo <owner/name>`, then `--repo-folder <path>` when it isn't the default, then setup's other flags. Each
+  value follows the quoting rule of [`Same as:`](#mksync-setup) (`--repo-folder '~/my settings'`); mksync reads the
+  quoted `~` itself.
   When the repo step will run, the review's answer defaults to no (`[y/N]`).
 - **A temp copy answers the rest** (decided 2026-12-22). After the repo steps, and before any other question, setup
   makes its copy in a temp folder: a new repo's starter, written and committed there (one commit, `Start from
@@ -1793,8 +1799,9 @@ to make a second repo.
   It moves the temp copy into `<folder>` and prints nothing; for a new repo it then runs
   `gh repo create <name> --private --source <folder> --push`, or, when `<you>/<name>` exists and is empty, adds it as
   `origin` (`https://github.com/<you>/<name>.git`) and pushes `master` to it (`gh repo create` refuses a name that
-  exists). Setup then goes on with that folder as its clone, and records it in `<state>/clone` when it ends with exit
-  0. A failed step prints its `ERROR:` line (`ERROR: gh couldn't make <name> on GitHub: <gh's first line>`, `ERROR:
+  exists). Setup then goes on with that folder as its clone, and records it in `<state>/clone` as soon as this step
+  succeeds (GitHub has the repo, or the clone is in its folder), so a rerun after a later failure finds it from any
+  folder; a step that fails records nothing, and the rerun finds the folder through the folder step. A failed step prints its `ERROR:` line (`ERROR: gh couldn't make <name> on GitHub: <gh's first line>`, `ERROR:
   git couldn't push to <you>/<name>.`); when the repo step or a later one fails after the folder holds the repo,
   setup adds `Run mksync setup again; it will use <folder>.` after its `Done:` line.
 - **Rerun.** Setup with the same answers finishes a half-done one. The folder step (and `--repo-folder`) takes a
@@ -1832,9 +1839,10 @@ finish.`, since only the import and preview were skipped. Built in S2 step 4.
 
 **`doctor`** gains two lines after `repo clone with origin`: `OK settings repo is
 private` (`WARN the settings repo is public; anyone can read it` when `gh repo view <owner/name> --json visibility`
-says `PUBLIC`), read from `origin` as configured (before git's `insteadOf`); no line when `origin` isn't a github.com
-repo or `gh` can't tell (missing, signed out, an error). Then `OK leak-scan check is current` (`WARN the repo's
-leak-scan check is older than this mksync's; mksync push updates it.` when the settings repo's
+says `PUBLIC`; the OK line only when it says `PRIVATE`), read from `origin` as configured (before git's `insteadOf`);
+no line when `origin` isn't a github.com repo, `gh` can't tell (missing, signed out, an error) or it says anything
+else (an organization's `INTERNAL` repo). Then `OK leak-scan check is current` (`WARN the repo's
+leak-scan check is older than this mksync's; mksync push updates it` when the settings repo's
 `.github/workflows/leak-scan.yml` differs from the one this mksync makes); no line when the repo has no such file.
 Neither changes the exit code. Setup's doctor block prints only the leak-scan line: setup reads the visibility for its
 own guard, so the block adds no `gh` call. Built in S3 step 7.
@@ -1845,7 +1853,8 @@ paths doesn't), prints `UPDATED .github/workflows/leak-scan.yml  (this mksync's 
 sends it with the other changes in the same pull request; a declined push puts the old file back, as it does the
 other files. Like them, the clone's `master` gets the new copy when the pull request is merged and pulled, so doctor
 warns until then. A repo with no such file is left
-alone: push never adds a workflow. Built in S3 step 7.
+alone: push never adds a workflow. `mksync preview` prints the same `UPDATED` line first and writes nothing; its diff
+still covers `dotfiles/` and `sync-config.json` only. Built in S3 step 7.
 
 **Config versions.** The program reads `schemaVersion` 2 today ([Config](#config)). From the first version above 2,
 the program reads that version and the one before it, and `mksync config migrate` (designed with that version)
@@ -2307,7 +2316,7 @@ answers one question.
 Options:
   --create-repo <name>
                        make a new private settings repo from mksync's starter
-                       (default name: mksync-settings)
+                       (asked with no flag: mksync-settings)
   --clone-repo <owner/name>
                        use a settings repo you already have
   --repo-folder <path>

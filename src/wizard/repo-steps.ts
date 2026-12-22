@@ -8,8 +8,10 @@
  */
 
 import { checkOwnerRepo, checkRepoName } from "../cli/setup-checks.ts";
-import type { Step, Table } from "./engine.ts";
+import type { Next, Step, Table } from "./engine.ts";
 import { pick } from "./setup-steps.ts";
+import { quoteToken } from "./quote.ts";
+import type { Os } from "../core/config/types.ts";
 
 /** The repo answers so far. */
 export interface RepoAnswers {
@@ -209,7 +211,18 @@ function nameRow(checks: RepoChecks): RepoStep {
       }
       return { next: { ...state, name } };
     },
-    atEnd: (state) => ({ next: { ...state, name: DEFAULT_REPO_NAME } }),
+    // Contract "Settings repo": a default taken without asking is checked as
+    // a typed name is, and a refusal stops.
+    atEnd: (state) => {
+      const taken = checks.nameTaken(DEFAULT_REPO_NAME);
+      if (taken === "taken") {
+        return { stop: { message: `ERROR: ${takenLine(checks.you, DEFAULT_REPO_NAME)}`, code: 1 } };
+      }
+      if (taken !== "free" && taken !== "empty") {
+        return { stop: { message: taken.error, code: 1 } };
+      }
+      return { next: { ...state, name: DEFAULT_REPO_NAME } };
+    },
   };
 }
 
@@ -240,6 +253,23 @@ function whichRow(checks: RepoChecks): RepoStep {
 
 function folderRow(flags: RepoFlags, checks: RepoChecks, name: string): RepoStep {
   const suggested = defaultFolder(name, flags.windows === true);
+  /** True when `folder` isn't empty and isn't what a half-done setup left. */
+  const refused = (folder: string, state: RepoAnswers): boolean => {
+    const path = checks.folderPath(folder);
+    const target = repoTarget(state);
+    return checks.folderHasEntries(path) && !(target !== undefined && checks.reuses(path, target));
+  };
+  // Contract "Settings repo": the suggestion taken without asking stops when
+  // a typed one would be asked again.
+  const takeSuggested = (state: RepoAnswers): Next<RepoAnswers, RepoStop> =>
+    refused(suggested, state)
+      ? {
+          stop: {
+            message: `ERROR: ${suggested} exists and isn't empty; pass --repo-folder <path>.`,
+            code: 2,
+          },
+        }
+      : { next: { ...state, folder: suggested } };
   return {
     id: "folder",
     kind: "text",
@@ -255,18 +285,15 @@ function folderRow(flags: RepoFlags, checks: RepoChecks, name: string): RepoStep
       if (flags.repoFolder !== undefined) {
         return { next: { ...state, folder: flags.repoFolder } };
       }
-      return flags.yes === true ? { next: { ...state, folder: suggested } } : undefined;
+      return flags.yes === true ? takeSuggested(state) : undefined;
     },
     read: (text, state) => {
       const folder = text === "" ? suggested : text;
-      const path = checks.folderPath(folder);
-      const target = repoTarget(state);
-      const rerun = target !== undefined && checks.reuses(path, target);
-      return checks.folderHasEntries(path) && !rerun
+      return refused(folder, state)
         ? { retry: `${folder} exists and isn't empty.` }
         : { next: { ...state, folder } };
     },
-    atEnd: (state) => ({ next: { ...state, folder: suggested } }),
+    atEnd: takeSuggested,
   };
 }
 
@@ -338,9 +365,14 @@ export function repoWillLine(choice: RepoChoice, you: string, folderShown: strin
     : `clone ${choice.which} into ${folderShown}`;
 }
 
-/** `Same as:`'s first flags for the choice. */
-export function repoSameAs(choice: RepoChoice): string {
+/** `Same as:`'s first flags for the choice, each value quoted for `os`'s
+ * shell. mksync reads a leading `~` itself, so a quoted one still works. */
+export function repoSameAs(choice: RepoChoice, os: Os): string {
   const repo =
-    choice.kind === "create" ? ` --create-repo ${choice.name}` : ` --clone-repo ${choice.which}`;
-  return choice.folderFlag === undefined ? repo : `${repo} --repo-folder ${choice.folderFlag}`;
+    choice.kind === "create"
+      ? ` --create-repo ${quoteToken(choice.name, os)}`
+      : ` --clone-repo ${quoteToken(choice.which, os)}`;
+  return choice.folderFlag === undefined
+    ? repo
+    : `${repo} --repo-folder ${quoteToken(choice.folderFlag, os)}`;
 }

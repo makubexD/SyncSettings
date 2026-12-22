@@ -16,7 +16,7 @@ answers one question.
 Options:
   --create-repo <name>
                        make a new private settings repo from mksync's starter
-                       (default name: mksync-settings)
+                       (asked with no flag: mksync-settings)
   --clone-repo <owner/name>
                        use a settings repo you already have
   --repo-folder <path>

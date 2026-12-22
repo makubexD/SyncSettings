@@ -2,7 +2,7 @@
 
 Phase S3 of [`plan-split-repo.md`](plan-split-repo.md); the rules are the contract's
 ["Settings repo"](sync-contract.md#settings-repo) section, designed with the `cli` and `wizard` skills and approved in S1.
-Branch `feat/split-s3`. Started 2026-12-22. Nothing here reaches a real machine or the real GitHub account: every run
+Branch `feat/split-s3`. Started 2026-12-22. **Done** 2026-12-22: steps 1 to 8 below, each with a "Built" note. Nothing here reaches a real machine or the real GitHub account: every run
 uses a temp home and the shared cases' `gh` stub, which makes and clones repos in the case's temp folder. Nothing is
 made for real until S5.
 
@@ -121,6 +121,14 @@ made for real until S5.
   plan **Done** with the cases as built, `plan-split-repo.md` (S3 **Done**, "Open" item settled).
 - `cli-auditor` and `wizard-auditor` passes; their findings shown before any change.
 - Full local run, leak-scan, then the PR. It touches no workflow file (the template lives in `starter/`).
+
+Built: the audits found 9 gaps, all approved by the user on 2026-12-22 and fixed contract first. WIZ-1: setup
+records the folder once the repo step succeeds (not when the folder is filled: a create that failed on GitHub must
+still rerun through the folder step). WIZ-2: `Same as:` quotes the repo flags. WIZ-3: a default taken by `--yes` or
+end of input is checked as a typed one (`setup-repo-default-folder-full`). CLI-1: preview lists the leak-scan update
+(`preview-leak-scan-old`). CLI-2/3: `doctor-repo-public`, `doctor-repo-internal` (only `PRIVATE` says private; the
+runners accept `INTERNAL`). CLI-4: help says `(asked with no flag: mksync-settings)`. CLI-5: no period on the
+leak-scan WARN. CLI-6: contract wording and the troubleshooting rows in `daily-workflow.md`.
 
 ## Risks
 

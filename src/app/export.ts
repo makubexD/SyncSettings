@@ -7,6 +7,8 @@ import type { RunContext } from "../adapters/fs.ts";
 import { previewDiff, readOrigin, readTrackedPaths } from "../adapters/git.ts";
 import type { PreviewDiff } from "../adapters/git.ts";
 import { runLeakScan } from "../adapters/leakscan.ts";
+import { LEAK_SCAN_WORKFLOW, leakScanState } from "../adapters/starter.ts";
+import pkg from "../../package.json" with { type: "json" };
 import type { DiffLine } from "../core/plan/diff.ts";
 import type { ValueGap } from "../core/plan/export.ts";
 import type { LeakScanResult } from "../adapters/leakscan.ts";
@@ -1862,6 +1864,12 @@ function refusedText(paths: readonly string[]): string {
 }
 
 /** Contract "Public-repo guard (program only)", Held: the line and the paths. */
+/** Contract "Settings repo": the line push prints when it writes this
+ * mksync's leak-scan check over an older one, and preview prints first. */
+export const LEAK_SCAN_UPDATED_LINE = writeLines([
+  formatLine("UPDATED", LEAK_SCAN_WORKFLOW, "this mksync's leak-scan check"),
+]);
+
 function heldText(paths: readonly string[]): string {
   return writeLines([
     `held until the repo is private: ${paths.length} file(s)`,
@@ -1989,6 +1997,9 @@ export async function runExport(
         ? await previewTail(env.repoRoot, preview)
         : renderStatic(preview);
     previewSkipped = preview.skipped === true;
+    if ((await leakScanState(env.repoRoot, pkg.version)) === "old") {
+      result = { ...result, stdout: LEAK_SCAN_UPDATED_LINE + result.stdout };
+    }
   } else {
     const firstBackup: FirstBackupRun | undefined =
       backupSides === undefined

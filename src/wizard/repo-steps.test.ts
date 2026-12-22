@@ -52,9 +52,9 @@ function scripted(replies: readonly Reply[]): { prompter: Prompter; log: string[
 const say = (text: string): Reply => ({ kind: "answer", text });
 const BACK: Reply = { kind: "back" };
 
-async function run(flags: RepoFlags, replies: readonly Reply[]) {
+async function run(flags: RepoFlags, replies: readonly Reply[], checks: RepoChecks = CHECKS) {
   const { prompter, log } = scripted(replies);
-  const result = await runSteps(repoSteps(flags, CHECKS), {} as RepoAnswers, prompter);
+  const result = await runSteps(repoSteps(flags, checks), {} as RepoAnswers, prompter);
   return { result, log };
 }
 
@@ -176,6 +176,63 @@ describe("repoSteps", () => {
   });
 });
 
+describe("repoSteps defaults taken without asking", () => {
+  /** The defaults' own folders: `~/settings` isn't empty, `~/mksync-settings`
+   * holds what a half-done create left. */
+  const FULL_DEFAULTS: RepoChecks = {
+    ...CHECKS,
+    folderHasEntries: (path) =>
+      path === `${HOME}/settings` || path === `${HOME}/mksync-settings`,
+    reuses: (path, target) =>
+      path === `${HOME}/mksync-settings` && target.kind === "create",
+  };
+  const FOLDER_STOP = {
+    kind: "stop",
+    stop: { message: "ERROR: ~/settings exists and isn't empty; pass --repo-folder <path>.", code: 2 },
+  } as const;
+
+  test("should stop when --yes takes a default folder that isn't empty", async () => {
+    // Act
+    const { result } = await run({ cloneRepo: "you/settings", yes: true }, [], FULL_DEFAULTS);
+
+    // Assert
+    expect(result).toEqual(FOLDER_STOP);
+  });
+
+  test("should stop when input ends at a default folder that isn't empty", async () => {
+    // Act
+    const { result } = await run({ cloneRepo: "you/settings" }, [], FULL_DEFAULTS);
+
+    // Assert
+    expect(result).toEqual(FOLDER_STOP);
+  });
+
+  test("should take a default folder a half-done setup left when input ends", async () => {
+    // Act
+    const { result } = await run({}, [], FULL_DEFAULTS);
+
+    // Assert
+    expect(result.kind === "done" && result.state.folder).toBe("~/mksync-settings");
+  });
+
+  test("should stop when input ends at the name and the default name is taken", async () => {
+    // Arrange
+    const takenDefault: RepoChecks = {
+      ...CHECKS,
+      nameTaken: (name) => (name === "mksync-settings" ? "taken" : "free"),
+    };
+
+    // Act
+    const { result } = await run({}, [], takenDefault);
+
+    // Assert
+    expect(result).toEqual({
+      kind: "stop",
+      stop: { message: "ERROR: you/mksync-settings already exists; pick another name.", code: 1 },
+    });
+  });
+});
+
 describe("defaultFolder", () => {
   test.each([
     ["Linux and macOS", false, "~/s"],
@@ -208,7 +265,21 @@ describe("the review's repo lines", () => {
     expect(repoWillLine(choice, YOU, "~/s")).toBe(
       "make a private GitHub repo you/s from mksync's starter, in ~/s",
     );
-    expect(repoSameAs(choice)).toBe(" --create-repo s --repo-folder x");
+    expect(repoSameAs(choice, "linux")).toBe(" --create-repo s --repo-folder x");
+  });
+
+  test("should quote a folder with a space for the line's shell", () => {
+    // Arrange
+    const choice = {
+      kind: "create",
+      name: "s",
+      folder: "/w/my s",
+      folderFlag: "~/my s",
+    } as const;
+
+    // Act / Assert
+    expect(repoSameAs(choice, "linux")).toBe(" --create-repo s --repo-folder '~/my s'");
+    expect(repoSameAs(choice, "windows")).toBe(" --create-repo s --repo-folder '~/my s'");
   });
 
   test("should describe a clone and leave out the default folder", () => {
@@ -217,6 +288,6 @@ describe("the review's repo lines", () => {
 
     // Act / Assert
     expect(repoWillLine(choice, YOU, "~/settings")).toBe("clone you/settings into ~/settings");
-    expect(repoSameAs(choice)).toBe(" --clone-repo you/settings");
+    expect(repoSameAs(choice, "linux")).toBe(" --clone-repo you/settings");
   });
 });

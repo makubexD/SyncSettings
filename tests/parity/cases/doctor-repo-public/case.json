@@ -1,0 +1,41 @@
+{
+  "description": "Doctor warns when gh says the settings repo is PUBLIC, and keeps exit 0 (Settings repo, doctor).",
+  "git": "remote",
+  "configV2": {
+    "schemaVersion": 2,
+    "excludePatterns": [
+      "*.bak"
+    ],
+    "modules": {
+      "unsorted": {
+        "description": "Entries converted from v1, not sorted yet."
+      }
+    },
+    "entries": [
+      {
+        "file": "parity/a.conf",
+        "module": "unsorted",
+        "merge": "whole",
+        "localPath": "~/.config/parity/a.conf",
+        "description": "Parity case file"
+      }
+    ]
+  },
+  "commands": [
+    {
+      "command": "doctor"
+    }
+  ],
+  "stubs": [
+    "gh"
+  ],
+  "originUrl": "https://github.com/owner1/SyncSettings.git",
+  "ghAccounts": [
+    "owner1"
+  ],
+  "ghRepos": {
+    "owner1/SyncSettings": {
+      "visibility": "PUBLIC"
+    }
+  }
+}

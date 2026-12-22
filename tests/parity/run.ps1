@@ -482,7 +482,7 @@ function Validate-Case {
     $hasGhStub = ($null -ne $stubsProp) -and (@($stubsProp.Value) -ccontains 'gh')
     $ghReposProp = $case.PSObject.Properties['ghRepos']
     if ($null -ne $ghReposProp) {
-        $reposMessage = 'ghRepos must map owner/name to { "visibility": "PRIVATE" or "PUBLIC", "from": <case folder> }'
+        $reposMessage = 'ghRepos must map owner/name to { "visibility": "PRIVATE", "PUBLIC" or "INTERNAL", "from": <case folder> }'
         if ($ghReposProp.Value -isnot [System.Management.Automation.PSCustomObject]) {
             Die $reposMessage
         }
@@ -497,7 +497,7 @@ function Validate-Case {
                 }
             }
             $vis = $r.Value.PSObject.Properties['visibility']
-            if ($null -eq $vis -or -not ($vis.Value -ceq 'PRIVATE' -or $vis.Value -ceq 'PUBLIC')) {
+            if ($null -eq $vis -or -not ($vis.Value -ceq 'PRIVATE' -or $vis.Value -ceq 'PUBLIC' -or $vis.Value -ceq 'INTERNAL')) {
                 Die $reposMessage
             }
             $from = $r.Value.PSObject.Properties['from']

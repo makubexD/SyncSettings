@@ -50,6 +50,12 @@ flags (`mksync setup --help`) and from any lines piped in; with neither a termin
 its first question with `ERROR: setup needs a terminal or --yes.`, exit 2. The
 [first run](docs/daily-workflow.md#the-first-run) shows both.
 
+On a machine with no settings repo yet, setup first asks for one: make a new private repo from mksync's starter
+(`--create-repo <name>`) or use one you already have (`--clone-repo <owner/name>`), and where it goes
+(`--repo-folder <path>`). It answers the rest against a temporary copy, so nothing is made on GitHub or on this machine
+before `Run`. `mksync doctor` then says whether the repo is private and whether its leak-scan check is current; `mksync
+push` updates that check after you update mksync.
+
 To update the program later, run `mksync update`. Your settings come with `mksync pull`. Running the install line again
 also works: it updates the clone and the program.
 
