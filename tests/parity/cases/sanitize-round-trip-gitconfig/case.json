@@ -1,0 +1,40 @@
+{
+  "description": "Sanitize and escapeBackslashes work in a gitconfig entry as in whole: export writes the placeholders (the doubled backslashes of an escaped value included), and import of the same file then finds nothing to change (Layers (program only), gitconfig entries; Sanitize and hydrate).",
+  "configV2": {
+    "schemaVersion": 2,
+    "excludePatterns": ["*.bak"],
+    "modules": {
+      "git": {
+        "description": "Git settings"
+      }
+    },
+    "entries": [
+      {
+        "file": "git/.gitconfig",
+        "module": "git",
+        "merge": "gitconfig",
+        "localPath": "~/.gitconfig",
+        "sanitize": [
+          {
+            "placeholder": "<YOUR_NAME>",
+            "prompt": "Full name"
+          },
+          {
+            "placeholder": "<GH_CLI_PATH>",
+            "prompt": "Path to GitHub CLI",
+            "escapeBackslashes": true
+          }
+        ],
+        "description": "Global git config"
+      }
+    ]
+  },
+  "values": {
+    "<YOUR_NAME>": "Parity User",
+    "<GH_CLI_PATH>": "C:\\Tools\\gh.exe"
+  },
+  "commands": [
+    { "command": "export" },
+    { "command": "import", "options": { "force": true } }
+  ]
+}

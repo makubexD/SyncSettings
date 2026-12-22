@@ -1,0 +1,4 @@
+[alias]
+	st = status
+	co = checkout
+	draft-new = !echo draft

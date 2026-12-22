@@ -1,0 +1,5 @@
+[user]
+	name = Parity User
+[credential "https://github.com"]
+	helper =
+	helper = !'C:\\Tools\\gh.exe' auth git-credential
