@@ -16,6 +16,8 @@ import type { Reach } from "../core/config/profile.ts";
 import { escapeControl, trimAnswer } from "../core/answer.ts";
 import {
   CLAUDE_CHOICES,
+  checkOwnerRepo,
+  checkRepoName,
   checkValue,
   EXISTING_CHOICES,
   LINKED_FOLDER_CHOICES,
@@ -459,6 +461,10 @@ const SETUP_NO_BOOTSTRAP = "--no-bootstrap";
 const BOOTSTRAP_CLASH =
   "ERROR: --bootstrap and --no-bootstrap can't be used together";
 
+/** Contract "Settings repo": one repo step answer, not both. */
+const REPO_CLASH =
+  "ERROR: --create-repo and --clone-repo can't be used together.";
+
 const ONLY_OPTION = "--only";
 
 const ONLY_NEEDS_PATH = "ERROR: --only needs a path.";
@@ -474,6 +480,9 @@ const UNKNOWN_OPTION_PREFIX = "Unknown option: ";
 
 /** The setup flags that take a value after them (decision 5). */
 export const SETUP_VALUE_FLAGS = [
+  "--create-repo",
+  "--clone-repo",
+  "--repo-folder",
   "--name",
   "--profile",
   "--replace",
@@ -900,6 +909,9 @@ function parsePush(argv: readonly string[]): PushCommand | ParseError {
  * this parser; here a flag only has to take its value and be given once.
  */
 function parseSetup(argv: readonly string[]): SetupCommand | ParseError {
+  let createRepo: string | undefined;
+  let cloneRepo: string | undefined;
+  let repoFolder: string | undefined;
   let name: string | undefined;
   let profile: string | undefined;
   let replace: string | undefined;
@@ -945,6 +957,34 @@ function parseSetup(argv: readonly string[]): SetupCommand | ParseError {
       return flagNeedsValue(arg);
     }
     switch (arg) {
+      case "--create-repo": {
+        if (createRepo !== undefined) {
+          return repeatedFlag(arg);
+        }
+        const reason = checkRepoName(value);
+        if (reason !== undefined) {
+          return setupError(`${arg}: ${escapeControl(value)} ${reason}.`);
+        }
+        createRepo = value;
+        break;
+      }
+      case "--clone-repo": {
+        if (cloneRepo !== undefined) {
+          return repeatedFlag(arg);
+        }
+        const reason = checkOwnerRepo(value);
+        if (reason !== undefined) {
+          return setupError(`${arg}: ${escapeControl(value)} ${reason}.`);
+        }
+        cloneRepo = value;
+        break;
+      }
+      case "--repo-folder":
+        if (repoFolder !== undefined) {
+          return repeatedFlag(arg);
+        }
+        repoFolder = value;
+        break;
       case "--name":
         if (name !== undefined) {
           return repeatedFlag(arg);
@@ -1063,9 +1103,15 @@ function parseSetup(argv: readonly string[]): SetupCommand | ParseError {
   if (bootstrap && noBootstrap) {
     return error(BOOTSTRAP_CLASH);
   }
+  if (createRepo !== undefined && cloneRepo !== undefined) {
+    return error(REPO_CLASH);
+  }
 
   return {
     kind: "setup",
+    ...(createRepo === undefined ? {} : { createRepo }),
+    ...(cloneRepo === undefined ? {} : { cloneRepo }),
+    ...(repoFolder === undefined ? {} : { repoFolder }),
     ...(name === undefined ? {} : { name }),
     ...(profile === undefined ? {} : { profile }),
     ...(replace === undefined ? {} : { replace }),

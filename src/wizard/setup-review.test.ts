@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { sameAsLine, willLines } from "./setup-review.ts";
+import { confirmKind, sameAsLine, willLines } from "./setup-review.ts";
 import type { ReviewCounts, SetupAnswers } from "./setup-review.ts";
 
 const RECORD_LINE = "  - save this machine's record (profile work-1)";
@@ -324,4 +324,41 @@ describe("sameAsLine", () => {
       );
     },
   );
+});
+
+describe("the settings repo in the review", () => {
+  const REPO = {
+    willLine: "make a private GitHub repo you/s from mksync's starter, in ~/s",
+    sameAs: " --create-repo s",
+  };
+
+  test("should put the repo line first under This will:", () => {
+    // Act
+    const text = willLines(answers({ repo: REPO }), counts());
+
+    // Assert
+    expect(text.split("\n").slice(0, 2)).toEqual([
+      "This will:",
+      `  - ${REPO.willLine}`,
+    ]);
+  });
+
+  test("should start Same as: with the repo flags", () => {
+    // Act
+    const line = sameAsLine(answers({ repo: REPO }), "linux");
+
+    // Assert
+    expect(line.startsWith("Same as: mksync setup --create-repo s --profile ")).toBe(true);
+  });
+
+  test("should default the confirm to no when a repo will be made", () => {
+    // Act
+    const kind = confirmKind(
+      { existing: "backup" },
+      { hasSyncPoint: true, replaced: [], guarded: false, newRepo: true },
+    );
+
+    // Assert
+    expect(kind).toBe("y/N");
+  });
 });

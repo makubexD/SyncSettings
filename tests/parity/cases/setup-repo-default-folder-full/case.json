@@ -1,0 +1,54 @@
+{
+  "description": "setup --clone-repo --yes, whose suggested folder ~/settings isn't empty, stops before anything is made, exit 2, naming the folder as shown and --repo-folder (Settings repo, Prompts).",
+  "os": [
+    "linux"
+  ],
+  "git": "remote",
+  "configV2": {
+    "schemaVersion": 2,
+    "excludePatterns": [
+      "*.bak"
+    ],
+    "modules": {
+      "unsorted": {
+        "description": "Entries converted from v1, not sorted yet."
+      }
+    },
+    "entries": [
+      {
+        "file": "parity/a.conf",
+        "module": "unsorted",
+        "merge": "whole",
+        "localPath": "~/.config/parity/a.conf",
+        "description": "Parity case file"
+      }
+    ]
+  },
+  "env": {
+    "SYNC_HOSTNAME": "wk1-laptop",
+    "SYNC_DOMAIN": "",
+    "SYNC_TOOLS": "git,gh"
+  },
+  "stubs": [
+    "gh"
+  ],
+  "ghRepos": {
+    "parity-user/settings": {
+      "visibility": "PRIVATE",
+      "from": "seed"
+    }
+  },
+  "commands": [
+    {
+      "command": "args",
+      "argv": [
+        "setup",
+        "--clone-repo",
+        "parity-user/settings",
+        "--yes"
+      ],
+      "cwd": "home",
+      "stderr": true
+    }
+  ]
+}

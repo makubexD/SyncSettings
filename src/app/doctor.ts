@@ -12,8 +12,10 @@ import { readGitFacts } from "../adapters/gitconfig.ts";
 import type { GitConfigFacts } from "../adapters/gitconfig.ts";
 import { hasScanBash } from "../adapters/leakscan.ts";
 import { readDriftReport } from "../adapters/packages.ts";
-import { ownerToken } from "../adapters/gh.ts";
-import { originOwner } from "../adapters/visibility.ts";
+import { ownerToken, runGh } from "../adapters/gh.ts";
+import { leakScanState } from "../adapters/starter.ts";
+import { originOwner, originRepo } from "../adapters/visibility.ts";
+import pkg from "../../package.json" with { type: "json" };
 import { decode, run, which } from "../adapters/process.ts";
 import type { Layers } from "../adapters/snapshot.ts";
 import { readText } from "../adapters/store.ts";
@@ -361,6 +363,41 @@ function unsetValueCount(input: DoctorInput): number {
   }
 }
 
+/** How long doctor waits for gh's visibility answer. */
+const VISIBILITY_TIMEOUT_MS = 15_000;
+
+/**
+ * Contract "Settings repo": the visibility of the github.com repo `origin`
+ * names as configured, from `gh` only; `undefined` when there is none or gh
+ * can't tell.
+ */
+async function settingsRepoVisibility(
+  repoRoot: string,
+  gh: GhFact,
+): Promise<"private" | "public" | undefined> {
+  if (gh !== "signed-in") {
+    return undefined;
+  }
+  const repo = await originRepo(repoRoot);
+  if (repo === undefined) {
+    return undefined;
+  }
+  const result = await runGh(
+    repoRoot,
+    ["repo", "view", `${repo.owner}/${repo.repo}`, "--json", "visibility"],
+    VISIBILITY_TIMEOUT_MS,
+  );
+  const visibility = /"visibility"\s*:\s*"([A-Z]+)"/.exec(result.stdout)?.[1];
+  if (!result.ok) {
+    return undefined;
+  }
+  // Only these two are sure: an organization's INTERNAL repo is neither.
+  if (visibility === "PRIVATE") {
+    return "private";
+  }
+  return visibility === "PUBLIC" ? "public" : undefined;
+}
+
 /**
  * Run `mksync doctor` end to end: gather the facts and print the lines
  * `doctorLines` returns, exit 1 with any `MISSING` line. Nothing is written.
@@ -372,7 +409,15 @@ export async function executeDoctor(input: DoctorInput): Promise<Result> {
     readGitFacts(input.home),
     driftCount(input.repoRoot, input.os, input.home, process.env),
   ]);
+  // One gh call after the other, so the calls keep one order (the shared
+  // cases' gh.log compares it).
   const gitLogin = await gitLoginFact(input.repoRoot, gh, process.env);
+  const [visibility, leakScan] = await Promise.all([
+    // Contract "Settings repo": setup reads the visibility for its own guard,
+    // so its doctor block adds no gh call.
+    input.insideSetup === true ? undefined : settingsRepoVisibility(input.repoRoot, gh),
+    leakScanState(input.repoRoot, pkg.version),
+  ]);
   const ghPath = which(ghBinary(process.env));
   const gitPath = which("git");
   const facts: DoctorFacts = {
@@ -384,6 +429,8 @@ export async function executeDoctor(input: DoctorInput): Promise<Result> {
     record: input.layers.record !== undefined,
     unsetValues: unsetValueCount(input),
     ...(gitLogin !== undefined ? { gitLogin } : {}),
+    ...(visibility !== undefined ? { visibility } : {}),
+    ...(leakScan !== undefined ? { leakScan } : {}),
     bash: hasScanBash(process.platform, gitPath, existsSync, onPath),
     drift,
     gitFacts: doctorGitFacts(
@@ -397,4 +444,32 @@ export async function executeDoctor(input: DoctorInput): Promise<Result> {
     insideSetup: input.insideSetup === true,
   });
   return { code: report.code, stdout: writeLines(report.lines), stderr: "" };
+}
+
+/**
+ * Contract "Settings repo": the doctor `mksync setup` runs before it makes or
+ * clones a settings repo, with the tools' lines only (no repo to check yet),
+ * and gh's state, which the repo step needs.
+ */
+export async function executeDoctorNoRepo(
+  os: Os,
+): Promise<{ readonly result: Result; readonly gh: GhFact }> {
+  const gh = await ghFact(process.env);
+  const gitPath = which("git");
+  const facts: DoctorFacts = {
+    os,
+    packageManager: packageManager(os),
+    git: gitPath !== null,
+    gh,
+    origin: false,
+    record: false,
+    unsetValues: 0,
+    bash: hasScanBash(process.platform, gitPath, existsSync, onPath),
+    drift: undefined,
+  };
+  const report = doctorLines(facts, { insideSetup: true, noRepo: true });
+  return {
+    result: { code: report.code, stdout: writeLines(report.lines), stderr: "" },
+    gh,
+  };
 }

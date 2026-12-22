@@ -66,6 +66,12 @@ Three scripts are sources of the program, not of your settings: `bootstrap/linux
 same with the bootstrap and its check, on the settings folder. So a settings repo needs none of them, and the copies in
 this repo are where they're edited.
 
+`starter/` holds the files a new settings repo starts from, also compiled into `mksync`: `sync-config.json` (one
+example entry), `gitignore.txt` (written as `.gitignore`) and `leak-scan.yml`, a template `mksync` fills with its
+version and the SHA-256 of its leak scan and writes as `.github/workflows/leak-scan.yml`. That workflow fetches the
+scan from this repo at the release's tag, checks the hash and runs it on each pull request. The template sits outside
+`.github/`, so this repo's own CI never runs it.
+
 One `sync-config.json` (`schemaVersion` 2) holds the config; see [configuration.md](configuration.md).
 
 ### Profiles and machines in the state folder

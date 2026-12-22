@@ -1,0 +1,61 @@
+{
+  "description": "setup on a machine that already has a settings repo, given --create-repo or --clone-repo, stops with this machine already uses the settings repo at <path>. and the hint to move that folder away first, exit 1, before the doctor (Settings repo, A machine that already has a settings repo).",
+  "os": [
+    "linux",
+    "macos",
+    "windows"
+  ],
+  "git": "remote",
+  "configV2": {
+    "schemaVersion": 2,
+    "excludePatterns": [
+      "*.bak"
+    ],
+    "modules": {
+      "unsorted": {
+        "description": "Entries converted from v1, not sorted yet."
+      }
+    },
+    "entries": [
+      {
+        "file": "parity/a.conf",
+        "module": "unsorted",
+        "merge": "whole",
+        "localPath": "~/.config/parity/a.conf",
+        "description": "Parity case file"
+      }
+    ]
+  },
+  "commands": [
+    {
+      "command": "args",
+      "argv": [
+        "setup",
+        "--create-repo",
+        "x"
+      ],
+      "stderr": true
+    },
+    {
+      "command": "args",
+      "argv": [
+        "setup",
+        "--clone-repo",
+        "o/n",
+        "--yes"
+      ],
+      "stderr": true
+    },
+    {
+      "command": "args",
+      "argv": [
+        "setup",
+        "--create-repo",
+        "x",
+        "--repo-folder",
+        "full"
+      ],
+      "stderr": true
+    }
+  ]
+}

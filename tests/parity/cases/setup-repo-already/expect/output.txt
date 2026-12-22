@@ -1,0 +1,6 @@
+ERROR: this machine already uses the settings repo at <REPO>.
+mksync setup uses it; to start over with another, move that folder away first.
+ERROR: this machine already uses the settings repo at <REPO>.
+mksync setup uses it; to start over with another, move that folder away first.
+ERROR: this machine already uses the settings repo at <REPO>.
+mksync setup uses it; to start over with another, move that folder away first.

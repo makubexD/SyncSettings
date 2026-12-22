@@ -29,7 +29,9 @@ which was sanitized, so nothing new is exposed.
    repo; `bootstrap/linux.sh` takes the settings folder as an argument and ships as a release asset. The shared
    cases already run on settings-only repos; each new rule gets its case first. Docs: `docs/layout.md`,
    `docs/packages.md`.
-3. **S3: setup makes or clones the settings repo.** The create and clone step, the starter (an example
+3. **S3: setup makes or clones the settings repo.** **Done** 2026-12-22 ([steps](plan-split-repo-3.md)): setup's
+   repo step against a temp copy, the built-in starter, doctor's private and leak-scan lines, and push's refresh of
+   the leak-scan check. As planned: the create and clone step, the starter (an example
    `sync-config.json`, `.gitignore`, the `leak-scan` workflow), and a `doctor` check that the settings repo is
    private and its starter files are current. ⚠ creates a GitHub repo: the shared cases run on a `gh` stub; nothing
    reaches the real account until S5. Docs: README, `docs/daily-workflow.md`.
@@ -72,9 +74,14 @@ which was sanitized, so nothing new is exposed.
 - `mksync config migrate` waits for the first config version above 2; the N and N-1 rule starts then.
 - "The repo" in messages means the settings repo.
 
+## Decided at the start of S3 (2026-12-22)
+
+- `mksync push` refreshes an out-of-date leak-scan workflow in the settings repo, in the same pull request; the
+  starter's workflow fetches `leak-scan.sh` pinned to mksync's release tag and SHA-256
+  ([steps](plan-split-repo-3.md)).
+
 ## Open
 
-- Which command refreshes an out-of-date leak-scan workflow in a settings repo (S3).
 - Phase 10 part B's attestation removal, reversed or kept for the public program's releases (S4).
 - The migration order for the work machines, work #2 last (S5).
 

@@ -1,0 +1,7 @@
+  OK       git
+  OK       gh (signed in)
+  OK       bash
+  Ready.
+No settings repo found on this machine.
+Your settings repo? 1) make a new private one (from mksync's starter)  2) use one I already have (clone it) [1] Name for the new repo [mksync-settings] 
+ERROR: parity-user/mksync-settings already exists; pick another name.

@@ -1,1 +1,1 @@
-ERROR: mksync can't find your SyncSettings clone. Go to the clone's folder and run mksync setup there; mksync remembers it.
+ERROR: mksync setup needs a terminal, or --create-repo <name> or --clone-repo <owner/name> with --yes.

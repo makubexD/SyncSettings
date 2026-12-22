@@ -1,0 +1,2 @@
+UPDATED .github/workflows/leak-scan.yml
+UNCHANGED dotfiles/common/parity/a.conf

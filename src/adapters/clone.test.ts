@@ -65,6 +65,7 @@ describe("locateClone", () => {
     expect(locateClone(elsewhere, state)).toEqual({
       ok: false,
       message: UNKNOWN_CLONE,
+      none: true,
     });
   });
 
@@ -75,12 +76,14 @@ describe("locateClone", () => {
     expect(locateClone(elsewhere, state)).toEqual({
       ok: false,
       message: goneClone(resolve(moved)),
+      none: false,
     });
   });
   test("should name setup as the step when setup asks", () => {
     expect(locateClone(elsewhere, undefined, "setup")).toEqual({
       ok: false,
       message: unknownClone("setup"),
+      none: true,
     });
     expect(unknownClone("setup")).toBe(
       "ERROR: mksync can't find your SyncSettings clone. Go to the clone's folder and run mksync setup there; mksync remembers it.",
@@ -99,6 +102,7 @@ describe("locateClone", () => {
     expect(locateClone(elsewhere, undefined)).toEqual({
       ok: false,
       message: UNKNOWN_CLONE,
+      none: true,
     });
   });
 });

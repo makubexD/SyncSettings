@@ -8,6 +8,7 @@
  */
 
 import {
+  existsSync,
   mkdtempSync,
   readdirSync,
   readFileSync,
@@ -40,6 +41,7 @@ import {
   switchToNewBranch,
 } from "../adapters/git.ts";
 import { runLeakScan } from "../adapters/leakscan.ts";
+import { LEAK_SCAN_WORKFLOW } from "../adapters/starter.ts";
 import { which } from "../adapters/process.ts";
 import { readText, writeStoreRecord } from "../adapters/store.ts";
 import type { StoreLocation } from "../adapters/store.ts";
@@ -185,11 +187,13 @@ function ghBinary(): string {
   return value === undefined || value === "" ? "gh" : value;
 }
 
-/** The paths `commit.sh` owns, with `packages/` only when the folder exists. */
+/** The paths `commit.sh` owns, with `packages/` only when the folder exists,
+ * and the leak-scan workflow when the repo has one (push refreshes it). */
 function syncPaths(repoRoot: string): readonly string[] {
   return [
     ...SYNC_PATHS,
     ...(isDirectory(join(repoRoot, PACKAGES_ROOT)) ? [PACKAGES_ROOT] : []),
+    ...(existsSync(join(repoRoot, LEAK_SCAN_WORKFLOW)) ? [LEAK_SCAN_WORKFLOW] : []),
   ];
 }
 
@@ -513,7 +517,7 @@ export async function executeCommit(input: CommitInput): Promise<Result> {
   const outside = outsidePaths(
     porcelain.stdout,
     paths.includes(PACKAGES_ROOT),
-    stores,
+    [...stores, ...paths.filter((path) => path === LEAK_SCAN_WORKFLOW)],
   );
   if (outside.length > 0) {
     return fail(

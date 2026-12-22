@@ -100,6 +100,35 @@ export interface DoctorFacts {
   readonly gitFacts?: GitFacts;
   /** The git login facts; undefined = no gh, no owner or no owner token, so no line. */
   readonly gitLogin?: GitLoginFact;
+  /** Contract "Settings repo": the origin's visibility; undefined = no
+   * github.com origin or gh can't tell, so no line. */
+  readonly visibility?: "private" | "public";
+  /** The repo's leak-scan workflow against this mksync's; undefined = the
+   * repo has none, so no line. */
+  readonly leakScan?: "current" | "old";
+}
+
+/** Contract "Settings repo": the visibility and leak-scan lines. */
+function settingsRepoLines(f: DoctorFacts): readonly string[] {
+  const lines: string[] = [];
+  if (f.visibility !== undefined) {
+    lines.push(
+      f.visibility === "private"
+        ? checkLine("OK", "settings repo is private")
+        : checkLine("WARN", "the settings repo is public; anyone can read it"),
+    );
+  }
+  if (f.leakScan !== undefined) {
+    lines.push(
+      f.leakScan === "current"
+        ? checkLine("OK", "leak-scan check is current")
+        : checkLine(
+            "WARN",
+            "the repo's leak-scan check is older than this mksync's; mksync push updates it",
+          ),
+    );
+  }
+  return lines;
 }
 
 /** The doctor output lines, without line endings, and its exit code. */
@@ -120,6 +149,9 @@ const MISSING_NEXT_SETUP =
 export interface DoctorOptions {
   /** Inside `mksync setup`: no no-record WARN, and the stop line names setup. */
   readonly insideSetup?: boolean;
+  /** Contract "Settings repo": setup with no settings repo yet, so only the
+   * tools' lines (git, brew, gh, bash) print. */
+  readonly noRepo?: boolean;
 }
 
 const READY = "  Ready.";
@@ -355,17 +387,22 @@ export function doctorLines(
   if (f.os === "macos") {
     lines.push(brewLine(f));
   }
-  lines.push(
-    ghLine(f),
-    ...gitLoginLines(f.gitLogin),
-    f.origin
-      ? checkLine("OK", "repo clone with origin")
-      : checkLine("WARN", "repo has no origin remote"),
-    ...recordLines(f.record, insideSetup),
-    valuesLine(f.unsetValues, f.record),
-    ...gitConfigLines(f.os, f.gitFacts),
-    bashLine(f),
-  );
+  if (options.noRepo === true) {
+    lines.push(ghLine(f), bashLine(f));
+  } else {
+    lines.push(
+      ghLine(f),
+      ...gitLoginLines(f.gitLogin),
+      f.origin
+        ? checkLine("OK", "repo clone with origin")
+        : checkLine("WARN", "repo has no origin remote"),
+      ...settingsRepoLines(f),
+      ...recordLines(f.record, insideSetup),
+      valuesLine(f.unsetValues, f.record),
+      ...gitConfigLines(f.os, f.gitFacts),
+      bashLine(f),
+    );
+  }
   if (f.os === "linux" && f.drift !== undefined && f.drift > 0) {
     lines.push(
       checkLine(

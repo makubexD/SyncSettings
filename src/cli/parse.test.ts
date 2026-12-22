@@ -1065,6 +1065,50 @@ describe("parseArgs", () => {
     );
   });
 
+  test("should parse the repo flags", () => {
+    expect(
+      parseArgs(["setup", "--create-repo", "my.settings_1", "--repo-folder", "~/s"]),
+    ).toEqual({ kind: "setup", createRepo: "my.settings_1", repoFolder: "~/s" });
+    expect(parseArgs(["setup", "--clone-repo", "you/mksync-settings"])).toEqual({
+      kind: "setup",
+      cloneRepo: "you/mksync-settings",
+    });
+  });
+
+  test("should refuse --create-repo with --clone-repo in either order", () => {
+    const clash = usageError(
+      "ERROR: --create-repo and --clone-repo can't be used together.",
+    );
+    expect(parseArgs(["setup", "--create-repo", "a", "--clone-repo", "b/c"])).toEqual(clash);
+    expect(parseArgs(["setup", "--clone-repo", "b/c", "--create-repo", "a"])).toEqual(clash);
+  });
+
+  test.each([
+    ["a space", "my repo"],
+    ["a slash", "a/b"],
+    [".", "."],
+    ["..", ".."],
+    ["101 characters", "a".repeat(101)],
+  ])("should refuse a --create-repo name with %s", (_label, name) => {
+    expect(parseArgs(["setup", "--create-repo", name])).toEqual(
+      usageError(
+        `ERROR: --create-repo: ${name} isn't a valid repo name (letters, digits, . - and _).`,
+      ),
+    );
+  });
+
+  test.each([
+    ["no slash", "noslash"],
+    ["two slashes", "a/b/c"],
+    ["an empty owner", "/name"],
+    ["an owner with a dot", "a.b/name"],
+    ["a bad name", "you/my repo"],
+  ])("should refuse a --clone-repo value with %s", (_label, value) => {
+    expect(parseArgs(["setup", "--clone-repo", value])).toEqual(
+      usageError(`ERROR: --clone-repo: ${value} isn't owner/name.`),
+    );
+  });
+
   test("should accept every --claude value", () => {
     for (const claude of ["none", "claude", "claude-deepseek"] as const) {
       expect(parseArgs(["setup", "--claude", claude])).toEqual({

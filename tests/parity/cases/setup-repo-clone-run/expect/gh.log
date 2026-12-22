@@ -1,0 +1,8 @@
+auth status
+api user
+repo view
+api -H
+repo clone
+auth status
+auth token
+repo view

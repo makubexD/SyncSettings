@@ -17,6 +17,15 @@ Newest first. Each release is a `v<x.y.z>` tag on `master`; update a machine wit
   built into `mksync`; your settings files stay with `mksync pull`. Off Ubuntu it stops with
   `ERROR: bootstrap is Ubuntu only.`, exit 1, and it ends with the script's exit code. The script gains
   `--packages-only` for it, and takes the settings folder as its argument.
+- `mksync setup` on a machine with no settings repo first makes one (`--create-repo <name>`, a new private repo from
+  mksync's starter: a `sync-config.json`, a `.gitignore` and a leak-scan check pinned to this release) or clones one
+  (`--clone-repo <owner/name>`), into `--repo-folder <path>` (default `~/<name>`). It asks against a temporary copy
+  and makes nothing before `Run`; a failed run says `Run mksync setup again; it will use <folder>.` and the rerun,
+  from any folder, picks up from there. With no terminal it stops with exit 2 and names the flags.
+- `mksync doctor` says `OK settings repo is private` (or warns when it is public) and `OK leak-scan check is current`
+  (or warns when it is older than this mksync's). Neither changes the exit code.
+- `mksync push` writes this mksync's leak-scan check over an older one, lists it as `UPDATED
+  .github/workflows/leak-scan.yml`, and sends it in the same pull request. `mksync preview` lists it too.
 
 ### Changed
 

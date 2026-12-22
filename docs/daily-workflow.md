@@ -114,6 +114,21 @@ nothing after it and says which steps didn't start. Scripts, pipes and `TERM=dum
 `NO_COLOR` turns colour off, and boxes use plain ASCII unless the terminal is UTF-8 (Windows Terminal, or a UTF-8
 locale).
 
+On a machine with no settings repo yet, setup needs `gh` signed in (`gh auth login`), then asks for the repo first:
+make a new private one from mksync's starter, or use one you already have (`owner/name`), and the folder to keep it in
+(`~/<name>` by default). It asks the rest against a temporary copy, so the review shows the repo first and Enter is No:
+
+```text
+This will:
+  - clone you/mksync-settings into ~/mksync-settings
+  - save this machine's record (profile personal)
+  …
+Same as: mksync setup --clone-repo you/mksync-settings --profile personal …
+```
+
+A no, or Ctrl-C, leaves no folder and nothing on GitHub. Only a yes puts the repo in its folder (and makes a new one on
+GitHub); after that mksync finds it from any folder.
+
 ## Before you pull or push
 
 Three dry runs show what would happen, and none of them writes anything:
@@ -538,6 +553,14 @@ Then update `master` on this machine:
 git pull
 ```
 
+### Your settings repo's own checks
+
+`mksync doctor` says whether your settings repo is private (`OK settings repo is private`, or a `WARN` when anyone
+can read it) and whether its leak-scan check matches your mksync. After you update mksync, doctor shows `WARN the
+repo's leak-scan check is older than this mksync's`: your next `mksync push` writes the new check, lists it as
+`UPDATED .github/workflows/leak-scan.yml`, and sends it in the same PR. The warning stays until that PR is merged and
+pulled. Neither line stops anything.
+
 ## On the other machine
 
 ```bash
@@ -732,8 +755,16 @@ after a command that takes none says `ERROR: unexpected argument <word>.`, exit 
 | `ERROR: sync-config.json: this config needs a newer mksync: run mksync update.`                                                                                                                | The repo moved to a config this program doesn't know yet. Run `mksync update`, then the command again                                                                                                                                                                             |
 | `ERROR: <file>: checksum does not match SHA256SUMS…`                                                                                                                                           | The installer or `mksync update` downloaded a file that isn't the one the release published, and installed nothing. Run it again later; if it keeps failing, the release itself is wrong: don't install around the check                                                          |
 | `ERROR: mksync runs from the clone here; update it with git pull.`                                                                                                                             | This machine runs `mksync` from the clone (installed with `--runtime`), so there is no program to replace: `git pull` in the clone updates it                                                                                                                                     |
-| `ERROR: mksync can't find your SyncSettings clone. …`                                                                                                                                          | `mksync` ran outside a clone before it ever ran `pull`, `push` or `setup` in one. Run `mksync pull` once from the clone ([Run it from any folder](#run-it-from-any-folder))                                                                                                       |
-| `ERROR: your SyncSettings clone is no longer at <path>. …`                                                                                                                                     | The clone `mksync` recorded moved or was deleted. Run `mksync pull` once from the clone's new folder                                                                                                                                                                              |
+| `ERROR: mksync can't find your settings repo. …`                                                                                                                                               | `mksync` ran outside your settings repo before it ever ran `pull`, `push` or `setup` in it. Run `mksync pull` once from its folder ([Run it from any folder](#run-it-from-any-folder))                                                                                            |
+| `ERROR: your settings repo is no longer at <path>. …`                                                                                                                                          | The settings repo `mksync` recorded moved or was deleted. Run `mksync pull` once from its new folder                                                                                                                                                                              |
+| `ERROR: mksync setup needs a terminal, or --create-repo <name> or --clone-repo <owner/name> with --yes.`                                                                                       | Setup found no settings repo and had no terminal to ask in. Run it in a terminal, or name the repo with one of those flags and add `--yes`                                                                                                                                        |
+| `ERROR: <you>/<name> already exists; pick another name.`                                                                                                                                       | Your GitHub account already has a repo of that name. Pick another with `--create-repo <name>`, or use that one with `--clone-repo <you>/<name>`                                                                                                                                   |
+| `ERROR: can't read <owner/name> as a settings repo.`                                                                                                                                           | Check the name, and that `gh` is signed in as an account that can read it. A settings repo has a `sync-config.json`                                                                                                                                                               |
+| `ERROR: <folder> exists and isn't empty; pass --repo-folder <path>.` (or `ERROR: --repo-folder: <path> exists and isn't empty.`)                                                               | The folder for the settings repo already holds files. Pass a new or empty folder with `--repo-folder <path>`, or move those files away                                                                                                                                            |
+| `ERROR: this machine already uses the settings repo at <path>.`                                                                                                                                | This machine is set up already. Run `mksync setup` without `--create-repo` or `--clone-repo`; to start over with another repo, move that folder away first                                                                                                                        |
+| `Run mksync setup again; it will use <folder>.`                                                                                                                                                | A setup step failed after your settings repo was in its folder. Fix what the `ERROR` line says, then run `mksync setup` again; it finishes the rest                                                                                                                               |
+| `WARN the settings repo is public; anyone can read it`                                                                                                                                         | Your settings repo can be read by anyone. Make it private on GitHub (the repo's Settings, Change visibility); `doctor` then says `OK settings repo is private`                                                                                                                    |
+| `WARN the repo's leak-scan check is older than this mksync's; mksync push updates it`                                                                                                          | Not an error. Your next `mksync push` sends this mksync's copy in its pull request; `doctor` warns until you merge it and run `mksync pull`                                                                                                                                       |
 
 ## Cleaning up
 

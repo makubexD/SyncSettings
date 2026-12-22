@@ -559,7 +559,8 @@ Commit first prints its banner, then runs the checks:
 `sync-config.json` and `packages/` stops the commit, listing each line under a heading. While the
 [guard](#public-repo-guard) reads private, `machines/` and `profiles/` are sync paths too (each when the folder
 exists, as `packages/`): [the repo store](#retire) lives there, so the status list, the commit message and `git add`
-take them. While public they stay outside, and the guard's refusals are unchanged. Commit reads the guard before this
+take them. While public they stay outside, and the guard's refusals are unchanged. `.github/workflows/leak-scan.yml`
+is a sync path when the repo has it, so the copy [push refreshes](#settings-repo) goes in the same commit. Commit reads the guard before this
 check and reports in the order below:
 
 ```text
@@ -1116,12 +1117,13 @@ file is never synced, and writing it can't fail a run: a failed write is skipped
 clone the command stops, exit 1, before anything else:
 
 ```text
-ERROR: mksync can't find your SyncSettings clone. Go to the clone's folder and run mksync pull once there; mksync remembers it.
-ERROR: your SyncSettings clone is no longer at <path>. Go to its new folder and run mksync pull once there; mksync remembers it.
+ERROR: mksync can't find your settings repo. Run mksync setup to make or clone one.
+ERROR: your settings repo is no longer at <path>. Go to its new folder and run mksync pull once there; mksync remembers it.
 ```
 
-The second line is for a `<state>/clone` whose folder no longer holds a config. `mksync setup` prints `run mksync setup
-there` in place of `run mksync pull once there`: a new machine runs setup before any pull. The installers run setup inside the
+The second line is for a `<state>/clone` whose folder no longer holds a config. Until S3 step 3, `mksync setup` with
+nothing found prints `ERROR: mksync can't find your SyncSettings clone. Go to the clone's folder and run mksync setup
+there; mksync remembers it.` The installers run setup inside the
 clone ([Install](#install)), so a fresh install records it. `status` marks a working-folder clone
 that isn't the recorded one: `Repo      : <path>  (using this folder's clone; your usual one is <recorded>)`.
 
@@ -1732,6 +1734,19 @@ to make a second repo.
 | which | `Which repo? (owner/name)` | `The settings repo you made on another machine, e.g. you/mksync-settings.` | `--clone-repo <owner/name>` | none | an existing one |
 | folder | `Folder for your settings repo on this machine` | `mksync remembers it; you can run mksync from any folder.` | `--repo-folder <path>` | `~/<name>` (`%USERPROFILE%\<name>` on Windows): the new repo's name, or the cloned repo's | no config found |
 
+- **Prompts** (the plain form; the terminal form shows the same choices as a menu). The repo step prints
+  `No settings repo found on this machine.` on its own line, then asks
+  `Your settings repo? 1) make a new private one (from mksync's starter)  2) use one I already have (clone it) [1] `
+  (a wrong answer: `Pick 1 or 2.`). Then `Name for the new repo [mksync-settings] `, `Which repo? (owner/name) `
+  and `Folder for your settings repo on this machine [~/<name>] ` (`[%USERPROFILE%\<name>]` on Windows, which the
+  folder step also takes as the home folder). A bad name is refused as the flag is, without `ERROR: --create-repo:`
+  (`<name> isn't a valid repo name (letters, digits, . - and _).`), and the step asks again; an empty which answer gets
+  `Type owner/name, e.g. you/mksync-settings.`; a folder that isn't empty gets `<folder> exists and isn't empty.`
+  End of input takes the default; at the which step, which has none, it stops with the no-terminal line, exit 2.
+  A default taken without asking (end of input, or `--yes` at the folder step) is checked as a typed answer is, and a
+  refusal stops instead of asking again: `ERROR: <you>/<name> already exists; pick another name.` (exit 1, as from
+  the flag) or `ERROR: <folder> exists and isn't empty; pass --repo-folder <path>.` (exit 2), `<folder>` as the
+  prompt shows it. A folder a half-done setup left passes, as a typed one does.
 - **Flags.** Each takes a required value: `--create-repo` with no value, or followed by another option, is a usage
   error. A flag answers only its own step: `--repo-folder` alone answers the folder step, and the repo step is still
   asked. `~` at the start of `--repo-folder` is the home folder; a relative path is taken from the working folder.
@@ -1741,8 +1756,13 @@ to make a second repo.
   `ERROR: --clone-repo: <value> isn't owner/name.`;
   `ERROR: --repo-folder: <path> exists and isn't empty.` (unless it is a clone of that same repo, or the starter a
   half-done create left: a rerun).
+  The first three come from the parser, as a repeated flag (`ERROR: --create-repo is repeated.`) and a missing value
+  (`ERROR: --create-repo needs a value.`) do. The folder check runs only when no settings repo is found, after the
+  moved-folder stop, and names the folder as it was given. A repo name is 1 to 100 of those characters, and not `.` or
+  `..`; `owner/name` is one `/` between an owner (letters, digits and `-`) and a valid name.
 - **A machine that already has a settings repo**, given `--create-repo` or `--clone-repo`: exit 1,
-  `ERROR: this machine already uses the settings repo at <path>.` and the hint `mksync setup uses it; to start
+  `ERROR: this machine already uses the settings repo at <path>.` (its absolute path), checked before the doctor, and the
+  hint `mksync setup uses it; to start
   over with another, move that folder away first.` `--repo-folder` alone is ignored there, as an answer to a step
   that isn't asked.
 - **`--yes` never answers the repo step.** It changes GitHub, so it needs its own flag: `mksync setup --yes` with no
@@ -1754,7 +1774,9 @@ to make a second repo.
   any question, and stops, exit 1:
   `ERROR: mksync needs gh to make or clone your settings repo; install it from https://cli.github.com, then run mksync setup again.`
   or `ERROR: mksync needs gh signed in to make or clone your settings repo; run gh auth login, then mksync setup again.`
-  The usage errors and the `--yes` and no-terminal lines above come first: they need no network.
+  The usage errors and the `--yes` and no-terminal lines above come first: they need no network. With no settings
+  repo the doctor prints only the lines that need none: git, brew on macOS, gh, and the leak scan's bash, then its
+  verdict.
 - **Checked before the review (read only).** At the name step, `gh repo view <you>/<name>`: a repo that exists and
   isn't empty is refused with `<you>/<name> already exists; pick another name.` and the step asks again (from a flag:
   exit 1). At the which step, `gh repo view <owner/name>` and its `sync-config.json`: a repo that can't be read, or
@@ -1763,16 +1785,31 @@ to make a second repo.
   existing repo drops the other's answer. The folder's default follows the name until the user types a folder.
 - **Review.** Under `This will:`, a first line in plain words: `make a private GitHub repo <you>/<name> from mksync's
   starter, in <folder>` or `clone <owner/name> into <folder>`. `Same as:` starts with `--create-repo <name>` or
-  `--clone-repo <owner/name>`, then `--repo-folder <path>` when it isn't the default, then setup's other flags.
+  `--clone-repo <owner/name>`, then `--repo-folder <path>` when it isn't the default, then setup's other flags. Each
+  value follows the quoting rule of [`Same as:`](#mksync-setup) (`--repo-folder '~/my settings'`); mksync reads the
+  quoted `~` itself.
   When the repo step will run, the review's answer defaults to no (`[y/N]`).
+- **A temp copy answers the rest** (decided 2026-12-22). After the repo steps, and before any other question, setup
+  makes its copy in a temp folder: a new repo's starter, written and committed there (one commit, `Start from
+  mksync's starter`, signed as `<you> <<you>@users.noreply.github.com>` when git has no `user.email`), or
+  `gh repo clone <owner/name>` of an existing one. Every later question, the diff and the review read that copy.
+  Nothing outside the temp folder is written before the review's yes; a no, Ctrl-C or a stop deletes it. The repo
+  answers are not in the review's "Change an answer" list, and Back from the profile question doesn't reach them.
 - **Running.** `repo` is the first run step, in the `Done: … Not started: …` and `Interrupted during …` lists.
-  A new repo: the starter is written to `<folder>` and committed there first (one commit, `Start from mksync's
-  starter`), then `gh repo create <name> --private --source <folder> --push`. An existing one:
-  `gh repo clone <owner/name> <folder>`. Setup then goes on with that folder as its clone, and records it in
-  `<state>/clone` when it ends with exit 0. When the repo step or a later step fails, setup adds
-  `Run mksync setup again; it will use <folder>.` after its `Done:` line.
-- **Rerun.** Setup with the same answers finishes a half-done create: the starter folder with its one commit is
-  accepted, an existing empty `<you>/<name>` gets the push, and a clone of the same repo is used as it is.
+  It moves the temp copy into `<folder>` and prints nothing; for a new repo it then runs
+  `gh repo create <name> --private --source <folder> --push`, or, when `<you>/<name>` exists and is empty, adds it as
+  `origin` (`https://github.com/<you>/<name>.git`) and pushes `master` to it (`gh repo create` refuses a name that
+  exists). Setup then goes on with that folder as its clone, and records it in `<state>/clone` as soon as this step
+  succeeds (GitHub has the repo, or the clone is in its folder), so a rerun after a later failure finds it from any
+  folder; a step that fails records nothing, and the rerun finds the folder through the folder step. A failed step prints its `ERROR:` line (`ERROR: gh couldn't make <name> on GitHub: <gh's first line>`, `ERROR:
+  git couldn't push to <you>/<name>.`); when the repo step or a later one fails after the folder holds the repo,
+  setup adds `Run mksync setup again; it will use <folder>.` after its `Done:` line.
+- **Rerun.** Setup with the same answers finishes a half-done one. The folder step (and `--repo-folder`) takes a
+  folder that isn't empty when it holds the starter a half-done create left (a git repo whose only commit is `Start
+  from mksync's starter`, with no `origin` or one at `https://github.com/<you>/<name>.git`) or a clone of the same
+  repo (its `origin` is `https://github.com/<owner/name>.git`). Setup then asks against that folder, with no temp copy,
+  and the repo step only makes the new repo on GitHub (or, for a clone, does nothing); a starter folder that already
+  has its `origin` only gets the push.
 - **The lookup error** for every other command becomes, exit 1 as today:
   `ERROR: mksync can't find your settings repo. Run mksync setup to make or clone one.` The moved-folder line
   becomes `ERROR: your settings repo is no longer at <path>. Go to its new folder and run mksync pull once there;
@@ -1800,11 +1837,24 @@ exit 2; it never checks for a terminal before the script, since a cached sudo ti
 `setup --bootstrap`, a run with no desktop session ends with `Run mksync pull from a terminal on the desktop to
 finish.`, since only the import and preview were skipped. Built in S2 step 4.
 
-**`doctor`** gains two lines after `repo clone with origin`: `settings repo is private` (`WARN the settings repo is
-public; anyone can read it` when `gh repo view --json visibility` says `PUBLIC`; no line when `gh` can't tell), and
-`leak-scan check is current` (`WARN the repo's leak-scan check is older than this mksync's` when the settings repo's
-workflow differs from the built-in one; S3 adds the command that refreshes it to this line). Neither changes the exit
-code.
+**`doctor`** gains two lines after `repo clone with origin`: `OK settings repo is
+private` (`WARN the settings repo is public; anyone can read it` when `gh repo view <owner/name> --json visibility`
+says `PUBLIC`; the OK line only when it says `PRIVATE`), read from `origin` as configured (before git's `insteadOf`);
+no line when `origin` isn't a github.com repo, `gh` can't tell (missing, signed out, an error) or it says anything
+else (an organization's `INTERNAL` repo). Then `OK leak-scan check is current` (`WARN the repo's
+leak-scan check is older than this mksync's; mksync push updates it` when the settings repo's
+`.github/workflows/leak-scan.yml` differs from the one this mksync makes); no line when the repo has no such file.
+Neither changes the exit code. Setup's doctor block prints only the leak-scan line: setup reads the visibility for its
+own guard, so the block adds no `gh` call. Built in S3 step 7.
+
+**`push` refreshes the leak-scan check** (decided 2026-12-22). When the settings repo has
+`.github/workflows/leak-scan.yml` and it differs from the one this mksync makes, push writes this mksync's copy after its export (a push of named
+paths doesn't), prints `UPDATED .github/workflows/leak-scan.yml  (this mksync's leak-scan check)`, and commits and
+sends it with the other changes in the same pull request; a declined push puts the old file back, as it does the
+other files. Like them, the clone's `master` gets the new copy when the pull request is merged and pulled, so doctor
+warns until then. A repo with no such file is left
+alone: push never adds a workflow. `mksync preview` prints the same `UPDATED` line first and writes nothing; its diff
+still covers `dotfiles/` and `sync-config.json` only. Built in S3 step 7.
 
 **Config versions.** The program reads `schemaVersion` 2 today ([Config](#config)). From the first version above 2,
 the program reads that version and the one before it, and `mksync config migrate` (designed with that version)
@@ -2104,7 +2154,7 @@ The top level (`mksync --help`, `mksync -h`):
 ```text
 usage: mksync <command> [<args>]
 
-Keeps this machine's settings in step with the repo.
+Keeps this machine's settings in step with your settings repo.
 
 Every day:
   status        where this machine stands, and the next command
@@ -2248,7 +2298,9 @@ Exits 0, 1 on an error, or 2 on a usage error.
 `mksync setup --help`:
 
 ```text
-usage: mksync setup [--name <machine>] [--profile <name>] [--replace <machine>]
+usage: mksync setup [--create-repo <name> | --clone-repo <owner/name>]
+                    [--repo-folder <path>]
+                    [--name <machine>] [--profile <name>] [--replace <machine>]
                     [--label <text>] [--reach all|profile] [--alias <name>]
                     [--claude none|claude|claude-deepseek]
                     [--mode push|pull-only] [--existing backup|keep|stop]
@@ -2258,9 +2310,18 @@ usage: mksync setup [--name <machine>] [--profile <name>] [--replace <machine>]
 
 First run: scans this machine, asks what it is for, shows a summary, and only
 after a yes writes the machine record and its values and takes the first sync.
-Each flag answers one question.
+With no settings repo on this machine, it first makes or clones one. Each flag
+answers one question.
 
 Options:
+  --create-repo <name>
+                       make a new private settings repo from mksync's starter
+                       (asked with no flag: mksync-settings)
+  --clone-repo <owner/name>
+                       use a settings repo you already have
+  --repo-folder <path>
+                       where the settings repo goes on this machine (default:
+                       ~/<name>)
   --name <machine>     this machine's name (default: the hostname up to its
                        first dot)
   --profile <name>     the profile: personal, or a work profile
@@ -2289,10 +2350,12 @@ Options:
   --yes                answer every other question with its suggestion
 
 Asks only what no flag gives. At a terminal, < goes back and the review lets
-you change an answer. Scripts: pass every answer as a flag, with --yes.
+you change an answer. Scripts: pass every answer as a flag, with --yes; with no
+settings repo, --yes also needs --create-repo or --clone-repo.
 
 Examples:
   mksync setup
+  mksync setup --clone-repo you/mksync-settings
   mksync setup --profile work1 --mode pull-only --yes
 
 Exits 0 when done or stopped, 1 on an error, 2 on a usage error, 130 when
@@ -2962,7 +3025,8 @@ A missing domain or git email shows `none`; with every tool found the `(not foun
 #### `mksync setup`
 
 ```text
-mksync setup [--name <machine>] [--profile <name>] [--replace <machine>] [--label <text>] [--reach all|profile]
+mksync setup [--create-repo <name> | --clone-repo <owner/name>] [--repo-folder <path>]
+             [--name <machine>] [--profile <name>] [--replace <machine>] [--label <text>] [--reach all|profile]
              [--alias <name>] [--claude none|claude|claude-deepseek] [--mode push|pull-only]
              [--existing backup|keep|stop] [--bootstrap | --no-bootstrap] [--linked-folder PATH=WHERE]...
              [--value-layer KEY=WHERE]... [--value KEY=VALUE]... [--yes]

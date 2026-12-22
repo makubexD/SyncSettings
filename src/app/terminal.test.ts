@@ -2,7 +2,8 @@ import { describe, expect, test } from "bun:test";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { guardFirstRead, NoTerminalStop, noTerminalLine } from "./terminal.ts";
+import { guardFirstRead, NoTerminalStop, noTerminalLine, replayFirst } from "./terminal.ts";
+import type { SetupTerminal } from "./terminal.ts";
 
 /** A reader that hands out the given lines, then end of input. */
 function linesReader(lines: readonly (string | undefined)[]): () => Promise<string | undefined> {
@@ -91,5 +92,36 @@ describe("noTerminalLine", () => {
     ["--yes already given or no such flag", "import", false, "ERROR: import needs a terminal."],
   ])("should offer --yes only where it helps: %s", (_label, command, offerYes, expected) => {
     expect(noTerminalLine(command, offerYes)).toBe(expected);
+  });
+});
+
+describe("replayFirst", () => {
+  /** A terminal whose reads give `lines`, then end. */
+  function fakeTerminal(lines: readonly string[]): SetupTerminal {
+    const queue = [...lines];
+    return {
+      io: { write: () => {}, readLine: () => Promise.resolve(queue.shift()) },
+      closeInput: () => {},
+      close: () => {},
+    };
+  }
+
+  test("should give the probed line first, then the terminal's lines", async () => {
+    // Arrange
+    const terminal = replayFirst(fakeTerminal(["b"]), "a");
+
+    // Act
+    const read = [await terminal.io.readLine(), await terminal.io.readLine(), await terminal.io.readLine()];
+
+    // Assert
+    expect(read).toEqual(["a", "b", undefined]);
+  });
+
+  test("should read the terminal straight away when nothing was probed", async () => {
+    // Arrange
+    const terminal = replayFirst(fakeTerminal(["b"]), undefined);
+
+    // Act / Assert
+    expect(await terminal.io.readLine()).toBe("b");
   });
 });

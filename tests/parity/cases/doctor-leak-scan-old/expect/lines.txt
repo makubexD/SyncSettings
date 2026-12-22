@@ -1,0 +1,3 @@
+OK       repo clone with origin
+WARN     the repo's leak-scan check is older than this mksync's; mksync push updates it
+! settings repo is private

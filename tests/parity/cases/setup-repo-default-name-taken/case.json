@@ -1,0 +1,53 @@
+{
+  "description": "setup with no settings repo whose input ends at the name step, while the account already has mksync-settings, stops with the taken line, exit 1, and makes nothing (Settings repo, Prompts).",
+  "os": [
+    "linux",
+    "windows"
+  ],
+  "git": "remote",
+  "configV2": {
+    "schemaVersion": 2,
+    "excludePatterns": [
+      "*.bak"
+    ],
+    "modules": {
+      "unsorted": {
+        "description": "Entries converted from v1, not sorted yet."
+      }
+    },
+    "entries": [
+      {
+        "file": "parity/a.conf",
+        "module": "unsorted",
+        "merge": "whole",
+        "localPath": "~/.config/parity/a.conf",
+        "description": "Parity case file"
+      }
+    ]
+  },
+  "env": {
+    "SYNC_HOSTNAME": "wk1-laptop",
+    "SYNC_DOMAIN": "",
+    "SYNC_TOOLS": "git,gh"
+  },
+  "stubs": [
+    "gh"
+  ],
+  "ghRepos": {
+    "parity-user/mksync-settings": {
+      "visibility": "PRIVATE",
+      "from": "seed"
+    }
+  },
+  "commands": [
+    {
+      "command": "args",
+      "argv": [
+        "setup"
+      ],
+      "cwd": "home",
+      "stderr": true,
+      "stdin": "1"
+    }
+  ]
+}

@@ -1,7 +1,8 @@
 {
-  "description": "setup run outside a clone with no clone recorded says to run mksync setup in the clone's folder, exit 1 (Front door, Which clone).",
+  "description": "setup run outside a settings repo with none recorded, no terminal and no --yes stops with the no-terminal line that names the repo flags, exit 2, before the doctor (Settings repo, Setup with no settings repo).",
   "os": [
     "linux",
+    "macos",
     "windows"
   ],
   "git": "remote",

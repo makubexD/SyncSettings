@@ -7,6 +7,8 @@ import type { RunContext } from "../adapters/fs.ts";
 import { previewDiff, readOrigin, readTrackedPaths } from "../adapters/git.ts";
 import type { PreviewDiff } from "../adapters/git.ts";
 import { runLeakScan } from "../adapters/leakscan.ts";
+import { LEAK_SCAN_WORKFLOW, leakScanState } from "../adapters/starter.ts";
+import pkg from "../../package.json" with { type: "json" };
 import type { DiffLine } from "../core/plan/diff.ts";
 import type { ValueGap } from "../core/plan/export.ts";
 import type { LeakScanResult } from "../adapters/leakscan.ts";
@@ -339,6 +341,9 @@ export async function previewTail(
  * questions on, and shares its terminal so the answers left for its PR
  * question aren't lost when the export's reader closes. */
 export interface ExecuteOptions {
+  /** Contract "Settings repo": the repo to run against, in place of the
+   * lookup (setup's temp copy, then the folder it moved to). */
+  readonly repoRoot?: string;
   readonly moves?: boolean;
   /** Push's value questions only, before its guard (`askPushValues`). */
   readonly askValues?: boolean;
@@ -1858,6 +1863,12 @@ function refusedText(paths: readonly string[]): string {
     .join("\n");
 }
 
+/** Contract "Settings repo": the line push prints when it writes this
+ * mksync's leak-scan check over an older one, and preview prints first. */
+export const LEAK_SCAN_UPDATED_LINE = writeLines([
+  formatLine("UPDATED", LEAK_SCAN_WORKFLOW, "this mksync's leak-scan check"),
+]);
+
 /** Contract "Public-repo guard (program only)", Held: the line and the paths. */
 function heldText(paths: readonly string[]): string {
   return writeLines([
@@ -1986,6 +1997,9 @@ export async function runExport(
         ? await previewTail(env.repoRoot, preview)
         : renderStatic(preview);
     previewSkipped = preview.skipped === true;
+    if ((await leakScanState(env.repoRoot, pkg.version)) === "old") {
+      result = { ...result, stdout: LEAK_SCAN_UPDATED_LINE + result.stdout };
+    }
   } else {
     const firstBackup: FirstBackupRun | undefined =
       backupSides === undefined

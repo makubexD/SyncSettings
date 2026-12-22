@@ -155,3 +155,29 @@ export function setupTerminal(
     },
   };
 }
+
+/**
+ * The terminal with a line already read put back in front: setup reads one
+ * line to tell piped answers from no terminal before its first question, and
+ * that line is the first answer.
+ */
+export function replayFirst(
+  terminal: SetupTerminal,
+  line: string | undefined,
+): SetupTerminal {
+  let pending = line;
+  return {
+    ...terminal,
+    io: {
+      ...terminal.io,
+      readLine: () => {
+        if (pending === undefined) {
+          return terminal.io.readLine();
+        }
+        const first = pending;
+        pending = undefined;
+        return Promise.resolve(first);
+      },
+    },
+  };
+}

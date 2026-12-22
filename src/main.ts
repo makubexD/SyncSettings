@@ -1,7 +1,11 @@
 import { unlinkSync } from "node:fs";
-import { NoTerminalStop, noTerminalLine } from "./app/terminal.ts";
+import { NoTerminalStop, noTerminalLine, replayFirst } from "./app/terminal.ts";
+import { setupNewRepo } from "./app/setup-new-repo.ts";
+import { folderHasEntries, reusableFolder } from "./adapters/settings-repo.ts";
+import { LEAK_SCAN_WORKFLOW, refreshLeakScan } from "./adapters/starter.ts";
+import { alreadyHasRepo, NO_TERMINAL_NO_REPO, noRepoStop } from "./app/setup-repo.ts";
 import { endErrorLines } from "./core/error-line.ts";
-import { dirname, join } from "node:path";
+import { dirname, join, sep } from "node:path";
 import pkg from "../package.json" with { type: "json" };
 import {
   changedFiles,
@@ -26,7 +30,12 @@ import {
 import { readAllStdin } from "./adapters/process.ts";
 import { readIdentity } from "./adapters/scan.ts";
 import { buildSnapshot, loadConfig, loadLayers } from "./adapters/snapshot.ts";
-import { locateClone, recordClone, sameFolder } from "./adapters/clone.ts";
+import {
+  locateClone,
+  recordClone,
+  sameFolder,
+  unknownClone,
+} from "./adapters/clone.ts";
 import type { CloneAdvice, CloneLookup } from "./adapters/clone.ts";
 import type { Layers } from "./adapters/snapshot.ts";
 import {
@@ -158,6 +167,7 @@ function pushCommitCommand(
 /** The paths the push's `git status --short` reads: `front_push`'s, plus the
  * profile and machine layers, which only the program writes. */
 const PUSH_STATUS_PATHS = [
+  LEAK_SCAN_WORKFLOW,
   "dotfiles",
   "packages",
   "sync-config.json",
@@ -417,16 +427,96 @@ function locateRepo(advice: CloneAdvice): LocatedRepo {
   return lookup.ok ? { ...lookup, state } : lookup;
 }
 
+/**
+ * Contract "Settings repo": `mksync setup` with no settings repo found or
+ * recorded. The repo stops first, then the no-terminal stop: with stdin not a
+ * terminal and nothing piped in, setup names the repo flags, exit 2.
+ */
+async function setupWithoutRepo(command: SetupCommand): Promise<Result> {
+  const os = pickOs(process.env.SYNC_OS, process.platform);
+  if (!os.ok) {
+    return failure(os.error.message, os.error.code);
+  }
+  const home = homeFolder(os.value, process.env);
+  if (home === undefined) {
+    return failure(unknownClone("setup"));
+  }
+  // Contract "Settings repo", Rerun: a folder a half-done setup left for the
+  // repo flag's repo passes the folder check; setup checks it again once it
+  // knows the GitHub account.
+  const target =
+    command.createRepo !== undefined
+      ? ({ kind: "create", name: command.createRepo } as const)
+      : command.cloneRepo !== undefined
+        ? ({ kind: "clone", which: command.cloneRepo } as const)
+        : undefined;
+  const stopped = noRepoStop(command, {
+    home,
+    cwd: process.cwd(),
+    separator: sep,
+    folderHasEntries,
+    reruns: (path) =>
+      target !== undefined && reusableFolder(path, target, undefined) !== undefined,
+  });
+  if (stopped !== undefined) {
+    return stopped;
+  }
+  // Contract "Settings repo": with no terminal and nothing piped in, the
+  // no-terminal line comes before the doctor; a piped line is the first answer.
+  const terminal = setupTerminal({ cancelOnInterrupt: true });
+  let first: string | undefined;
+  if (command.yes !== true && process.stdin.isTTY !== true) {
+    try {
+      first = await terminal.io.readLine();
+    } catch (error) {
+      terminal.close();
+      if (error instanceof NoTerminalStop) {
+        return failure(NO_TERMINAL_NO_REPO, 2);
+      }
+      throw error;
+    }
+  }
+  return setupNewRepo(command, {
+    os: os.value,
+    home,
+    state: stateFolder(os.value, home, process.env),
+    cwd: process.cwd(),
+    separator: sep,
+    version: pkg.version,
+    terminal: replayFirst(terminal, first),
+    execute,
+  });
+}
+
 /** Run the command against the repo `locateRepo` finds. */
 async function execute(
   command: ExecutableCommand,
   options?: ExecuteOptions,
 ): Promise<Result> {
-  const located = locateRepo(command.kind === "setup" ? "setup" : "pull");
+  // Contract "Settings repo": setup's temp copy, then its folder, in place of
+  // the lookup.
+  const located: LocatedRepo =
+    options?.repoRoot === undefined
+      ? locateRepo(command.kind === "setup" ? "setup" : "pull")
+      : {
+          ok: true,
+          repoRoot: options.repoRoot,
+          fromWorkingFolder: false,
+          recorded: undefined,
+          state: undefined,
+        };
   if (!located.ok) {
-    return failure(located.message);
+    return command.kind === "setup" && located.none
+      ? setupWithoutRepo(command)
+      : failure(located.message);
   }
   const repoRoot = located.repoRoot;
+  if (command.kind === "setup") {
+    const refused = alreadyHasRepo(command, repoRoot);
+    if (refused !== undefined) {
+      return refused;
+    }
+  }
   // Contract "Which clone": pull and push record the clone first; setup only
   // once it finishes, since a cancelled setup writes nothing.
   const recordHere = (): void => {
@@ -637,6 +727,7 @@ async function execute(
             cleanHead: () => cleanHeadAtOrigin(repoRoot, PUSH_STATUS_PATHS),
             recordSyncPoint: (sha) =>
               writeSyncPoint(repoRoot, state, config.value, os.value, sha),
+            refreshLeakScan: () => refreshLeakScan(repoRoot, pkg.version),
           },
         );
       } finally {

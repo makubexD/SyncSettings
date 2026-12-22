@@ -1,0 +1,29 @@
+{
+  "description": "Preview lists the leak-scan workflow push would write over an older one, first, and writes nothing (Settings repo, push refreshes the leak-scan check; Export preview).",
+  "git": "committed",
+  "configV2": {
+    "schemaVersion": 2,
+    "excludePatterns": [
+      "*.bak"
+    ],
+    "modules": {
+      "unsorted": {
+        "description": "Entries converted from v1, not sorted yet."
+      }
+    },
+    "entries": [
+      {
+        "file": "parity/a.conf",
+        "module": "unsorted",
+        "merge": "whole",
+        "localPath": "~/.config/parity/a.conf",
+        "description": "Parity case file"
+      }
+    ]
+  },
+  "commands": [
+    {
+      "command": "preview"
+    }
+  ]
+}

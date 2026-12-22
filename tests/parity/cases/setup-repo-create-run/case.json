@@ -1,0 +1,87 @@
+{
+  "description": "setup --create-repo --yes with no settings repo makes the starter, puts it in the folder, makes the private repo on GitHub from it, then writes the record; mksync finds that folder from any folder afterwards (Settings repo, Running).",
+  "os": [
+    "windows"
+  ],
+  "git": "remote",
+  "configV2": {
+    "schemaVersion": 2,
+    "excludePatterns": [
+      "*.bak"
+    ],
+    "modules": {
+      "unsorted": {
+        "description": "Entries converted from v1, not sorted yet."
+      }
+    },
+    "entries": [
+      {
+        "file": "parity/a.conf",
+        "module": "unsorted",
+        "merge": "whole",
+        "localPath": "~/.config/parity/a.conf",
+        "description": "Parity case file"
+      }
+    ]
+  },
+  "env": {
+    "SYNC_HOSTNAME": "wk1-laptop",
+    "SYNC_DOMAIN": "",
+    "SYNC_TOOLS": "git,gh,claude"
+  },
+  "stubs": [
+    "gh"
+  ],
+  "ghRepos": {
+    "parity-user/taken": {
+      "visibility": "PRIVATE",
+      "from": "seed"
+    },
+    "parity-user/settings": {
+      "visibility": "PRIVATE",
+      "from": "seed"
+    },
+    "parity-user/notsettings": {
+      "visibility": "PRIVATE"
+    }
+  },
+  "commands": [
+    {
+      "command": "args",
+      "argv": [
+        "setup",
+        "--create-repo",
+        "mksync-settings",
+        "--repo-folder",
+        "settings",
+        "--profile",
+        "personal",
+        "--reach",
+        "all",
+        "--name",
+        "wk1-laptop",
+        "--claude",
+        "none",
+        "--mode",
+        "pull-only",
+        "--existing",
+        "stop",
+        "--no-bootstrap",
+        "--yes"
+      ],
+      "cwd": "home",
+      "stderr": true
+    },
+    {
+      "command": "args",
+      "argv": [
+        "doctor"
+      ],
+      "cwd": "home",
+      "stderr": true
+    }
+  ],
+  "unchecked": [
+    "home/settings/.github/workflows/leak-scan.yml"
+  ]
+}

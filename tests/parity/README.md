@@ -84,6 +84,7 @@ cases/<name>/
 | `values`           | Optional. Written as `.user-values.json` in the repo; omit to have none                                                                                                                                                                                                                                                                                                                                                                              |
 | `env`              | Optional. Variables set for every command: a string sets it, `null` unsets it. Applied after `HOME`/`USERPROFILE`, so `{"HOME": null}` unsets it. `CTX_WINDOW_DIR` is a path relative to the case's temp home (`.claude/state/ctx-window` reaches the command as `<home>/.claude/state/ctx-window`); an absolute path or one with a `..` segment is a runner error                                                                                   |
 | `emptyDirs`        | Optional. Paths relative to the case's temp home of empty folders to create, with their parents, after `home/` is copied and before the first command; git can't store an empty folder, so this is how `home/` holds one. An absolute path or one with a `..` segment, a non-list, or an item that isn't a string is a runner error. The runner adds them to its copy of `expect/home/` before the tree compare, so that tree needs nothing for them |
+| `unchecked`        | Optional. Paths under `home/` or `repo/` (the case's temp home or clone) of files that must exist after the last command but whose bytes aren't compared: the runner checks each is a file, then takes it, and the folders it leaves empty, out of that tree before the tree compare. For a file whose content changes with each release (the starter's or a refreshed `leak-scan.yml`, which names the version and the scan's SHA-256), so a unit test pins its content instead. A path outside those two trees, one with a `..` segment, a non-list or an item that isn't a string is a runner error |
 | `commands`         | The commands, run in order in the same folders. Each is `{ "command": …, "options": {…}, "stdin": …, "stderr": true }`, the last two optional                                                                                                                                                                                                                                                                                                        |
 | `git`              | Optional. `"none"` (default): the temp repo is a plain folder. `"committed"`: a git repo with everything committed on `master`. `"remote"`: that, plus a local bare `origin` it was pushed to, with `master` tracking it                                                                                                                                                                                                                             |
 | `syncPoint`        | Optional. `true` writes the repo's `HEAD` after the initial commit and push to the engine's `last-sync` file (`~/.local/state/sync-settings/last-sync`, `%LOCALAPPDATA%\SyncSettings\last-sync`), before `state/` is copied, so a case can override it there. Needs `"git": "remote"`; a non-boolean, or no `remote`, is a runner error                                                                                                              |
@@ -91,6 +92,8 @@ cases/<name>/
 | `gitConfigLocal`   | Optional. A list of `[key, value]` string pairs (`[["credential.https://github.com.helper", ""]]`), keys of letters, digits and `. : / _ -`, values any string, empty included. After the git setup and before the first command each pair runs as `git config --local --add <key> <value>` in the case's clone, in order, so a key twice is a multi-valued entry. Needs `"git": "committed"` or `"remote"`; anything else is a runner error         |
 | `stubs`            | Optional. Any of `gh`, `dconf`, `getent`, `bootstrap` and `packages`, as a list: each names a stub put first on `PATH`; see [The stubs](#the-stubs) below                                                                                                                                                                                                                                                                                            |
 | `ghAccounts`       | Optional. A list of gh account names (`["owner", "bot"]`, each non-empty, letters, digits and dashes), first = the active one. Needs `"stubs": ["gh"]`; anything else is a runner error. The stub then answers `gh auth token` with `tok-<first>` and `gh auth token --user <name>` with `tok-<name>` for a listed name; otherwise both print nothing and exit 1                                                                                     |
+| `ghRepos`          | Optional. Needs `"stubs": ["gh"]`. An object from `owner/name` (letters, digits, `.`, `-` and `_`) to `{ "visibility": "PRIVATE", "PUBLIC" or "INTERNAL", "from": <folder> }`: the GitHub repos the gh stub knows. `from`, optional, names a folder of the case (letters, digits, `-` and `_`, not a folder the runner reads for anything else) whose files become the repo's one commit on `master`; without it the repo is empty. See [The stubs](#the-stubs) |
+| `ghSignedOut`      | Optional. Needs `"stubs": ["gh"]`. `true`: `gh auth status` exits 1, as when no account is signed in |
 | `past/` (folder)   | Optional. A tree of repo-relative files for the commit before the case's: the runner commits the case's starting tree with each `repo/` file swapped for `past/`'s (`parity past`), then the starting tree on top (`parity case`), so `master` has a history and `<START_HEAD>` and `syncPoint` name the second commit. Needs `"git": "committed"` or `"remote"`; without one, a runner error |
 | `origin/` (folder) | Optional. A tree of repo-relative files committed on top of `master` in a second clone and pushed to the bare origin, then `git fetch origin` in the repo: `origin/master` is one commit ahead, while the repo's `master` and working tree stay unchanged. Needs `"git": "remote"`; without it, a runner error                                                                                                                                       |
 | `unsent/` (folder) | Optional. A tree of repo-relative files copied over the repo's working tree after the initial commit, the push and `origin/`, and left uncommitted, so `git status --porcelain` shows them. They are compared like any other repo file, so `expect/repo/` must hold them. Needs `"git": "committed"` or `"remote"`; without one, a runner error                                                                                                      |
@@ -163,6 +166,28 @@ the `GH_TOKEN=<value>` prefix is kept and not counted, so `GH_TOKEN=tok-a pr cre
 names and titles don't matter, and the result must equal `expect/gh.log` line for line. No `expect/gh.log` with the
 stub on means `gh` must not be called.
 
+With `ghRepos` (contract "Settings repo"), the runner makes each repo as a bare repo in the case's temp folder,
+outside both compared trees, and points git's `https://github.com/` at that folder (`url.<folder>/.insteadOf`, through
+`GIT_CONFIG_COUNT` in the environment of the program and the stub), so the addresses the real `gh` sets work with no
+network. The stub then answers, besides logging each call:
+
+- `repo view <owner/name>` (also `github.com/<owner/name>`): exit 0 when the repo is known, else exit 1 with
+  `GraphQL: Could not resolve to a Repository with the name '<owner/name>'.` on stderr. With `--json <fields>`, it
+  prints one JSON object with the fields asked for, in their order, from `isEmpty` (true when the repo has no commit)
+  and `visibility`; an unknown field exits 1.
+- `api -H 'Accept: application/vnd.github.raw' repos/<owner>/<name>/contents/<path>`: the file on the repo's `master`,
+  or exit 1 with `gh: Not Found (HTTP 404)` on stderr.
+- `repo create <name> --private --source <folder> --push`: the owner is `parity-user`. A known repo that isn't empty
+  exits 1 with `GraphQL: Name already exists on this account (createRepository)` on stderr; otherwise the stub makes
+  it (private) unless it is already there and empty, adds `origin` `https://github.com/parity-user/<name>.git` to
+  `<folder>` and pushes its current branch with `-u`.
+- `repo clone <owner/name> <folder>`: `git clone https://github.com/<owner/name>.git <folder>`, or exit 1 with the
+  `repo view` message when the repo isn't known.
+- `auth status`: exit 0, or exit 1 with `You are not logged into any GitHub hosts. To log in, run: gh auth login`
+  on stderr when the case sets `ghSignedOut`.
+
+Without `ghRepos`, `repo view`, `repo create` and `repo clone` print nothing and exit 0, as before.
+
 With `"stubs": ["dconf"]`, a `dconf` first on `PATH` stands in for the session's dconf. `dconf dump <path>` prints the
 case's `dconf/<name>.ini`, where `<name>` is the path without its leading and trailing `/` and with the remaining `/`
 turned to `-` (`/org/gnome/desktop/` is `dconf/org-gnome-desktop.ini`); a missing file prints nothing. Either way it
@@ -228,7 +253,7 @@ before it looks at the stubs, and fails one that would run on Windows with them.
      expected state file may hold `<START_HEAD>`: the runner replaces it with the repo's `HEAD`, recorded right after
      setup (the commit the case starts from), before comparing; without a git repo it is a case error.
    - **Placeholders** in a whole-stdout command's output (above), after every command ran: the case's temp clone becomes
-     `<REPO>` and its temp home folder `<HOME>` (`/` separators on Windows too); `backups/<name>` (`backups\<name>` on Windows), where `<name>` is
+     `<REPO>` and its temp home folder `<HOME>` (`/` separators on Windows too; on macOS the resolved `/private/var/…` form too); `backups/<name>` (`backups\<name>` on Windows), where `<name>` is
      the backup run folder the commands made, becomes `backups/RUN` (`backups/kept-RUN` for a `kept-` folder); and in a line `  Sync point : <sha>`, a
      `<sha>` that begins the repo's `HEAD` after the run becomes `<HEAD>`. Status-line output is left alone.
    - **Lines**, when `expect/lines.txt` exists: notes, `ERROR:` and `WARNING:` lines and summaries the status-line

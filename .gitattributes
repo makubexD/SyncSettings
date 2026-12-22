@@ -8,3 +8,4 @@ packages/** text eol=lf
 packages/**/*.gpg binary
 dotfiles/windows/** -text
 tests/parity/cases/** -text
+starter/** text eol=lf

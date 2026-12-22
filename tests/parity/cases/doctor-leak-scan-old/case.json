@@ -1,0 +1,32 @@
+{
+  "description": "Doctor warns when the settings repo's leak-scan workflow differs from the one this mksync makes, names mksync push as the fix, and keeps exit 0; with no github.com origin it prints no visibility line (Settings repo, doctor).",
+  "git": "remote",
+  "configV2": {
+    "schemaVersion": 2,
+    "excludePatterns": [
+      "*.bak"
+    ],
+    "modules": {
+      "unsorted": {
+        "description": "Entries converted from v1, not sorted yet."
+      }
+    },
+    "entries": [
+      {
+        "file": "parity/a.conf",
+        "module": "unsorted",
+        "merge": "whole",
+        "localPath": "~/.config/parity/a.conf",
+        "description": "Parity case file"
+      }
+    ]
+  },
+  "commands": [
+    {
+      "command": "doctor"
+    }
+  ],
+  "stubs": [
+    "gh"
+  ]
+}

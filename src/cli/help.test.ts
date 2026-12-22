@@ -86,14 +86,20 @@ function contractSetupUsage(): string {
   return match[1];
 }
 
+/** A value flag in a usage line: first in its brackets, or after `|` as
+ * the other choice (`[--create-repo <name> | --clone-repo <owner/name>]`). */
+function namesValueFlag(usage: string, flag: string): boolean {
+  return usage.includes(`[${flag} `) || usage.includes(`| ${flag} `);
+}
+
 describe("setup flags", () => {
   for (const flag of SETUP_VALUE_FLAGS) {
     test(`should name ${flag} in setup's help when the parser accepts it`, () => {
-      expect(helpText("setup")).toContain(`[${flag} `);
+      expect(namesValueFlag(helpText("setup"), flag)).toBe(true);
     });
 
     test(`should name ${flag} in the contract's setup usage when the parser accepts it`, () => {
-      expect(contractSetupUsage()).toContain(`[${flag} `);
+      expect(namesValueFlag(contractSetupUsage(), flag)).toBe(true);
     });
   }
 });

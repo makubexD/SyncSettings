@@ -1,0 +1,9 @@
+ERROR: --create-repo and --clone-repo can't be used together.
+ERROR: --create-repo: my repo isn't a valid repo name (letters, digits, . - and _).
+ERROR: --clone-repo: noslash isn't owner/name.
+ERROR: --clone-repo: a/b/c isn't owner/name.
+ERROR: --create-repo needs a value.
+ERROR: --clone-repo needs a value.
+ERROR: --create-repo is repeated.
+ERROR: --repo-folder: full exists and isn't empty.
+ERROR: mksync setup --yes needs --create-repo <name> or --clone-repo <owner/name>; no settings repo was found.

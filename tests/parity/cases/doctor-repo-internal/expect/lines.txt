@@ -1,0 +1,3 @@
+OK       repo clone with origin
+! settings repo is private
+! settings repo is public

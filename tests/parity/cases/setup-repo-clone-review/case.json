@@ -1,0 +1,72 @@
+{
+  "description": "setup with no settings repo asks which repo, refuses one it can't read as a settings repo and asks again, takes the folder's default from the repo's name, and its review puts the clone first, starts Same as: with --clone-repo, and defaults to no; declined, nothing is written and no folder is made (Settings repo, Prompts, Review, A temp copy answers the rest).",
+  "os": [
+    "windows"
+  ],
+  "git": "remote",
+  "configV2": {
+    "schemaVersion": 2,
+    "excludePatterns": [
+      "*.bak"
+    ],
+    "modules": {
+      "unsorted": {
+        "description": "Entries converted from v1, not sorted yet."
+      }
+    },
+    "entries": [
+      {
+        "file": "parity/a.conf",
+        "module": "unsorted",
+        "merge": "whole",
+        "localPath": "~/.config/parity/a.conf",
+        "description": "Parity case file"
+      }
+    ]
+  },
+  "env": {
+    "SYNC_HOSTNAME": "wk1-laptop",
+    "SYNC_DOMAIN": "",
+    "SYNC_TOOLS": "git,gh,claude"
+  },
+  "stubs": [
+    "gh"
+  ],
+  "ghRepos": {
+    "parity-user/taken": {
+      "visibility": "PRIVATE",
+      "from": "seed"
+    },
+    "parity-user/settings": {
+      "visibility": "PRIVATE",
+      "from": "seed"
+    },
+    "parity-user/notsettings": {
+      "visibility": "PRIVATE"
+    }
+  },
+  "commands": [
+    {
+      "command": "args",
+      "argv": [
+        "setup",
+        "--profile",
+        "personal",
+        "--reach",
+        "all",
+        "--name",
+        "wk1-laptop",
+        "--claude",
+        "none",
+        "--mode",
+        "pull-only",
+        "--existing",
+        "stop",
+        "--no-bootstrap"
+      ],
+      "cwd": "home",
+      "stderr": true,
+      "stdin": "2\nparity-user/notsettings\nparity-user/settings\n\nn\n"
+    }
+  ]
+}

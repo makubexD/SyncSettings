@@ -20,7 +20,7 @@ import { ownerToken, runGh } from "./gh.ts";
 import type { GhResult } from "./gh.ts";
 
 /** The repository the release comes from; `gh` names it with `--repo`. */
-const RELEASE_REPO = "makubexD/SyncSettings";
+export const RELEASE_REPO = "makubexD/SyncSettings";
 
 /** The account that owns `RELEASE_REPO`, whose token `gh` runs with. */
 const RELEASE_OWNER = RELEASE_REPO.split("/")[0];

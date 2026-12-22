@@ -1,0 +1,4 @@
+auth status
+api user
+repo view
+api -H

@@ -22,7 +22,8 @@ import type { Result as CoreResult } from "../core/config/types.ts";
 import type { Reach } from "../core/config/profile.ts";
 import type { MachineChanges } from "../core/plan/types.ts";
 import { groupLines } from "./guard.ts";
-import { layerEntryFile, writeLines } from "./export.ts";
+import { LEAK_SCAN_UPDATED_LINE, layerEntryFile, writeLines } from "./export.ts";
+import { LEAK_SCAN_WORKFLOW } from "../adapters/starter.ts";
 import type { SyncPointWrite } from "./commit.ts";
 import type { DiffReport, Result } from "./export.ts";
 
@@ -152,6 +153,10 @@ export interface PushDeps {
   readonly cloneReady: () => Promise<boolean>;
   /** `git fetch -q origin master` and the commits `HEAD` lacks. */
   readonly originState: () => Promise<OriginState>;
+  /** Contract "Settings repo": writes this mksync's leak-scan workflow over
+   * a different one in the repo; true when it wrote. A repo with none is
+   * left alone. */
+  readonly refreshLeakScan: () => Promise<boolean>;
   /** The repo paths the commits `HEAD` lacks from `origin/master` change;
    * `undefined` when git can't tell. */
   readonly incomingPaths: () => Promise<readonly string[] | undefined>;
@@ -838,6 +843,26 @@ function exportedOnly(
   };
 }
 
+/**
+ * Contract "Settings repo": after the export, an older leak-scan check is
+ * written over and listed, so it goes with this push and a decline puts it
+ * back; a push of named paths sends only those. True when it wrote.
+ */
+async function refreshedLeakScan(
+  only: readonly string[],
+  deps: PushDeps,
+): Promise<boolean> {
+  if (only.length > 0 || !(await deps.refreshLeakScan())) {
+    return false;
+  }
+  deps.print({
+    code: 0,
+    stdout: LEAK_SCAN_UPDATED_LINE,
+    stderr: "",
+  });
+  return true;
+}
+
 /** Contract "Front door": a declined push leaves no trace, unless the push
  * paths had changes before it, or the export also wrote local state
  * (`changed` is then absent). */
@@ -1064,6 +1089,7 @@ export async function executePush(
   if (exported.code !== 0) {
     return exported;
   }
+  const refreshed = await refreshedLeakScan(only, deps);
 
   const status = await deps.statusShort();
   if (!status.ok) {
@@ -1113,7 +1139,10 @@ export async function executePush(
     const changed =
       listed === undefined || !restorable
         ? undefined
-        : exportedOnly(listed, exported.repoPaths);
+        : exportedOnly(listed, [
+            ...(exported.repoPaths ?? []),
+            ...(refreshed ? [LEAK_SCAN_WORKFLOW] : []),
+          ]);
     return declined(changed, deps);
   };
   let accepted: boolean;

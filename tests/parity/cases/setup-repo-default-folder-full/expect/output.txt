@@ -1,0 +1,5 @@
+  OK       git
+  OK       gh (signed in)
+  OK       bash
+  Ready.
+ERROR: ~/settings exists and isn't empty; pass --repo-folder <path>.
