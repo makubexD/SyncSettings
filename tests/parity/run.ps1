@@ -467,6 +467,51 @@ function Validate-Case {
         }
     }
 
+    $hasGhStub = ($null -ne $stubsProp) -and (@($stubsProp.Value) -ccontains 'gh')
+    $ghReposProp = $case.PSObject.Properties['ghRepos']
+    if ($null -ne $ghReposProp) {
+        $reposMessage = 'ghRepos must map owner/name to { "visibility": "PRIVATE" or "PUBLIC", "from": <case folder> }'
+        if ($ghReposProp.Value -isnot [System.Management.Automation.PSCustomObject]) {
+            Die $reposMessage
+        }
+        $reserved = @('repo', 'home', 'expect', 'state', 'past', 'origin', 'unsent', 'dconf', 'packages')
+        foreach ($r in $ghReposProp.Value.PSObject.Properties) {
+            if ($r.Name -cnotmatch '^[A-Za-z0-9-]+/[A-Za-z0-9._-]+$' -or $r.Value -isnot [System.Management.Automation.PSCustomObject]) {
+                Die $reposMessage
+            }
+            foreach ($k in $r.Value.PSObject.Properties) {
+                if (-not ($k.Name -ceq 'visibility' -or $k.Name -ceq 'from')) {
+                    Die $reposMessage
+                }
+            }
+            $vis = $r.Value.PSObject.Properties['visibility']
+            if ($null -eq $vis -or -not ($vis.Value -ceq 'PRIVATE' -or $vis.Value -ceq 'PUBLIC')) {
+                Die $reposMessage
+            }
+            $from = $r.Value.PSObject.Properties['from']
+            if ($null -ne $from) {
+                if (-not ($from.Value -is [string] -and $from.Value -cmatch '^[A-Za-z0-9_-]+$') -or ($reserved -ccontains $from.Value)) {
+                    Die $reposMessage
+                }
+                if (-not (Test-Path -LiteralPath (Join-Path $Dir $from.Value) -PathType Container)) {
+                    Die ("ghRepos names a folder the case doesn't have: " + $from.Value)
+                }
+            }
+        }
+        if (-not $hasGhStub) {
+            Die 'ghRepos and ghSignedOut need "stubs": ["gh"]'
+        }
+    }
+    $ghSignedOutProp = $case.PSObject.Properties['ghSignedOut']
+    if ($null -ne $ghSignedOutProp) {
+        if ($ghSignedOutProp.Value -isnot [bool]) {
+            Die 'ghSignedOut must be a boolean'
+        }
+        if (-not $hasGhStub) {
+            Die 'ghRepos and ghSignedOut need "stubs": ["gh"]'
+        }
+    }
+
     $originUrlProp = $case.PSObject.Properties['originUrl']
     if ($null -ne $originUrlProp) {
         if (-not ($originUrlProp.Value -is [string] -and $originUrlProp.Value -ne '')) {
@@ -1107,11 +1152,129 @@ function Setup-Git {
 $ghExeTemplate = ''
 $ghStubSource = @'
 using System;
+using System.Diagnostics;
 using System.IO;
 using System.Reflection;
+using System.Text;
 
 public static class GhStub
 {
+    static string repos;
+
+    // git with these arguments, its output passed on; the exit code, or -1.
+    static int Git(string[] gitArgs, bool printOut)
+    {
+        StringBuilder line = new StringBuilder();
+        foreach (string a in gitArgs)
+        {
+            if (line.Length > 0) line.Append(' ');
+            line.Append('"').Append(a.Replace("\"", "\\\"")).Append('"');
+        }
+        ProcessStartInfo info = new ProcessStartInfo("git", line.ToString());
+        info.UseShellExecute = false;
+        info.RedirectStandardOutput = true;
+        info.RedirectStandardError = true;
+        using (Process p = Process.Start(info))
+        {
+            string output = p.StandardOutput.ReadToEnd();
+            p.StandardError.ReadToEnd();
+            p.WaitForExit();
+            if (printOut) Console.Out.Write(output);
+            return p.ExitCode;
+        }
+    }
+
+    static string Bare(string repo)
+    {
+        return Path.Combine(repos, repo.Replace('/', '\\') + ".git");
+    }
+
+    static bool IsEmpty(string repo)
+    {
+        return Git(new string[] { "--git-dir=" + Bare(repo), "rev-parse", "-q", "--verify", "HEAD" }, false) != 0;
+    }
+
+    static int UnknownRepo(string repo)
+    {
+        Console.Error.Write("GraphQL: Could not resolve to a Repository with the name '" + repo + "'.\r\n");
+        return 1;
+    }
+
+    // ghRepos (tests/parity/README.md): repo view, the raw contents api, repo
+    // create and repo clone; -2 when the call is none of them.
+    static int Repos(string[] args)
+    {
+        if (args.Length >= 3 && args[0] == "repo" && args[1] == "view")
+        {
+            string repo = args[2].StartsWith("github.com/") ? args[2].Substring(11) : args[2];
+            if (!Directory.Exists(Bare(repo))) return UnknownRepo(repo);
+            if (args.Length >= 5 && args[3] == "--json")
+            {
+                StringBuilder json = new StringBuilder();
+                foreach (string field in args[4].Split(','))
+                {
+                    if (json.Length > 0) json.Append(',');
+                    if (field == "isEmpty") json.Append("\"isEmpty\":" + (IsEmpty(repo) ? "true" : "false"));
+                    else if (field == "visibility")
+                    {
+                        string vis = File.ReadAllText(Path.Combine(repos, repo.Replace('/', '\\') + ".visibility")).Trim();
+                        json.Append("\"visibility\":\"" + vis + "\"");
+                    }
+                    else
+                    {
+                        Console.Error.Write("Unknown JSON field: \"" + field + "\"\r\n");
+                        return 1;
+                    }
+                }
+                Console.Out.Write("{" + json.ToString() + "}\r\n");
+            }
+            return 0;
+        }
+        if (args.Length >= 1 && args[0] == "api")
+        {
+            string last = args[args.Length - 1];
+            int at = last.IndexOf("/contents/");
+            if (last.StartsWith("repos/") && at > 0)
+            {
+                string repo = last.Substring(6, at - 6);
+                string file = last.Substring(at + 10);
+                if (Directory.Exists(Bare(repo)) && Git(new string[] { "--git-dir=" + Bare(repo), "show", "master:" + file }, true) == 0) return 0;
+                Console.Error.Write("gh: Not Found (HTTP 404)\r\n");
+                return 1;
+            }
+            return -2;
+        }
+        if (args.Length >= 3 && args[0] == "repo" && args[1] == "create")
+        {
+            string repo = "parity-user/" + args[2];
+            string source = null;
+            for (int i = 3; i + 1 < args.Length; i++) if (args[i] == "--source") source = args[i + 1];
+            if (Directory.Exists(Bare(repo)) && !IsEmpty(repo))
+            {
+                Console.Error.Write("GraphQL: Name already exists on this account (createRepository)\r\n");
+                return 1;
+            }
+            if (!Directory.Exists(Bare(repo)))
+            {
+                Directory.CreateDirectory(Path.Combine(repos, "parity-user"));
+                if (Git(new string[] { "init", "-q", "--bare", "-b", "master", Bare(repo) }, false) != 0) return 1;
+                File.WriteAllText(Path.Combine(repos, "parity-user\\" + args[2] + ".visibility"), "PRIVATE\n");
+            }
+            if (Git(new string[] { "-C", source, "remote", "add", "origin", "https://github.com/" + repo + ".git" }, false) != 0)
+            {
+                Console.Error.Write("X Unable to add remote \"origin\"\r\n");
+                return 1;
+            }
+            return Git(new string[] { "-C", source, "push", "-q", "-u", "origin", "HEAD" }, false) == 0 ? 0 : 1;
+        }
+        if (args.Length >= 4 && args[0] == "repo" && args[1] == "clone")
+        {
+            if (!Directory.Exists(Bare(args[2]))) return UnknownRepo(args[2]);
+            return Git(new string[] { "clone", "-q", "https://github.com/" + args[2] + ".git", args[3] }, false) == 0 ? 0 : 1;
+        }
+        return -2;
+    }
+
     public static int Main(string[] args)
     {
         string bin = Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location);
@@ -1121,6 +1284,17 @@ public static class GhStub
         string token = Environment.GetEnvironmentVariable("GH_TOKEN");
         string prefix = string.IsNullOrEmpty(token) ? "" : "GH_TOKEN=" + token + " ";
         File.AppendAllText(log, prefix + call + "\r\n");
+        if (call == "auth status" && File.Exists(Path.Combine(root, "gh-signed-out")))
+        {
+            Console.Error.Write("You are not logged into any GitHub hosts. To log in, run: gh auth login\r\n");
+            return 1;
+        }
+        repos = Path.Combine(root, "gh-repos");
+        if (Directory.Exists(repos))
+        {
+            int answered = Repos(args);
+            if (answered != -2) return answered;
+        }
         string accountsFile = Path.Combine(root, "gh-accounts");
         string[] accounts = File.Exists(accountsFile) ? File.ReadAllLines(accountsFile) : new string[0];
         if (call == "auth token" || call == "auth token --hostname github.com")
@@ -1154,6 +1328,34 @@ public static class GhStub
     }
 }
 '@
+
+# Make the case's ghRepos as bare repos under <temp>\gh-repos\<owner>\<name>.git,
+# each with its visibility beside it and, with `from`, that case folder's files
+# as one commit on master.
+function New-GhRepos {
+    param([string]$TempDir, [string]$CaseDir, $Repos)
+    foreach ($r in $Repos.PSObject.Properties) {
+        $parts = $r.Name.Split('/')
+        $ownerDir = Join-Path (Join-Path $TempDir 'gh-repos') $parts[0]
+        New-Item -ItemType Directory -Path $ownerDir -Force | Out-Null
+        $bare = Join-Path $ownerDir ($parts[1] + '.git')
+        Invoke-Git -What 'git init of a gh repo' -GitArgs @('init', '-q', '--bare', '-b', 'master', $bare)
+        [IO.File]::WriteAllText((Join-Path $ownerDir ($parts[1] + '.visibility')), ([string]$r.Value.visibility + "`n"))
+        $from = $r.Value.PSObject.Properties['from']
+        if ($null -ne $from) {
+            $work = Join-Path $TempDir 'gh-repo-work'
+            if (Test-Path -LiteralPath $work) {
+                Remove-Item -LiteralPath $work -Recurse -Force
+            }
+            Invoke-Git -What 'git init of a gh repo source' -GitArgs @('init', '-q', '-b', 'master', $work)
+            Copy-Item -Path (Join-Path (Join-Path $CaseDir $from.Value) '*') -Destination $work -Recurse -Force
+            Invoke-Git -What 'git add of a gh repo source' -GitArgs @('-C', $work, 'add', '-A')
+            Invoke-Git -What 'git commit of a gh repo source' -GitArgs @('-c', 'user.name=parity', '-c', 'user.email=parity@example.com', '-C', $work, 'commit', '-q', '-m', 'parity gh repo')
+            Invoke-Git -What 'git push of a gh repo source' -GitArgs @('-C', $work, 'push', '-q', $bare, 'master')
+            Remove-Item -LiteralPath $work -Recurse -Force
+        }
+    }
+}
 
 # Write the gh stub into <temp>\bin: a gh.exe that appends a call's arguments,
 # one call per line, to <temp>\gh.log (prefixed `GH_TOKEN=<value> ` when its
@@ -1383,6 +1585,14 @@ function Run-Case {
                 $ghAccountList = @($ghAccountsCase.Value)
             }
             Write-GhStub -TempDir $t -Accounts $ghAccountList
+            $ghSignedOutCase = $Case.PSObject.Properties['ghSignedOut']
+            if ($null -ne $ghSignedOutCase -and $ghSignedOutCase.Value) {
+                [IO.File]::WriteAllText((Join-Path $t 'gh-signed-out'), '')
+            }
+        }
+        $ghReposCase = $Case.PSObject.Properties['ghRepos']
+        if ($null -ne $ghReposCase) {
+            New-GhRepos -TempDir $t -CaseDir $Dir -Repos $ghReposCase.Value
         }
 
         # Optional case env: a string sets the variable, null unsets it. Applied
@@ -1406,6 +1616,15 @@ function Run-Case {
                         $envValues.Add([string]$p.Value)
                     }
                 }
+            }
+        }
+        # The addresses gh sets (https://github.com/<owner>/<name>.git) reach the bare repos.
+        if ($null -ne $ghReposCase) {
+            $reposUrl = ((Join-Path $t 'gh-repos') -replace '\\', '/') + '/'
+            foreach ($pair in @(@('GIT_CONFIG_COUNT', '1'), @('GIT_CONFIG_KEY_0', ('url.' + $reposUrl + '.insteadOf')), @('GIT_CONFIG_VALUE_0', 'https://github.com/'))) {
+                $envNames.Add($pair[0])
+                $envSet.Add($true)
+                $envValues.Add($pair[1])
             }
         }
         if ($originUrl -ne '') {

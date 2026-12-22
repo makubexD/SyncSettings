@@ -247,6 +247,25 @@ validate_case() {
         || die 'ghAccounts must be an array of names made of letters, digits and dashes'
     jq -e '(has("ghAccounts") | not) or ((.stubs // []) | any(. == "gh"))' "$json" > /dev/null 2>&1 \
         || die 'ghAccounts needs "stubs": ["gh"]'
+    jq -e 'if has("ghRepos") then
+            (.ghRepos | type) == "object"
+            and all(.ghRepos | to_entries[];
+                (.key | test("^[A-Za-z0-9-]+/[A-Za-z0-9._-]+$"))
+                and (.value | type) == "object"
+                and ((.value | keys) - ["visibility", "from"] | length) == 0
+                and (.value.visibility == "PRIVATE" or .value.visibility == "PUBLIC")
+                and ((.value | has("from") | not)
+                    or ((.value.from | type) == "string" and (.value.from | test("^[A-Za-z0-9_-]+$"))
+                        and ([.value.from] | inside(["repo", "home", "expect", "state", "past", "origin", "unsent", "dconf", "packages"]) | not))))
+          else true end' "$json" > /dev/null 2>&1 \
+        || die 'ghRepos must map owner/name to { "visibility": "PRIVATE" or "PUBLIC", "from": <case folder> }'
+    jq -e '((has("ghRepos") or has("ghSignedOut")) | not) or ((.stubs // []) | any(. == "gh"))' "$json" > /dev/null 2>&1 \
+        || die 'ghRepos and ghSignedOut need "stubs": ["gh"]'
+    jq -e 'if has("ghSignedOut") then (.ghSignedOut | type) == "boolean" else true end' "$json" > /dev/null 2>&1 \
+        || die 'ghSignedOut must be a boolean'
+    while IFS= read -r from; do
+        [[ -d $(dirname "$json")/$from ]] || die "ghRepos names a folder the case doesn't have: $from"
+    done < <(jq -r '(.ghRepos // {}) | .[] | .from // empty' "$json")
     jq -e '((.stubs // []) | any(. == "getent") | not)
         or ((.stubs // []) | any(. == "dconf"))' "$json" > /dev/null 2>&1 \
         || die 'the getent stub needs the dconf stub'
@@ -652,6 +671,9 @@ setup_git() {
 # (the remaining arguments, first = active, kept in $temp/gh-accounts):
 # `auth token [--hostname github.com]` prints tok-<first> or exits 1 with no accounts;
 # `auth token [--hostname github.com] --user <name>` prints tok-<name> for a listed name, else exits 1.
+# With $temp/gh-repos (the case's ghRepos, made by make_gh_repos) it also
+# answers repo view, the raw contents api, repo create and repo clone, and with
+# $temp/gh-signed-out `auth status` exits 1; tests/parity/README.md has the rules.
 write_gh_stub() {
     local temp=$1
     shift
@@ -667,6 +689,83 @@ if [ -n "$GH_TOKEN" ]; then
     printf '%s\n' "GH_TOKEN=$GH_TOKEN $*" >> "$d/gh.log"
 else
     printf '%s\n' "$*" >> "$d/gh.log"
+fi
+if [ "$*" = "auth status" ] && [ -f "$d/gh-signed-out" ]; then
+    echo 'You are not logged into any GitHub hosts. To log in, run: gh auth login' >&2
+    exit 1
+fi
+repos="$d/gh-repos"
+unknown_repo() {
+    printf "GraphQL: Could not resolve to a Repository with the name '%s'.\n" "$1" >&2
+    exit 1
+}
+is_empty() {
+    ! git --git-dir="$repos/$1.git" rev-parse -q --verify HEAD > /dev/null 2>&1
+}
+if [ -d "$repos" ] && [ "$1 $2" = "repo view" ]; then
+    r=${3#github.com/}
+    [ -d "$repos/$r.git" ] || unknown_repo "$r"
+    if [ "${4-}" = "--json" ]; then
+        out=
+        old_ifs=$IFS
+        IFS=,
+        for field in $5; do
+            case $field in
+                isEmpty) if is_empty "$r"; then v=true; else v=false; fi; out="$out${out:+,}\"isEmpty\":$v" ;;
+                visibility) out="$out${out:+,}\"visibility\":\"$(cat "$repos/$r.visibility")\"" ;;
+                *) echo "Unknown JSON field: \"$field\"" >&2; exit 1 ;;
+            esac
+        done
+        IFS=$old_ifs
+        printf '{%s}\n' "$out"
+    fi
+    exit 0
+fi
+if [ -d "$repos" ] && [ "$1" = "api" ]; then
+    for last in "$@"; do :; done
+    case $last in
+        repos/*/contents/*)
+            p=${last#repos/}
+            owner=${p%%/*}
+            rest=${p#*/}
+            name=${rest%%/*}
+            file=${rest#*/contents/}
+            if [ -d "$repos/$owner/$name.git" ] \
+                && git --git-dir="$repos/$owner/$name.git" show "master:$file" 2> /dev/null; then
+                exit 0
+            fi
+            echo 'gh: Not Found (HTTP 404)' >&2
+            exit 1
+            ;;
+    esac
+fi
+if [ -d "$repos" ] && [ "$1 $2" = "repo create" ]; then
+    r="parity-user/$3"
+    source=
+    prev=
+    for arg in "$@"; do
+        if [ "$prev" = "--source" ]; then source=$arg; fi
+        prev=$arg
+    done
+    if [ -d "$repos/$r.git" ] && ! is_empty "$r"; then
+        echo 'GraphQL: Name already exists on this account (createRepository)' >&2
+        exit 1
+    fi
+    if [ ! -d "$repos/$r.git" ]; then
+        mkdir -p "$repos/parity-user" && git init -q --bare -b master "$repos/$r.git" || exit 1
+        echo PRIVATE > "$repos/$r.visibility"
+    fi
+    if ! git -C "$source" remote add origin "https://github.com/$r.git" 2> /dev/null; then
+        echo 'X Unable to add remote "origin"' >&2
+        exit 1
+    fi
+    git -C "$source" push -q -u origin HEAD || exit 1
+    exit 0
+fi
+if [ -d "$repos" ] && [ "$1 $2" = "repo clone" ]; then
+    [ -d "$repos/$3.git" ] || unknown_repo "$3"
+    git clone -q "https://github.com/$3.git" "$4" || exit 1
+    exit 0
 fi
 if [ "$*" = "api user --jq .login" ]; then echo parity-user; fi
 if [ "$*" = "config get -h github.com user" ]; then echo parity-user; fi
@@ -687,6 +786,32 @@ fi
 exit 0
 STUB
     chmod +x "$temp/bin/gh" || die 'making the gh stub executable failed'
+}
+
+# Make the case's ghRepos as bare repos under $temp/gh-repos/<owner>/<name>.git,
+# each with its visibility beside it and, with `from`, that case folder's files
+# as one commit on master.
+make_gh_repos() {
+    local temp=$1 dir=$2 key from visibility bare work
+    while IFS= read -r key; do
+        visibility=$(jq -r --arg k "$key" '.ghRepos[$k].visibility' "$dir/case.json")
+        from=$(jq -r --arg k "$key" '.ghRepos[$k].from // empty' "$dir/case.json")
+        bare=$temp/gh-repos/$key.git
+        mkdir -p "$(dirname "$bare")" || die 'creating the gh repos folder failed'
+        git_env init -q --bare -b master "$bare" || die 'git init of a gh repo failed'
+        printf '%s\n' "$visibility" > "$temp/gh-repos/$key.visibility" || die 'writing a gh repo visibility failed'
+        if [[ -n $from ]]; then
+            work=$temp/gh-repo-work
+            rm -rf "$work"
+            git_env init -q -b master "$work" || die 'git init of a gh repo source failed'
+            cp -a "$dir/$from/." "$work/" || die 'copying a gh repo source failed'
+            git_env -C "$work" add -A || die 'git add of a gh repo source failed'
+            git_env -c user.name=parity -c user.email=parity@example.com -C "$work" \
+                commit -q -m 'parity gh repo' || die 'git commit of a gh repo source failed'
+            git_env -C "$work" push -q "$bare" master || die 'git push of a gh repo source failed'
+            rm -rf "$work"
+        fi
+    done < <(jq -r '(.ghRepos // {}) | keys[]' "$dir/case.json")
 }
 
 # Write the dconf stub into $temp/bin. `dump <path>` prints the case's
@@ -935,6 +1060,15 @@ run_case() {
         mapfile -t gh_accounts < <(jq -r '(.ghAccounts // [])[]' "$dir/case.json")
         write_gh_stub "$t" "${gh_accounts[@]}"
         path_env+=(GH="$t/bin/gh")
+        if [[ $(jq -r 'has("ghRepos")' "$dir/case.json") == true ]]; then
+            make_gh_repos "$t" "$dir"
+            # The addresses gh sets (https://github.com/<owner>/<name>.git) reach the bare repos.
+            path_env+=(GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0="url.$t/gh-repos/.insteadOf"
+                GIT_CONFIG_VALUE_0="https://github.com/")
+        fi
+        if [[ $(jq -r '.ghSignedOut // false' "$dir/case.json") == true ]]; then
+            : > "$t/gh-signed-out" || die 'writing the gh signed-out mark failed'
+        fi
     fi
     if [[ " $stubs " == *' dconf '* ]]; then
         dconf_stub=true
