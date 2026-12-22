@@ -99,6 +99,12 @@ export interface ValueLayerFlag {
 
 /** The setup flags, as `mksync setup` parses them. */
 export interface SetupFlags {
+  /** Contract "Settings repo": make a new private repo by this name. */
+  readonly createRepo?: string;
+  /** Contract "Settings repo": clone this `owner/name`. */
+  readonly cloneRepo?: string;
+  /** Contract "Settings repo": where the repo goes, as given. */
+  readonly repoFolder?: string;
   readonly name?: string;
   readonly profile?: string;
   readonly replace?: string;

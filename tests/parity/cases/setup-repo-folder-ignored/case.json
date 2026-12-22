@@ -1,0 +1,63 @@
+{
+  "description": "On a machine that already has a settings repo, --repo-folder alone is ignored, as an answer to a step that isn't asked: setup runs as without it, here to the keep-pushes-first stop, exit 1 (Settings repo, Flags).",
+  "os": [
+    "linux"
+  ],
+  "configV2": {
+    "schemaVersion": 2,
+    "modules": {
+      "shell": {
+        "description": "Shell start-up files"
+      },
+      "git": {
+        "description": "Git settings"
+      }
+    },
+    "entries": [
+      {
+        "file": "shell/bashrc",
+        "module": "shell",
+        "merge": "whole",
+        "localPath": "~/.config/parity/bashrc",
+        "description": "Shell start-up file"
+      },
+      {
+        "file": "git/gitconfig",
+        "module": "git",
+        "merge": "whole",
+        "localPath": "~/.config/parity/gitconfig",
+        "description": "Git global config"
+      }
+    ]
+  },
+  "env": {
+    "SYNC_HOSTNAME": "wk1-laptop",
+    "SYNC_DOMAIN": "",
+    "SYNC_TOOLS": "git,gh,claude"
+  },
+  "stubs": [
+    "gh"
+  ],
+  "commands": [
+    {
+      "command": "args",
+      "argv": [
+        "setup",
+        "--repo-folder",
+        "elsewhere",
+        "--name",
+        "wk1-laptop",
+        "--profile",
+        "work-1",
+        "--claude",
+        "claude",
+        "--mode",
+        "pull-only",
+        "--existing",
+        "keep",
+        "--yes"
+      ],
+      "stderr": true
+    }
+  ]
+}

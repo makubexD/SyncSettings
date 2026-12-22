@@ -1742,8 +1742,13 @@ to make a second repo.
   `ERROR: --clone-repo: <value> isn't owner/name.`;
   `ERROR: --repo-folder: <path> exists and isn't empty.` (unless it is a clone of that same repo, or the starter a
   half-done create left: a rerun).
+  The first four come from the parser, as a repeated flag (`ERROR: --create-repo is repeated.`) and a missing value
+  (`ERROR: --create-repo needs a value.`) do. The folder check runs only when no settings repo is found, after the
+  moved-folder stop, and names the folder as it was given. A repo name is 1 to 100 of those characters, and not `.` or
+  `..`; `owner/name` is one `/` between an owner (letters, digits and `-`) and a valid name.
 - **A machine that already has a settings repo**, given `--create-repo` or `--clone-repo`: exit 1,
-  `ERROR: this machine already uses the settings repo at <path>.` and the hint `mksync setup uses it; to start
+  `ERROR: this machine already uses the settings repo at <path>.` (its absolute path), checked before the doctor, and the
+  hint `mksync setup uses it; to start
   over with another, move that folder away first.` `--repo-folder` alone is ignored there, as an answer to a step
   that isn't asked.
 - **`--yes` never answers the repo step.** It changes GitHub, so it needs its own flag: `mksync setup --yes` with no
@@ -2249,7 +2254,9 @@ Exits 0, 1 on an error, or 2 on a usage error.
 `mksync setup --help`:
 
 ```text
-usage: mksync setup [--name <machine>] [--profile <name>] [--replace <machine>]
+usage: mksync setup [--create-repo <name> | --clone-repo <owner/name>]
+                    [--repo-folder <path>]
+                    [--name <machine>] [--profile <name>] [--replace <machine>]
                     [--label <text>] [--reach all|profile] [--alias <name>]
                     [--claude none|claude|claude-deepseek]
                     [--mode push|pull-only] [--existing backup|keep|stop]
@@ -2259,9 +2266,18 @@ usage: mksync setup [--name <machine>] [--profile <name>] [--replace <machine>]
 
 First run: scans this machine, asks what it is for, shows a summary, and only
 after a yes writes the machine record and its values and takes the first sync.
-Each flag answers one question.
+With no settings repo on this machine, it first makes or clones one. Each flag
+answers one question.
 
 Options:
+  --create-repo <name>
+                       make a new private settings repo from mksync's starter
+                       (default name: mksync-settings)
+  --clone-repo <owner/name>
+                       use a settings repo you already have
+  --repo-folder <path>
+                       where the settings repo goes on this machine (default:
+                       ~/<name>)
   --name <machine>     this machine's name (default: the hostname up to its
                        first dot)
   --profile <name>     the profile: personal, or a work profile
@@ -2290,10 +2306,12 @@ Options:
   --yes                answer every other question with its suggestion
 
 Asks only what no flag gives. At a terminal, < goes back and the review lets
-you change an answer. Scripts: pass every answer as a flag, with --yes.
+you change an answer. Scripts: pass every answer as a flag, with --yes; with no
+settings repo, --yes also needs --create-repo or --clone-repo.
 
 Examples:
   mksync setup
+  mksync setup --clone-repo you/mksync-settings
   mksync setup --profile work1 --mode pull-only --yes
 
 Exits 0 when done or stopped, 1 on an error, 2 on a usage error, 130 when
@@ -2963,7 +2981,8 @@ A missing domain or git email shows `none`; with every tool found the `(not foun
 #### `mksync setup`
 
 ```text
-mksync setup [--name <machine>] [--profile <name>] [--replace <machine>] [--label <text>] [--reach all|profile]
+mksync setup [--create-repo <name> | --clone-repo <owner/name>] [--repo-folder <path>]
+             [--name <machine>] [--profile <name>] [--replace <machine>] [--label <text>] [--reach all|profile]
              [--alias <name>] [--claude none|claude|claude-deepseek] [--mode push|pull-only]
              [--existing backup|keep|stop] [--bootstrap | --no-bootstrap] [--linked-folder PATH=WHERE]...
              [--value-layer KEY=WHERE]... [--value KEY=VALUE]... [--yes]

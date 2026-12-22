@@ -1,7 +1,8 @@
-import { unlinkSync } from "node:fs";
+import { readdirSync, statSync, unlinkSync } from "node:fs";
 import { NoTerminalStop, noTerminalLine } from "./app/terminal.ts";
+import { alreadyHasRepo, NO_TERMINAL_NO_REPO, noRepoStop } from "./app/setup-repo.ts";
 import { endErrorLines } from "./core/error-line.ts";
-import { dirname, join } from "node:path";
+import { dirname, join, sep } from "node:path";
 import pkg from "../package.json" with { type: "json" };
 import {
   changedFiles,
@@ -26,7 +27,12 @@ import {
 import { readAllStdin } from "./adapters/process.ts";
 import { readIdentity } from "./adapters/scan.ts";
 import { buildSnapshot, loadConfig, loadLayers } from "./adapters/snapshot.ts";
-import { locateClone, recordClone, sameFolder } from "./adapters/clone.ts";
+import {
+  locateClone,
+  recordClone,
+  sameFolder,
+  unknownClone,
+} from "./adapters/clone.ts";
 import type { CloneAdvice, CloneLookup } from "./adapters/clone.ts";
 import type { Layers } from "./adapters/snapshot.ts";
 import {
@@ -417,6 +423,54 @@ function locateRepo(advice: CloneAdvice): LocatedRepo {
   return lookup.ok ? { ...lookup, state } : lookup;
 }
 
+/** True when `path` exists and isn't an empty folder (a file counts). */
+function folderHasEntries(path: string): boolean {
+  try {
+    return !statSync(path).isDirectory() || readdirSync(path).length > 0;
+  } catch {
+    // Nothing there: the repo step may make it.
+    return false;
+  }
+}
+
+/**
+ * Contract "Settings repo": `mksync setup` with no settings repo found or
+ * recorded. The repo stops first, then the no-terminal stop: with stdin not a
+ * terminal and nothing piped in, setup names the repo flags, exit 2.
+ */
+async function setupWithoutRepo(command: SetupCommand): Promise<Result> {
+  const os = pickOs(process.env.SYNC_OS, process.platform);
+  const home = os.ok ? homeFolder(os.value, process.env) : undefined;
+  if (home === undefined) {
+    return failure(unknownClone("setup"));
+  }
+  const stopped = noRepoStop(command, {
+    home,
+    cwd: process.cwd(),
+    separator: sep,
+    folderHasEntries,
+  });
+  if (stopped !== undefined) {
+    return stopped;
+  }
+  if (command.yes !== true && process.stdin.isTTY !== true) {
+    const terminal = setupTerminal();
+    try {
+      await terminal.io.readLine();
+    } catch (error) {
+      if (error instanceof NoTerminalStop) {
+        return failure(NO_TERMINAL_NO_REPO, 2);
+      }
+      throw error;
+    } finally {
+      terminal.close();
+    }
+  }
+  // shortcut: the repo steps come in split S3 steps 5 and 6; until then setup
+  // with no repo, past these stops, still ends with the lookup's line.
+  return failure(unknownClone("setup"));
+}
+
 /** Run the command against the repo `locateRepo` finds. */
 async function execute(
   command: ExecutableCommand,
@@ -424,9 +478,17 @@ async function execute(
 ): Promise<Result> {
   const located = locateRepo(command.kind === "setup" ? "setup" : "pull");
   if (!located.ok) {
-    return failure(located.message);
+    return command.kind === "setup" && located.none
+      ? setupWithoutRepo(command)
+      : failure(located.message);
   }
   const repoRoot = located.repoRoot;
+  if (command.kind === "setup") {
+    const refused = alreadyHasRepo(command, repoRoot);
+    if (refused !== undefined) {
+      return refused;
+    }
+  }
   // Contract "Which clone": pull and push record the clone first; setup only
   // once it finishes, since a cancelled setup writes nothing.
   const recordHere = (): void => {

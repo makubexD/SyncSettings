@@ -1,0 +1,42 @@
+{
+  "description": "setup run outside a settings repo whose recorded folder no longer holds a config stops with the moved-folder line, exit 1, and never offers to make a second repo (Settings repo, Setup with no settings repo).",
+  "os": [
+    "linux",
+    "macos",
+    "windows"
+  ],
+  "git": "remote",
+  "configV2": {
+    "schemaVersion": 2,
+    "excludePatterns": [
+      "*.bak"
+    ],
+    "modules": {
+      "unsorted": {
+        "description": "Entries converted from v1, not sorted yet."
+      }
+    },
+    "entries": [
+      {
+        "file": "parity/a.conf",
+        "module": "unsorted",
+        "merge": "whole",
+        "localPath": "~/.config/parity/a.conf",
+        "description": "Parity case file"
+      }
+    ]
+  },
+  "commands": [
+    {
+      "command": "args",
+      "argv": [
+        "setup",
+        "--create-repo",
+        "x",
+        "--yes"
+      ],
+      "cwd": "home",
+      "stderr": true
+    }
+  ]
+}

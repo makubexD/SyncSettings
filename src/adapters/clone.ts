@@ -51,7 +51,13 @@ export type CloneLookup =
       /** The clone `<state>/clone` names, when it holds a path. */
       readonly recorded: string | undefined;
     }
-  | { readonly ok: false; readonly message: string };
+  | {
+      readonly ok: false;
+      readonly message: string;
+      /** True when no repo was found or recorded at all, false when the
+       * recorded folder moved: only the first lets setup make or clone one. */
+      readonly none: boolean;
+    };
 
 /** The path `<state>/clone` holds, or `undefined` when it holds none. */
 export function readRecordedClone(stateFolder: string): string | undefined {
@@ -97,11 +103,11 @@ export function locateClone(
     return { ok: true, repoRoot: found, fromWorkingFolder: true, recorded };
   }
   if (recorded === undefined) {
-    return { ok: false, message: unknownClone(advice) };
+    return { ok: false, message: unknownClone(advice), none: true };
   }
   const repoRoot = findRepoRoot(recorded);
   if (repoRoot === undefined || !sameFolder(repoRoot, recorded)) {
-    return { ok: false, message: goneClone(recorded) };
+    return { ok: false, message: goneClone(recorded), none: false };
   }
   return { ok: true, repoRoot, fromWorkingFolder: false, recorded };
 }

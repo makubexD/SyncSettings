@@ -1,0 +1,125 @@
+{
+  "description": "setup outside a settings repo: --create-repo and --clone-repo together, a bad repo name, a value that isn't owner/name, a repo flag with no value or followed by an option, a repeated repo flag, a --repo-folder that exists and isn't empty, and --yes with no repo flag are usage errors, exit 2, before anything is asked or made (Settings repo, Flags, Usage errors).",
+  "os": [
+    "linux",
+    "macos",
+    "windows"
+  ],
+  "git": "remote",
+  "configV2": {
+    "schemaVersion": 2,
+    "excludePatterns": [
+      "*.bak"
+    ],
+    "modules": {
+      "unsorted": {
+        "description": "Entries converted from v1, not sorted yet."
+      }
+    },
+    "entries": [
+      {
+        "file": "parity/a.conf",
+        "module": "unsorted",
+        "merge": "whole",
+        "localPath": "~/.config/parity/a.conf",
+        "description": "Parity case file"
+      }
+    ]
+  },
+  "commands": [
+    {
+      "command": "args",
+      "argv": [
+        "setup",
+        "--create-repo",
+        "a",
+        "--clone-repo",
+        "b/c"
+      ],
+      "cwd": "home",
+      "stderr": true
+    },
+    {
+      "command": "args",
+      "argv": [
+        "setup",
+        "--create-repo",
+        "my repo"
+      ],
+      "cwd": "home",
+      "stderr": true
+    },
+    {
+      "command": "args",
+      "argv": [
+        "setup",
+        "--clone-repo",
+        "noslash"
+      ],
+      "cwd": "home",
+      "stderr": true
+    },
+    {
+      "command": "args",
+      "argv": [
+        "setup",
+        "--clone-repo",
+        "a/b/c"
+      ],
+      "cwd": "home",
+      "stderr": true
+    },
+    {
+      "command": "args",
+      "argv": [
+        "setup",
+        "--create-repo"
+      ],
+      "cwd": "home",
+      "stderr": true
+    },
+    {
+      "command": "args",
+      "argv": [
+        "setup",
+        "--clone-repo",
+        "--yes"
+      ],
+      "cwd": "home",
+      "stderr": true
+    },
+    {
+      "command": "args",
+      "argv": [
+        "setup",
+        "--create-repo",
+        "a",
+        "--create-repo",
+        "b"
+      ],
+      "cwd": "home",
+      "stderr": true
+    },
+    {
+      "command": "args",
+      "argv": [
+        "setup",
+        "--create-repo",
+        "a",
+        "--repo-folder",
+        "full"
+      ],
+      "cwd": "home",
+      "stderr": true
+    },
+    {
+      "command": "args",
+      "argv": [
+        "setup",
+        "--yes"
+      ],
+      "cwd": "home",
+      "stderr": true
+    }
+  ]
+}

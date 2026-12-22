@@ -153,7 +153,9 @@ Shows what a push would send, and runs the leak scan on it. Writes nothing.
 
 Exits 0, 1 on an error, or 2 on a usage error.
 `,
-  setup: `usage: mksync setup [--name <machine>] [--profile <name>] [--replace <machine>]
+  setup: `usage: mksync setup [--create-repo <name> | --clone-repo <owner/name>]
+                    [--repo-folder <path>]
+                    [--name <machine>] [--profile <name>] [--replace <machine>]
                     [--label <text>] [--reach all|profile] [--alias <name>]
                     [--claude none|claude|claude-deepseek]
                     [--mode push|pull-only] [--existing backup|keep|stop]
@@ -163,9 +165,18 @@ Exits 0, 1 on an error, or 2 on a usage error.
 
 First run: scans this machine, asks what it is for, shows a summary, and only
 after a yes writes the machine record and its values and takes the first sync.
-Each flag answers one question.
+With no settings repo on this machine, it first makes or clones one. Each flag
+answers one question.
 
 Options:
+  --create-repo <name>
+                       make a new private settings repo from mksync's starter
+                       (default name: mksync-settings)
+  --clone-repo <owner/name>
+                       use a settings repo you already have
+  --repo-folder <path>
+                       where the settings repo goes on this machine (default:
+                       ~/<name>)
   --name <machine>     this machine's name (default: the hostname up to its
                        first dot)
   --profile <name>     the profile: personal, or a work profile
@@ -194,10 +205,12 @@ Options:
   --yes                answer every other question with its suggestion
 
 Asks only what no flag gives. At a terminal, < goes back and the review lets
-you change an answer. Scripts: pass every answer as a flag, with --yes.
+you change an answer. Scripts: pass every answer as a flag, with --yes; with no
+settings repo, --yes also needs --create-repo or --clone-repo.
 
 Examples:
   mksync setup
+  mksync setup --clone-repo you/mksync-settings
   mksync setup --profile work1 --mode pull-only --yes
 
 Exits 0 when done or stopped, 1 on an error, 2 on a usage error, 130 when

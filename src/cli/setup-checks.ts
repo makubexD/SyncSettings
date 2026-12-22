@@ -94,3 +94,42 @@ export function checkPlace(answer: string): PlaceReason | undefined {
     ? undefined
     : "is not 1 or 2";
 }
+
+/** Why a repo name or `owner/name` is refused: the contract's wording. */
+export type RepoNameReason =
+  | "isn't a valid repo name (letters, digits, . - and _)"
+  | "isn't owner/name";
+
+/** GitHub's longest repo name. */
+const MAX_REPO_NAME_LENGTH = 100;
+
+/** A repo name's characters (contract "Settings repo", Usage errors). */
+const REPO_NAME = /^[A-Za-z0-9._-]+$/;
+
+/** A GitHub owner's characters. */
+const REPO_OWNER = /^[A-Za-z0-9-]+$/;
+
+/** A new repo's name, given with `--create-repo` or typed at the name step:
+ * 1 to 100 of letters, digits, `.`, `-` and `_`, and not `.` or `..`. */
+export function checkRepoName(value: string): RepoNameReason | undefined {
+  const fits =
+    value.length <= MAX_REPO_NAME_LENGTH &&
+    REPO_NAME.test(value) &&
+    value !== "." &&
+    value !== "..";
+  return fits ? undefined : "isn't a valid repo name (letters, digits, . - and _)";
+}
+
+/** An existing repo, given with `--clone-repo` or typed at the which step:
+ * one `/` between an owner and a valid name. */
+export function checkOwnerRepo(value: string): RepoNameReason | undefined {
+  const parts = value.split("/");
+  const [owner, name] = parts;
+  const fits =
+    parts.length === 2 &&
+    owner !== undefined &&
+    name !== undefined &&
+    REPO_OWNER.test(owner) &&
+    checkRepoName(name) === undefined;
+  return fits ? undefined : "isn't owner/name";
+}
