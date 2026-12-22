@@ -45,9 +45,6 @@
       "visibility": "PRIVATE"
     }
   },
-  "homeUnchecked": [
-    "settings/.github/workflows/leak-scan.yml"
-  ],
   "commands": [
     {
       "command": "args",
@@ -83,5 +80,8 @@
       "cwd": "home",
       "stderr": true
     }
+  ],
+  "unchecked": [
+    "home/settings/.github/workflows/leak-scan.yml"
   ]
 }

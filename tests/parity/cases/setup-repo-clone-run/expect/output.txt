@@ -25,6 +25,7 @@ Done. Your files were left as they are; mksync diff shows what differs.
   OK       git
   OK       gh (signed in)
   OK       repo clone with origin
+  OK       settings repo is private
   OK       machine record
   OK       values
   OK       bash

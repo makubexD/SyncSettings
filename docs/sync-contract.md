@@ -559,7 +559,8 @@ Commit first prints its banner, then runs the checks:
 `sync-config.json` and `packages/` stops the commit, listing each line under a heading. While the
 [guard](#public-repo-guard) reads private, `machines/` and `profiles/` are sync paths too (each when the folder
 exists, as `packages/`): [the repo store](#retire) lives there, so the status list, the commit message and `git add`
-take them. While public they stay outside, and the guard's refusals are unchanged. Commit reads the guard before this
+take them. While public they stay outside, and the guard's refusals are unchanged. `.github/workflows/leak-scan.yml`
+is a sync path when the repo has it, so the copy [push refreshes](#settings-repo) goes in the same commit. Commit reads the guard before this
 check and reports in the order below:
 
 ```text
@@ -1829,11 +1830,22 @@ exit 2; it never checks for a terminal before the script, since a cached sudo ti
 `setup --bootstrap`, a run with no desktop session ends with `Run mksync pull from a terminal on the desktop to
 finish.`, since only the import and preview were skipped. Built in S2 step 4.
 
-**`doctor`** gains two lines after `repo clone with origin`: `settings repo is private` (`WARN the settings repo is
-public; anyone can read it` when `gh repo view --json visibility` says `PUBLIC`; no line when `gh` can't tell), and
-`leak-scan check is current` (`WARN the repo's leak-scan check is older than this mksync's` when the settings repo's
-workflow differs from the built-in one; S3 adds the command that refreshes it to this line). Neither changes the exit
-code.
+**`doctor`** gains two lines after `repo clone with origin`: `OK settings repo is
+private` (`WARN the settings repo is public; anyone can read it` when `gh repo view <owner/name> --json visibility`
+says `PUBLIC`), read from `origin` as configured (before git's `insteadOf`); no line when `origin` isn't a github.com
+repo or `gh` can't tell (missing, signed out, an error). Then `OK leak-scan check is current` (`WARN the repo's
+leak-scan check is older than this mksync's; mksync push updates it.` when the settings repo's
+`.github/workflows/leak-scan.yml` differs from the one this mksync makes); no line when the repo has no such file.
+Neither changes the exit code. Setup's doctor block prints only the leak-scan line: setup reads the visibility for its
+own guard, so the block adds no `gh` call. Built in S3 step 7.
+
+**`push` refreshes the leak-scan check** (decided 2026-12-22). When the settings repo has
+`.github/workflows/leak-scan.yml` and it differs from the one this mksync makes, push writes this mksync's copy after its export (a push of named
+paths doesn't), prints `UPDATED .github/workflows/leak-scan.yml  (this mksync's leak-scan check)`, and commits and
+sends it with the other changes in the same pull request; a declined push puts the old file back, as it does the
+other files. Like them, the clone's `master` gets the new copy when the pull request is merged and pulled, so doctor
+warns until then. A repo with no such file is left
+alone: push never adds a workflow. Built in S3 step 7.
 
 **Config versions.** The program reads `schemaVersion` 2 today ([Config](#config)). From the first version above 2,
 the program reads that version and the one before it, and `mksync config migrate` (designed with that version)

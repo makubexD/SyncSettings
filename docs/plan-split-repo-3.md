@@ -92,7 +92,7 @@ made for real until S5.
 - Code: `src/app/setup.ts` (`repo` first in `RunStepName`), a `src/adapters/gh.ts` `repoCreate` and `repoClone`.
 - Docs: contract, `docs/restore.md` (a new machine starts with `mksync setup`).
 - Built (2026-12-22): cases `setup-repo-create-run` (windows) and `setup-repo-clone-run` (linux), each followed by
-  `doctor` from home, which finds the folder through `<state>/clone`. The runners gained `homeUnchecked` (the user's
+  `doctor` from home, which finds the folder through `<state>/clone`. The runners gained `unchecked` (the user's
   choice: the starter's `leak-scan.yml` must exist but its bytes, which change per release, are pinned by
   `starter.test.ts`). A failed create, the rerun of a half-done one and Ctrl-C can't be staged on the stub (a case's
   `home/` holds no nested `.git`, and the stub's create can't fail after the name check), so they are unit tests:
@@ -107,6 +107,13 @@ made for real until S5.
   a push whose repo has an old `leak-scan.yml` sends the new one in its pull request; one with none adds nothing.
 - Code: `src/core/front/doctor.ts`, `src/app/doctor.ts`, `src/app/push.ts` (and its status paths).
 - Docs: contract (doctor, push), `docs/daily-workflow.md`.
+- Built: doctor reads the visibility through `gh repo view <owner/name> --json visibility` on the configured origin,
+  after the git-login check, so `gh.log` keeps one order; the four `doctor-git-login-*` cases gained `repo view`.
+  Setup's doctor block skips the read (rather than reusing setup's), so setup's cases gain nothing. Push refreshes
+  after its export, so a stopped export writes nothing and a decline puts the file back; commit counts the workflow
+  as a sync path. The clone's `master` keeps the old copy until the PR is merged, so doctor warns until then. Cases:
+  `doctor-leak-scan-old`, `push-leak-scan-refresh`; the setup run cases gained the doctor lines. The runner key is
+  now `unchecked`, with paths under `home/` or `repo/`.
 
 ## Step 8: Docs, audits and the PR `[inline: user-facing docs]`
 

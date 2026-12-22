@@ -169,6 +169,7 @@ function baseDeps(overrides: Partial<PushDeps> = {}): PushDeps {
     fastForward: async () => false,
     cleanHead: async () => undefined,
     recordSyncPoint: () => ({ warning: "", refused: undefined }),
+    refreshLeakScan: async () => false,
     ...overrides,
   };
 }
@@ -444,6 +445,42 @@ describe("askRemovals", () => {
 });
 
 describe("executePush", () => {
+  test("should print the refreshed leak-scan check before the export's lines", async () => {
+    // Arrange
+    const printed: string[] = [];
+    const deps = baseDeps({
+      refreshLeakScan: async () => true,
+      print: (shown) => {
+        printed.push(shown.stdout);
+      },
+    });
+
+    // Act
+    await executePush(pushInput(), deps);
+
+    // Assert
+    expect(printed[0]).toBe(
+      "  UPDATED    .github/workflows/leak-scan.yml  (this mksync's leak-scan check)\n",
+    );
+  });
+
+  test("should leave the leak-scan check alone on a push of named paths", async () => {
+    // Arrange
+    let refreshed = false;
+    const deps = baseDeps({
+      refreshLeakScan: async () => {
+        refreshed = true;
+        return true;
+      },
+    });
+
+    // Act
+    await executePush(pushInput({ paths: ["~/.bashrc"] }), deps);
+
+    // Assert
+    expect(refreshed).toBe(false);
+  });
+
   test("Nothing to send when the repo matches", async () => {
     const deps = baseDeps({
       statusShort: async () => ({ ok: true, stdout: "" }),
@@ -993,6 +1030,46 @@ describe("executePush declined", () => {
     });
     expect(run.restored).toEqual([CHANGED]);
     expect(run.order).toEqual(["clean", "export", "list", "ask"]);
+  });
+
+  test("should put the refreshed leak-scan check back too, refreshed after the export", async () => {
+    // Arrange
+    const WORKFLOW = ".github/workflows/leak-scan.yml";
+    const order: string[] = [];
+
+    // Act
+    const run = await decline({
+      refreshLeakScan: async () => {
+        order.push("refresh");
+        return true;
+      },
+      runExport: async () => {
+        order.push("export");
+        return { ...EXPORTED, repoPaths: [A, B] };
+      },
+      changedFiles: async () => ({ tracked: [A, WORKFLOW], untracked: [B] }),
+    });
+
+    // Assert
+    expect(order).toEqual(["export", "refresh"]);
+    expect(run.restored).toEqual([{ tracked: [A, WORKFLOW], untracked: [B] }]);
+  });
+
+  test("should write no leak-scan check when the export stops", async () => {
+    // Arrange
+    let refreshed = false;
+
+    // Act
+    await decline({
+      runExport: async () => ({ ...EXPORTED, code: 1 }),
+      refreshLeakScan: async () => {
+        refreshed = true;
+        return true;
+      },
+    });
+
+    // Assert
+    expect(refreshed).toBe(false);
   });
 
   test("only what the export wrote is put back", async () => {

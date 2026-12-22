@@ -5,7 +5,15 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { leakScanText } from "./leakscan.ts";
 import { loadConfig } from "./snapshot.ts";
-import { starterFiles, starterTexts, STARTER_PATHS } from "./starter.ts";
+import {
+  LEAK_SCAN_WORKFLOW,
+  leakScanState,
+  leakScanWorkflow,
+  refreshLeakScan,
+  starterFiles,
+  starterTexts,
+  STARTER_PATHS,
+} from "./starter.ts";
 
 const SOURCE_ROOT = join(import.meta.dir, "..", "..");
 
@@ -83,5 +91,56 @@ describe("starterFiles", () => {
 
     // Assert
     expect(loaded.ok).toBe(true);
+  });
+});
+
+describe("leakScanState and refreshLeakScan", () => {
+  const VERSION = "9.9.9";
+  const OLD = "name: leak-scan (an older mksync's)" + String.fromCharCode(10);
+  const roots: string[] = [];
+
+  afterEach(() => {
+    for (const root of roots.splice(0)) {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  function repoWith(workflow: string | undefined): string {
+    const root = mkdtempSync(join(tmpdir(), "mksync-starter-"));
+    roots.push(root);
+    if (workflow !== undefined) {
+      mkdirSync(dirname(join(root, LEAK_SCAN_WORKFLOW)), { recursive: true });
+      writeFileSync(join(root, LEAK_SCAN_WORKFLOW), workflow);
+    }
+    return root;
+  }
+
+  test("should say nothing and write nothing when the repo has no workflow", async () => {
+    const root = repoWith(undefined);
+
+    expect(await leakScanState(root, VERSION)).toBeUndefined();
+    expect(await refreshLeakScan(root, VERSION)).toBe(false);
+  });
+
+  test("should call this version's workflow current, with CRLF line endings too", async () => {
+    const lf = await leakScanWorkflow(VERSION);
+    const crlf = lf.split(String.fromCharCode(10)).join(String.fromCharCode(13, 10));
+
+    expect(await leakScanState(repoWith(lf), VERSION)).toBe("current");
+    expect(await leakScanState(repoWith(crlf), VERSION)).toBe("current");
+    expect(await refreshLeakScan(repoWith(crlf), VERSION)).toBe(false);
+  });
+
+  test("should write this version's workflow over an older one", async () => {
+    // Arrange
+    const root = repoWith(OLD);
+
+    // Act
+    const wrote = await refreshLeakScan(root, VERSION);
+
+    // Assert
+    expect(wrote).toBe(true);
+    expect(readFileSync(join(root, LEAK_SCAN_WORKFLOW), "utf8")).toBe(await leakScanWorkflow(VERSION));
+    expect(await leakScanState(root, VERSION)).toBe("current");
   });
 });

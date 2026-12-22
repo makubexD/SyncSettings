@@ -356,7 +356,8 @@ function isUnder(path: string, root: string): boolean {
 
 /** Whether a status path is one commit owns: under `dotfiles/`, the config
  * file itself, under `packages/` when that folder exists, or under one of
- * `storeRoots` (`machines/`, `profiles/` while the repo is private). */
+ * `storeRoots` (`machines/`, `profiles/` while the repo is private, and the
+ * leak-scan workflow when the repo has one). */
 function isSyncPath(
   path: string,
   hasPackages: boolean,
@@ -376,8 +377,8 @@ function isSyncPath(
  * Contract "Checks before pushing", Changes outside the sync paths: the
  * `git status --porcelain` lines that name a path outside `dotfiles/`,
  * `sync-config.json` and `packages/` (the last only when the folder exists),
- * and outside `storeRoots`, the repo store's folders while the repo is
- * private. A rename counts as outside when either side is. Lines come back as
+ * and outside `storeRoots`: the repo store's folders while the repo is
+ * private, and the leak-scan workflow push refreshes. A rename counts as outside when either side is. Lines come back as
  * git printed them, in order.
  */
 export function outsidePaths(

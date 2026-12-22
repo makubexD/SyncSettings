@@ -5,3 +5,4 @@ api -H
 repo clone
 auth status
 auth token
+repo view

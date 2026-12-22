@@ -658,3 +658,36 @@ describe("doctorLines inside setup", () => {
     expect(doctorLines(f, { insideSetup: false })).toEqual(doctorLines(f));
   });
 });
+
+describe("doctorLines settings repo lines", () => {
+  /** The lines between the origin line and the record line. */
+  function repoLines(f: DoctorFacts): readonly string[] {
+    const lines = doctorLines(f).lines;
+    const at = lines.indexOf("  OK       repo clone with origin");
+    return lines.slice(at + 1, at + 3);
+  }
+
+  test("should say private and current after the origin line", () => {
+    expect(repoLines(facts({ visibility: "private", leakScan: "current" }))).toEqual([
+      "  OK       settings repo is private",
+      "  OK       leak-scan check is current",
+    ]);
+  });
+
+  test("should warn for a public repo and an older check, with no change to the exit code", () => {
+    // Arrange
+    const f = facts({ visibility: "public", leakScan: "old" });
+
+    // Act / Assert
+    expect(repoLines(f)).toEqual([
+      "  WARN     the settings repo is public; anyone can read it",
+      "  WARN     the repo's leak-scan check is older than this mksync's; mksync push updates it.",
+    ]);
+    expect(doctorLines(f).code).toBe(0);
+  });
+
+  test("should print neither line when gh can't tell and the repo has no check", () => {
+    expect(doctorLines(facts({})).lines).toEqual(doctorLines(ALL_OK_LINUX).lines);
+    expect(doctorLines(facts({})).lines.some((text) => text.includes("settings repo"))).toBe(false);
+  });
+});

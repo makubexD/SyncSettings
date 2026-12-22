@@ -25,6 +25,8 @@ Done. Your files were left as they are; mksync diff shows what differs.
   OK       git
   OK       gh (signed in)
   OK       repo clone with origin
+  OK       settings repo is private
+  OK       leak-scan check is current
   OK       machine record
   WARN     2 value(s) not saved yet; mksync push or pull fills them from this machine's files or asks for them
   OK       bash

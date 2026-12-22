@@ -2,6 +2,7 @@ import { readdirSync, statSync, unlinkSync } from "node:fs";
 import { NoTerminalStop, noTerminalLine, replayFirst } from "./app/terminal.ts";
 import { setupNewRepo } from "./app/setup-new-repo.ts";
 import { folderHasEntries, reusableFolder } from "./adapters/settings-repo.ts";
+import { LEAK_SCAN_WORKFLOW, refreshLeakScan } from "./adapters/starter.ts";
 import { alreadyHasRepo, NO_TERMINAL_NO_REPO, noRepoStop } from "./app/setup-repo.ts";
 import { endErrorLines } from "./core/error-line.ts";
 import { dirname, join, sep } from "node:path";
@@ -166,6 +167,7 @@ function pushCommitCommand(
 /** The paths the push's `git status --short` reads: `front_push`'s, plus the
  * profile and machine layers, which only the program writes. */
 const PUSH_STATUS_PATHS = [
+  LEAK_SCAN_WORKFLOW,
   "dotfiles",
   "packages",
   "sync-config.json",
@@ -725,6 +727,7 @@ async function execute(
             cleanHead: () => cleanHeadAtOrigin(repoRoot, PUSH_STATUS_PATHS),
             recordSyncPoint: (sha) =>
               writeSyncPoint(repoRoot, state, config.value, os.value, sha),
+            refreshLeakScan: () => refreshLeakScan(repoRoot, pkg.version),
           },
         );
       } finally {

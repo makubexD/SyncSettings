@@ -553,6 +553,14 @@ Then update `master` on this machine:
 git pull
 ```
 
+### Your settings repo's own checks
+
+`mksync doctor` says whether your settings repo is private (`OK settings repo is private`, or a `WARN` when anyone
+can read it) and whether its leak-scan check matches your mksync. After you update mksync, doctor shows `WARN the
+repo's leak-scan check is older than this mksync's`: your next `mksync push` writes the new check, lists it as
+`UPDATED .github/workflows/leak-scan.yml`, and sends it in the same PR. The warning stays until that PR is merged and
+pulled. Neither line stops anything.
+
 ## On the other machine
 
 ```bash

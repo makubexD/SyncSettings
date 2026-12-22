@@ -420,15 +420,15 @@ function Validate-Case {
         }
     }
 
-    $uncheckedProp = $case.PSObject.Properties['homeUnchecked']
+    $uncheckedProp = $case.PSObject.Properties['unchecked']
     if ($null -ne $uncheckedProp) {
         $unchecked = $uncheckedProp.Value
         if ($unchecked -isnot [System.Array]) {
-            Die 'homeUnchecked must be a list of relative paths under home'
+            Die 'unchecked must be a list of paths under home/ or repo/'
         }
         foreach ($d in $unchecked) {
-            if ($d -isnot [string] -or $d -cmatch '^(/|[A-Za-z]:|\\)' -or (@($d -split '[/\\]') -contains '..')) {
-                Die 'homeUnchecked must be a list of relative paths under home'
+            if ($d -isnot [string] -or $d -cnotmatch '^(home|repo)/[^/]' -or (@($d -split '[/\\]') -contains '..')) {
+                Die 'unchecked must be a list of paths under home/ or repo/'
             }
         }
     }
@@ -999,6 +999,36 @@ function Copy-Tree {
             Copy-Tree -Source $item.FullName -Destination $dest
         } else {
             Copy-Item -LiteralPath $item.FullName -Destination $dest -Force
+        }
+    }
+}
+
+# The case's `unchecked` files under one tree (home or repo): each must be a
+# file there; it is then taken out of the tree, with the folders it leaves
+# empty (git stores none in expect\), so the tree compare skips its bytes,
+# which change per release and a unit test pins.
+function Remove-Unchecked {
+    param($Case, [string]$Temp, [string]$Tree)
+    $prop = $Case.PSObject.Properties['unchecked']
+    if ($null -eq $prop) {
+        return
+    }
+    $root = Join-Path $Temp $Tree
+    foreach ($rel in @($prop.Value)) {
+        $text = [string]$rel
+        if (-not $text.StartsWith("$Tree/")) {
+            continue
+        }
+        $file = Join-Path $Temp $text
+        if (-not (Test-Path -LiteralPath $file -PathType Leaf)) {
+            Die "${text}: missing"
+        }
+        Remove-Item -LiteralPath $file -Force
+        $parent = Split-Path -Parent $file
+        while ($parent -ne $root -and (Test-Path -LiteralPath $parent -PathType Container) -and
+            @(Get-ChildItem -LiteralPath $parent -Force).Count -eq 0) {
+            Remove-Item -LiteralPath $parent -Force
+            $parent = Split-Path -Parent $parent
         }
     }
 }
@@ -2194,25 +2224,7 @@ function Run-Case {
             }
         }
 
-        # homeUnchecked: each file must be there; its bytes aren't compared (a
-        # file whose content changes per release, pinned by a unit test).
-        $uncheckedProp = $Case.PSObject.Properties['homeUnchecked']
-        if ($null -ne $uncheckedProp) {
-            foreach ($rel in @($uncheckedProp.Value)) {
-                $file = Join-Path $homeDir ([string]$rel)
-                if (-not (Test-Path -LiteralPath $file -PathType Leaf)) {
-                    Die "home ${rel}: missing"
-                }
-                Remove-Item -LiteralPath $file -Force
-                # Its folders, left empty, go too: git stores none in expect\home.
-                $parent = Split-Path -Parent $file
-                while ($parent -ne $homeDir -and (Test-Path -LiteralPath $parent -PathType Container) -and
-                    @(Get-ChildItem -LiteralPath $parent -Force).Count -eq 0) {
-                    Remove-Item -LiteralPath $parent -Force
-                    $parent = Split-Path -Parent $parent
-                }
-            }
-        }
+        Remove-Unchecked $Case $t 'home'
 
         # Home tree: an absent expect home means the tree must be empty.
         $wantHome = Get-ExpectedPath $Dir 'home'
@@ -2237,6 +2249,7 @@ function Run-Case {
         # Repo tree, after the engine files are stripped. An absent expect repo
         # means the tree must be empty.
         Remove-Engine $repoDir
+        Remove-Unchecked $Case $t 'repo'
         $wantRepo = Get-ExpectedPath $Dir 'repo'
         $repoWantDir = $emptyDir
         if (Test-Path -LiteralPath $wantRepo -PathType Container) {

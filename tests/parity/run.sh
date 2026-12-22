@@ -233,12 +233,12 @@ validate_case() {
                 and ((test("(^|[/\\\\])\\.\\.([/\\\\]|$)")) | not))
           else true end' "$json" > /dev/null 2>&1 \
         || die 'emptyDirs must be relative paths under home'
-    jq -e 'if has("homeUnchecked") then
-            (.homeUnchecked | type) == "array" and all(.homeUnchecked[]; type == "string"
-                and ((test("^(/|[A-Za-z]:|\\\\)")) | not)
+    jq -e 'if has("unchecked") then
+            (.unchecked | type) == "array" and all(.unchecked[]; type == "string"
+                and test("^(home|repo)/[^/]")
                 and ((test("(^|[/\\\\])\\.\\.([/\\\\]|$)")) | not))
           else true end' "$json" > /dev/null 2>&1 \
-        || die 'homeUnchecked must be a list of relative paths under home'
+        || die 'unchecked must be a list of paths under home/ or repo/'
     jq -e 'if has("git") then (.git == "none" or .git == "committed" or .git == "remote") else true end' "$json" > /dev/null 2>&1 \
         || die 'git must be none, committed or remote'
     jq -e 'if has("stubs") then
@@ -419,6 +419,24 @@ backup_run_placeholder() {
     else
         printf 'RUN'
     fi
+}
+
+# The case's `unchecked` files under one tree ($3: home or repo, $2 the case's
+# temp folder): each must be a file there; it is then taken out of the tree,
+# with the folders it leaves empty (git stores none in expect/), so the tree
+# compare skips its bytes, which change per release and a unit test pins.
+set_aside_unchecked() {
+    local dir=$1 t=$2 tree=$3 rel path parent
+    while IFS= read -r rel; do
+        [[ $rel == "$tree/"* ]] || continue
+        path=$t/$rel
+        [[ -f $path ]] || die "$rel: missing"
+        rm -f "$path" || die "$rel: cannot set it aside"
+        parent=$(dirname "$path")
+        while [[ $parent != "$t/$tree" ]] && rmdir "$parent" 2> /dev/null; do
+            parent=$(dirname "$parent")
+        done
+    done < <(jq -r '.unchecked // [] | .[]' "$dir/case.json" | tr -d '\r')
 }
 
 # Rewrite the placeholders in the whole-stdout lines of the collected output,
@@ -1429,17 +1447,7 @@ run_case() {
     first_line_diff output "$want_output" "$t/actual-output"
     check_lines "$dir" "$count"
 
-    # homeUnchecked: each file must be there; its bytes aren't compared (a
-    # file whose content changes per release, pinned by a unit test).
-    while IFS= read -r rel; do
-        [[ -f $t/home/$rel ]] || die "home $rel: missing"
-        rm -f "$t/home/$rel" || die "home $rel: cannot set it aside"
-        # Its folders, left empty, go too: git stores none in expect/home/.
-        parent=$(dirname "$t/home/$rel")
-        while [[ $parent != "$t/home" ]] && rmdir "$parent" 2> /dev/null; do
-            parent=$(dirname "$parent")
-        done
-    done < <(jq -r '.homeUnchecked // [] | .[]' "$dir/case.json" | tr -d '\r')
+    set_aside_unchecked "$dir" "$t" home
 
     want_home=$(expected_path "$dir" home)
     if [[ $(jq -r '(.emptyDirs // []) | length' "$dir/case.json") -gt 0 ]]; then
@@ -1466,6 +1474,7 @@ run_case() {
     fi
 
     strip_engine "$t/repo"
+    set_aside_unchecked "$dir" "$t" repo
     want_repo=$(expected_path "$dir" repo)
     if [[ -d $want_repo ]]; then
         out=$(tree_diff "$want_repo" "$t/repo") || true

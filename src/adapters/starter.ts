@@ -6,6 +6,8 @@
  */
 
 import { createHash } from "node:crypto";
+import { readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 import { builtInScript } from "./script-file.ts";
 import { leakScanText } from "./leakscan.ts";
 import { RELEASE_REPO } from "./release.ts";
@@ -17,6 +19,9 @@ export interface StarterTexts {
   /** The workflow template, before `starterFiles` fills it in. */
   readonly workflow: string;
 }
+
+const CRLF = "\r\n";
+const LF = "\n";
 
 /** Where the leak-scan workflow lives in a settings repo. */
 export const LEAK_SCAN_WORKFLOW = ".github/workflows/leak-scan.yml";
@@ -83,4 +88,40 @@ export async function starterFiles(
     ".gitignore": texts.gitignore,
     [LEAK_SCAN_WORKFLOW]: workflow,
   };
+}
+
+/** The repo's leak-scan workflow against this mksync's: `current`, `old`, or
+ * `undefined` when the repo has none. Line endings aside. */
+export type LeakScanState = "current" | "old" | undefined;
+
+/** Contract "Settings repo": how the repo's leak-scan workflow compares with
+ * the one `version` writes. */
+export async function leakScanState(
+  repoRoot: string,
+  version: string,
+): Promise<LeakScanState> {
+  let text: string;
+  try {
+    text = readFileSync(join(repoRoot, LEAK_SCAN_WORKFLOW), "utf8");
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") {
+      return undefined;
+    }
+    throw error;
+  }
+  return withLf(text) === withLf(await leakScanWorkflow(version)) ? "current" : "old";
+}
+
+/** Contract "Settings repo": writes `version`'s workflow over an older one;
+ * true when it wrote. A repo with none is left alone. */
+export async function refreshLeakScan(repoRoot: string, version: string): Promise<boolean> {
+  if ((await leakScanState(repoRoot, version)) !== "old") {
+    return false;
+  }
+  writeFileSync(join(repoRoot, LEAK_SCAN_WORKFLOW), await leakScanWorkflow(version));
+  return true;
+}
+
+function withLf(text: string): string {
+  return text.replaceAll(CRLF, LF);
 }

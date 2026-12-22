@@ -1,0 +1,42 @@
+{
+  "description": "Push writes this mksync's leak-scan workflow over an older one in the settings repo after its export, prints UPDATED for it, and commits it with the other changes in the same pull request; the clone goes back to master, which keeps the old copy until the pull request is merged (Settings repo, push refreshes the leak-scan check).",
+  "os": [
+    "linux",
+    "windows"
+  ],
+  "git": "remote",
+  "stubs": [
+    "gh"
+  ],
+  "env": {
+    "GIT_CONFIG_GLOBAL": "../home/gitconfig"
+  },
+  "configV2": {
+    "schemaVersion": 2,
+    "excludePatterns": [
+      "*.bak"
+    ],
+    "modules": {
+      "unsorted": {
+        "description": "Entries converted from v1, not sorted yet."
+      }
+    },
+    "entries": [
+      {
+        "file": "parity/a.conf",
+        "module": "unsorted",
+        "merge": "whole",
+        "localPath": "~/.config/parity/a.conf",
+        "description": "Parity case file"
+      }
+    ]
+  },
+  "commands": [
+    {
+      "command": "push",
+      "options": {
+        "yes": true
+      }
+    }
+  ]
+}

@@ -12,8 +12,10 @@ import { readGitFacts } from "../adapters/gitconfig.ts";
 import type { GitConfigFacts } from "../adapters/gitconfig.ts";
 import { hasScanBash } from "../adapters/leakscan.ts";
 import { readDriftReport } from "../adapters/packages.ts";
-import { ownerToken } from "../adapters/gh.ts";
-import { originOwner } from "../adapters/visibility.ts";
+import { ownerToken, runGh } from "../adapters/gh.ts";
+import { leakScanState } from "../adapters/starter.ts";
+import { originOwner, originRepo } from "../adapters/visibility.ts";
+import pkg from "../../package.json" with { type: "json" };
 import { decode, run, which } from "../adapters/process.ts";
 import type { Layers } from "../adapters/snapshot.ts";
 import { readText } from "../adapters/store.ts";
@@ -365,6 +367,37 @@ function unsetValueCount(input: DoctorInput): number {
  * Run `mksync doctor` end to end: gather the facts and print the lines
  * `doctorLines` returns, exit 1 with any `MISSING` line. Nothing is written.
  */
+/** How long doctor waits for gh's visibility answer. */
+const VISIBILITY_TIMEOUT_MS = 15_000;
+
+/**
+ * Contract "Settings repo": the visibility of the github.com repo `origin`
+ * names as configured, from `gh` only; `undefined` when there is none or gh
+ * can't tell.
+ */
+async function settingsRepoVisibility(
+  repoRoot: string,
+  gh: GhFact,
+): Promise<"private" | "public" | undefined> {
+  if (gh !== "signed-in") {
+    return undefined;
+  }
+  const repo = await originRepo(repoRoot);
+  if (repo === undefined) {
+    return undefined;
+  }
+  const result = await runGh(
+    repoRoot,
+    ["repo", "view", `${repo.owner}/${repo.repo}`, "--json", "visibility"],
+    VISIBILITY_TIMEOUT_MS,
+  );
+  const visibility = /"visibility"\s*:\s*"([A-Z]+)"/.exec(result.stdout)?.[1];
+  if (!result.ok || visibility === undefined) {
+    return undefined;
+  }
+  return visibility === "PUBLIC" ? "public" : "private";
+}
+
 export async function executeDoctor(input: DoctorInput): Promise<Result> {
   const [gh, origin, gitConfig, drift] = await Promise.all([
     ghFact(process.env),
@@ -372,7 +405,15 @@ export async function executeDoctor(input: DoctorInput): Promise<Result> {
     readGitFacts(input.home),
     driftCount(input.repoRoot, input.os, input.home, process.env),
   ]);
+  // One gh call after the other, so the calls keep one order (the shared
+  // cases' gh.log compares it).
   const gitLogin = await gitLoginFact(input.repoRoot, gh, process.env);
+  const [visibility, leakScan] = await Promise.all([
+    // Contract "Settings repo": setup reads the visibility for its own guard,
+    // so its doctor block adds no gh call.
+    input.insideSetup === true ? undefined : settingsRepoVisibility(input.repoRoot, gh),
+    leakScanState(input.repoRoot, pkg.version),
+  ]);
   const ghPath = which(ghBinary(process.env));
   const gitPath = which("git");
   const facts: DoctorFacts = {
@@ -384,6 +425,8 @@ export async function executeDoctor(input: DoctorInput): Promise<Result> {
     record: input.layers.record !== undefined,
     unsetValues: unsetValueCount(input),
     ...(gitLogin !== undefined ? { gitLogin } : {}),
+    ...(visibility !== undefined ? { visibility } : {}),
+    ...(leakScan !== undefined ? { leakScan } : {}),
     bash: hasScanBash(process.platform, gitPath, existsSync, onPath),
     drift,
     gitFacts: doctorGitFacts(
