@@ -15,10 +15,12 @@ import {
   ghLogin,
   moveCopy,
   nameTaken,
+  pushStarter,
   readableSettingsRepo,
+  reusableFolder,
   starterCopy,
 } from "../adapters/settings-repo.ts";
-import type { TempCopy } from "../adapters/settings-repo.ts";
+import type { NameState, TempCopy } from "../adapters/settings-repo.ts";
 import { loadConfig } from "../adapters/snapshot.ts";
 import type { RunCommand, SetupCommand } from "../cli/parse.ts";
 import type { Os } from "../core/config/types.ts";
@@ -32,7 +34,7 @@ import {
   repoSteps,
   repoWillLine,
 } from "../wizard/repo-steps.ts";
-import type { RepoChecks, RepoChoice } from "../wizard/repo-steps.ts";
+import type { RepoChecks, RepoChoice, RepoTarget } from "../wizard/repo-steps.ts";
 import { executeDoctorNoRepo } from "./doctor.ts";
 import { failure } from "./export.ts";
 import type { ExecuteOptions, Result } from "./export.ts";
@@ -90,25 +92,53 @@ function folderShown(choice: RepoChoice, name: string, windows: boolean): string
   return windows ? `%USERPROFILE%\\${name}` : `~/${name}`;
 }
 
-/** The `repo` run step: the copy moves into its folder; a new repo is then
- * made on GitHub from it. */
+/** Contract "Settings repo", Running: the line after `Done:` when a run
+ * step failed once the folder held the repo. */
+export function withRerunLine(result: Result, folder: string): Result {
+  return result.code === 0 || result.code === CANCELLED.code
+    ? result
+    : { ...result, stderr: `${result.stderr}Run mksync setup again; it will use ${folder}.\n` };
+}
+
+const DONE_STEP: Result = { code: 0, stdout: "", stderr: "" };
+
+/** How the `repo` run step reaches GitHub for a new repo. */
+type NewRepoWay = "create" | "push" | "none";
+
+/**
+ * The `repo` run step: the temp copy moves into its folder (a rerun's folder
+ * is already there), then a new repo is made on GitHub from it, or pushed to
+ * when `<you>/<name>` is there and empty. `inFolder` turns true once the
+ * folder holds the repo, for the rerun line.
+ */
 function makeStep(
   choice: RepoChoice,
-  copy: Extract<TempCopy, { ok: true }>,
+  copy: Extract<TempCopy, { ok: true }> | undefined,
+  way: NewRepoWay,
+  you: string,
+  inFolder: { value: boolean },
 ): () => Promise<Result> {
   return async () => {
-    try {
-      moveCopy(copy, choice.folder);
-    } catch (error) {
-      const reason = error instanceof Error ? error.message : String(error);
-      return failure(`ERROR: mksync could not put your settings repo in ${choice.folder}: ${reason}`);
+    if (copy !== undefined) {
+      try {
+        moveCopy(copy, choice.folder);
+      } catch (error) {
+        const reason = error instanceof Error ? error.message : String(error);
+        return failure(`ERROR: mksync could not put your settings repo in ${choice.folder}: ${reason}`);
+      }
     }
-    if (choice.kind === "clone") {
-      return { code: 0, stdout: "", stderr: "" };
+    inFolder.value = true;
+    if (choice.kind === "clone" || way === "none") {
+      return DONE_STEP;
+    }
+    if (way === "push") {
+      return (await pushStarter(choice.folder, `${you}/${choice.name}`))
+        ? DONE_STEP
+        : failure(`ERROR: git couldn't push to ${you}/${choice.name}.`);
     }
     const made = await createOnGitHub(choice.name, choice.folder);
     if (made.ok) {
-      return { code: 0, stdout: "", stderr: "" };
+      return DONE_STEP;
     }
     const reason = made.stderr.split(/\r?\n/)[0]?.trim() || "no answer";
     return failure(`ERROR: gh couldn't make ${choice.name} on GitHub: ${reason}`);
@@ -136,12 +166,20 @@ export async function setupNewRepo(
       return failure(GH_SIGNED_OUT);
     }
     const windows = deps.os === "windows";
+    // The name step's answers, so the run step knows an empty repo without
+    // asking GitHub again.
+    const names = new Map<string, NameState>();
     const checks: RepoChecks = {
       you,
-      nameTaken: (name) => nameTaken(you, name),
+      nameTaken: (name) => {
+        const state = nameTaken(you, name);
+        names.set(name, state);
+        return state;
+      },
       readable: readableSettingsRepo,
       folderPath: (given) => repoFolderPath(given, deps.home, deps.cwd, deps.separator),
       folderHasEntries,
+      reuses: (path, target) => reusableFolder(path, target, you) !== undefined,
     };
     const refused = flagRefusal(command, checks);
     if (refused !== undefined) {
@@ -168,21 +206,47 @@ export async function setupNewRepo(
     if (choice === undefined) {
       throw new Error("the repo steps ended without a repo and a folder");
     }
-    const copy =
+    const target: RepoTarget =
       choice.kind === "create"
-        ? await starterCopy(deps.version, you)
-        : await cloneCopy(choice.which);
-    if (!copy.ok) {
+        ? { kind: "create", name: choice.name }
+        : { kind: "clone", which: choice.which };
+    // Contract "Settings repo", Rerun: a folder a half-done setup left is
+    // used as it is, with no temp copy.
+    const rerun = folderHasEntries(choice.folder)
+      ? reusableFolder(choice.folder, target, you)
+      : undefined;
+    if (folderHasEntries(choice.folder) && rerun === undefined) {
+      return failure(
+        `ERROR: --repo-folder: ${choice.folderFlag ?? choice.folder} exists and isn't empty.`,
+        2,
+      );
+    }
+    const copy =
+      rerun !== undefined
+        ? undefined
+        : choice.kind === "create"
+          ? await starterCopy(deps.version, you)
+          : await cloneCopy(choice.which);
+    if (copy !== undefined && !copy.ok) {
       return failure(copy.message);
     }
+    const name = choice.kind === "create" ? choice.name : choice.which.split("/")[1] ?? "";
+    const shown = folderShown(choice, name, windows);
+    const way: NewRepoWay =
+      choice.kind === "clone"
+        ? "none"
+        : rerun === "push" || names.get(choice.name) === "empty"
+          ? "push"
+          : "create";
+    const inFolder = { value: rerun !== undefined };
     try {
-      const config = loadConfig(copy.root);
+      const root = copy?.root ?? choice.folder;
+      const config = loadConfig(root);
       if (!config.ok) {
         return failure(config.error.message, config.error.code);
       }
-      const name = choice.kind === "create" ? choice.name : choice.which.split("/")[1] ?? "";
       const finished = await executeSetup(
-        copy.root,
+        root,
         config.value,
         deps.os,
         deps.home,
@@ -192,20 +256,20 @@ export async function setupNewRepo(
         NO_SYNC,
         {
           review: {
-            willLine: repoWillLine(choice, you, folderShown(choice, name, windows)),
+            willLine: repoWillLine(choice, you, shown),
             sameAs: repoSameAs(choice),
           },
           folder: choice.folder,
           terminal,
-          make: makeStep(choice, copy),
+          make: makeStep(choice, copy, way, you, inFolder),
         },
       );
       if (finished.code === 0) {
         recordClone(deps.state, choice.folder, undefined);
       }
-      return finished;
+      return inFolder.value ? withRerunLine(finished, shown) : finished;
     } finally {
-      copy.remove();
+      copy?.remove();
     }
   } finally {
     terminal.close();

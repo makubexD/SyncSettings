@@ -62,6 +62,10 @@ ends with `mksync preview`, so the last thing on screen is the state of the mach
 
 ### What it asks
 
+- **Your settings repo**, only when `mksync setup` finds none on the machine (run from outside any clone, with none
+  recorded): make a new private one from mksync's starter, or clone the one you already have (`owner/name`), and the
+  folder for it. It needs `gh` signed in (`gh auth login`), and nothing is made or cloned before you say yes at the
+  review. See [Daily workflow](daily-workflow.md#the-first-run).
 - **Your `sudo` password.** It asks at the start. A long package install can outlast `sudo`'s timeout, so it may ask again.
 - **Four values:** your name, your email, your GitHub username and your work plugin marketplace URL. `<HOME>` comes from the
   environment, so press Enter. The answers stay in `.user-values.json`, which git ignores.

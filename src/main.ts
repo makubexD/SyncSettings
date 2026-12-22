@@ -1,6 +1,7 @@
 import { readdirSync, statSync, unlinkSync } from "node:fs";
 import { NoTerminalStop, noTerminalLine, replayFirst } from "./app/terminal.ts";
 import { setupNewRepo } from "./app/setup-new-repo.ts";
+import { folderHasEntries, reusableFolder } from "./adapters/settings-repo.ts";
 import { alreadyHasRepo, NO_TERMINAL_NO_REPO, noRepoStop } from "./app/setup-repo.ts";
 import { endErrorLines } from "./core/error-line.ts";
 import { dirname, join, sep } from "node:path";
@@ -424,16 +425,6 @@ function locateRepo(advice: CloneAdvice): LocatedRepo {
   return lookup.ok ? { ...lookup, state } : lookup;
 }
 
-/** True when `path` exists and isn't an empty folder (a file counts). */
-function folderHasEntries(path: string): boolean {
-  try {
-    return !statSync(path).isDirectory() || readdirSync(path).length > 0;
-  } catch {
-    // Nothing there: the repo step may make it.
-    return false;
-  }
-}
-
 /**
  * Contract "Settings repo": `mksync setup` with no settings repo found or
  * recorded. The repo stops first, then the no-terminal stop: with stdin not a
@@ -448,11 +439,22 @@ async function setupWithoutRepo(command: SetupCommand): Promise<Result> {
   if (home === undefined) {
     return failure(unknownClone("setup"));
   }
+  // Contract "Settings repo", Rerun: a folder a half-done setup left for the
+  // repo flag's repo passes the folder check; setup checks it again once it
+  // knows the GitHub account.
+  const target =
+    command.createRepo !== undefined
+      ? ({ kind: "create", name: command.createRepo } as const)
+      : command.cloneRepo !== undefined
+        ? ({ kind: "clone", which: command.cloneRepo } as const)
+        : undefined;
   const stopped = noRepoStop(command, {
     home,
     cwd: process.cwd(),
     separator: sep,
     folderHasEntries,
+    reruns: (path) =>
+      target !== undefined && reusableFolder(path, target, undefined) !== undefined,
   });
   if (stopped !== undefined) {
     return stopped;

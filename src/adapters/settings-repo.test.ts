@@ -3,7 +3,14 @@ import { spawnSync } from "node:child_process";
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { folderHasEntries, moveCopy, STARTER_COMMIT, starterCopy } from "./settings-repo.ts";
+import {
+  folderHasEntries,
+  moveCopy,
+  nameCheck,
+  reusableFolder,
+  STARTER_COMMIT,
+  starterCopy,
+} from "./settings-repo.ts";
 import { STARTER_PATHS } from "./starter.ts";
 
 const VERSION = "1.2.3";
@@ -100,5 +107,82 @@ describe("folderHasEntries", () => {
     } finally {
       rmSync(scratch, { recursive: true, force: true });
     }
+  });
+});
+
+describe("nameCheck", () => {
+  test.each([
+    ["a repo with a commit", 0, '{"isEmpty":false}', "", "taken"],
+    ["an empty repo", 0, '{"isEmpty":true}', "", "empty"],
+    ["no repo", 1, "", "GraphQL: Could not resolve to a Repository with the name 'you/s'.", "free"],
+  ] as const)("should read %s", (_label, code, stdout, stderr, want) => {
+    expect(nameCheck("you/s", { code, stdout, stderr })).toBe(want);
+  });
+
+  test("should give gh's first line when it can't tell", () => {
+    expect(nameCheck("you/s", { code: 1, stdout: "", stderr: "HTTP 502\nmore" })).toEqual({
+      error: "ERROR: gh couldn't check you/s: HTTP 502",
+    });
+  });
+});
+
+describe("reusableFolder", () => {
+  let scratch: string;
+
+  beforeEach(() => {
+    scratch = mkdtempSync(join(tmpdir(), "settings-repo-test-"));
+  });
+
+  afterEach(() => {
+    rmSync(scratch, { recursive: true, force: true });
+  });
+
+  /** A git repo at `scratch/<name>` with one commit and, optionally, an origin. */
+  function repo(name: string, subject: string, origin?: string): string {
+    const root = join(scratch, name);
+    spawnSync("git", ["init", "-q", "-b", "master", root]);
+    writeFileSync(join(root, "sync-config.json"), "{}\n");
+    git(root, ["add", "-A"]);
+    git(root, ["-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "-q", "-m", subject]);
+    if (origin !== undefined) {
+      git(root, ["remote", "add", "origin", origin]);
+    }
+    return root;
+  }
+
+  test.each([
+    ["the starter with no origin", STARTER_COMMIT, undefined, "reuse"],
+    ["the starter with its origin", STARTER_COMMIT, "https://github.com/you/s.git", "push"],
+    ["the starter with another origin", STARTER_COMMIT, "https://github.com/you/other.git", undefined],
+    ["another first commit", "Something else", undefined, undefined],
+  ] as const)("should read %s for a new repo", (_label, subject, origin, want) => {
+    // Arrange
+    const root = repo("a", subject, origin);
+
+    // Act / Assert
+    expect(reusableFolder(root, { kind: "create", name: "s" }, "you")).toBe(want);
+  });
+
+  test.each([
+    ["a clone of the same repo", "https://github.com/you/settings.git", "reuse"],
+    ["a clone of another repo", "https://github.com/you/other.git", undefined],
+  ] as const)("should read %s for an existing repo", (_label, origin, want) => {
+    // Arrange
+    const root = repo("b", "Anything", origin);
+
+    // Act / Assert
+    expect(reusableFolder(root, { kind: "clone", which: "you/settings" }, "you")).toBe(want);
+  });
+
+  test("should take any owner's origin before the login is known", () => {
+    // Arrange
+    const root = repo("c", STARTER_COMMIT, "https://github.com/someone/s.git");
+
+    // Act / Assert
+    expect(reusableFolder(root, { kind: "create", name: "s" }, undefined)).toBe("push");
+  });
+
+  test("should not reuse a folder that isn't a repo", () => {
+    expect(reusableFolder(scratch, { kind: "create", name: "s" }, "you")).toBeUndefined();
   });
 });

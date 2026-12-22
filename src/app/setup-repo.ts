@@ -90,6 +90,9 @@ export interface NoRepoDeps {
   readonly separator: string;
   /** True when `path` exists and isn't an empty folder. */
   readonly folderHasEntries: (path: string) => boolean;
+  /** Contract "Settings repo", Rerun: true when `path` holds what a
+   * half-done setup left for the repo flag's repo; it isn't refused here. */
+  readonly reruns?: (path: string) => boolean;
 }
 
 /**
@@ -103,7 +106,7 @@ export function noRepoStop(
 ): Result | undefined {
   if (flags.repoFolder !== undefined) {
     const path = repoFolderPath(flags.repoFolder, deps.home, deps.cwd, deps.separator);
-    if (deps.folderHasEntries(path)) {
+    if (deps.folderHasEntries(path) && deps.reruns?.(path) !== true) {
       return stop(
         [`ERROR: --repo-folder: ${flags.repoFolder} exists and isn't empty.`],
         USAGE_CODE,

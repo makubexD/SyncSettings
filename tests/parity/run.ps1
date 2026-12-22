@@ -420,6 +420,18 @@ function Validate-Case {
         }
     }
 
+    $uncheckedProp = $case.PSObject.Properties['homeUnchecked']
+    if ($null -ne $uncheckedProp) {
+        $unchecked = $uncheckedProp.Value
+        if ($unchecked -isnot [System.Array]) {
+            Die 'homeUnchecked must be a list of relative paths under home'
+        }
+        foreach ($d in $unchecked) {
+            if ($d -isnot [string] -or $d -cmatch '^(/|[A-Za-z]:|\\)' -or (@($d -split '[/\\]') -contains '..')) {
+                Die 'homeUnchecked must be a list of relative paths under home'
+            }
+        }
+    }
     $emptyDirsProp = $case.PSObject.Properties['emptyDirs']
     if ($null -ne $emptyDirsProp) {
         $emptyDirs = $emptyDirsProp.Value
@@ -2179,6 +2191,26 @@ function Run-Case {
             $appFiles = @(Get-ChildItem -LiteralPath $appData -Recurse -File -Force -ErrorAction SilentlyContinue)
             if ($appFiles.Count -eq 0) {
                 Remove-Item -LiteralPath $appData -Recurse -Force
+            }
+        }
+
+        # homeUnchecked: each file must be there; its bytes aren't compared (a
+        # file whose content changes per release, pinned by a unit test).
+        $uncheckedProp = $Case.PSObject.Properties['homeUnchecked']
+        if ($null -ne $uncheckedProp) {
+            foreach ($rel in @($uncheckedProp.Value)) {
+                $file = Join-Path $homeDir ([string]$rel)
+                if (-not (Test-Path -LiteralPath $file -PathType Leaf)) {
+                    Die "home ${rel}: missing"
+                }
+                Remove-Item -LiteralPath $file -Force
+                # Its folders, left empty, go too: git stores none in expect\home.
+                $parent = Split-Path -Parent $file
+                while ($parent -ne $homeDir -and (Test-Path -LiteralPath $parent -PathType Container) -and
+                    @(Get-ChildItem -LiteralPath $parent -Force).Count -eq 0) {
+                    Remove-Item -LiteralPath $parent -Force
+                    $parent = Split-Path -Parent $parent
+                }
             }
         }
 

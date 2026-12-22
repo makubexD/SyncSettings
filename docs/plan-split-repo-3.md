@@ -91,6 +91,13 @@ made for real until S5.
   same repo used as it is; Ctrl-C lists `repo` (spawned runs, as `setup.signal.test.ts` does).
 - Code: `src/app/setup.ts` (`repo` first in `RunStepName`), a `src/adapters/gh.ts` `repoCreate` and `repoClone`.
 - Docs: contract, `docs/restore.md` (a new machine starts with `mksync setup`).
+- Built (2026-12-22): cases `setup-repo-create-run` (windows) and `setup-repo-clone-run` (linux), each followed by
+  `doctor` from home, which finds the folder through `<state>/clone`. The runners gained `homeUnchecked` (the user's
+  choice: the starter's `leak-scan.yml` must exist but its bytes, which change per release, are pinned by
+  `starter.test.ts`). A failed create, the rerun of a half-done one and Ctrl-C can't be staged on the stub (a case's
+  `home/` holds no nested `.git`, and the stub's create can't fail after the name check), so they are unit tests:
+  `reusableFolder` and `pushStarter` on temp repos, the folder step's rerun, `withRerunLine`, and `runRunSteps` with
+  `repo`. An existing empty `<you>/<name>` gets `git push` instead of `gh repo create`, which refuses a name that exists.
 
 ## Step 7: Doctor's two lines and push's refresh `[inline: cli skill]`
 

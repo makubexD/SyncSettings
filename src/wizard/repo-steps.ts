@@ -24,6 +24,22 @@ export interface RepoAnswers {
 
 export type RepoKind = "create" | "clone";
 
+/** The repo the steps aim at, for the rerun check. */
+export type RepoTarget =
+  | { readonly kind: "create"; readonly name: string }
+  | { readonly kind: "clone"; readonly which: string };
+
+/** The answers' target, once the name or which step is answered. */
+export function repoTarget(state: RepoAnswers): RepoTarget | undefined {
+  if (state.kind === "create" && state.name !== undefined) {
+    return { kind: "create", name: state.name };
+  }
+  if (state.kind === "clone" && state.which !== undefined) {
+    return { kind: "clone", which: state.which };
+  }
+  return undefined;
+}
+
 /** A finished repo step: what to make or clone, and where. */
 export type RepoChoice =
   | {
@@ -45,7 +61,8 @@ export interface RepoChecks {
   /** The signed-in GitHub account, `<you>` in the name step's lines. */
   readonly you: string;
   /** `taken` for a repo that exists and isn't empty; a string is gh's error. */
-  nameTaken(name: string): "free" | "taken" | { readonly error: string };
+  /** `empty` is a repo with no commit, which setup pushes to. */
+  nameTaken(name: string): "free" | "empty" | "taken" | { readonly error: string };
   /** True when `owner/name` can be read and holds a `sync-config.json`. */
   readable(which: string): boolean;
   /** The folder as a path: `~` is home, a relative path is from the working
@@ -53,6 +70,9 @@ export interface RepoChecks {
   folderPath(given: string): string;
   /** True when `path` exists and isn't an empty folder. */
   folderHasEntries(path: string): boolean;
+  /** True when `path` holds what a half-done setup left for `target` (the
+   * starter of that name, or a clone of that repo): a rerun uses it. */
+  reuses(path: string, target: RepoTarget): boolean;
 }
 
 /** The flags the steps read. */
@@ -184,7 +204,7 @@ function nameRow(checks: RepoChecks): RepoStep {
       if (taken === "taken") {
         return { retry: takenLine(checks.you, name) };
       }
-      if (taken !== "free") {
+      if (taken !== "free" && taken !== "empty") {
         return { stop: { message: taken.error, code: 1 } };
       }
       return { next: { ...state, name } };
@@ -239,7 +259,10 @@ function folderRow(flags: RepoFlags, checks: RepoChecks, name: string): RepoStep
     },
     read: (text, state) => {
       const folder = text === "" ? suggested : text;
-      return checks.folderHasEntries(checks.folderPath(folder))
+      const path = checks.folderPath(folder);
+      const target = repoTarget(state);
+      const rerun = target !== undefined && checks.reuses(path, target);
+      return checks.folderHasEntries(path) && !rerun
         ? { retry: `${folder} exists and isn't empty.` }
         : { next: { ...state, folder } };
     },
@@ -298,7 +321,7 @@ export function flagRefusal(flags: RepoFlags, checks: RepoChecks): RepoStop | un
     if (taken === "taken") {
       return { message: `ERROR: ${takenLine(checks.you, flags.createRepo)}`, code: 1 };
     }
-    if (taken !== "free") {
+    if (taken !== "free" && taken !== "empty") {
       return { message: taken.error, code: 1 };
     }
   }

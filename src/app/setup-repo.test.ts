@@ -74,6 +74,17 @@ describe("noRepoStop", () => {
     });
   });
 
+  test("should let through a --repo-folder a half-done setup left (a rerun)", () => {
+    // Act
+    const stop = noRepoStop(
+      { createRepo: "a", repoFolder: "full" },
+      { ...deps, reruns: (path) => path === "/work/full" },
+    );
+
+    // Assert
+    expect(stop).toBeUndefined();
+  });
+
   test("should refuse --yes with no repo flag", () => {
     // Act
     const stop = noRepoStop({ yes: true }, deps);

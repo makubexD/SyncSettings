@@ -12,13 +12,14 @@ import {
   mkdirSync,
   mkdtempSync,
   readdirSync,
+  realpathSync,
   renameSync,
   rmSync,
   statSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { dirname, join, resolve, sep } from "node:path";
 import { ghBinary, runGh } from "./gh.ts";
 import { run } from "./process.ts";
 import { starterFiles } from "./starter.ts";
@@ -61,25 +62,93 @@ export function ghLogin(): string | undefined {
   return result.code === 0 && login !== "" ? login : undefined;
 }
 
-/**
- * `<you>/<name>` for the name step: `taken` when it exists and has a commit,
- * `free` when it doesn't exist or is empty (setup pushes to an empty one), or
- * gh's error line when it couldn't tell.
- */
-export function nameTaken(
-  you: string,
-  name: string,
-): "free" | "taken" | { readonly error: string } {
-  const repo = `${you}/${name}`;
-  const result = ghSync(["repo", "view", repo, "--json", "isEmpty"]);
+/** What the name step learns about `<you>/<name>`: `free` (no such repo),
+ * `empty` (there, no commit: setup pushes to it), `taken`, or gh's error. */
+export type NameState = "free" | "empty" | "taken" | { readonly error: string };
+
+/** Reads `gh repo view <repo> --json isEmpty`'s answer. */
+export function nameCheck(
+  repo: string,
+  result: { readonly code: number; readonly stdout: string; readonly stderr: string },
+): NameState {
   if (result.code === 0) {
-    return /"isEmpty"\s*:\s*true/.test(result.stdout) ? "free" : "taken";
+    return /"isEmpty"\s*:\s*true/.test(result.stdout) ? "empty" : "taken";
   }
   if (result.stderr.includes(NOT_FOUND)) {
     return "free";
   }
   const reason = result.stderr.split(/\r?\n/)[0]?.trim() || "no answer";
   return { error: `ERROR: gh couldn't check ${repo}: ${reason}` };
+}
+
+/** `<you>/<name>` for the name step. */
+export function nameTaken(you: string, name: string): NameState {
+  const repo = `${you}/${name}`;
+  return nameCheck(repo, ghSync(["repo", "view", repo, "--json", "isEmpty"]));
+}
+
+/** The address a GitHub repo is cloned from and pushed to. */
+export function githubUrl(repo: string): string {
+  return `https://github.com/${repo}.git`;
+}
+
+/** Git's answer in `folder`, or `undefined` when it fails. */
+function gitText(folder: string, args: readonly string[]): string | undefined {
+  const result = spawnSync("git", ["-C", folder, ...args], {
+    encoding: "utf8",
+    timeout: CHECK_TIMEOUT_MS,
+    windowsHide: true,
+  });
+  return result.status === 0 ? (result.stdout ?? "").trim() : undefined;
+}
+
+/** What the repo step aims at, for the rerun check. */
+export type RepoTarget =
+  | { readonly kind: "create"; readonly name: string }
+  | { readonly kind: "clone"; readonly which: string };
+
+/** Two paths name the same folder; git prints `/` on Windows too. */
+function sameFolder(a: string, b: string): boolean {
+  // The real path: Windows' temp folder can come as a short (8.3) name.
+  const norm = (path: string): string => {
+    const resolved = realpathSync.native(resolve(path)).split(sep).join("/");
+    return process.platform === "linux" ? resolved : resolved.toLowerCase();
+  };
+  return norm(a) === norm(b);
+}
+
+/**
+ * Contract "Settings repo", Rerun: a folder a half-done setup left. `reuse`
+ * for the starter with no `origin`, or a clone of the same repo; `push` for
+ * the starter whose `origin` is already `<you>/<name>`; `undefined` for
+ * anything else. `origin` is read as configured, before any `insteadOf`.
+ */
+export function reusableFolder(
+  folder: string,
+  target: RepoTarget,
+  /** The signed-in account; `undefined` before it is known, which takes any
+   * owner's `<name>` (setup checks again once it knows). */
+  you: string | undefined,
+): "reuse" | "push" | undefined {
+  const top = gitText(folder, ["rev-parse", "--show-toplevel"]);
+  if (top === undefined || !sameFolder(top, folder)) {
+    return undefined;
+  }
+  const origin = gitText(folder, ["config", "--get", "remote.origin.url"]);
+  if (target.kind === "clone") {
+    return origin === githubUrl(target.which) ? "reuse" : undefined;
+  }
+  if (gitText(folder, ["log", "--format=%s", "-n", "2"]) !== STARTER_COMMIT) {
+    return undefined;
+  }
+  if (origin === undefined) {
+    return "reuse";
+  }
+  const owner =
+    you ?? /^https:\/\/github\.com\/([A-Za-z0-9-]+)\/[^/]+\.git$/.exec(origin)?.[1];
+  return owner !== undefined && origin === githubUrl(`${owner}/${target.name}`)
+    ? "push"
+    : undefined;
 }
 
 /** True when `owner/name` can be read and holds a `sync-config.json`. */
@@ -110,11 +179,19 @@ function tempParent(): string {
 }
 
 async function git(cwd: string, args: readonly string[]): Promise<boolean> {
+  return gitIn(cwd, args, CHECK_TIMEOUT_MS);
+}
+
+async function gitIn(
+  cwd: string,
+  args: readonly string[],
+  timeoutMs: number,
+): Promise<boolean> {
   const result = await run(["git", ...args], {
     cwd,
     stdout: "pipe",
     stderr: "pipe",
-    timeoutMs: CHECK_TIMEOUT_MS,
+    timeoutMs,
   });
   return result.code === 0 && result.timedOut !== true && result.notStarted !== true;
 }
@@ -191,6 +268,23 @@ export function moveCopy(copy: Extract<TempCopy, { ok: true }>, folder: string):
     cpSync(copy.root, folder, { recursive: true });
   }
   copy.remove();
+}
+
+/**
+ * Contract "Settings repo", Running: an empty `<you>/<name>`, or the one the
+ * starter's `origin` already names, gets `master` pushed; `origin` is added
+ * first when the folder has none.
+ */
+export async function pushStarter(folder: string, repo: string): Promise<boolean> {
+  const hasOrigin =
+    gitText(folder, ["config", "--get", "remote.origin.url"]) !== undefined;
+  const added =
+    hasOrigin ||
+    (await gitIn(folder, ["remote", "add", "origin", githubUrl(repo)], CHECK_TIMEOUT_MS));
+  return (
+    added &&
+    (await gitIn(folder, ["push", "-q", "-u", "origin", "master"], TRANSFER_TIMEOUT_MS))
+  );
 }
 
 /** `gh repo create <name> --private --source <folder> --push`. */

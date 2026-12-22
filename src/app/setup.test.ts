@@ -917,6 +917,36 @@ describe("runRunSteps", () => {
     };
   }
 
+  test("should list repo first when Ctrl-C comes during the repo step", async () => {
+    // Arrange
+    const controller = new AbortController();
+    const run = steps(["repo", "profile", "record"], {
+      repo: { during: () => controller.abort() },
+    });
+
+    // Act
+    const result = await runRunSteps(run.steps, controller.signal);
+
+    // Assert
+    expect(result.stdout).toBe("Interrupted during repo; not started: profile, record.\n");
+    expect(run.started).toEqual(["repo"]);
+  });
+
+  test("should name repo as done when a later step fails", async () => {
+    // Arrange
+    const run = steps(["repo", "profile", "record", "import"], {
+      import: { result: IMPORT_FAILED },
+    });
+
+    // Act
+    const result = await runRunSteps(run.steps, undefined);
+
+    // Assert
+    expect(result.stderr).toBe(
+      "ERROR: cannot import\nDone: repo, profile, record. Not started: none.\n",
+    );
+  });
+
   test("should stop after record when Ctrl-C comes during record", async () => {
     // Arrange
     const controller = new AbortController();

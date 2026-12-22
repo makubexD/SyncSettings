@@ -1789,12 +1789,19 @@ to make a second repo.
   Nothing outside the temp folder is written before the review's yes; a no, Ctrl-C or a stop deletes it. The repo
   answers are not in the review's "Change an answer" list, and Back from the profile question doesn't reach them.
 - **Running.** `repo` is the first run step, in the `Done: … Not started: …` and `Interrupted during …` lists.
-  It moves the temp copy into `<folder>`; for a new repo it then runs
-  `gh repo create <name> --private --source <folder> --push`. Setup then goes on with that folder as its clone, and records it in
-  `<state>/clone` when it ends with exit 0. When the repo step or a later step fails, setup adds
-  `Run mksync setup again; it will use <folder>.` after its `Done:` line.
-- **Rerun.** Setup with the same answers finishes a half-done create: the starter folder with its one commit is
-  accepted, an existing empty `<you>/<name>` gets the push, and a clone of the same repo is used as it is.
+  It moves the temp copy into `<folder>` and prints nothing; for a new repo it then runs
+  `gh repo create <name> --private --source <folder> --push`, or, when `<you>/<name>` exists and is empty, adds it as
+  `origin` (`https://github.com/<you>/<name>.git`) and pushes `master` to it (`gh repo create` refuses a name that
+  exists). Setup then goes on with that folder as its clone, and records it in `<state>/clone` when it ends with exit
+  0. A failed step prints its `ERROR:` line (`ERROR: gh couldn't make <name> on GitHub: <gh's first line>`, `ERROR:
+  git couldn't push to <you>/<name>.`); when the repo step or a later one fails after the folder holds the repo,
+  setup adds `Run mksync setup again; it will use <folder>.` after its `Done:` line.
+- **Rerun.** Setup with the same answers finishes a half-done one. The folder step (and `--repo-folder`) takes a
+  folder that isn't empty when it holds the starter a half-done create left (a git repo whose only commit is `Start
+  from mksync's starter`, with no `origin` or one at `https://github.com/<you>/<name>.git`) or a clone of the same
+  repo (its `origin` is `https://github.com/<owner/name>.git`). Setup then asks against that folder, with no temp copy,
+  and the repo step only makes the new repo on GitHub (or, for a clone, does nothing); a starter folder that already
+  has its `origin` only gets the push.
 - **The lookup error** for every other command becomes, exit 1 as today:
   `ERROR: mksync can't find your settings repo. Run mksync setup to make or clone one.` The moved-folder line
   becomes `ERROR: your settings repo is no longer at <path>. Go to its new folder and run mksync pull once there;

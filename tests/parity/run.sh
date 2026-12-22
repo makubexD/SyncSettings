@@ -233,6 +233,12 @@ validate_case() {
                 and ((test("(^|[/\\\\])\\.\\.([/\\\\]|$)")) | not))
           else true end' "$json" > /dev/null 2>&1 \
         || die 'emptyDirs must be relative paths under home'
+    jq -e 'if has("homeUnchecked") then
+            (.homeUnchecked | type) == "array" and all(.homeUnchecked[]; type == "string"
+                and ((test("^(/|[A-Za-z]:|\\\\)")) | not)
+                and ((test("(^|[/\\\\])\\.\\.([/\\\\]|$)")) | not))
+          else true end' "$json" > /dev/null 2>&1 \
+        || die 'homeUnchecked must be a list of relative paths under home'
     jq -e 'if has("git") then (.git == "none" or .git == "committed" or .git == "remote") else true end' "$json" > /dev/null 2>&1 \
         || die 'git must be none, committed or remote'
     jq -e 'if has("stubs") then
@@ -424,7 +430,8 @@ backup_run_placeholder() {
 # the case's temp folder, $2 the case's git mode, $3 the case folder.
 rewrite_whole_output() {
     local temp=$1 git_mode=$2 dir=$3 line n=0 start end run='' head='' sha='' in_whole i
-    local result=$temp/actual-output-rewritten
+    local result=$temp/actual-output-rewritten real_temp
+    real_temp=$(cd "$temp" && pwd -P) || real_temp=$temp
     local -a starts=() ends=()
     if [[ -f $temp/whole-ranges ]]; then
         while read -r start end; do
@@ -450,6 +457,12 @@ rewrite_whole_output() {
         if [[ $in_whole == true ]]; then
             # The temp home as a literal string: quoting keeps a path's glob
             # characters out of the pattern.
+            # macOS's temp folder is a symlink (/var to /private/var), and the
+            # program may print the resolved form: both become the placeholder.
+            if [[ $real_temp != "$temp" ]]; then
+                line=${line//"$real_temp/repo"/<REPO>}
+                line=${line//"$real_temp/home"/<HOME>}
+            fi
             line=${line//"$temp/repo"/<REPO>}
             line=${line//"$temp/home"/<HOME>}
             if [[ -n $run ]]; then
@@ -1415,6 +1428,18 @@ run_case() {
     first_line_diff exit "$want_exit" "$t/actual-exit"
     first_line_diff output "$want_output" "$t/actual-output"
     check_lines "$dir" "$count"
+
+    # homeUnchecked: each file must be there; its bytes aren't compared (a
+    # file whose content changes per release, pinned by a unit test).
+    while IFS= read -r rel; do
+        [[ -f $t/home/$rel ]] || die "home $rel: missing"
+        rm -f "$t/home/$rel" || die "home $rel: cannot set it aside"
+        # Its folders, left empty, go too: git stores none in expect/home/.
+        parent=$(dirname "$t/home/$rel")
+        while [[ $parent != "$t/home" ]] && rmdir "$parent" 2> /dev/null; do
+            parent=$(dirname "$parent")
+        done
+    done < <(jq -r '.homeUnchecked // [] | .[]' "$dir/case.json" | tr -d '\r')
 
     want_home=$(expected_path "$dir" home)
     if [[ $(jq -r '(.emptyDirs // []) | length' "$dir/case.json") -gt 0 ]]; then

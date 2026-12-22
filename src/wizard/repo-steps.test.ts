@@ -18,10 +18,13 @@ const HOME = "/home/you";
  * is a settings repo; `full` is a folder that isn't empty. */
 const CHECKS: RepoChecks = {
   you: YOU,
-  nameTaken: (name) => (name === "taken" ? "taken" : "free"),
+  nameTaken: (name) => (name === "taken" ? "taken" : name === "empty" ? "empty" : "free"),
   readable: (which) => which === "you/settings",
   folderPath: (given) => (given.startsWith("~/") ? `${HOME}/${given.slice(2)}` : `/work/${given}`),
-  folderHasEntries: (path) => path === "/work/full",
+  folderHasEntries: (path) => path === "/work/full" || path === "/work/half",
+  // `half` holds the starter a half-done create of `mksync-settings` left.
+  reuses: (path, target) =>
+    path === "/work/half" && target.kind === "create" && target.name === "mksync-settings",
 };
 
 /** Replies in order; records every ask (by title), retry and note. */
@@ -119,6 +122,24 @@ describe("repoSteps", () => {
     // Assert
     expect(log).toContain("retry full exists and isn't empty.");
     expect(result.kind === "done" && repoChoice(result.state, CHECKS, false)?.folderFlag).toBe("empty");
+  });
+
+  test("should take a folder a half-done setup left for the same repo", async () => {
+    // Act
+    const { result, log } = await run({}, [say(""), say(""), say("half")]);
+
+    // Assert
+    expect(log.some((line) => line.startsWith("retry"))).toBe(false);
+    expect(result.kind === "done" && result.state.folder).toBe("half");
+  });
+
+  test("should take an empty repo's name: setup pushes to it", async () => {
+    // Act
+    const { result, log } = await run({}, [say(""), say("empty"), say("")]);
+
+    // Assert
+    expect(log.some((line) => line.startsWith("retry"))).toBe(false);
+    expect(result.kind === "done" && result.state.name).toBe("empty");
   });
 
   test("should ask nothing with a repo flag and --yes", async () => {
