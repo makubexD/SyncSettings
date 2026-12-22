@@ -363,10 +363,6 @@ function unsetValueCount(input: DoctorInput): number {
   }
 }
 
-/**
- * Run `mksync doctor` end to end: gather the facts and print the lines
- * `doctorLines` returns, exit 1 with any `MISSING` line. Nothing is written.
- */
 /** How long doctor waits for gh's visibility answer. */
 const VISIBILITY_TIMEOUT_MS = 15_000;
 
@@ -402,6 +398,10 @@ async function settingsRepoVisibility(
   return visibility === "PUBLIC" ? "public" : undefined;
 }
 
+/**
+ * Run `mksync doctor` end to end: gather the facts and print the lines
+ * `doctorLines` returns, exit 1 with any `MISSING` line. Nothing is written.
+ */
 export async function executeDoctor(input: DoctorInput): Promise<Result> {
   const [gh, origin, gitConfig, drift] = await Promise.all([
     ghFact(process.env),

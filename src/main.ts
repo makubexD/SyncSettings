@@ -1,4 +1,4 @@
-import { readdirSync, statSync, unlinkSync } from "node:fs";
+import { unlinkSync } from "node:fs";
 import { NoTerminalStop, noTerminalLine, replayFirst } from "./app/terminal.ts";
 import { setupNewRepo } from "./app/setup-new-repo.ts";
 import { folderHasEntries, reusableFolder } from "./adapters/settings-repo.ts";

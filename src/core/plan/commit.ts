@@ -378,8 +378,8 @@ function isSyncPath(
  * `git status --porcelain` lines that name a path outside `dotfiles/`,
  * `sync-config.json` and `packages/` (the last only when the folder exists),
  * and outside `storeRoots`: the repo store's folders while the repo is
- * private, and the leak-scan workflow push refreshes. A rename counts as outside when either side is. Lines come back as
- * git printed them, in order.
+ * private, and the leak-scan workflow push refreshes. A rename counts as
+ * outside when either side is. Lines come back as git printed them, in order.
  */
 export function outsidePaths(
   porcelain: string,

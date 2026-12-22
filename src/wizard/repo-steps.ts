@@ -62,8 +62,8 @@ export type RepoChoice =
 export interface RepoChecks {
   /** The signed-in GitHub account, `<you>` in the name step's lines. */
   readonly you: string;
-  /** `taken` for a repo that exists and isn't empty; a string is gh's error. */
-  /** `empty` is a repo with no commit, which setup pushes to. */
+  /** `taken` for a repo that exists and isn't empty, `empty` for one with no
+   * commit (setup pushes to it); an object carries gh's error. */
   nameTaken(name: string): "free" | "empty" | "taken" | { readonly error: string };
   /** True when `owner/name` can be read and holds a `sync-config.json`. */
   readable(which: string): boolean;

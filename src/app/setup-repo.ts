@@ -54,13 +54,13 @@ export function alreadyHasRepo(
   );
 }
 
+/** The Windows home as the folder step shows it, `%USERPROFILE%`. */
+export const WINDOWS_HOME = "%USERPROFILE%";
+
 /**
  * `--repo-folder` as a path: `~` at the start is `home`, a relative path is
  * taken from `cwd`. `separator` joins the parts, as the OS spells paths.
  */
-/** The Windows home as the folder step shows it, `%USERPROFILE%`. */
-export const WINDOWS_HOME = "%USERPROFILE%";
-
 export function repoFolderPath(
   given: string,
   home: string,
