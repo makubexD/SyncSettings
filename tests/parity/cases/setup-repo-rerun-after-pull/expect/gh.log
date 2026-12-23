@@ -1,8 +1,10 @@
 auth status
 api user
 repo view
+auth token
 repo create
 auth status
 api user
 repo view
+auth token
 repo create

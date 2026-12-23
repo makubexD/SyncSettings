@@ -61,6 +61,9 @@ export interface SetupAnswers {
   readonly values: readonly SetupValueAnswer[];
   /** Contract "Settings repo": the repo setup makes or clones first. */
   readonly repo?: RepoReview;
+  /** Contract "Settings repo", the owner's GitHub login: the run's `login`
+   * step signs git in as this owner. */
+  readonly loginOwner?: string;
 }
 
 /** The review's repo lines: `This will:`'s first line and the flags
@@ -198,18 +201,24 @@ function linkedLine(profile: string, answer: LinkedAnswer): string[] {
 
 /**
  * Contract "This will": the block after the `Machine` line, the heading then
- * one `  - ` line each (record, files, bootstrap, linked folders), each
+ * one `  - ` line each (repo, record, sign-in, files, bootstrap, linked folders), each
  * ending in a newline.
  */
 export function willLines(answers: SetupAnswers, counts: ReviewCounts): string {
   const lines = [
     ...(answers.repo === undefined ? [] : [answers.repo.willLine]),
     `save this machine's record (profile ${answers.profile})`,
+    ...(answers.loginOwner === undefined ? [] : [loginLine(answers.loginOwner)]),
     ...filesLines(answers.existing, counts),
     ...(answers.bootstrap === "yes" ? [BOOTSTRAP_LINE] : []),
     ...answers.linked.flatMap((answer) => linkedLine(answers.profile, answer)),
   ];
   return `${WILL_HEADING}\n${lines.map((line) => `  - ${line}\n`).join("")}`;
+}
+
+/** Contract "This will": the sign-in line, when the run has a `login` step. */
+export function loginLine(owner: string): string {
+  return `make git sign in to github.com as ${owner} for the settings repo`;
 }
 
 /** A placeholder without its `<` `>`, as `--value KEY=VALUE` names it. */

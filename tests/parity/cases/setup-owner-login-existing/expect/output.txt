@@ -1,0 +1,28 @@
+  OK       git
+  OK       gh (signed in)
+  WARN     git login: git signs in as another GitHub account; run mksync setup again
+  OK       repo clone with origin
+  OK       values
+  OK       bash
+  Ready.
+Scanning this machine...
+  OS         windows
+  Hostname   wk1-laptop
+  Domain     none
+  Git email  none
+  Tools      git, gh, claude (not found: jq, code, tmux, starship, wezterm, htop, rtk)
+  Files      0 of 1 windows entries already exist here
+
+Profiles on this machine:
+  1) personal
+
+Machine wk1-laptop: profile personal, none, pull only.
+This will:
+  - save this machine's record (profile personal)
+  - make git sign in to github.com as owner1 for the settings repo
+  - leave every file as it is
+Same as: mksync setup --profile personal --reach all --name wk1-laptop --claude none --mode pull-only --existing stop
+  Git signs in to github.com as owner1 in <REPO>
+Stopped: the record is written, no file was changed.
+
+Done. Your files were left as they are; mksync diff shows what differs.

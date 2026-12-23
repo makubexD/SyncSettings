@@ -4,6 +4,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "no
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
+  createOnGitHub,
   folderHasEntries,
   halfDoneStarter,
   moveCopy,
@@ -259,4 +260,47 @@ describe("halfDoneStarter", () => {
   test("should be false when the folder isn't a repo", () => {
     expect(halfDoneStarter(scratch)).toBe(false);
   });
+});
+
+describe("createOnGitHub", () => {
+  let scratch: string;
+  const savedGh = process.env.GH;
+
+  beforeEach(() => {
+    scratch = mkdtempSync(join(tmpdir(), "settings-repo-test-"));
+  });
+
+  afterEach(() => {
+    if (savedGh === undefined) {
+      delete process.env.GH;
+    } else {
+      process.env.GH = savedGh;
+    }
+    rmSync(scratch, { recursive: true, force: true });
+  });
+
+  test.skipIf(process.platform === "win32")(
+    "should set origin to the HTTPS address when gh added an SSH one",
+    async () => {
+      // Arrange: a gh that, like git_protocol ssh, adds an SSH origin.
+      const folder = join(scratch, "settings");
+      spawnSync("git", ["init", "-q", folder]);
+      const stub = join(scratch, "gh");
+      writeFileSync(
+        stub,
+        `#!/usr/bin/env bash\ngit -C '${folder}' remote add origin git@github.com:${YOU}/s.git\n`,
+        { mode: 0o755 },
+      );
+      process.env.GH = stub;
+
+      // Act
+      const made = await createOnGitHub("s", folder, `${YOU}/s`);
+
+      // Assert
+      expect(made.ok).toBe(true);
+      expect(git(folder, ["config", "--get", "remote.origin.url"])).toBe(
+        `https://github.com/${YOU}/s.git`,
+      );
+    },
+  );
 });

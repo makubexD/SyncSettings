@@ -1577,7 +1577,8 @@ and the Ubuntu bootstrap are built into the program; setup makes or clones the s
 leak-scan workflow is current; `mksync config migrate` waits for the first config version above 2. Still open:
 
 - Which command refreshes an out-of-date leak-scan workflow in a settings repo (S3).
-- Phase 10 part B's attestation removal, reversed or kept for the public program's releases.
+- Phase 10 part B's attestation removal, reversed or kept for the public program's releases. **Kept** (S4,
+  2026-12-22, the user's choice): `SHA256SUMS` stays the only check, and the public releases stay unattested.
 - The migration order for the work machines, work #2 last.
 
 ### Migrations

@@ -26,6 +26,7 @@ run_layer unit bun test src tools
 run_layer config bun run tools/check-config.ts
 run_layer build bun run build
 run_layer parity-program tests/parity/run.sh --engine dist/mksync
+run_layer installer tests/linux/install.sh
 
 # Node 22.18 runs the TypeScript source with no flag. nvm keeps node off PATH
 # until its shell is loaded; sourcing must not fail the run under set -u/-e.

@@ -1,5 +1,6 @@
 auth status
 api user
+auth token
 repo view
 api -H
 repo clone

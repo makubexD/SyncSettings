@@ -263,7 +263,7 @@ function gitLoginLines(login: GitLoginFact | undefined): string[] {
   return [
     checkLine(
       "WARN",
-      "git login: git signs in as another GitHub account; run the install line again",
+      "git login: git signs in as another GitHub account; run mksync setup again",
     ),
   ];
 }

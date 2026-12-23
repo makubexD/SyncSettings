@@ -14,7 +14,7 @@ import { hasScanBash } from "../adapters/leakscan.ts";
 import { readDriftReport } from "../adapters/packages.ts";
 import { ownerToken, runGh } from "../adapters/gh.ts";
 import { leakScanState } from "../adapters/starter.ts";
-import { originOwner, originRepo } from "../adapters/visibility.ts";
+import { isHttpsGitHub, originOwner, originRepo, originUrl } from "../adapters/visibility.ts";
 import pkg from "../../package.json" with { type: "json" };
 import { decode, run, which } from "../adapters/process.ts";
 import type { Layers } from "../adapters/snapshot.ts";
@@ -164,8 +164,8 @@ async function activeToken(
 }
 
 /**
- * The git login facts (contract "Front door", git login): none unless gh
- * signed in and holds a token for the origin's owner. The active token is
+ * The git login facts (contract "Front door", git login): none unless the
+ * origin is over HTTPS and gh holds a token for its owner. The active token is
  * asked only when the first effective helper is gh's git-credential. Nothing is written.
  */
 async function gitLoginFact(
@@ -174,6 +174,11 @@ async function gitLoginFact(
   env: Readonly<Record<string, string | undefined>>,
 ): Promise<GitLoginFact | undefined> {
   if (gh === "missing") {
+    return undefined;
+  }
+  // Over SSH the keys decide who signs in, so there is no login to check.
+  const url = await originUrl(repoRoot);
+  if (url === undefined || !isHttpsGitHub(url)) {
     return undefined;
   }
   const owner = await originOwner(repoRoot);
