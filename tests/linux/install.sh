@@ -684,6 +684,9 @@ case_install_twice() {
 # its arguments, the SYNCSETTINGS_ variables it got, and the first line of the
 # file it was given, then exits 7. cygpath -w marks the path it turns.
 make_git_bash_stubs() {
+    # make_install_path may have linked the real tools here: a write would go
+    # through the link into the real file.
+    rm -f "$t/stub/uname" "$t/stub/cygpath" "$t/stub/powershell.exe"
     cat > "$t/stub/uname" <<EOF
 #!/bin/sh
 printf 'MINGW64_NT-10.0-26200\n'
