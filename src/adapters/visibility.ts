@@ -403,14 +403,30 @@ async function readOneVisibility(
 export async function originRepo(
   repoRoot: string,
 ): Promise<GitHubRepo | undefined> {
+  const url = await originUrl(repoRoot);
+  return url === undefined ? undefined : parseGitHubOrigin(url);
+}
+
+/** `origin` as configured (`git config --get remote.origin.url`), or `undefined`. */
+export async function originUrl(repoRoot: string): Promise<string | undefined> {
   const result = await run(
     ["git", "-C", repoRoot, "config", "--get", "remote.origin.url"],
     { stdout: "pipe", stderr: "ignore" },
   );
-  if (result.code !== 0) {
-    return undefined;
-  }
-  return parseGitHubOrigin(decode(result.stdout).trim());
+  const url = result.code === 0 ? decode(result.stdout).trim() : "";
+  return url === "" ? undefined : url;
+}
+
+/** An origin git reaches github.com by over HTTPS (a `user@` allowed). */
+const HTTPS_GITHUB = /^https:\/\/(?:[^@/]+@)?github\.com\//i;
+
+/**
+ * Contract "Settings repo", the owner's GitHub login: git reaches github.com
+ * over HTTPS by `url`, so a credential helper decides who signs in. Over SSH
+ * the keys decide.
+ */
+export function isHttpsGitHub(url: string): boolean {
+  return HTTPS_GITHUB.test(url);
 }
 
 /** The owner of `originRepo`, or `undefined`. */

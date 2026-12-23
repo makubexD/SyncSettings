@@ -4,6 +4,7 @@
  * result, never an exception.
  */
 
+import { spawnSync } from "node:child_process";
 import { decode, run } from "./process.ts";
 
 /** How long `gh pr create` may take before it is killed. */
@@ -13,7 +14,7 @@ const PR_TIMEOUT_MS = 60_000;
 const TOKEN_TIMEOUT_MS = 10_000;
 
 /** The names GitHub allows for an account: letters, digits and hyphens. */
-const OWNER_NAME = /^[A-Za-z0-9-]{1,39}$/;
+export const OWNER_NAME = /^[A-Za-z0-9-]{1,39}$/;
 
 /** The variable `gh` reads its token from. */
 const TOKEN_VARIABLE = "GH_TOKEN";
@@ -63,31 +64,61 @@ export function ghEnv(token: string): Record<string, string | undefined> {
 }
 
 // shortcut: a module-level cache, one `gh auth token` per owner per process;
-// the answers are promises so concurrent callers share one run.
+// the answers are promises so concurrent callers share one run, and a settled
+// answer is kept too, so the synchronous reader shares the same cache.
 const tokenCache = new Map<string, Promise<string | undefined>>();
+const tokenAnswers = new Map<string, string | undefined>();
 
 /** Forget every cached owner token; the tests call it between cases. */
 export function resetOwnerTokenCache(): void {
   tokenCache.clear();
+  tokenAnswers.clear();
+}
+
+/** The `gh auth token` arguments for `owner`. */
+function tokenArgs(owner: string): readonly string[] {
+  return ["auth", "token", "--hostname", "github.com", "--user", owner];
+}
+
+/** The token a finished `gh auth token` printed, or `undefined`. */
+function tokenFrom(code: number | null, stdout: string): string | undefined {
+  const token = code === 0 ? stdout.trim() : "";
+  return token === "" ? undefined : token;
+}
+
+/**
+ * `ownerToken`, synchronously, for a check that can't wait (setup's which
+ * step): the same rule and the same cache.
+ */
+export function ownerTokenNow(owner: string | undefined): string | undefined {
+  if (owner === undefined || !OWNER_NAME.test(owner)) {
+    return undefined;
+  }
+  if (tokenAnswers.has(owner)) {
+    return tokenAnswers.get(owner);
+  }
+  const result = spawnSync(ghBinary(), [...tokenArgs(owner)], {
+    encoding: "utf8",
+    timeout: TOKEN_TIMEOUT_MS,
+    windowsHide: true,
+    stdio: ["ignore", "pipe", "ignore"],
+  });
+  const token = tokenFrom(result.error === undefined ? result.status : null, result.stdout ?? "");
+  tokenAnswers.set(owner, token);
+  tokenCache.set(owner, Promise.resolve(token));
+  return token;
 }
 
 async function readOwnerToken(owner: string): Promise<string | undefined> {
-  const result = await run(
-    [ghBinary(), "auth", "token", "--hostname", "github.com", "--user", owner],
-    {
-      stdout: "pipe",
-      stderr: "ignore",
-      timeoutMs: TOKEN_TIMEOUT_MS,
-    },
-  );
-  if (result.timedOut === true || result.notStarted === true) {
-    return undefined;
-  }
-  if (result.code !== 0) {
-    return undefined;
-  }
-  const token = decode(result.stdout).trim();
-  return token === "" ? undefined : token;
+  const result = await run([ghBinary(), ...tokenArgs(owner)], {
+    stdout: "pipe",
+    stderr: "ignore",
+    timeoutMs: TOKEN_TIMEOUT_MS,
+  });
+  const failed = result.timedOut === true || result.notStarted === true;
+  const token = tokenFrom(failed ? null : result.code, decode(result.stdout));
+  tokenAnswers.set(owner, token);
+  return token;
 }
 
 /**

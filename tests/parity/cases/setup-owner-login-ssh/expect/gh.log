@@ -1,0 +1,7 @@
+auth status
+repo view
+auth status
+auth token
+GH_TOKEN=tok-owner1 repo view
+auth status
+repo view

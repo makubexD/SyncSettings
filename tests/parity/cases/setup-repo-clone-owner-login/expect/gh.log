@@ -1,0 +1,9 @@
+auth status
+api user
+auth token
+GH_TOKEN=tok-parity-user repo view
+GH_TOKEN=tok-parity-user api -H
+GH_TOKEN=tok-parity-user repo clone
+auth status
+auth token
+repo view

@@ -5,49 +5,37 @@ change arrives as a pull request, and nothing reaches `master` until the PR is r
 
 ## Install
 
-The install goes through the [GitHub CLI](https://cli.github.com) (`gh`), signed in to your GitHub account: the repo
-is private, and a signed-in `gh` is what fetches the installer, clones the repo and downloads the program.
-
-Linux, in a terminal:
+Linux or macOS 13 or newer (macOS needs [Homebrew](https://brew.sh); the installer then asks to run
+`brew install bash jq`), in a terminal:
 
 ```bash
-sudo apt-get install gh
-gh auth login
-gh api -H 'Accept: application/vnd.github.raw' repos/makubexD/SyncSettings/contents/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/makubexD/SyncSettings/master/install.sh | bash
 ```
 
-macOS 13 or newer, in a terminal, with [Homebrew](https://brew.sh) installed (the installer then asks to run
-`brew install bash jq`):
-
-```bash
-brew install gh
-gh auth login
-gh api -H 'Accept: application/vnd.github.raw' repos/makubexD/SyncSettings/contents/install.sh | bash
-```
-
-Windows, in PowerShell (the 5.1 that comes with Windows is enough). Open a new window after installing `gh`, so it is
-on `PATH`:
+Windows, in PowerShell, cmd or Git Bash (the PowerShell 5.1 that comes with Windows is enough):
 
 ```powershell
-winget install --id GitHub.cli -e
-# open a new PowerShell window, then:
-gh auth login
-gh api -H 'Accept: application/vnd.github.raw' repos/makubexD/SyncSettings/contents/install.ps1 | Out-String | iex
+powershell -NoProfile -ExecutionPolicy Bypass -c "irm https://raw.githubusercontent.com/makubexD/SyncSettings/master/install.ps1 | iex"
 ```
 
+In Git Bash the Linux line works too: it runs the Windows one for you.
+
 Each one asks before installing a missing tool (`git`, `jq` and `diffutils` on Linux, `bash` and `jq` on macOS, Git
-and the GitHub CLI on Windows), clones the repo to `~/SyncSettings`
-(`%USERPROFILE%\SyncSettings`), downloads the `mksync` program for your system from the latest
-[release](https://github.com/makubexD/SyncSettings/releases), checks that it's the file the release published, puts it
-on your `PATH`, and runs `mksync setup`. On Windows, open a new window afterwards so it finds `mksync`. With no terminal
-to ask in (CI, a script), the install still succeeds and ends with `Setup needs a terminal. Run mksync setup when
-ready.`
+and the [GitHub CLI](https://cli.github.com) on Windows), downloads the `mksync` program for your system from the
+latest [release](https://github.com/makubexD/SyncSettings/releases), checks that it's the file the release published,
+puts it on your `PATH`, and runs `mksync setup` in the folder you started it from. On Windows, open a new window
+afterwards so it finds `mksync`. With no terminal to ask in (CI, a script), the install still succeeds and ends with
+`Setup needs a terminal. Run mksync setup when ready.`
+
+Your settings live in a private GitHub repo of your own, which setup makes or clones with `gh`: install the GitHub
+CLI and run `gh auth login` first (Linux: `sudo apt-get install gh`; macOS: `brew install gh`).
 
 Setup asks a few questions, one at a time, each with a suggestion (Enter takes it) and a hint. Type `<` to go back.
 Before anything is written it shows what it will do, with `Run`, `Back`, `Change an answer` and `Don't run`; Ctrl-C
 before `Run` writes nothing. Run from a script or a pipe, it prints plain lines instead and takes its answers from
 flags (`mksync setup --help`) and from any lines piped in; with neither a terminal nor an answer piped in, it stops at
-its first question with `ERROR: setup needs a terminal or --yes.`, exit 2. The
+its first question with `ERROR: setup needs a terminal or --yes.` (with no settings repo yet:
+`ERROR: mksync setup needs a terminal, or --create-repo <name> or --clone-repo <owner/name> with --yes.`), exit 2. The
 [first run](docs/daily-workflow.md#the-first-run) shows both.
 
 On a machine with no settings repo yet, setup first asks for one: make a new private repo from mksync's starter
@@ -57,26 +45,25 @@ before `Run`. `mksync doctor` then says whether the repo is private and whether 
 push` updates that check after you update mksync.
 
 To update the program later, run `mksync update`. Your settings come with `mksync pull`. Running the install line again
-also works: it updates the clone and the program.
+also works: it updates the program.
 
-If your machine won't run a downloaded program (a work policy, for example), install it to run from the clone instead.
-That needs [Bun](https://bun.sh) or [Node](https://nodejs.org) 22.18 or newer:
+If your machine won't run a downloaded program (a work policy, for example), install it to run from a clone of this
+repo instead (in `~/SyncSettings`). That needs [Bun](https://bun.sh) or [Node](https://nodejs.org) 22.18 or newer:
 
 ```bash
-gh api -H 'Accept: application/vnd.github.raw' repos/makubexD/SyncSettings/contents/install.sh | bash -s -- --runtime node
+curl -fsSL https://raw.githubusercontent.com/makubexD/SyncSettings/master/install.sh | bash -s -- --runtime node
 ```
 
 ```powershell
-$env:SYNCSETTINGS_RUNTIME = 'node'; gh api -H 'Accept: application/vnd.github.raw' repos/makubexD/SyncSettings/contents/install.ps1 | Out-String | iex
+$env:SYNCSETTINGS_RUNTIME = 'node'; irm https://raw.githubusercontent.com/makubexD/SyncSettings/master/install.ps1 | iex
 ```
 
 Use `bun` instead of `node` for Bun. Installed this way, `mksync update` says to use `git pull` in the clone instead.
 
-**Two GitHub accounts on one machine** (a work account and your own): the installer sets the clone to sign in as the
-repo's owner, and `mksync` runs `gh` with the owner's token, so your active `gh` account can stay the work one. Sign in
-to both first (`gh auth login` for each). If the repo is private and your active account can't see it, the install
-line itself fails: run `gh auth switch --user <you>` before it and switch back after. `mksync doctor` reads
-`OK git login` when the clone is set.
+**Two GitHub accounts on one machine** (a work account and your own): setup clones your settings repo as its owner
+and, over HTTPS, sets it to sign in as the owner, and `mksync` runs `gh` with the owner's token, so your active `gh` account can
+stay the work one. Sign in to both first (`gh auth login` for each). `mksync doctor` reads `OK git login` when the
+settings repo is set; when it warns, run `mksync setup` again.
 
 `SYNCSETTINGS_REPO_URL`, `SYNCSETTINGS_DIR` and the other `SYNCSETTINGS_*` variables change the defaults, for example
 for a fork; the [install section](docs/sync-contract.md#install) lists them all.

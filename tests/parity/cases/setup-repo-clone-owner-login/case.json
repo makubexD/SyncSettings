@@ -1,0 +1,86 @@
+{
+  "description": "setup --clone-repo on a machine whose active gh account isn't the repo's owner: the checks and the clone run with the owner's token, and the login run step sets the clone to sign in as the owner, so doctor says OK git login (Settings repo, the owner's GitHub login).",
+  "os": [
+    "linux"
+  ],
+  "git": "remote",
+  "configV2": {
+    "schemaVersion": 2,
+    "excludePatterns": [
+      "*.bak"
+    ],
+    "modules": {
+      "unsorted": {
+        "description": "Entries converted from v1, not sorted yet."
+      }
+    },
+    "entries": [
+      {
+        "file": "parity/a.conf",
+        "module": "unsorted",
+        "merge": "whole",
+        "localPath": "~/.config/parity/a.conf",
+        "description": "Parity case file"
+      }
+    ]
+  },
+  "env": {
+    "SYNC_HOSTNAME": "wk1-laptop",
+    "SYNC_DOMAIN": "",
+    "SYNC_TOOLS": "git,gh,claude"
+  },
+  "stubs": [
+    "gh"
+  ],
+  "ghRepos": {
+    "parity-user/taken": {
+      "visibility": "PRIVATE",
+      "from": "seed"
+    },
+    "parity-user/settings": {
+      "visibility": "PRIVATE",
+      "from": "seed"
+    },
+    "parity-user/notsettings": {
+      "visibility": "PRIVATE"
+    }
+  },
+  "commands": [
+    {
+      "command": "args",
+      "argv": [
+        "setup",
+        "--clone-repo",
+        "parity-user/settings",
+        "--profile",
+        "personal",
+        "--reach",
+        "all",
+        "--name",
+        "wk1-laptop",
+        "--claude",
+        "none",
+        "--mode",
+        "pull-only",
+        "--existing",
+        "stop",
+        "--no-bootstrap",
+        "--yes"
+      ],
+      "cwd": "home",
+      "stderr": true
+    },
+    {
+      "command": "args",
+      "argv": [
+        "doctor"
+      ],
+      "cwd": "home",
+      "stderr": true
+    }
+  ],
+  "ghAccounts": [
+    "work-user",
+    "parity-user"
+  ]
+}
