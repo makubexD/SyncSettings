@@ -4,11 +4,11 @@
  * prints.
  */
 
-import type { MergeType } from "../config/types.ts";
 import type { Values } from "../values/sanitize.ts";
-import { parseJsonBytes } from "../merge/json.ts";
+import { parseKeyedBytes } from "../merge/json.ts";
 import { heldDiffers, withHeldKeys } from "./held.ts";
-import { gitKeyCell, jsonCellText, listedPaths } from "./settings.ts";
+import type { HoldEntry } from "./held.ts";
+import { gitKeyCell, jsonCellText, keyPathsOf } from "./settings.ts";
 import type { FileStep, RunPlan, StepAction } from "./types.ts";
 
 /** The preview's word for a side that doesn't set the key. */
@@ -47,7 +47,7 @@ function previewLine(line: string): string {
  * compact value, cut; `(none)` when it doesn't set the key.
  */
 export function revertCell(
-  merge: MergeType,
+  entry: HoldEntry,
   bytes: Uint8Array | undefined,
   key: string,
   values: Values,
@@ -55,14 +55,15 @@ export function revertCell(
   if (bytes === undefined) {
     return NO_VALUE;
   }
-  if (merge === "gitconfig") {
+  if (entry.merge === "gitconfig") {
     return gitKeyCell(bytes, key, values) ?? NO_VALUE;
   }
-  const value = parseJsonBytes(bytes);
+  const arrayKeys = entry.arrayKeys ?? {};
+  const value = parseKeyedBytes(bytes, arrayKeys);
   if (value === undefined) {
     return NO_VALUE;
   }
-  const listed = listedPaths(value).get(key) ?? {
+  const listed = keyPathsOf(value, arrayKeys).get(key) ?? {
     keyPath: [key.endsWith(ARRAY_SUFFIX) ? key.slice(0, -ARRAY_SUFFIX.length) : key],
     array: key.endsWith(ARRAY_SUFFIX),
   };
@@ -107,7 +108,7 @@ function writesLocal(
 export function revertedPlan(
   plan: RunPlan,
   localPath: string,
-  merge: MergeType,
+  entry: HoldEntry,
   key: string | undefined,
   local: Uint8Array | undefined,
 ): RevertOutcome {
@@ -116,7 +117,7 @@ export function revertedPlan(
   if (
     key !== undefined &&
     local !== undefined &&
-    withHeldKeys(merge, local, local, [key], "\n") === undefined
+    withHeldKeys(entry, local, local, [key], "\n") === undefined
   ) {
     return { kind: "unreadable" };
   }
@@ -135,12 +136,12 @@ export function revertedPlan(
       if (action.kind !== "writeLocal" || action.path !== localPath) {
         return item;
       }
-      if (heldDiffers(merge, action.bytes, local, { whole: false, keys: [key] }) === 0) {
+      if (heldDiffers(entry, action.bytes, local, { whole: false, keys: [key] }) === 0) {
         same = true;
         return item;
       }
       const eol = new TextDecoder().decode(action.bytes).includes(CRLF) ? CRLF : "\n";
-      const bytes = withHeldKeys(merge, local, action.bytes, [key], eol);
+      const bytes = withHeldKeys(entry, local, action.bytes, [key], eol);
       if (bytes === undefined) {
         failed = true;
         return item;

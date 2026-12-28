@@ -1,0 +1,1 @@
+ERROR dotfiles/windows/parity/settings.json new setting profiles.list[guid={d}]: needs a destination

@@ -1,0 +1,22 @@
+{
+  "name": "home-desk",
+  "profile": "personal",
+  "os": "windows",
+  "hostname": "home-desk",
+  "domain": null,
+  "claude": "claude-deepseek",
+  "pullOnly": false,
+  "modules": {
+    "add": [],
+    "remove": []
+  },
+  "values": {},
+  "replaced": [],
+  "retired": false,
+  "held": [
+    {
+      "file": "parity/settings.json",
+      "key": "profiles.list[guid={a}].font.size"
+    }
+  ]
+}

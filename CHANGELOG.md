@@ -6,6 +6,16 @@ Newest first. Each release is a `v<x.y.z>` tag on `master`; update a machine wit
 
 ### Added
 
+- A `json` entry's `arrayKeys` names arrays whose items match by one field (`{"profiles.list": "guid"}`): items with the
+  same value merge key by key, a changed field goes to the layer that set it, and a keyed item's path prints and is
+  typed as `<array>[<field>=<value>]` (`profiles.list[guid={…}].font.size`) in the preview, `mksync setting list` and
+  `setting move`, `hold`, `unhold` and `revert`, which also take a whole item (`profiles.list[guid={…}]`). Type a keyed
+  path in single quotes: PowerShell and zsh act on `{}` and `[]`. An item without the field, or two with the same
+  value, stop that file with `ERROR` rather than guess.
+- Windows Terminal's `settings.json` merges as `json` keyed by item (profiles by `guid`, schemes and themes by `name`,
+  actions by `id`, keybindings by `keys`), so a job's own terminal profiles can live in its profile layer and editing
+  one field of a shared profile no longer removes it from every machine. The repo's file stays the Windows layer, so
+  every machine first sees it matching the repo.
 - `mksync setting hold <file> [<key>]` and `mksync setting unhold`: keep one `json` or `gitconfig` key, or a whole
   file, as it is on this machine. Pull keeps the local value, push never sends it, and `status` and `diff` only count
   held differences, never showing their values. The hold list is the record's new `held` field; `mksync setting list`

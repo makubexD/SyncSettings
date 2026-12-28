@@ -14,7 +14,7 @@ import type { Layer, SelectedEntry } from "../core/layers/select.ts";
 import { onlyRemoves } from "../core/json/removal.ts";
 import { jsonEqual } from "../core/json/value.ts";
 import { gitConfigJson } from "../core/merge/gitconfig.ts";
-import { parseJsonBytes } from "../core/merge/json.ts";
+import { parseKeyedBytes } from "../core/merge/json.ts";
 import { conflictBlock, conflictBody } from "../core/plan/conflict.ts";
 import { diffView } from "../core/plan/diff-view.ts";
 import type { KeptIn, ViewBody, ViewFile } from "../core/plan/diff-view.ts";
@@ -270,6 +270,7 @@ export function removesOnly(
   before: Uint8Array,
   after: Uint8Array | undefined,
   merge: MergeType,
+  arrayKeys: Readonly<Record<string, string>> = {},
 ): boolean {
   if (after === undefined) {
     return merge === "json" || merge === "gitconfig";
@@ -289,8 +290,8 @@ export function removesOnly(
   if (merge !== "json") {
     return false;
   }
-  const old = parseJsonBytes(before);
-  const now = parseJsonBytes(after);
+  const old = parseKeyedBytes(before, arrayKeys);
+  const now = parseKeyedBytes(after, arrayKeys);
   return old !== undefined && now !== undefined && onlyRemoves(old, now);
 }
 
@@ -319,6 +320,7 @@ function withoutUnapplied(
         stored,
         mine.get(slot.repoPath),
         entry.merge,
+        entry.arrayKeys,
       );
       if (untouched || removing) {
         tree.set(slot.repoPath, stored);

@@ -12,7 +12,8 @@ import { jsonEqual } from "../json/value.ts";
 import type { JsonValue } from "../json/value.ts";
 import type { Layer, LayerName, SelectedEntry } from "../layers/select.ts";
 import { moveGitKey, parseText, readKeys } from "../merge/gitconfig.ts";
-import { parseJsonBytes } from "../merge/json.ts";
+import type { ArrayKeys } from "../json/keyed.ts";
+import { parseJsonBytes, parseKeyedBytes } from "../merge/json.ts";
 import type { JsonLayer } from "../merge/json.ts";
 import { formatLine } from "../status.ts";
 import { fileLabel } from "./changes.ts";
@@ -27,7 +28,7 @@ import {
   gitCellValue,
   gitListedKey,
   jsonCellText,
-  listedPaths,
+  keyPathsOf,
 } from "./settings.ts";
 import type { ListedPath } from "./settings.ts";
 import type { Values } from "../values/sanitize.ts";
@@ -75,9 +76,11 @@ interface FoundGitKey {
 /** The narrowest json layer that sets the key: its slot, value and path. */
 interface FoundKey {
   readonly layer: Layer;
+  /** The layer's value, its keyed arrays keyed. */
   readonly value: JsonValue;
   readonly key: string;
   readonly listed: ListedPath;
+  readonly arrayKeys: ArrayKeys;
 }
 
 function refused(
@@ -125,18 +128,19 @@ function findKey(
     if (layer === undefined || bytes === undefined) {
       continue;
     }
-    const value = parseJsonBytes(bytes);
+    const arrayKeys = entry.entry.arrayKeys ?? {};
+    const value = parseKeyedBytes(bytes, arrayKeys);
     if (value === undefined) {
       continue;
     }
-    const paths = listedPaths(value);
+    const paths = keyPathsOf(value, arrayKeys);
     const raw =
       paths.has(key) || key !== gitListedKey(key, values)
         ? key
         : [...paths.keys()].find((path) => gitListedKey(path, values) === key);
     const listed = raw === undefined ? undefined : paths.get(raw);
     if (raw !== undefined && listed !== undefined) {
-      return { layer, value, key: raw, listed };
+      return { layer, value, key: raw, listed, arrayKeys };
     }
   }
   return undefined;
@@ -228,7 +232,9 @@ function itemsToMove(
   }
   const targetBytes = slots.find((slot) => slot.name === to)?.bytes;
   const target = valueAt(
-    targetBytes === undefined ? undefined : parseJsonBytes(targetBytes),
+    targetBytes === undefined
+      ? undefined
+      : parseKeyedBytes(targetBytes, found.arrayKeys),
     found.listed.keyPath,
   );
   const held = target?.kind === "array" ? target.items : [];
@@ -254,6 +260,8 @@ function moveKey(
       from,
       to,
       REPO_EOL,
+      undefined,
+      found.arrayKeys,
     );
   }
   let moved: Result<readonly JsonLayer[], string> = { ok: true, value: slots };
@@ -270,6 +278,7 @@ function moveKey(
       to,
       REPO_EOL,
       item,
+      found.arrayKeys,
     );
   }
   return moved;

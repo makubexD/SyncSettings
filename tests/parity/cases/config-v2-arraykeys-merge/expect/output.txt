@@ -1,0 +1,1 @@
+ERROR: sync-config.json: entry parity/settings.json can not use arrayKeys with merge whole.

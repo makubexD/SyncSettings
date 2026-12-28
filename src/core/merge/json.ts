@@ -1,6 +1,8 @@
 import type { Result } from "../config/types.ts";
 import { jsonEqual, parseJson, writeJson } from "../json/value.ts";
 import type { JsonValue } from "../json/value.ts";
+import { keyArrays, keyedPathText, unkeyArrays } from "../json/keyed.ts";
+import type { ArrayKeys } from "../json/keyed.ts";
 import type { LayerName } from "../layers/select.ts";
 import type { LayerChange, LayerFile, NewSetting } from "./types.ts";
 
@@ -264,15 +266,32 @@ export function parseJsonBytes(bytes: Uint8Array): JsonValue | undefined {
   return parsed.ok ? parsed.value : undefined;
 }
 
+/** `bytes` parsed as `parseJsonBytes` does, with the keyed arrays keyed
+ * (contract "json entries, item keys"); undefined when either step fails. */
+export function parseKeyedBytes(
+  bytes: Uint8Array,
+  arrayKeys: ArrayKeys,
+): JsonValue | undefined {
+  const parsed = parseJsonBytes(bytes);
+  if (parsed === undefined) {
+    return undefined;
+  }
+  const keyed = keyArrays(parsed, arrayKeys);
+  return keyed.ok ? keyed.value : undefined;
+}
+
 function hasRemoveMarker(value: JsonValue): boolean {
   return value.kind === "object" && value.entries.has(REMOVE_MARKER);
 }
 
-function parseLayer(layer: LayerFile): Result<JsonValue, string> {
+function parseLayer(
+  layer: LayerFile,
+  arrayKeys: ArrayKeys,
+): Result<JsonValue, string> {
   const parsed = parseJsonBytes(layer.bytes);
   return parsed === undefined
     ? { ok: false, error: `not valid JSON: ${layer.repoPath}` }
-    : { ok: true, value: parsed };
+    : keyArrays(parsed, arrayKeys);
 }
 
 /**
@@ -325,7 +344,8 @@ function applyLocalOnlyKeys(
  * A layer that isn't valid JSON is the error `not valid JSON: <layer path>`,
  * naming the first failing layer. `localOnlyKeys` are exact top-level key
  * names, never key paths, as VS Code keys such as `window.zoomLevel` contain
- * dots.
+ * dots. `arrayKeys` names the keyed arrays (contract "json entries, item
+ * keys"); a layer whose keyed array can't be keyed is refused with its note.
  */
 export function mergeJson(
   layers: readonly LayerFile[],
@@ -334,10 +354,11 @@ export function mergeJson(
     readonly bytes: Uint8Array | undefined;
     readonly localOnlyKeys: readonly string[];
   },
+  arrayKeys: ArrayKeys = {},
 ): Result<Uint8Array, string> {
   const values: JsonValue[] = [];
   for (const layer of layers) {
-    const parsed = parseLayer(layer);
+    const parsed = parseLayer(layer, arrayKeys);
     if (!parsed.ok) {
       return parsed;
     }
@@ -350,10 +371,10 @@ export function mergeJson(
   if (!merged.ok) {
     return merged;
   }
-  const result =
-    local === undefined
-      ? merged.value
-      : applyLocalOnlyKeys(merged.value, local);
+  const result = unkeyArrays(
+    local === undefined ? merged.value : applyLocalOnlyKeys(merged.value, local),
+    arrayKeys,
+  );
   return { ok: true, value: new TextEncoder().encode(writeJson(result, eol)) };
 }
 
@@ -391,13 +412,10 @@ interface SplitState {
 
 interface SplitContext {
   readonly states: readonly SplitState[];
+  readonly arrayKeys: ArrayKeys;
   readonly destinations: ReadonlyMap<string, LayerName>;
   readonly hasRecord: boolean;
   readonly newSettings: NewSetting[];
-}
-
-function joinPath(segments: readonly string[]): string {
-  return segments.join(".");
 }
 
 /** Whether `value` holds every key of `segments`, each inside an object. */
@@ -686,6 +704,23 @@ function restoreRemovedItem(
   return true;
 }
 
+/** For a new item of a keyed array, the slot a `destinations` entry for the
+ * array's `[]` path names (contract "json entries, item keys"). */
+function keyedArrayTarget(
+  segments: readonly string[],
+  context: SplitContext,
+): SplitState | undefined {
+  const arraySegments = segments.slice(0, -1);
+  if (context.arrayKeys[arraySegments.join(".")] === undefined) {
+    return undefined;
+  }
+  const arrayPath = keyedPathText(arraySegments, context.arrayKeys);
+  const destination = context.destinations.get(`${arrayPath}[]`);
+  return destination === undefined
+    ? undefined
+    : context.states.find((state) => state.name === destination);
+}
+
 function addNewKey(
   segments: readonly string[],
   value: JsonValue,
@@ -694,8 +729,10 @@ function addNewKey(
   if (restoreRemovedKey(segments, value, context)) {
     return;
   }
-  const path = joinPath(segments);
-  const target = resolveNewSettingTarget(path, context);
+  const path = keyedPathText(segments, context.arrayKeys);
+  const target =
+    resolveNewSettingTarget(path, context) ??
+    keyedArrayTarget(segments, context);
   if (target === undefined) {
     context.newSettings.push({ path, value });
     return;
@@ -712,7 +749,7 @@ function addNewArrayItem(
   if (restoreRemovedItem(segments, item, context)) {
     return;
   }
-  const arrayPath = joinPath(segments);
+  const arrayPath = keyedPathText(segments, context.arrayKeys);
   const itemPath = `${arrayPath}[]`;
   const target = resolveNewSettingTarget(itemPath, context);
   if (target === undefined) {
@@ -913,21 +950,32 @@ export function splitJson(
     readonly localOnlyKeys?: readonly string[];
     /** With a record, a one-layer entry's new setting is asked, not placed. */
     readonly hasRecord?: boolean;
+    /** The keyed arrays (contract "json entries, item keys"). */
+    readonly arrayKeys?: ArrayKeys;
   },
 ): Result<JsonSplit, string> {
-  const localValue = parseJsonBytes(local);
-  if (localValue === undefined) {
+  const arrayKeys = options.arrayKeys ?? {};
+  const parsedLocal = parseJsonBytes(local);
+  if (parsedLocal === undefined) {
     return { ok: false, error: INVALID_JSON };
   }
+  const keyedLocal = keyArrays(parsedLocal, arrayKeys);
+  if (!keyedLocal.ok) {
+    return keyedLocal;
+  }
+  const localValue = keyedLocal.value;
 
   const states: SplitState[] = [];
   const values: JsonValue[] = [];
   for (const layer of layers) {
-    const parsed =
-      layer.bytes === undefined ? undefined : parseJsonBytes(layer.bytes);
-    if (layer.bytes !== undefined && parsed === undefined) {
-      return { ok: false, error: `not valid JSON: ${layer.repoPath}` };
+    const keyed =
+      layer.bytes === undefined
+        ? undefined
+        : parseLayer({ repoPath: layer.repoPath, bytes: layer.bytes }, arrayKeys);
+    if (keyed !== undefined && !keyed.ok) {
+      return keyed;
     }
+    const parsed = keyed?.value;
     states.push({
       name: layer.name,
       repoPath: layer.repoPath,
@@ -954,6 +1002,7 @@ export function splitJson(
 
   const context: SplitContext = {
     states,
+    arrayKeys,
     destinations: options.destinations ?? EMPTY_DESTINATIONS,
     hasRecord: options.hasRecord ?? false,
     newSettings: [],
@@ -977,7 +1026,9 @@ export function splitJson(
     if (state.changed && state.value !== undefined) {
       changes.push({
         repoPath: state.repoPath,
-        bytes: new TextEncoder().encode(writeJson(state.value, "\n")),
+        bytes: new TextEncoder().encode(
+          writeJson(unkeyArrays(state.value, arrayKeys), "\n"),
+        ),
       });
     }
   }

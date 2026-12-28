@@ -1,0 +1,4 @@
+Move parity settings.json profiles.list[guid={b}]: {"guid":"{b}","name":"B"}
+  from Windows machines to profile personal
+ADDED profiles/personal/parity/settings.json
+Moved.

@@ -20,12 +20,12 @@ const DRIVE_LETTER_RE = /^[A-Za-z]:/;
 
 // Fields a merge can not use, in the order the first present one is named.
 const DISALLOWED_FIELDS: Readonly<Record<MergeType, readonly string[]>> = {
-  dir: ["sanitize", "dconfPath", "keys"],
-  dconf: ["localPath", "sanitize"],
-  whole: ["dconfPath", "keys"],
+  dir: ["sanitize", "dconfPath", "keys", "arrayKeys"],
+  dconf: ["localPath", "sanitize", "arrayKeys"],
+  whole: ["dconfPath", "keys", "arrayKeys"],
   json: ["dconfPath", "keys"],
-  import: ["dconfPath", "keys"],
-  gitconfig: ["dconfPath", "keys"],
+  import: ["dconfPath", "keys", "arrayKeys"],
+  gitconfig: ["dconfPath", "keys", "arrayKeys"],
 };
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -206,6 +206,8 @@ interface ConfigMessages {
   readonly insideDir: (file: string, dir: string) => string;
   readonly trailingSlash: (file: string) => string;
   readonly keys: (file: string) => string;
+  readonly arrayKeys: (file: string) => string;
+  readonly nestedArrayKey: (file: string, path: string, outer: string) => string;
   readonly localPathsKey: (file: string, key: string) => string;
   readonly defaultEnv: (file: string) => string;
   readonly suggest: (file: string) => string;
@@ -243,6 +245,10 @@ function configMessages(configFile: string): ConfigMessages {
     insideDir: (file, dir) => `${prefix}: entry ${file} is inside dir entry ${dir}.`,
     trailingSlash: (file) => `${prefix}: entry ${file} has a trailing / in file.`,
     keys: (file) => `${prefix}: entry ${file} needs keys as a non-empty list of strings.`,
+    arrayKeys: (file) =>
+      `${prefix}: entry ${file} needs arrayKeys as an object of non-empty field names.`,
+    nestedArrayKey: (file, path, outer) =>
+      `${prefix}: entry ${file} has arrayKeys path ${path} inside keyed path ${outer}.`,
     localPathsKey: (file, key) => `${prefix}: entry ${file} has an unknown localPaths key ${key}.`,
     defaultEnv: (file) => `${prefix}: entry ${file} has an invalid defaultEnv.`,
     suggest: (file) => `${prefix}: entry ${file} has an invalid suggest.`,
@@ -271,6 +277,30 @@ function isKeyList(value: unknown): value is readonly string[] {
     value.length > 0 &&
     value.every((item) => typeof item === "string")
   );
+}
+
+/** Whether `value` is an `arrayKeys` object: non-empty paths to non-empty field names. */
+function isArrayKeys(value: unknown): value is Record<string, string> {
+  return (
+    isRecord(value) &&
+    Object.entries(value).every(
+      ([path, field]) => path !== "" && typeof field === "string" && field !== "",
+    )
+  );
+}
+
+/** The first keyed path that lies inside another, with that other path. */
+function nestedArrayKey(
+  keys: Readonly<Record<string, string>>,
+): { readonly path: string; readonly outer: string } | undefined {
+  const paths = Object.keys(keys);
+  for (const path of paths) {
+    const outer = paths.find((other) => path.startsWith(`${other}.`));
+    if (outer !== undefined) {
+      return { path, outer };
+    }
+  }
+  return undefined;
 }
 
 function failure(message: string, code: 1 | 2): Result<ConfigV2, ConfigError> {
@@ -429,6 +459,16 @@ export function parseV2(
 
     if (merge === "dconf" && Object.hasOwn(record, "keys") && !isKeyList(record.keys)) {
       return failure(messages.keys(file), 1);
+    }
+
+    if (Object.hasOwn(record, "arrayKeys")) {
+      if (!isArrayKeys(record.arrayKeys)) {
+        return failure(messages.arrayKeys(file), 1);
+      }
+      const nested = nestedArrayKey(record.arrayKeys);
+      if (nested !== undefined) {
+        return failure(messages.nestedArrayKey(file, nested.path, nested.outer), 1);
+      }
     }
 
     parsedEntries.push({ file, merge });

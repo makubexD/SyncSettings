@@ -96,7 +96,7 @@ Every entry in `sync-config.json` today, and where it lands. The columns:
 | `dotfiles/linux/wezterm/wezterm-xwayland.desktop`       | `wezterm`          | OS (Linux)                                                                             | Linux                            | whole file | `<HOME>`: machine                                                        |
 | `dotfiles/common/vscode/settings.json`                  | `vscode`           | base                                                                                   | Linux, macOS (Windows: see Open) | JSON       | `<HOME>`: machine; `<YOUR_WORK_MARKETPLACE>`: profile                    |
 | `dotfiles/common/vscode/snippets`                       | `vscode`           | base                                                                                   | Linux, macOS (Windows: see Open) | dir        |                                                                          |
-| `dotfiles/windows/windows-terminal/settings.json`       | `windows-terminal` | OS (Windows)                                                                           | Windows                          | whole file |                                                                          |
+| `dotfiles/windows/windows-terminal/settings.json`       | `windows-terminal` | OS (Windows)                                                                           | Windows                          | JSON       |                                                                          |
 | `dotfiles/common/claude/CLAUDE.md`                      | `claude`           | base, profile adds one                                                                 | Linux, macOS; Windows in phase 7 | `@import`  |                                                                          |
 | `dotfiles/common/claude/RTK.md`                         | `rtk`              | base, `os`: Linux, macOS                                                               | Linux, macOS                     | whole file |                                                                          |
 | `dotfiles/linux/claude/settings.json`                   | `claude`           | OS (Linux) today; a base part moves to `dotfiles/common/` when Windows joins (phase 7) | Linux                            | JSON       | `<HOME>`: machine; `<YOUR_GH_OWNER>`: profile                            |
@@ -292,6 +292,10 @@ two must be exact opposites: pull right after push writes the same bytes, and pu
    aren't there yet, in that layer's order. Two items are the same when they are equal as JSON (same keys and values,
    key order ignored). This covers `permissions.allow`, each `hooks.<event>[]`, and VS Code lists such as
    `chat.plugins.marketplaces`: a layer adds items and never needs to repeat the base's.
+   An entry's `arrayKeys` names arrays whose items are matched by one field instead (Windows Terminal's profiles by
+   `guid`): items with the same value merge key by key, as objects do, and a keyed item's path is
+   `<array>[<field>=<value>]`. Decided in no-silent-loss phase 4, 2026-12-28 ([steps](plan-no-silent-loss-4.md)): with
+   whole-item equality, editing one field of a shared terminal profile removed it from every machine's layer.
 3. **Key order:** the base's keys in the base's order, then keys that only later layers have, in the order those layers
    list them. The order of a layer's file is the order it's written in the repo.
 4. **Layout:** two-space indent, one key per line, `": "` after a key, empty objects and arrays as `{}` and `[]`, and a
@@ -2381,8 +2385,8 @@ the merged result`, `no value at <path>`) prints the key path without `escapeCon
     (built on `revertGitKey` and its `json` counterpart).
   - _Layered shell rc files and Windows Terminal (phase 4)._ A shell rc is `whole`, so a machine's difference is a
     whole private copy. Open: an `import`-like merge that writes each layer beside the local file and sources it from
-    the base text, or a marked block per layer. Windows Terminal's settings: `json`, with the profile list's items
-    collected per layer, and an `os` of `windows`.
+    the base text, or a marked block per layer. Windows Terminal's settings: decided and built 2026-12-28, `json` with
+    `arrayKeys` so each item merges by its `guid` (or `name`, `id`, `keys`) ([steps](plan-no-silent-loss-4.md)).
   - _`whole` where a finer merge exists (phase 4)._ `tools/check-config.ts` could warn on `whole` for a `.json` file or
     a git config file. Open: a warning or an error, and how an entry says it means `whole`.
   - _Conciliation (after the plan)._ An on-demand command that reads every profile layer, finds keys each profile sets
@@ -2595,3 +2599,7 @@ doctor`'s `bash` line is `OK`. A work machine without Git Bash still can't push 
   `profiles/<p>/` or `machines/<m>/` prints its status line and block but the summary says `Nothing would be sent`.
   A work profile's narrowing (`docs/plan-profile-isolation-1.md`, Decided 3) makes this the usual case on a work
   machine. Fix: compare the store's folders too when the store is the clone.
+- **Windows Terminal keyed arrays (no-silent-loss phase 4 part 1, 2026-12-28; final round).** The entry keys `actions`
+  by `id` and `keybindings` by `keys` (CLI-26). An old-style action without `id`, an unbind (`"command": null`) or a
+  `keys` list stops the file with `ERROR`. Check a real Terminal file on each work machine before the first pull; if
+  one fails, take that array out of `arrayKeys` ([plan](plan-no-silent-loss-4.md#confirm-on-windows-final-round)).

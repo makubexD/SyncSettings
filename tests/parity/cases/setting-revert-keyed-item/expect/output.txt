@@ -1,0 +1,3 @@
+Revert parity settings.json profiles.list[guid={b}]: (none) -> {"guid":"{b}","name":"B"}
+UPDATE dotfiles/windows/parity/settings.json
+REVERTED parity settings.json profiles.list[guid={b}] (backup saved as settings.json.bak)

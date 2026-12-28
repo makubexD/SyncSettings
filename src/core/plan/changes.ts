@@ -1,5 +1,7 @@
 import type { MergeType, SanitizeRule } from "../config/types.ts";
 import { valueEnv } from "../values/env.ts";
+import { keyArrays, keyedPathText } from "../json/keyed.ts";
+import type { ArrayKeys } from "../json/keyed.ts";
 import { jsonEqual, parseJson } from "../json/value.ts";
 import type { JsonValue } from "../json/value.ts";
 import { gitConfigJson } from "../merge/gitconfig.ts";
@@ -224,10 +226,22 @@ function isKeyed(merge: MergeType): boolean {
   return merge === "json" || merge === "gitconfig";
 }
 
-/** A keyed entry's file as a value: the JSON, or a git config's flat
- * key-path object. */
-function keyedValue(merge: MergeType, bytes: Uint8Array): JsonValue | undefined {
-  return merge === "gitconfig" ? gitConfigJson(bytes) : parseBytes(bytes);
+/** A keyed entry's file as a value: the JSON, its keyed arrays keyed, or a
+ * git config's flat key-path object. */
+function keyedValue(
+  merge: MergeType,
+  bytes: Uint8Array,
+  arrayKeys: ArrayKeys = {},
+): JsonValue | undefined {
+  if (merge === "gitconfig") {
+    return gitConfigJson(bytes);
+  }
+  const parsed = parseBytes(bytes);
+  if (parsed === undefined) {
+    return undefined;
+  }
+  const keyed = keyArrays(parsed, arrayKeys);
+  return keyed.ok ? keyed.value : undefined;
 }
 
 function compareDrafts(left: DraftLine, right: DraftLine): number {
@@ -240,11 +254,11 @@ function compareDrafts(left: DraftLine, right: DraftLine): number {
 function diffValues(
   oldValue: JsonValue,
   newValue: JsonValue,
-  path: string,
   keyPath: readonly string[],
   lines: DraftLine[],
   formatOld: ValueFormat = valueText,
   formatNew: ValueFormat = valueText,
+  arrayKeys: ArrayKeys = {},
 ): void {
   if (oldValue.kind === "object" && newValue.kind === "object") {
     const keys = new Set([
@@ -255,7 +269,7 @@ function diffValues(
       const before = oldValue.entries.get(key);
       const after = newValue.entries.get(key);
       const childPath = [...keyPath, key];
-      const printed = childKeyPath(path, key);
+      const printed = keyedPathText(childPath, arrayKeys);
       if (before === undefined && after !== undefined) {
         lines.push({
           path: printed,
@@ -275,18 +289,18 @@ function diffValues(
         diffValues(
           before,
           after,
-          printed,
           childPath,
           lines,
           formatOld,
           formatNew,
+          arrayKeys,
         );
       }
     }
     return;
   }
   if (oldValue.kind === "array" && newValue.kind === "array") {
-    const printed = arrayKeyPath(path);
+    const printed = arrayKeyPath(keyedPathText(keyPath, arrayKeys));
     const matched = new Array<boolean>(newValue.items.length).fill(false);
     for (const item of oldValue.items) {
       const at = newValue.items.findIndex(
@@ -320,7 +334,7 @@ function diffValues(
   }
   if (!jsonEqual(oldValue, newValue)) {
     lines.push({
-      path,
+      path: keyedPathText(keyPath, arrayKeys),
       keyPath,
       kind: "M",
       what: `${formatOld(oldValue)} -> ${formatNew(newValue)}`,
@@ -334,9 +348,10 @@ function jsonDrafts(
   newValue: JsonValue,
   formatOld: ValueFormat = valueText,
   formatNew: ValueFormat = valueText,
+  arrayKeys: ArrayKeys = {},
 ): readonly DraftLine[] {
   const drafts: DraftLine[] = [];
-  diffValues(oldValue, newValue, "", [], drafts, formatOld, formatNew);
+  diffValues(oldValue, newValue, [], drafts, formatOld, formatNew, arrayKeys);
   return [...drafts].sort(compareDrafts);
 }
 
@@ -385,10 +400,11 @@ function keyedDrafts(
   newValue: JsonValue,
   formatOld: ValueFormat = valueText,
   formatNew: ValueFormat = valueText,
+  arrayKeys: ArrayKeys = {},
 ): readonly DraftLine[] {
   return merge === "gitconfig"
     ? gitconfigDrafts(oldValue, newValue, formatOld, formatNew)
-    : jsonDrafts(oldValue, newValue, formatOld, formatNew);
+    : jsonDrafts(oldValue, newValue, formatOld, formatNew, arrayKeys);
 }
 
 /** Lines split at LF or CRLF, without the empty tail a trailing newline
@@ -662,8 +678,8 @@ function exportActionChanges(
     const oldValue =
       oldBytes === undefined
         ? emptyObject()
-        : keyedValue(config.merge, oldBytes);
-    const newValue = keyedValue(config.merge, newBytes);
+        : keyedValue(config.merge, oldBytes, config.arrayKeys);
+    const newValue = keyedValue(config.merge, newBytes, config.arrayKeys);
     // shortcut: a layer file export would refuse to split doesn't parse;
     // the plan holds no action for it, so nothing is printed for it here.
     if (oldValue === undefined || newValue === undefined) {
@@ -672,7 +688,14 @@ function exportActionChanges(
     const otherLayers = layerValues(match.entry, repoFiles).filter(
       (item) => item.layer.repoPath !== match.layer.repoPath,
     );
-    return keyedDrafts(config.merge, oldValue, newValue).flatMap((draft) =>
+    return keyedDrafts(
+      config.merge,
+      oldValue,
+      newValue,
+      valueText,
+      valueText,
+      config.arrayKeys,
+    ).flatMap((draft) =>
       exportedDraftChanges(
         draft,
         match,
@@ -862,7 +885,7 @@ function layerValues(
     if (bytes === undefined) {
       continue;
     }
-    const value = keyedValue(entry.entry.merge, bytes);
+    const value = keyedValue(entry.entry.merge, bytes, entry.entry.arrayKeys);
     if (value === undefined) {
       continue;
     }
@@ -906,8 +929,8 @@ function importActionLines(
     const oldValue =
       oldBytes === undefined
         ? emptyObject()
-        : keyedValue(config.merge, oldBytes);
-    const newValue = keyedValue(config.merge, action.bytes);
+        : keyedValue(config.merge, oldBytes, config.arrayKeys);
+    const newValue = keyedValue(config.merge, action.bytes, config.arrayKeys);
     if (oldValue === undefined || newValue === undefined) {
       return [];
     }
@@ -949,6 +972,7 @@ function importActionLines(
       newValue,
       formatOld,
       formatNew,
+      config.arrayKeys,
     );
     for (const draft of drafts) {
       const layer = draftLayer(draft, match.entry, values);

@@ -46,10 +46,12 @@ function sideFiles(
  */
 const JSON_MERGE: MergeStrategy = {
   merge(layers, context) {
-    return mergeJson(layers, context.eol, {
-      bytes: context.local,
-      localOnlyKeys: context.localOnlyKeys ?? [],
-    });
+    return mergeJson(
+      layers,
+      context.eol,
+      { bytes: context.local, localOnlyKeys: context.localOnlyKeys ?? [] },
+      context.arrayKeys ?? {},
+    );
   },
 
   split(local, layers, context) {
@@ -69,6 +71,7 @@ const JSON_MERGE: MergeStrategy = {
         ? { destinations: context.destinations }
         : {}),
       localOnlyKeys: context.localOnlyKeys ?? [],
+      arrayKeys: context.arrayKeys ?? {},
       hasRecord: context.hasRecord ?? false,
     });
     if (!split.ok) {

@@ -167,7 +167,8 @@ The other shape checks stop the same way, exit 1, with these endings after `entr
 as strings`, `names unknown module <m>`, `has an unknown merge <m>`, `can not use <field> with merge <merge>`,
 `can not use escapeBackslashes with merge json`, `has elevate other than false`, `has linked other than true`,
 `needs {layer} in importName`, `has an os that is not a list of linux, macos or windows`, `lists os <os> outside module
-<m>`, `has a trailing / in file`, `needs keys as a non-empty list of strings` and `is inside dir entry <dir>`; a module
+<m>`, `has a trailing / in file`, `needs keys as a non-empty list of strings`, `needs arrayKeys as an object of non-empty field names`, `has arrayKeys
+path <p> inside keyed path <q>` and `is inside dir entry <dir>`; a module
 gets `module <m> has an os that is not a list of linux, macos or windows`, then `module <m> needs profiles as a non-empty
 list of profile names` when its `profiles` isn't a non-empty list of profile names (lowercase letters, digits and `-`,
 not a layer's name). The fields are in
@@ -1410,7 +1411,7 @@ mksync setting revert <file> [<key>] [--dry-run | --yes]
 
 `<file>` is the entry's `file` as `sync-config.json` writes it (`vscode/settings.json`), or for a `dir` entry
 `<file>/<name inside>`. `<key>` is a `json` or `gitconfig` key path exactly as the change block prints it
-(`editor.fontSize`, `permissions.allow[]`, `alias.co`): required for a `json` or `gitconfig` entry in `move` and
+(`editor.fontSize`, `permissions.allow[]`, `profiles.list[guid={61c54bbd-…}].font.size`, `alias.co`): required for a `json` or `gitconfig` entry in `move` and
 `revert`, optional in `hold` and `unhold` (no key: the whole file), refused for every other kind. Usage errors, on
 stderr, exit 2, before anything is read or written:
 
@@ -1465,7 +1466,8 @@ Other profiles: unknown while the repo is public.
   (`all machines`, `<OS> machines`, `profile <p>`, `this machine`). A value is the sanitized compact JSON: every
   non-empty value of the profile and of the machine record replaced with its placeholder, longest value first, as
   export's sanitize replaces them, then up to 40 characters as it is, longer ones cut to their first 37 and `...`. An array path counts the items each layer holds
-  (`<n> item(s)`). A layer file that sets nothing (`{}`, as a wider move can leave it) adds no line.
+  (`<n> item(s)`); a keyed array lists each key inside each item instead, by its keyed path
+  ([item keys](#json-item-keys)), as an object would, leaving out the key field itself, which the path names. A layer file that sets nothing (`{}`, as a wider move can leave it) adds no line.
 - A `gitconfig` line is a key path (`<section>[ "<subsection>"].<name>`, as a change line names it) that one of those
   layers sets, with a cell per layer that sets it, base first, as for `json`. The value is:
   - one value: the value, sanitized and cut as a `json` value, without JSON quotes (`helper: manager`);
@@ -2625,8 +2627,9 @@ machine's merged result. Shows the writes and asks first.
 
 Arguments:
   <file>        the entry's file, as sync-config.json names it
-  <key>         the key path in a json or gitconfig entry
-                (editor.fontSize, alias.co); none for other kinds
+  <key>         the key path as preview or setting list prints it
+                (editor.fontSize, alias.co); none for other kinds;
+                quote a keyed path: 'profiles.list[guid={id}].name'
 
 Options:
   --to <layer>  base (all machines), os (this OS), profile or machine
@@ -2650,8 +2653,9 @@ overwrites it and push never sends it. mksync setting unhold ends it.
 
 Arguments:
   <file>        the entry's file, as sync-config.json names it
-  <key>         the key path in a json or gitconfig entry
-                (model, alias.co); none holds the whole file
+  <key>         the key path as preview or setting list prints it
+                (model, alias.co); none holds the whole file;
+                quote a keyed path: 'profiles.list[guid={id}].name'
 
 Examples:
   mksync setting hold claude/settings.json model
@@ -2670,7 +2674,8 @@ Ends a hold: the setting syncs again from the next pull or push.
 
 Arguments:
   <file>        the entry's file, as sync-config.json names it
-  <key>         the key path the hold names; none for a whole-file hold
+  <key>         the key path the hold names; none for a whole-file
+                hold; quote a keyed path: 'profiles.list[guid={id}].name'
 
 Example:
   mksync setting unhold claude/settings.json model
@@ -2689,8 +2694,9 @@ machine. Shows the change and asks first; keeps a .bak.
 
 Arguments:
   <file>        the entry's file, as sync-config.json names it
-  <key>         the key path in a json or gitconfig entry
-                (editor.fontSize, alias.co); none for other kinds
+  <key>         the key path as preview or setting list prints it
+                (editor.fontSize, alias.co); none for other kinds;
+                quote a keyed path: 'profiles.list[guid={id}].name'
 
 Options:
   --dry-run     show the change and write nothing
@@ -2818,7 +2824,8 @@ layer that holds it, so an entry with one layer keeps its old label.
 
 - Objects merge key by key, later layers winning; two objects under one key merge the same way.
 - Arrays collect items: the base's items in order, then each later layer's items not there yet. Two items are the
-  same when they are equal as JSON, key order ignored.
+  same when they are equal as JSON, key order ignored. An array the entry's `arrayKeys` names is keyed instead
+  ([item keys](#json-item-keys)).
 - Keys come in the base's order, then keys only later layers have, in the order those layers list them.
 - Numbers are written as their layer writes them (`1.0` stays `1.0`).
 - A layer other than the base may remove what earlier layers set, with a top-level key `"mksync:remove"`: an array of
@@ -2842,6 +2849,22 @@ A layer that isn't JSON (comments and trailing commas included) gets `ERROR` wit
 `not valid JSON: <layer path>`, and the local file is left alone. A UTF-8 BOM at the start of any JSON file, layer or
 local, is skipped on read and never written. JSON nested deeper than 512 levels counts as `not valid JSON`.
 
+<a id="json-item-keys"></a>**`json` entries, item keys.** An entry's `arrayKeys` maps an array's key path (object keys
+joined with `.`, as `profiles.list`) to the field that names its items (`guid`). In such an array two items with the
+same value of that field are one item: import merges them key by key, a later layer winning, as objects merge, and the
+order is the base's items, then each later layer's new items. Export treats each item as an object key: a changed field
+goes to the latest layer that sets it, a removed item is removed from the layer that added it, and a new item is a new
+key. A `mksync:remove` marker takes an item out by naming its key value as the last segment
+(`{"key": ["profiles", "list", "{61c54bbd-…}"]}`); a marker with `item` doesn't match a keyed array. A keyed item's key
+path is `<array>[<field>=<value>]`, and a key inside it follows with `.`: `profiles.list[guid={61c54bbd-…}].font.size`.
+Every output that prints a key path prints this form, and every `<key>` argument reads it: `setting move`, `hold`,
+`unhold` and `revert` also take a whole item by the path the change block prints for a new or removed one
+(`profiles.list[guid={61c54bbd-…}]`), and a revert's or move's line shows it as its compact value, cut. Type a keyed
+path in single quotes: PowerShell and zsh act on `{}` and `[]`. A `destinations` entry for `<array>[]` also answers each
+new item of a keyed array. In any layer or the local file, a keyed path whose value isn't an array, or an item that
+isn't an object, lacks the field, holds a non-string value there, or repeats another item's value, gives `ERROR` with
+the note `<array>: needs an array of items, each with its own "<field>"`, and nothing of that file is written.
+
 **`json` entries, export.** The local file is parsed and compared with what import would write now. Each change goes
 to one layer, then that layer is sanitized and written in the layout above with LF:
 
@@ -2863,7 +2886,7 @@ to one layer, then that layer is sanitized and written in the layout above with 
 Each layer written gets `MODIFIED` and its label; with no change the file gets one `UNCHANGED` line, labeled with the
 latest layer. A new setting with no layer to go to gives `ERROR`, note `new setting <key path>: needs a destination`,
 once per setting, and nothing of that file is written. `<key path>` joins keys with `.` and an array item as `[]`
-(`permissions.allow[]`). A local file that isn't JSON gives `ERROR`, note `not valid JSON`.
+(`permissions.allow[]`), a keyed item as `<array>[<field>=<value>]` ([item keys](#json-item-keys)). A local file that isn't JSON gives `ERROR`, note `not valid JSON`.
 
 **`import` entries** (`CLAUDE.md`). Import writes the local file as the base text, then, when a later layer holds the
 file, the marker line and one `@<importName>` line per such layer, in layer order:
@@ -3620,7 +3643,7 @@ Run each command on a machine of each profile named; drop --dry-run to move.
   names it adds `Not compared (no machine record here): <p>, …` right after. While the repo is public the store holds
   only this machine's record, so only its profile is compared.
 - **Settings.** What a profile layer sets, as [`setting list`](#mksync-setting-list) names it: a `json` key path (an
-  array as one `[]` path), a `gitconfig` key, or a `whole` entry's file. A `mksync:remove` marker is no setting here.
+  array as one `[]` path, a keyed array's keys by their keyed paths), a `gitconfig` key, or a `whole` entry's file. A `mksync:remove` marker is no setting here.
   Only those three kinds are compared, as the ones `setting move` names: a `dir`, `import` or `dconf` entry and a
   profile's linked folders are left out. A profile **gets** an entry on an OS when the
   entry runs on that OS, the profile runs on it, and the entry's module is on for the profile there.
@@ -3933,7 +3956,8 @@ questions below, once per removal in number order:
   Change <n> removes <path> on this machine. Remove it from <group> too? [y/N]
 ```
 
-`<path>` is the key path (`editor.fontSize`; an array's path ends in `[]`), or the file for a whole file, with each
+`<path>` is the key path (`editor.fontSize`; an array's path ends in `[]`; a keyed item's is
+`<array>[<field>=<value>]`), or the file for a whole file, with each
 control or format character shown as `\u{<hex>}`; `<group>` is `all machines` or `<os> machines`, in lower case. A
 removal of a `dir` entry's file isn't asked ("Open" in `docs/design-layers.md`). Yes sends the removal to the shared
 layers, as on reach `all`. No, or end of input, keeps it for the other machines: the push writes a

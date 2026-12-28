@@ -1,0 +1,1 @@
+ERROR: sync-config.json: entry parity/settings.json needs arrayKeys as an object of non-empty field names.

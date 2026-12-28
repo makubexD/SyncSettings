@@ -3,7 +3,11 @@ import type { Profile } from "../config/profile.ts";
 import type { ConfigV2, ConfigV2Entry } from "../config/types.ts";
 import { selectEntries } from "../layers/select.ts";
 import type { SelectedEntry } from "../layers/select.ts";
+import { keyArrays } from "../json/keyed.ts";
+import { parseJson } from "../json/value.ts";
+import type { JsonValue } from "../json/value.ts";
 import {
+  keyPathsOf,
   profileLayerFiles,
   renderSettingList,
   settingListHeader,
@@ -719,5 +723,40 @@ describe("settingRows hiding, order and markers", () => {
       { group: "all machines", text: "1" },
       { group: "profile work1", text: "removed" },
     ]);
+  });
+});
+
+describe("keyPathsOf", () => {
+  const KEYS = { "profiles.list": "guid" };
+  const keyed = (text: string): JsonValue => {
+    const parsed = parseJson(text);
+    const value = parsed.ok ? keyArrays(parsed.value, KEYS) : parsed;
+    if (!value.ok) {
+      throw new Error("test fixture is not keyed json");
+    }
+    return value.value;
+  };
+  const VALUE = '{"profiles":{"list":[{"guid":"{a}","name":"A"}]},"theme":"dark"}';
+
+  test("should name a whole keyed item by its printed path when the layer holds it", () => {
+    // Arrange
+    const value = keyed(VALUE);
+
+    // Act
+    const found = keyPathsOf(value, KEYS).get("profiles.list[guid={a}]");
+
+    // Assert
+    expect(found).toEqual({ keyPath: ["profiles", "list", "{a}"], array: false, item: true });
+  });
+
+  test("should keep every listed path when the layer has keyed items", () => {
+    // Arrange
+    const value = keyed(VALUE);
+
+    // Act
+    const paths = [...keyPathsOf(value, KEYS).keys()];
+
+    // Assert
+    expect(paths).toEqual(["profiles.list[guid={a}].name", "theme", "profiles.list[guid={a}]"]);
   });
 });

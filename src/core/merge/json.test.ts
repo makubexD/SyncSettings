@@ -720,6 +720,7 @@ function split(
     readonly destinations?: ReadonlyMap<string, LayerName>;
     readonly localOnlyKeys?: readonly string[];
     readonly hasRecord?: boolean;
+    readonly arrayKeys?: Readonly<Record<string, string>>;
   } = {},
 ): JsonSplit {
   const result = splitJson(bytes(localText), layers, options);
@@ -1396,5 +1397,125 @@ describe("addRemoval", () => {
 
     // Assert
     expect(result).toBeUndefined();
+  });
+});
+
+describe("item keys", () => {
+  const KEYS = { list: "guid" };
+  const KEYED_BASE_TEXT = '{"list": [{"guid": "a", "name": "A", "size": 10}, {"guid": "b"}]}';
+  const KEYED_PROFILE_TEXT = '{"list": [{"guid": "a", "size": 12}, {"guid": "c"}]}';
+  const KEYED_MERGED_TEXT = `{
+  "list": [
+    {
+      "guid": "a",
+      "name": "A",
+      "size": 12
+    },
+    {
+      "guid": "b"
+    },
+    {
+      "guid": "c"
+    }
+  ]
+}
+`;
+
+  test("should merge items with the same key, key by key, when the entry keys the array", () => {
+    // Act
+    const result = mergeJson(
+      [layer(BASE_PATH, KEYED_BASE_TEXT), layer(PROFILE_PATH, KEYED_PROFILE_TEXT)],
+      LF,
+      undefined,
+      KEYS,
+    );
+
+    // Assert
+    expect(result.ok && new TextDecoder().decode(result.value)).toBe(KEYED_MERGED_TEXT);
+  });
+
+  test("should refuse a layer whose keyed array has an item without the key", () => {
+    // Act
+    const result = mergeJson([layer(BASE_PATH, '{"list": [{"name": "x"}]}')], LF, undefined, KEYS);
+
+    // Assert
+    expect(result).toEqual({
+      ok: false,
+      error: 'list: needs an array of items, each with its own "guid"',
+    });
+  });
+
+  test("should send a changed field of a keyed item to the layer that set it", () => {
+    // Arrange
+    const layers = [jsonLayer("base", BASE_PATH, KEYED_BASE_TEXT)];
+    const local = '{"list": [{"guid": "a", "name": "A", "size": 11}, {"guid": "b"}]}';
+
+    // Act
+    const result = split(local, layers, { arrayKeys: KEYS });
+
+    // Assert
+    expect(result.newSettings).toEqual([]);
+    expect(result.changes.map((change) => change.repoPath)).toEqual([BASE_PATH]);
+    expect(new TextDecoder().decode(result.changes[0]?.bytes)).toContain('"size": 11');
+  });
+
+  test("should name a new keyed item by its keyed path", () => {
+    // Arrange
+    const layers = [
+      jsonLayer("base", BASE_PATH, KEYED_BASE_TEXT),
+      jsonLayer("profile", PROFILE_PATH, "{}"),
+    ];
+    const local = '{"list": [{"guid": "a", "name": "A", "size": 10}, {"guid": "b"}, {"guid": "d"}]}';
+
+    // Act
+    const result = split(local, layers, { arrayKeys: KEYS });
+
+    // Assert
+    expect(result.newSettings.map((setting) => setting.path)).toEqual(["list[guid=d]"]);
+  });
+
+  test("should place a new keyed item where the destinations name the array", () => {
+    // Arrange
+    const layers = [
+      jsonLayer("base", BASE_PATH, KEYED_BASE_TEXT),
+      jsonLayer("profile", PROFILE_PATH, "{}"),
+    ];
+    const local = '{"list": [{"guid": "a", "name": "A", "size": 10}, {"guid": "b"}, {"guid": "d"}]}';
+
+    // Act
+    const result = split(local, layers, {
+      arrayKeys: KEYS,
+      destinations: new Map([["list[]", "profile"]]),
+    });
+
+    // Assert
+    expect(result.changes.map((change) => change.repoPath)).toEqual([PROFILE_PATH]);
+    expect(new TextDecoder().decode(result.changes[0]?.bytes)).toBe(
+      '{\n  "list": [\n    {\n      "guid": "d"\n    }\n  ]\n}\n',
+    );
+  });
+});
+
+describe("the repo's Windows Terminal entry", () => {
+  const REPO_ROOT = `${import.meta.dir}/../../..`;
+  const TERMINAL_FILE = "windows-terminal/settings.json";
+
+  test("should merge the repo's terminal file back to the same settings with its arrayKeys", async () => {
+    // Arrange
+    const config = JSON.parse(await Bun.file(`${REPO_ROOT}/sync-config.json`).text()) as {
+      readonly entries: readonly { readonly file: string; readonly arrayKeys?: Record<string, string> }[];
+    };
+    const entry = config.entries.find((item) => item.file === TERMINAL_FILE);
+    const repoPath = `dotfiles/windows/${TERMINAL_FILE}`;
+    const text = await Bun.file(`${REPO_ROOT}/${repoPath}`).text();
+
+    // Act
+    const merged = mergeJson([layer(repoPath, text)], CRLF, undefined, entry?.arrayKeys ?? {});
+
+    // Assert
+    expect(entry?.arrayKeys?.["profiles.list"]).toBe("guid");
+    const before = parseJson(text);
+    const after = merged.ok ? parseJson(new TextDecoder().decode(merged.value)) : merged;
+    expect(before.ok && after.ok && jsonEqual(before.value, after.value)).toBe(true);
   });
 });

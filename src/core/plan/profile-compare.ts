@@ -8,6 +8,8 @@
 import { escapeControl } from "../answer.ts";
 import type { ConfigV2, ConfigV2Entry, Os } from "../config/types.ts";
 import type { Profile } from "../config/profile.ts";
+import { keyArrays } from "../json/keyed.ts";
+import type { ArrayKeys } from "../json/keyed.ts";
 import { parseJson } from "../json/value.ts";
 import type { JsonValue } from "../json/value.ts";
 import { selectEntries } from "../layers/select.ts";
@@ -120,19 +122,23 @@ function compareText(left: string, right: string): number {
 
 /** A json file's settings, keyed by the path `setting list` prints. A
  * `mksync:remove` marker is no setting. */
-function jsonSettings(bytes: Uint8Array): ReadonlyMap<string, HeldSetting> {
+function jsonSettings(
+  bytes: Uint8Array,
+  arrayKeys: ArrayKeys,
+): ReadonlyMap<string, HeldSetting> {
   const read = new Map<string, HeldSetting>();
   const parsed = parseJson(textOf(bytes));
-  if (!parsed.ok || parsed.value.kind !== "object") {
+  const keyed = parsed.ok ? keyArrays(parsed.value, arrayKeys) : parsed;
+  if (!keyed.ok || keyed.value.kind !== "object") {
     return read;
   }
   const value: JsonValue = {
     kind: "object",
     entries: new Map(
-      [...parsed.value.entries].filter(([key]) => key !== REMOVE_MARKER),
+      [...keyed.value.entries].filter(([key]) => key !== REMOVE_MARKER),
     ),
   };
-  for (const [path, listed] of listedPaths(value)) {
+  for (const [path, listed] of listedPaths(value, arrayKeys)) {
     const found = valueAt(value, listed.keyPath);
     if (found === undefined) {
       continue;
@@ -183,7 +189,7 @@ function settingsOf(
     return new Map();
   }
   if (entry.merge === "json") {
-    return jsonSettings(bytes);
+    return jsonSettings(bytes, entry.arrayKeys ?? {});
   }
   if (entry.merge === "gitconfig") {
     // shortcut: a gitconfig layer git can't read has no keys to compare.
@@ -210,6 +216,7 @@ function mergedOf(
   const merged = strategyFor(entry.entry.merge)?.merge(layers, {
     eol: "\n",
     localOnlyKeys: [],
+    arrayKeys: entry.entry.arrayKeys ?? {},
   });
   return merged?.ok === true ? merged.value : undefined;
 }

@@ -271,6 +271,58 @@ describe("parseV2", () => {
     );
   });
 
+  test("a json entry with arrayKeys keeps them", () => {
+    // Arrange
+    const good = entry({ merge: "json", arrayKeys: { "profiles.list": "guid" } });
+
+    // Act
+    const result = parseV2(configWith([good]));
+
+    // Assert
+    expect(result.ok && result.value.entries[0]?.arrayKeys).toEqual({ "profiles.list": "guid" });
+  });
+
+  test("a whole entry with arrayKeys stops with exit 1", () => {
+    // Arrange
+    const bad = entry({ merge: "whole", arrayKeys: { list: "guid" } });
+
+    // Act / Assert
+    expectError(
+      configWith([bad]),
+      `ERROR: ${CONFIG_FILE}: entry ${bad.file as string} can not use arrayKeys with merge whole.`,
+      1,
+    );
+  });
+
+  test.each([
+    ["a list", ["guid"]],
+    ["an empty field", { list: "" }],
+    ["a field that isn't a string", { list: 1 }],
+    ["an empty path", { "": "guid" }],
+  ])("a json entry with arrayKeys as %s stops with exit 1", (_name, arrayKeys) => {
+    // Arrange
+    const bad = entry({ merge: "json", arrayKeys });
+
+    // Act / Assert
+    expectError(
+      configWith([bad]),
+      `ERROR: ${CONFIG_FILE}: entry ${bad.file as string} needs arrayKeys as an object of non-empty field names.`,
+      1,
+    );
+  });
+
+  test("a json entry with a keyed path inside another stops with exit 1", () => {
+    // Arrange
+    const bad = entry({ merge: "json", arrayKeys: { list: "guid", "list.x": "name" } });
+
+    // Act / Assert
+    expectError(
+      configWith([bad]),
+      `ERROR: ${CONFIG_FILE}: entry ${bad.file as string} has arrayKeys path list.x inside keyed path list.`,
+      1,
+    );
+  });
+
   test("an elevate other than false stops with exit 1", () => {
     // Arrange
     const bad = entry({ elevate: true });

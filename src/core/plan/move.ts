@@ -3,6 +3,8 @@ import type { MergeType, Result } from "../config/types.ts";
 import { defaultReach } from "../config/profile.ts";
 import type { Reach } from "../config/profile.ts";
 import { jsonEqual, writeJson } from "../json/value.ts";
+import { unkeyArrays } from "../json/keyed.ts";
+import type { ArrayKeys } from "../json/keyed.ts";
 import type { JsonValue } from "../json/value.ts";
 import type { LayerName } from "../layers/select.ts";
 import {
@@ -18,6 +20,7 @@ import {
   mergeJsonValues,
   mergeValues,
   parseJsonBytes,
+  parseKeyedBytes,
 } from "../merge/json.ts";
 import type { JsonLayer } from "../merge/json.ts";
 import { formatLine } from "../status.ts";
@@ -47,6 +50,7 @@ const ORPHAN_PREFIX = formatLine("ORPHAN", "");
 /** Whether every slot's file, when it has one, parses as JSON. */
 function parseSlots(
   slots: readonly JsonLayer[],
+  arrayKeys: ArrayKeys,
 ): Result<readonly (JsonValue | undefined)[], string> {
   const values: (JsonValue | undefined)[] = [];
   for (const slot of slots) {
@@ -54,7 +58,7 @@ function parseSlots(
       values.push(undefined);
       continue;
     }
-    const parsed = parseJsonBytes(slot.bytes);
+    const parsed = parseKeyedBytes(slot.bytes, arrayKeys);
     if (parsed === undefined) {
       return { ok: false, error: `not valid JSON: ${slot.repoPath}` };
     }
@@ -165,11 +169,12 @@ function withValue(
   slot: JsonLayer,
   value: JsonValue,
   eol: "\n" | "\r\n",
+  arrayKeys: ArrayKeys,
 ): JsonLayer {
   return {
     name: slot.name,
     repoPath: slot.repoPath,
-    bytes: ENCODER.encode(writeJson(value, eol)),
+    bytes: ENCODER.encode(writeJson(unkeyArrays(value, arrayKeys), eol)),
   };
 }
 
@@ -225,6 +230,7 @@ function rebuild(
   slots: readonly JsonLayer[],
   replacements: ReadonlyMap<number, JsonValue>,
   eol: "\n" | "\r\n",
+  arrayKeys: ArrayKeys,
 ): readonly JsonLayer[] {
   const result: JsonLayer[] = [];
   for (let index = 0; index < slots.length; index++) {
@@ -234,7 +240,9 @@ function rebuild(
     }
     const replacement = replacements.get(index);
     result.push(
-      replacement === undefined ? slot : withValue(slot, replacement, eol),
+      replacement === undefined
+        ? slot
+        : withValue(slot, replacement, eol, arrayKeys),
     );
   }
   return result;
@@ -268,8 +276,9 @@ export function moveJsonChange(
   to: LayerName,
   eol: "\n" | "\r\n",
   item?: JsonValue,
+  arrayKeys: ArrayKeys = {},
 ): Result<readonly JsonLayer[], string> {
-  const parsed = parseSlots(slots);
+  const parsed = parseSlots(slots, arrayKeys);
   if (!parsed.ok) {
     return parsed;
   }
@@ -370,7 +379,7 @@ export function moveJsonChange(
     };
   }
 
-  return { ok: true, value: rebuild(slots, replacements, eol) };
+  return { ok: true, value: rebuild(slots, replacements, eol, arrayKeys) };
 }
 
 /**
@@ -702,6 +711,7 @@ export function applyMove(
             to,
             REPO_EOL,
             source.item,
+            source.entry.entry.arrayKeys ?? {},
           );
   }
   if (!moved.ok) {
@@ -768,6 +778,7 @@ function sourceAsInRepo(
   source: MoveSource,
   snapshot: Snapshot,
 ): Result<readonly JsonLayer[], string> {
+  const arrayKeys = source.entry.entry.arrayKeys ?? {};
   const repoBytes = snapshot.repoFiles.get(source.repoPath);
   const result: JsonLayer[] = [];
   for (const slot of slots) {
@@ -797,9 +808,9 @@ function sourceAsInRepo(
       });
       continue;
     }
-    const current = parseJsonBytes(slot.bytes);
+    const current = parseKeyedBytes(slot.bytes, arrayKeys);
     const original =
-      repoBytes === undefined ? undefined : parseJsonBytes(repoBytes);
+      repoBytes === undefined ? undefined : parseKeyedBytes(repoBytes, arrayKeys);
     const path = source.path;
     if (current === undefined || path === undefined) {
       return { ok: false, error: `not valid JSON: ${slot.repoPath}` };
@@ -832,7 +843,7 @@ function sourceAsInRepo(
               items: array.items.filter((other) => !jsonEqual(other, item)),
             });
     }
-    result.push(withValue(slot, reverted, REPO_EOL));
+    result.push(withValue(slot, reverted, REPO_EOL, arrayKeys));
   }
   return { ok: true, value: result };
 }
@@ -870,6 +881,7 @@ function restoreRemoved(
   source: MoveSource,
   snapshot: Snapshot,
 ): Result<readonly JsonLayer[], string> {
+  const arrayKeys = source.entry.entry.arrayKeys ?? {};
   const result: JsonLayer[] = [];
   for (const slot of slots) {
     const repoBytes = snapshot.repoFiles.get(slot.repoPath);
@@ -892,9 +904,9 @@ function restoreRemoved(
       result.push({ ...slot, bytes: restored });
       continue;
     }
-    const current = parseJsonBytes(slot.bytes);
+    const current = parseKeyedBytes(slot.bytes, arrayKeys);
     const original =
-      repoBytes === undefined ? undefined : parseJsonBytes(repoBytes);
+      repoBytes === undefined ? undefined : parseKeyedBytes(repoBytes, arrayKeys);
     if (current === undefined) {
       return { ok: false, error: `not valid JSON: ${slot.repoPath}` };
     }
@@ -921,7 +933,7 @@ function restoreRemoved(
         });
       }
     }
-    result.push(withValue(slot, restored, REPO_EOL));
+    result.push(withValue(slot, restored, REPO_EOL, arrayKeys));
   }
   return { ok: true, value: result };
 }
@@ -1270,6 +1282,7 @@ function keepRemoval(
   snapshot: Snapshot,
   source: MoveSource,
 ): Result<RunPlan, string> {
+  const arrayKeys = source.entry.entry.arrayKeys ?? {};
   const slots = plannedSlots(plan, snapshot, source);
   const result: JsonLayer[] = [];
   for (const slot of slots) {
@@ -1278,7 +1291,7 @@ function keepRemoval(
       continue;
     }
     const current =
-      slot.bytes === undefined ? undefined : parseJsonBytes(slot.bytes);
+      slot.bytes === undefined ? undefined : parseKeyedBytes(slot.bytes, arrayKeys);
     if (slot.bytes !== undefined && current === undefined) {
       return { ok: false, error: `not valid JSON: ${slot.repoPath}` };
     }
@@ -1290,19 +1303,19 @@ function keepRemoval(
           error: `${slot.repoPath} can't hold a mksync:remove item`,
         };
       }
-      result.push(withValue(slot, marked, REPO_EOL));
+      result.push(withValue(slot, marked, REPO_EOL, arrayKeys));
       continue;
     }
     const repoBytes = snapshot.repoFiles.get(slot.repoPath);
     const original =
-      repoBytes === undefined ? undefined : parseJsonBytes(repoBytes);
+      repoBytes === undefined ? undefined : parseKeyedBytes(repoBytes, arrayKeys);
     const restored = restoredValue(current ?? EMPTY_OBJECT, original, source);
     // A layer back to the repo's value keeps the repo's bytes, so its write
     // goes from the plan even when the repo file isn't in mksync's layout.
     result.push(
       original !== undefined && jsonEqual(restored, original)
         ? { ...slot, bytes: repoBytes }
-        : withValue(slot, restored, REPO_EOL),
+        : withValue(slot, restored, REPO_EOL, arrayKeys),
     );
   }
   return { ok: true, value: withMovedSlots(plan, snapshot, result) };

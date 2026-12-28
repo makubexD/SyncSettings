@@ -1,0 +1,1 @@
+ERROR: sync-config.json: entry parity/settings.json has arrayKeys path profiles.list.font inside keyed path profiles.list.

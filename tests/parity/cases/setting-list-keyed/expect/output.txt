@@ -1,0 +1,9 @@
+Settings above the base on home-desk (profile personal):
+
+parity  settings.json
+  profiles.defaults.opacity          Windows machines: 90
+  profiles.list[guid={a}].font.size  Windows machines: 10  profile personal: 12
+  profiles.list[guid={a}].name       Windows machines: "A"
+  profiles.list[guid={b}].name       Windows machines: "B"
+
+Other profiles: unknown while the repo is public.

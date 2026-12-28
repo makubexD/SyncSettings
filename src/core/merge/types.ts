@@ -29,6 +29,8 @@ export interface MergeContext {
   readonly local?: Uint8Array;
   /** Exact top-level key names the local file alone decides (json). */
   readonly localOnlyKeys?: readonly string[];
+  /** The keyed arrays (json; contract "json entries, item keys"). */
+  readonly arrayKeys?: Readonly<Record<string, string>>;
   /** The import side files' name pattern, with `{layer}` taking a layer's label. */
   readonly importName?: string;
 }
@@ -44,6 +46,8 @@ export interface SplitContext {
   readonly hasRecord?: boolean;
   /** Exact top-level key names the local file alone decides (json). */
   readonly localOnlyKeys?: readonly string[];
+  /** The keyed arrays (json; contract "json entries, item keys"). */
+  readonly arrayKeys?: Readonly<Record<string, string>>;
   /** The import side files' name pattern, with `{layer}` taking a layer's label. */
   readonly importName?: string;
   /** Every layer slot this run has, in layer order, whether or not it holds a

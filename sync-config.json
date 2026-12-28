@@ -403,8 +403,15 @@
     {
       "file": "windows-terminal/settings.json",
       "module": "windows-terminal",
-      "merge": "whole",
+      "merge": "json",
       "localPath": "~/AppData/Local/Packages/Microsoft.WindowsTerminal_8wekyb3d8bbwe/LocalState/settings.json",
+      "arrayKeys": {
+        "profiles.list": "guid",
+        "schemes": "name",
+        "themes": "name",
+        "actions": "id",
+        "keybindings": "keys"
+      },
       "description": "Windows Terminal settings"
     },
     {

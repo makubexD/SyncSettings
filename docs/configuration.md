@@ -49,9 +49,39 @@ where a new file belongs, see [layout.md](layout.md).
 | `sanitize`          | no                             | Placeholders that keep private values out of the repo ([details](#sanitize))                                                                                                          |
 | `dconfPath`, `keys` | `dconf` entries                | The dconf folder to sync, and which keys to keep ([details](#merge-dconf))                                                                                                            |
 | `localOnlyKeys`     | no                             | `json` entries: top-level keys kept from the local file; only a new file takes the layers' value ([details](#localonlykeys))                                                          |
+| `arrayKeys`         | no                             | `json` entries: arrays whose items merge by a field, as Windows Terminal's profiles by `guid` ([details](#arraykeys))                                                                 |
 | `importName`        | `import` entries               | The side file each layer is written to, e.g. `CLAUDE.{layer}.md`                                                                                                                      |
 | `linked`            | no                             | `true` on a file that names folders to offer as `dir` entries ([details](#linked))                                                                                                    |
 | `elevate`           | no                             | Reserved; only `false` is accepted                                                                                                                                                    |
+
+## `arrayKeys`
+
+Arrays of a `json` entry whose items are matched by one field instead of compared whole. Each key is an array's key
+path (object keys joined with `.`); each value is the field that names its items. Two layers' items with the same value
+are one item, merged key by key, so a layer can change one field of an item the base adds, and push sends a changed
+field to the layer that set it. Windows Terminal's entry keys its profiles by `guid` and its color schemes by `name`:
+
+```json
+{
+  "file": "windows-terminal/settings.json",
+  "module": "windows-terminal",
+  "merge": "json",
+  "localPath": "~/AppData/Local/Packages/Microsoft.WindowsTerminal_8wekyb3d8bbwe/LocalState/settings.json",
+  "arrayKeys": {"profiles.list": "guid", "schemes": "name", "themes": "name", "actions": "id", "keybindings": "keys"}
+}
+```
+
+A keyed item's key path is `<array>[<field>=<value>]`, as `profiles.list[guid={61c54bbd-…}].font.size`; the preview,
+`mksync setting list` and the `<key>` of `mksync setting move`, `hold`, `unhold` and `revert` use it, and those
+commands also take a whole item, `profiles.list[guid={61c54bbd-…}]`, as the preview prints a new or removed one. Type
+a keyed path in single quotes, since PowerShell and zsh act on `{}` and `[]`:
+
+```text
+mksync setting hold windows-terminal/settings.json 'profiles.list[guid={61c54bbd-…}].font.size'
+```
+
+An item without the field, or two items with the same value, stop that file with `ERROR` rather than guess
+([contract](sync-contract.md#json-item-keys)).
 
 ## `localOnlyKeys`
 
@@ -236,14 +266,14 @@ value in the file, and import puts it back, so pick values specific enough not t
 
 Each entry has a `merge` that says how its layers combine ([contract](sync-contract.md#layers)):
 
-| `merge`     | Layers combine as                                                                                                            | Extra fields        |
-| ----------- | ---------------------------------------------------------------------------------------------------------------------------- | ------------------- |
-| `whole`     | the latest layer that holds the file wins, byte for byte                                                                     |                     |
-| `json`      | objects merge key by key, a later layer winning; arrays collect items not there yet; export sends each change to its layer   | `localOnlyKeys`     |
-| `import`    | the base text, then one `@import` line per later layer, each layer written beside the local file                             | `importName`        |
-| `gitconfig` | git config keys merge by section and name, a later layer replacing all of a key's lines; `#mksync:remove <name>` removes one | `escapeBackslashes` |
-| `dir`       | a whole folder, recursively ([details](#merge-dir))                                                                          |                     |
-| `dconf`     | one folder of GNOME settings in one `.ini` file ([details](#merge-dconf))                                                    | `dconfPath`, `keys` |
+| `merge`     | Layers combine as                                                                                                            | Extra fields                 |
+| ----------- | ---------------------------------------------------------------------------------------------------------------------------- | ---------------------------- |
+| `whole`     | the latest layer that holds the file wins, byte for byte                                                                     |                              |
+| `json`      | objects merge key by key, a later layer winning; arrays collect new items or merge by a field; each change goes to its layer | `localOnlyKeys`, `arrayKeys` |
+| `import`    | the base text, then one `@import` line per later layer, each layer written beside the local file                             | `importName`                 |
+| `gitconfig` | git config keys merge by section and name, a later layer replacing all of a key's lines; `#mksync:remove <name>` removes one | `escapeBackslashes`          |
+| `dir`       | a whole folder, recursively ([details](#merge-dir))                                                                          |                              |
+| `dconf`     | one folder of GNOME settings in one `.ini` file ([details](#merge-dconf))                                                    | `dconfPath`, `keys`          |
 
 A `gitconfig` entry moves, narrows, lists and keeps like a `json` one, key by key: `mksync setting list` shows each key
 a layer above the base sets, `mksync setting move` moves a key's lines between layers, a work machine's change narrows
