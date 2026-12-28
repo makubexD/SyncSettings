@@ -90,16 +90,36 @@ export function keyArrays(
   return { ok: true, value: current };
 }
 
+/** An item as the array holds it: an object that lacks its key field (a
+ * layer that sets only some of its fields) gets the field first. */
+function itemWithKey(name: string, item: JsonValue, field: string): JsonValue {
+  if (item.kind !== "object" || item.entries.has(field)) {
+    return item;
+  }
+  return {
+    kind: "object",
+    entries: new Map([
+      [field, { kind: "string", value: name }],
+      ...item.entries,
+    ]),
+  };
+}
+
 /** `value` with each keyed object `keyArrays` made turned back into an array
- * of its items, in key order. */
+ * of its items, in key order, each holding its key field. */
 export function unkeyArrays(value: JsonValue, keys: ArrayKeys): JsonValue {
   let current = value;
-  for (const path of Object.keys(keys)) {
+  for (const [path, field] of Object.entries(keys)) {
     const unkeyed = changeAt(current, path.split(PATH_SEPARATOR), (found) => ({
       ok: true,
       value:
         found.kind === "object"
-          ? { kind: "array", items: [...found.entries.values()] }
+          ? {
+              kind: "array",
+              items: [...found.entries].map(([name, item]) =>
+                itemWithKey(name, item, field),
+              ),
+            }
           : found,
     }));
     if (unkeyed.ok) {

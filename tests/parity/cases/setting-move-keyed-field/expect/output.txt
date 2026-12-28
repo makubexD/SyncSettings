@@ -1,0 +1,4 @@
+Move parity settings.json profiles.list[guid={a}].font.size: 10
+  from Windows machines to profile personal
+ADDED profiles/personal/parity/settings.json
+Moved.

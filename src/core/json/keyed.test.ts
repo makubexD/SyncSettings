@@ -67,6 +67,18 @@ describe("unkeyArrays", () => {
   });
 });
 
+describe("unkeyArrays on a partial item", () => {
+  test("should put the key field first in an item that lacks it", () => {
+    // Arrange: a layer that only sets one field of item "a".
+    const keyed = json('{"profiles":{"list":{"a":{"font":{"size":10}}}}}');
+
+    // Act / Assert
+    expect(compact(unkeyArrays(keyed, KEYS))).toBe(
+      '{"profiles":{"list":[{"guid":"a","font":{"size":10}}]}}',
+    );
+  });
+});
+
 describe("keyedPathText", () => {
   test.each([
     [["profiles", "list", "{a}"], "profiles.list[guid={a}]"],

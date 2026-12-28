@@ -119,6 +119,18 @@ function textBytes(text: string): Uint8Array {
 }
 
 describe("removesOnly", () => {
+  const KEYED_STORED = '{"list": [{"guid": "a", "font": 12, "name": "A"}]}';
+  const KEYED_FIELD_GONE = '{"list": [{"guid": "a", "name": "A"}]}';
+
+  test.each([
+    ["the array is keyed", { list: "guid" }, true],
+    ["the array isn't keyed", {}, false],
+  ])("should tell a field lost inside an item as a removal only when %s", (_name, keys, expected) => {
+    expect(
+      removesOnly(textBytes(KEYED_STORED), textBytes(KEYED_FIELD_GONE), "json", keys),
+    ).toBe(expected);
+  });
+
   test("should be true when a gitconfig layer loses a key", () => {
     expect(
       removesOnly(
