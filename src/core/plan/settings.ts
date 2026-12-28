@@ -96,6 +96,8 @@ export interface ListedPath {
   readonly keyPath: readonly string[];
   /** The path names an array, whose items are counted. */
   readonly array: boolean;
+  /** The path names a whole keyed item, printed as its value. */
+  readonly item?: boolean;
 }
 
 /** One layer's file, parsed when the entry is json. */
@@ -204,6 +206,33 @@ export function listedPaths(
 }
 
 /**
+ * The key paths a typed `<key>` can name in `value`: every listed path, and
+ * each whole keyed item by the path the change block prints for it
+ * (`profiles.list[guid={a}]`), which the listing leaves out.
+ */
+export function keyPathsOf(
+  value: JsonValue,
+  arrayKeys: ArrayKeys = {},
+): ReadonlyMap<string, ListedPath> {
+  const paths = new Map(listedPaths(value, arrayKeys));
+  for (const arrayPath of Object.keys(arrayKeys)) {
+    const segments = arrayPath.split(".");
+    const keyed = valueAt(value, segments);
+    if (keyed?.kind !== "object") {
+      continue;
+    }
+    for (const name of keyed.entries.keys()) {
+      const keyPath = [...segments, name];
+      const printed = keyedPathText(keyPath, arrayKeys);
+      if (!paths.has(printed)) {
+        paths.set(printed, { keyPath, array: false, item: true });
+      }
+    }
+  }
+  return paths;
+}
+
+/**
  * `text` with every non-empty value of `values` replaced with its
  * placeholder, longest value first, in the forms export's sanitize replaces
  * (contract "mksync setting list": values are never printed).
@@ -253,7 +282,7 @@ export function jsonCellText(
   if (listed.array) {
     return found.kind === "array" ? `${found.items.length} item(s)` : undefined;
   }
-  if (found.kind === "object" && found.entries.size > 0) {
+  if (found.kind === "object" && found.entries.size > 0 && !listed.item) {
     return undefined;
   }
   return cutValue(hideValues(compactJson(found), values));

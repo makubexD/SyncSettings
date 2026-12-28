@@ -1,0 +1,13 @@
+{
+    "profiles": {
+        "list": [
+            {
+                "guid": "{a}",
+                "name": "A",
+                "font": {
+                    "size": 10
+                }
+            }
+        ]
+    }
+}

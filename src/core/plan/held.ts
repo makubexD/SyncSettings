@@ -20,7 +20,7 @@ import { isJsonEntry, resolvedLocal } from "./pick.ts";
 import type { Snapshot } from "./types.ts";
 import { revertGitKey, sameGitConfig } from "../merge/gitconfig.ts";
 import { parseKeyedBytes } from "../merge/json.ts";
-import { listedPaths } from "./settings.ts";
+import { keyPathsOf } from "./settings.ts";
 
 /** One entry's part of the hold list. */
 export interface EntryHolds {
@@ -57,7 +57,7 @@ function keyPathOf(
   arrayKeys: ArrayKeys,
 ): readonly string[] {
   for (const value of values) {
-    const listed = listedPaths(value, arrayKeys).get(path);
+    const listed = keyPathsOf(value, arrayKeys).get(path);
     if (listed !== undefined) {
       return listed.keyPath;
     }

@@ -28,7 +28,7 @@ import {
   gitCellValue,
   gitListedKey,
   jsonCellText,
-  listedPaths,
+  keyPathsOf,
 } from "./settings.ts";
 import type { ListedPath } from "./settings.ts";
 import type { Values } from "../values/sanitize.ts";
@@ -133,7 +133,7 @@ function findKey(
     if (value === undefined) {
       continue;
     }
-    const paths = listedPaths(value, arrayKeys);
+    const paths = keyPathsOf(value, arrayKeys);
     const raw =
       paths.has(key) || key !== gitListedKey(key, values)
         ? key

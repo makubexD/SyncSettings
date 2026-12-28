@@ -8,7 +8,7 @@ import type { Values } from "../values/sanitize.ts";
 import { parseKeyedBytes } from "../merge/json.ts";
 import { heldDiffers, withHeldKeys } from "./held.ts";
 import type { HoldEntry } from "./held.ts";
-import { gitKeyCell, jsonCellText, listedPaths } from "./settings.ts";
+import { gitKeyCell, jsonCellText, keyPathsOf } from "./settings.ts";
 import type { FileStep, RunPlan, StepAction } from "./types.ts";
 
 /** The preview's word for a side that doesn't set the key. */
@@ -63,7 +63,7 @@ export function revertCell(
   if (value === undefined) {
     return NO_VALUE;
   }
-  const listed = listedPaths(value, arrayKeys).get(key) ?? {
+  const listed = keyPathsOf(value, arrayKeys).get(key) ?? {
     keyPath: [key.endsWith(ARRAY_SUFFIX) ? key.slice(0, -ARRAY_SUFFIX.length) : key],
     array: key.endsWith(ARRAY_SUFFIX),
   };
