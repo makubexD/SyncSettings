@@ -81,6 +81,7 @@ function mergedText(
   const merged = strategy?.merge(files, {
     eol: "\n",
     localOnlyKeys: entry.localOnlyKeys ?? [],
+    arrayKeys: entry.arrayKeys ?? {},
     ...(entry.importName !== undefined ? { importName: entry.importName } : {}),
   });
   return merged?.ok === true ? DECODER.decode(merged.value) : undefined;

@@ -474,6 +474,7 @@ function planFile(state: State, selected: SelectedEntry): void {
     destinations: entryDestinations(state.destinations, entry.module, file),
     hasRecord: state.snapshot.record !== undefined,
     localOnlyKeys: entry.localOnlyKeys ?? [],
+    arrayKeys: entry.arrayKeys ?? {},
     slots: selected.slots,
     sanitize: sanitizeBytes,
     compare: (layer, compared) => same(layer, compared, compareWithRepo),

@@ -382,6 +382,7 @@ function mergedBytes(
       ? { local: local.bytes }
       : {}),
     localOnlyKeys: entry.localOnlyKeys ?? [],
+    arrayKeys: entry.arrayKeys ?? {},
   });
   if (!merged.ok) {
     return { ok: false, note: merged.error };

@@ -210,6 +210,7 @@ function mergedOf(
   const merged = strategyFor(entry.entry.merge)?.merge(layers, {
     eol: "\n",
     localOnlyKeys: [],
+    arrayKeys: entry.entry.arrayKeys ?? {},
   });
   return merged?.ok === true ? merged.value : undefined;
 }

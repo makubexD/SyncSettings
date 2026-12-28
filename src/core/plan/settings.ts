@@ -7,6 +7,8 @@
 
 import { escapeControl } from "../answer.ts";
 import type { Os } from "../config/types.ts";
+import { keyArrays, keyedPathText } from "../json/keyed.ts";
+import type { ArrayKeys } from "../json/keyed.ts";
 import { parseJson } from "../json/value.ts";
 import type { JsonValue } from "../json/value.ts";
 import type { Layer, SelectedEntry } from "../layers/select.ts";
@@ -25,7 +27,6 @@ import {
 import type { Values } from "../values/sanitize.ts";
 import {
   arrayKeyPath,
-  childKeyPath,
   compactJson,
   countLines,
   exportFileLabel,
@@ -132,27 +133,43 @@ function groupOf(layer: Layer, os: Os): string {
   return layerWords(layer.name, os, layer.label);
 }
 
+/** The field a keyed item at `keyPath` is named by, when `keyPath` ends at
+ * an item of a keyed array; that field is no setting of its own. */
+function itemField(
+  keyPath: readonly string[],
+  arrayKeys: ArrayKeys,
+): string | undefined {
+  return keyPath.length < 2
+    ? undefined
+    : arrayKeys[keyPath.slice(0, -1).join(".")];
+}
+
 /**
  * Every key path `value` sets, as the block prints it: an object's keys one by
  * one, an array as one `[]` path, any other value (an empty object included)
  * as its own path. The root itself is no setting: a layer file that is `{}`,
- * as a wider move can leave it, sets nothing.
+ * as a wider move can leave it, sets nothing. A keyed item's keys print by
+ * its keyed path, leaving out the field that names it.
  */
 function collectPaths(
   value: JsonValue,
-  path: string,
   keyPath: readonly string[],
   paths: Map<string, ListedPath>,
+  arrayKeys: ArrayKeys,
 ): void {
   if (value.kind === "object" && value.entries.size > 0) {
+    const field = itemField(keyPath, arrayKeys);
     for (const [key, child] of value.entries) {
-      collectPaths(child, childKeyPath(path, key), [...keyPath, key], paths);
+      if (key !== field) {
+        collectPaths(child, [...keyPath, key], paths, arrayKeys);
+      }
     }
     return;
   }
   if (keyPath.length === 0) {
     return;
   }
+  const path = keyedPathText(keyPath, arrayKeys);
   const printed = value.kind === "array" ? arrayKeyPath(path) : path;
   // shortcut: a key holding a `.` and a nested path can print the same; the
   // first one found is listed, as the block can't tell them apart either.
@@ -175,10 +192,14 @@ export function valueAt(
   return current;
 }
 
-/** Every key path `value` sets, keyed as the listing prints it. */
-export function listedPaths(value: JsonValue): ReadonlyMap<string, ListedPath> {
+/** Every key path `value` sets, keyed as the listing prints it. A value
+ * with keyed arrays is read keyed, as `keyArrays` gives it. */
+export function listedPaths(
+  value: JsonValue,
+  arrayKeys: ArrayKeys = {},
+): ReadonlyMap<string, ListedPath> {
   const paths = new Map<string, ListedPath>();
-  collectPaths(value, "", [], paths);
+  collectPaths(value, [], paths, arrayKeys);
   return paths;
 }
 
@@ -238,9 +259,16 @@ export function jsonCellText(
   return cutValue(hideValues(compactJson(found), values));
 }
 
-function parseLayer(bytes: Uint8Array): JsonValue | undefined {
+function parseLayer(
+  bytes: Uint8Array,
+  arrayKeys: ArrayKeys,
+): JsonValue | undefined {
   const parsed = parseJson(textOf(bytes));
-  return parsed.ok ? parsed.value : undefined;
+  if (!parsed.ok) {
+    return undefined;
+  }
+  const keyed = keyArrays(parsed.value, arrayKeys);
+  return keyed.ok ? keyed.value : undefined;
 }
 
 /** A parsed json layer: its settings, and the key paths its marker removes. */
@@ -266,7 +294,11 @@ function cellsOf(
  * reads it: the marker is no setting, and each key item names a removed key.
  * A marker the merge refuses names nothing here.
  */
-function splitMarker(layer: Layer, value: JsonValue): ListedLayer {
+function splitMarker(
+  layer: Layer,
+  value: JsonValue,
+  arrayKeys: ArrayKeys,
+): ListedLayer {
   const read = readRemovals(value);
   if (!read.ok) {
     const entries =
@@ -282,7 +314,7 @@ function splitMarker(layer: Layer, value: JsonValue): ListedLayer {
   const removed = new Map<string, readonly string[]>();
   for (const removal of read.value.removals) {
     if (removal.item === undefined) {
-      removed.set(removal.key.reduce(childKeyPath, ""), removal.key);
+      removed.set(keyedPathText(removal.key, arrayKeys), removal.key);
     }
   }
   return { layer, value: read.value.value, removed };
@@ -299,16 +331,19 @@ function jsonRows(
   os: Os,
   values: Values,
 ): readonly SettingRow[] {
-  // shortcut: a layer that isn't valid JSON adds no path and no cell; the
-  // import check and the export name it.
+  // shortcut: a layer that isn't valid JSON, or whose keyed array can't be
+  // keyed, adds no path and no cell; the import check and the export name it.
+  const arrayKeys = entry.entry.arrayKeys ?? {};
   const parsed = files.flatMap((file) => {
-    const value = parseLayer(file.bytes);
-    return value === undefined ? [] : [splitMarker(file.layer, value)];
+    const value = parseLayer(file.bytes, arrayKeys);
+    return value === undefined
+      ? []
+      : [splitMarker(file.layer, value, arrayKeys)];
   });
   const paths = new Map<string, ListedPath>();
   for (const { layer, value, removed } of parsed) {
     if (layer.name !== "base") {
-      collectPaths(value, "", [], paths);
+      collectPaths(value, [], paths, arrayKeys);
       for (const [path, keyPath] of removed) {
         if (!paths.has(path)) {
           paths.set(path, { keyPath, array: false });

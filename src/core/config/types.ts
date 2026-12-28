@@ -52,6 +52,8 @@ export interface ConfigV2Entry {
   readonly os?: readonly Os[];
   readonly sanitize?: readonly SanitizeRule[];
   readonly localOnlyKeys?: readonly string[];
+  /** A `json` entry's keyed arrays (contract "json entries, item keys"). */
+  readonly arrayKeys?: Readonly<Record<string, string>>;
   readonly importName?: string;
   readonly dconfPath?: string;
   readonly keys?: readonly string[];
