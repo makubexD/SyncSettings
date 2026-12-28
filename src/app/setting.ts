@@ -874,7 +874,7 @@ export async function runSettingHold(
       key !== undefined &&
       target.value.layerSets !== true &&
       !setsKey(
-        entry.entry.merge,
+        entry.entry,
         local?.kind === "file" ? local.bytes : undefined,
         key,
       );
@@ -1006,7 +1006,7 @@ export async function runSettingRevert(
   const outcome = revertedPlan(
     plan,
     localPath,
-    entry.entry.merge,
+    entry.entry,
     key,
     localBytes,
   );
@@ -1022,8 +1022,8 @@ export async function runSettingRevert(
   const first =
     key === undefined
       ? `Revert ${label}`
-      : `Revert ${label}: ${revertCell(entry.entry.merge, localBytes, key, snapshot.values)}${VALUE_ARROW}${revertCell(
-          entry.entry.merge,
+      : `Revert ${label}: ${revertCell(entry.entry, localBytes, key, snapshot.values)}${VALUE_ARROW}${revertCell(
+          entry.entry,
           written?.kind === "writeLocal" ? written.bytes : undefined,
           key,
           snapshot.values,

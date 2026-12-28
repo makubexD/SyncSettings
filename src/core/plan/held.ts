@@ -10,6 +10,8 @@ import { foldCrlf, sameBytes } from "../compare.ts";
 import type { MergeType } from "../config/types.ts";
 import type { JsonValue } from "../json/value.ts";
 import { jsonEqual, writeJson } from "../json/value.ts";
+import { unkeyArrays } from "../json/keyed.ts";
+import type { ArrayKeys } from "../json/keyed.ts";
 import type { SelectedEntry } from "../layers/select.ts";
 import type { HeldItem } from "../machine/record.ts";
 import { strategyFor } from "../merge/strategy.ts";
@@ -17,7 +19,7 @@ import { sanitize } from "../values/sanitize.ts";
 import { isJsonEntry, resolvedLocal } from "./pick.ts";
 import type { Snapshot } from "./types.ts";
 import { revertGitKey, sameGitConfig } from "../merge/gitconfig.ts";
-import { parseJsonBytes } from "../merge/json.ts";
+import { parseKeyedBytes } from "../merge/json.ts";
 import { listedPaths } from "./settings.ts";
 
 /** One entry's part of the hold list. */
@@ -27,6 +29,13 @@ export interface EntryHolds {
 }
 
 const ARRAY_SUFFIX = "[]";
+
+/** What a hold needs to know of its entry: the merge type and, for json,
+ * the keyed arrays. A config entry is one. */
+export interface HoldEntry {
+  readonly merge: MergeType;
+  readonly arrayKeys?: ArrayKeys;
+}
 
 /** The holds the record's list puts on the entry whose `file` this is. */
 export function entryHolds(
@@ -45,9 +54,10 @@ export function entryHolds(
 function keyPathOf(
   path: string,
   values: readonly JsonValue[],
+  arrayKeys: ArrayKeys,
 ): readonly string[] {
   for (const value of values) {
-    const listed = listedPaths(value).get(path);
+    const listed = listedPaths(value, arrayKeys).get(path);
     if (listed !== undefined) {
       return listed.keyPath;
     }
@@ -115,10 +125,11 @@ function heldJson(
   source: Uint8Array | undefined,
   keys: readonly string[],
   eol: "\n" | "\r\n",
+  arrayKeys: ArrayKeys,
 ): Uint8Array | undefined {
-  const targetValue = parseJsonBytes(target);
+  const targetValue = parseKeyedBytes(target, arrayKeys);
   const sourceValue =
-    source === undefined ? undefined : parseJsonBytes(source);
+    source === undefined ? undefined : parseKeyedBytes(source, arrayKeys);
   if (targetValue === undefined || (source !== undefined && !sourceValue)) {
     return undefined;
   }
@@ -127,12 +138,13 @@ function heldJson(
     const keyPath = keyPathOf(
       key,
       sourceValue === undefined ? [targetValue] : [targetValue, sourceValue],
+      arrayKeys,
     );
     const next =
       sourceValue === undefined ? undefined : valueAt(sourceValue, keyPath);
     result = withValueAt(result, keyPath, next);
   }
-  return new TextEncoder().encode(writeJson(result, eol));
+  return new TextEncoder().encode(writeJson(unkeyArrays(result, arrayKeys), eol));
 }
 
 /**
@@ -142,7 +154,7 @@ function heldJson(
  * Undefined when either text can't be read.
  */
 export function withHeldKeys(
-  merge: MergeType,
+  entry: HoldEntry,
   target: Uint8Array,
   source: Uint8Array | undefined,
   keys: readonly string[],
@@ -151,10 +163,10 @@ export function withHeldKeys(
   if (keys.length === 0) {
     return target;
   }
-  if (merge === "json") {
-    return heldJson(target, source, keys, eol);
+  if (entry.merge === "json") {
+    return heldJson(target, source, keys, eol, entry.arrayKeys ?? {});
   }
-  if (merge !== "gitconfig") {
+  if (entry.merge !== "gitconfig") {
     return target;
   }
   let result: Uint8Array | undefined = target;
@@ -168,23 +180,23 @@ export function withHeldKeys(
 /** Whether two texts of one kind hold the same settings: json and gitconfig
  * by parsed value, any other kind byte for byte with CRLF folded. */
 function sameSettings(
-  merge: MergeType,
+  entry: HoldEntry,
   left: Uint8Array | undefined,
   right: Uint8Array | undefined,
 ): boolean {
   if (left === undefined || right === undefined) {
     return left === right;
   }
-  if (merge === "json") {
-    const leftValue = parseJsonBytes(left);
-    const rightValue = parseJsonBytes(right);
+  if (entry.merge === "json") {
+    const leftValue = parseKeyedBytes(left, entry.arrayKeys ?? {});
+    const rightValue = parseKeyedBytes(right, entry.arrayKeys ?? {});
     return (
       leftValue !== undefined &&
       rightValue !== undefined &&
       jsonEqual(leftValue, rightValue)
     );
   }
-  if (merge === "gitconfig") {
+  if (entry.merge === "gitconfig") {
     return sameGitConfig(left, right);
   }
   return sameBytes(foldCrlf(left), foldCrlf(right));
@@ -196,20 +208,20 @@ function sameSettings(
  * file counts once, else each held key whose value isn't the same.
  */
 export function heldDiffers(
-  merge: MergeType,
+  entry: HoldEntry,
   merged: Uint8Array | undefined,
   local: Uint8Array | undefined,
   holds: EntryHolds,
 ): number {
   if (holds.whole) {
-    return sameSettings(merge, merged, local) ? 0 : 1;
+    return sameSettings(entry, merged, local) ? 0 : 1;
   }
   if (merged === undefined) {
     return local === undefined ? 0 : holds.keys.length;
   }
   return holds.keys.filter((key) => {
-    const kept = withHeldKeys(merge, merged, local, [key], "\n");
-    return !sameSettings(merge, kept, merged);
+    const kept = withHeldKeys(entry, merged, local, [key], "\n");
+    return !sameSettings(entry, kept, merged);
   }).length;
 }
 
@@ -243,7 +255,7 @@ export function heldDifferenceCount(
     const merged =
       strategy === undefined || files.length === 0
         ? undefined
-        : strategy.merge(files, { eol: "\n" });
+        : strategy.merge(files, { eol: "\n", arrayKeys: entry.arrayKeys ?? {} });
     const local = snapshot.localFiles.get(
       resolvedLocal(entry, snapshot.os, snapshot.home),
     );
@@ -254,7 +266,7 @@ export function heldDifferenceCount(
             json: isJsonEntry(entry),
           });
     count += heldDiffers(
-      entry.merge,
+      entry,
       merged?.ok === true ? merged.value : undefined,
       localBytes,
       holds,
@@ -271,13 +283,13 @@ export function heldCountLine(count: number): string {
 /** Whether `bytes` sets `key` (contract "mksync setting hold", the note on a
  * key nothing sets): taking the key out changes its settings. */
 export function setsKey(
-  merge: MergeType,
+  entry: HoldEntry,
   bytes: Uint8Array | undefined,
   key: string,
 ): boolean {
   if (bytes === undefined) {
     return false;
   }
-  const without = withHeldKeys(merge, bytes, undefined, [key], "\n");
-  return without !== undefined && !sameSettings(merge, without, bytes);
+  const without = withHeldKeys(entry, bytes, undefined, [key], "\n");
+  return without !== undefined && !sameSettings(entry, without, bytes);
 }

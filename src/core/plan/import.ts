@@ -393,7 +393,7 @@ function mergedBytes(
   if (keys.length === 0 || local === undefined || local.kind !== "file") {
     return { ok: true, bytes: merged.value };
   }
-  const held = withHeldKeys(entry.merge, merged.value, local.bytes, keys, eol);
+  const held = withHeldKeys(entry, merged.value, local.bytes, keys, eol);
   return held === undefined
     ? { ok: false, note: HELD_UNREADABLE }
     : { ok: true, bytes: held };

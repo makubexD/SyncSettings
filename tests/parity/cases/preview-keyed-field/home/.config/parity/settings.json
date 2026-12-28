@@ -1,0 +1,20 @@
+{
+    "profiles": {
+        "defaults": {
+            "opacity": 90
+        },
+        "list": [
+            {
+                "guid": "{a}",
+                "name": "A",
+                "font": {
+                    "size": 11
+                }
+            },
+            {
+                "guid": "{b}",
+                "name": "B"
+            }
+        ]
+    }
+}

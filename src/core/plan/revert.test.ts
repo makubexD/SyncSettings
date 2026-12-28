@@ -60,23 +60,23 @@ function writtenText(plan: RunPlan): string | undefined {
 
 describe("revertCell", () => {
   test("should print a json key's compact value", () => {
-    expect(revertCell("json", bytes('{"a":{"b":15}}'), "a.b", {})).toBe("15");
+    expect(revertCell({ merge: "json" }, bytes('{"a":{"b":15}}'), "a.b", {})).toBe("15");
   });
 
   test("should print (none) for a side that doesn't set the key", () => {
-    expect(revertCell("json", bytes("{}"), "a.b", {})).toBe("(none)");
-    expect(revertCell("json", undefined, "a.b", {})).toBe("(none)");
+    expect(revertCell({ merge: "json" }, bytes("{}"), "a.b", {})).toBe("(none)");
+    expect(revertCell({ merge: "json" }, undefined, "a.b", {})).toBe("(none)");
   });
 
   test("should hide a known value behind its placeholder", () => {
     expect(
-      revertCell("json", bytes('{"user":"Ana"}'), "user", { "<NAME>": "Ana" }),
+      revertCell({ merge: "json" }, bytes('{"user":"Ana"}'), "user", { "<NAME>": "Ana" }),
     ).toBe('"<NAME>"');
   });
 
   test("should print a gitconfig key's value without quotes", () => {
     expect(
-      revertCell("gitconfig", bytes("[alias]\n\tco = checkout\n"), "alias.co", {}),
+      revertCell({ merge: "gitconfig" }, bytes("[alias]\n\tco = checkout\n"), "alias.co", {}),
     ).toBe("checkout");
   });
 });
@@ -84,7 +84,7 @@ describe("revertCell", () => {
 describe("revertedPlan", () => {
   test("should be already the repo's when the import writes nothing", () => {
     expect(
-      revertedPlan(NOTHING_PLANNED, LOCAL_PATH, "json", "a", bytes("{}")),
+      revertedPlan(NOTHING_PLANNED, LOCAL_PATH, { merge: "json" }, "a", bytes("{}")),
     ).toEqual({ kind: "already" });
   });
 
@@ -93,7 +93,7 @@ describe("revertedPlan", () => {
     const result = revertedPlan(
       plan,
       LOCAL_PATH,
-      "json",
+      { merge: "json" },
       "a",
       bytes('{\n  "a": 5,\n  "b": 9\n}\n'),
     );
@@ -111,19 +111,19 @@ describe("revertedPlan", () => {
   test("should be already the repo's when only other keys differ", () => {
     const plan = importPlanWriting('{\n  "a": 1,\n  "b": 2\n}\n');
     expect(
-      revertedPlan(plan, LOCAL_PATH, "json", "a", bytes('{"a":1,"b":9}')),
+      revertedPlan(plan, LOCAL_PATH, { merge: "json" }, "a", bytes('{"a":1,"b":9}')),
     ).toEqual({ kind: "already" });
   });
 
   test("should write the whole file when no key is named", () => {
     const plan = importPlanWriting("a=1\n");
-    const result = revertedPlan(plan, LOCAL_PATH, "whole", undefined, bytes("a=2\n"));
+    const result = revertedPlan(plan, LOCAL_PATH, { merge: "whole" }, undefined, bytes("a=2\n"));
     expect(result.kind === "revert" && writtenText(result.plan)).toBe("a=1\n");
   });
 
   test("should write the import's bytes when the local file is missing", () => {
     const plan = importPlanWriting('{\n  "a": 1\n}\n');
-    const result = revertedPlan(plan, LOCAL_PATH, "json", "a", undefined);
+    const result = revertedPlan(plan, LOCAL_PATH, { merge: "json" }, "a", undefined);
     expect(result.kind === "revert" && writtenText(result.plan)).toBe(
       '{\n  "a": 1\n}\n',
     );
@@ -131,7 +131,7 @@ describe("revertedPlan", () => {
 
   test("should keep CRLF when the import writes CRLF", () => {
     const plan = importPlanWriting('{\r\n  "a": 1\r\n}\r\n');
-    const result = revertedPlan(plan, LOCAL_PATH, "json", "a", bytes('{"a":2}'));
+    const result = revertedPlan(plan, LOCAL_PATH, { merge: "json" }, "a", bytes('{"a":2}'));
     expect(result.kind === "revert" && writtenText(result.plan)).toBe(
       '{\r\n  "a": 1\r\n}\r\n',
     );
@@ -140,7 +140,7 @@ describe("revertedPlan", () => {
   test("should refuse a local file its kind can't read", () => {
     const plan = importPlanWriting('{\n  "a": 1\n}\n');
     expect(
-      revertedPlan(plan, LOCAL_PATH, "json", "a", bytes("{")).kind,
+      revertedPlan(plan, LOCAL_PATH, { merge: "json" }, "a", bytes("{")).kind,
     ).toBe("unreadable");
   });
 });
@@ -148,13 +148,13 @@ describe("revertedPlan", () => {
 describe("revertedPlan with an unreadable local file", () => {
   test("should refuse it even when the import plans nothing for it", () => {
     expect(
-      revertedPlan(NOTHING_PLANNED, LOCAL_PATH, "json", "model", bytes("{bad")),
+      revertedPlan(NOTHING_PLANNED, LOCAL_PATH, { merge: "json" }, "model", bytes("{bad")),
     ).toEqual({ kind: "unreadable" });
   });
 
   test("should refuse a gitconfig git can't read", () => {
     expect(
-      revertedPlan(NOTHING_PLANNED, LOCAL_PATH, "gitconfig", "alias.co", bytes("[alias\n")),
+      revertedPlan(NOTHING_PLANNED, LOCAL_PATH, { merge: "gitconfig" }, "alias.co", bytes("[alias\n")),
     ).toEqual({ kind: "unreadable" });
   });
 });

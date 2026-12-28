@@ -4,7 +4,6 @@ import { valueEnv } from "../values/env.ts";
 import type {
   ConfigV2,
   ConfigV2Entry,
-  MergeType,
   Os,
   SanitizeRule,
 } from "../config/types.ts";
@@ -33,6 +32,7 @@ import { encodeUtf8, sanitize } from "../values/sanitize.ts";
 import type { Values } from "../values/sanitize.ts";
 import { compactJson, fileLabel, valueText } from "./changes.ts";
 import { entryHolds, withHeldKeys } from "./held.ts";
+import type { HoldEntry } from "./held.ts";
 import { exportInferredValues } from "./infer.ts";
 import { valuesPrepare } from "./machine-values.ts";
 import { entryDestinations } from "./newsettings.ts";
@@ -391,7 +391,7 @@ const LF = "\n";
 /** The local file with each held key as the merged layers hold it. */
 function heldLocal(
   strategy: MergeStrategy,
-  merge: MergeType,
+  entry: HoldEntry,
   local: Uint8Array,
   layers: readonly LayerFile[],
   keys: readonly string[],
@@ -407,12 +407,12 @@ function heldLocal(
             ...layer,
             bytes: layer.hydrated ?? layer.bytes,
           })),
-          { eol: LF },
+          { eol: LF, arrayKeys: entry.arrayKeys ?? {} },
         );
   if (merged !== undefined && !merged.ok) {
     return undefined;
   }
-  return withHeldKeys(merge, local, merged?.value, keys, LF);
+  return withHeldKeys(entry, local, merged?.value, keys, LF);
 }
 
 function planFile(state: State, selected: SelectedEntry): void {
@@ -486,7 +486,7 @@ function planFile(state: State, selected: SelectedEntry): void {
     state.snapshot.record?.held,
     entry.file,
   );
-  const localBytes = heldLocal(strategy, entry.merge, local.bytes, layers, heldKeys);
+  const localBytes = heldLocal(strategy, entry, local.bytes, layers, heldKeys);
   if (localBytes === undefined) {
     const line = pushStatus(state, "ERROR", repoPath, HELD_UNREADABLE);
     recordStep(state, repoPath, line, false);

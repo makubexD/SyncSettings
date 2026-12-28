@@ -266,6 +266,20 @@ export function parseJsonBytes(bytes: Uint8Array): JsonValue | undefined {
   return parsed.ok ? parsed.value : undefined;
 }
 
+/** `bytes` parsed as `parseJsonBytes` does, with the keyed arrays keyed
+ * (contract "json entries, item keys"); undefined when either step fails. */
+export function parseKeyedBytes(
+  bytes: Uint8Array,
+  arrayKeys: ArrayKeys,
+): JsonValue | undefined {
+  const parsed = parseJsonBytes(bytes);
+  if (parsed === undefined) {
+    return undefined;
+  }
+  const keyed = keyArrays(parsed, arrayKeys);
+  return keyed.ok ? keyed.value : undefined;
+}
+
 function hasRemoveMarker(value: JsonValue): boolean {
   return value.kind === "object" && value.entries.has(REMOVE_MARKER);
 }
