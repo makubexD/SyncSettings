@@ -72,8 +72,15 @@ field to the layer that set it. Windows Terminal's entry keys its profiles by `g
 ```
 
 A keyed item's key path is `<array>[<field>=<value>]`, as `profiles.list[guid={61c54bbd-…}].font.size`; the preview,
-`mksync setting list` and the `<key>` of `mksync setting move`, `hold`, `unhold` and `revert` use it. An item without
-the field, or two items with the same value, stop that file with `ERROR` rather than guess
+`mksync setting list` and the `<key>` of `mksync setting move`, `hold`, `unhold` and `revert` use it, and those
+commands also take a whole item, `profiles.list[guid={61c54bbd-…}]`, as the preview prints a new or removed one. Type
+a keyed path in single quotes, since PowerShell and zsh act on `{}` and `[]`:
+
+```text
+mksync setting hold windows-terminal/settings.json 'profiles.list[guid={61c54bbd-…}].font.size'
+```
+
+An item without the field, or two items with the same value, stop that file with `ERROR` rather than guess
 ([contract](sync-contract.md#json-item-keys)).
 
 ## `localOnlyKeys`

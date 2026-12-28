@@ -2627,8 +2627,9 @@ machine's merged result. Shows the writes and asks first.
 
 Arguments:
   <file>        the entry's file, as sync-config.json names it
-  <key>         the key path in a json or gitconfig entry
-                (editor.fontSize, alias.co); none for other kinds
+  <key>         the key path as preview or setting list prints it
+                (editor.fontSize, alias.co); none for other kinds;
+                quote a keyed path: 'profiles.list[guid={id}].name'
 
 Options:
   --to <layer>  base (all machines), os (this OS), profile or machine
@@ -2652,8 +2653,9 @@ overwrites it and push never sends it. mksync setting unhold ends it.
 
 Arguments:
   <file>        the entry's file, as sync-config.json names it
-  <key>         the key path in a json or gitconfig entry
-                (model, alias.co); none holds the whole file
+  <key>         the key path as preview or setting list prints it
+                (model, alias.co); none holds the whole file;
+                quote a keyed path: 'profiles.list[guid={id}].name'
 
 Examples:
   mksync setting hold claude/settings.json model
@@ -2672,7 +2674,8 @@ Ends a hold: the setting syncs again from the next pull or push.
 
 Arguments:
   <file>        the entry's file, as sync-config.json names it
-  <key>         the key path the hold names; none for a whole-file hold
+  <key>         the key path the hold names; none for a whole-file
+                hold; quote a keyed path: 'profiles.list[guid={id}].name'
 
 Example:
   mksync setting unhold claude/settings.json model
@@ -2691,8 +2694,9 @@ machine. Shows the change and asks first; keeps a .bak.
 
 Arguments:
   <file>        the entry's file, as sync-config.json names it
-  <key>         the key path in a json or gitconfig entry
-                (editor.fontSize, alias.co); none for other kinds
+  <key>         the key path as preview or setting list prints it
+                (editor.fontSize, alias.co); none for other kinds;
+                quote a keyed path: 'profiles.list[guid={id}].name'
 
 Options:
   --dry-run     show the change and write nothing
