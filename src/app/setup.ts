@@ -28,7 +28,9 @@ import {
   writeRecord,
   stateLocation,
 } from "../adapters/store.ts";
-import { readVisibility } from "../adapters/visibility.ts";
+import { isHttpsGitHub, originOwner, originUrl, readVisibility } from "../adapters/visibility.ts";
+import { ownerToken } from "../adapters/gh.ts";
+import { writeOwnerLogin } from "../adapters/owner-login.ts";
 import { executeDoctor } from "./doctor.ts";
 import { exportValueAsks, failure, setupTerminal } from "./export.ts";
 import {
@@ -710,6 +712,8 @@ function pulledCountLine(count: number): string {
 export interface NewRepo {
   readonly review: RepoReview;
   readonly folder: string;
+  /** The repo's owner: the clone's, or `<you>` for a new repo. */
+  readonly owner: string;
   readonly terminal: SetupTerminal;
   /** The `repo` run step. */
   readonly make: () => Promise<Result>;
@@ -807,6 +811,9 @@ export async function executeSetup(
     // its `Values:` block shows every guess before anything is written.
     suggest: (rules) => suggestionSources(rules, { repoRoot }),
   };
+  // Contract "Settings repo", the owner's GitHub login: known before the
+  // summary, which lists it, and a `login` run step only then.
+  const loginOwner = await loginOwnerOf(repoRoot, newRepo);
   const terminal = newRepo?.terminal ?? setupTerminal({ cancelOnInterrupt: true });
   // The SIGINT listener and the reader go if the run throws, too.
   let outcome: Awaited<ReturnType<typeof runSetup>>;
@@ -830,6 +837,7 @@ export async function executeSetup(
         values: (choice) => setupValues(valueSources, choice),
         ...terminalChoice(process.env),
         ...(newRepo === undefined ? {} : { repo: newRepo.review }),
+        ...(loginOwner === undefined ? {} : { loginOwner }),
       },
       terminal.io,
     );
@@ -907,6 +915,14 @@ export async function executeSetup(
             writeRecord(state, record);
           }, "cannot write the machine record"),
       },
+      ...(loginOwner === undefined
+        ? []
+        : [
+            {
+              name: "login",
+              run: () => writeOwnerLogin(root, loginOwner),
+            } satisfies RunStep,
+          ]),
       ...(pushes
         ? [
             {
@@ -984,13 +1000,31 @@ export async function executeSetup(
   }
 }
 
+/**
+ * Contract "Settings repo", the owner's GitHub login: the owner git will sign
+ * in as, when the repo reaches github.com over HTTPS (a new repo, with no
+ * origin yet, will) and gh holds a token for its owner; else `undefined`.
+ */
+async function loginOwnerOf(
+  repoRoot: string,
+  newRepo: NewRepo | undefined,
+): Promise<string | undefined> {
+  const url = await originUrl(repoRoot);
+  if (url !== undefined && !isHttpsGitHub(url)) {
+    return undefined;
+  }
+  const owner =
+    newRepo?.owner ?? (url === undefined ? undefined : await originOwner(repoRoot));
+  return owner !== undefined && (await ownerToken(owner)) !== undefined ? owner : undefined;
+}
+
 /** A run step with no output. */
 const NO_OUTPUT: Result = { code: 0, stdout: "", stderr: "" };
 
 /** Contract "Cancel and interrupt": the run steps after the confirm, in
  * order. */
 export type RunStepName =
-  "repo" | "profile" | "record" | "push" | "import" | "bootstrap";
+  "repo" | "profile" | "record" | "login" | "push" | "import" | "bootstrap";
 
 /** One run step: its result, with empty output for output the terminal
  * already got. */

@@ -26,9 +26,24 @@ Newest first. Each release is a `v<x.y.z>` tag on `master`; update a machine wit
   (or warns when it is older than this mksync's). Neither changes the exit code.
 - `mksync push` writes this mksync's leak-scan check over an older one, lists it as `UPDATED
   .github/workflows/leak-scan.yml`, and sends it in the same pull request. `mksync preview` lists it too.
+- `install.sh` in Git Bash, MSYS or Cygwin on Windows runs the PowerShell installer itself, with `--yes`,
+  `--no-setup` and `--runtime` passed on, instead of stopping.
+- `mksync setup` checks and clones a settings repo as its owner when `gh` holds the owner's token, and, for a repo
+  reached over HTTPS, sets it to sign in to github.com as the owner: the summary lists
+  `make git sign in to github.com as <owner> for the settings repo`, and a `login` run step after `record` prints
+  `  Git signs in to github.com as <owner> in <folder>`. So a work machine whose active `gh` account is the work one
+  still pulls and pushes your private repo.
 
 ### Changed
 
+- The installers clone nothing: they download `mksync` over HTTPS (no `gh`) and run `mksync setup` in the folder
+  they were started from, where setup uses the settings repo it finds or asks for one. Only `--runtime bun|node`
+  (`SYNCSETTINGS_RUNTIME`) still clones the program repo. The install lines are now
+  `curl -fsSL https://raw.githubusercontent.com/makubexD/SyncSettings/master/install.sh | bash` and
+  `powershell -NoProfile -ExecutionPolicy Bypass -c "irm https://raw.githubusercontent.com/makubexD/SyncSettings/master/install.ps1 | iex"`.
+  Setup's no-terminal stop with no settings repo also ends the install with `Setup needs a terminal.`, exit 0.
+- `mksync doctor`'s git login warning ends `run mksync setup again` (was `run the install line again`), and the
+  check is skipped for an `origin` over SSH, where the keys decide who signs in.
 - With a record, the picker's question ends `skip (k) or hold it here (h)?`, `[s/r/k/h]` where it offers no `p`, and
   its retry line names `h`.
 - The leak scan and the Ubuntu bootstrap are built into `mksync`: commit, push and `setup --bootstrap` no longer need
@@ -36,6 +51,14 @@ Newest first. Each release is a `v<x.y.z>` tag on `master`; update a machine wit
   Ubuntu machine.
 - After a bootstrap with no desktop session, the last line is `Run mksync pull from a terminal on the desktop to
   finish.`
+
+### Removed
+
+- The `gh api … contents/install.sh | bash` and `… install.ps1 | Out-String | iex` install lines, and the installers'
+  download through `gh`: use the `curl … | bash` and `powershell … irm … | iex` lines above (the program is public).
+- The installers no longer write the settings repo's GitHub login (`mksync setup` does), and without `--runtime` they
+  no longer clone or update `~/SyncSettings` (`%USERPROFILE%\SyncSettings`): update the program with `mksync update`
+  and your settings with `mksync pull` (or `git pull`).
 
 ## v1.17.0 (2026-12-18)
 

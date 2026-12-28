@@ -242,6 +242,9 @@ export interface SetupInput {
   /** What the import check and the diff already know, for question 4 and the
    * guard block. */
   readonly differ: SetupDiffer;
+  /** Contract "Settings repo", the owner's GitHub login: the owner the `login`
+   * run step signs git in as, which the summary lists; none, no step. */
+  readonly loginOwner?: string;
   /** The Ubuntu bootstrap can run here (an executable `bootstrap/linux.sh` on
    * Ubuntu), so setup asks about it before the summary. */
   readonly bootstrapOffered?: boolean;
@@ -919,6 +922,7 @@ export async function runSetup(
       }),
       values: valueAnswers,
       ...(input.repo === undefined ? {} : { repo: input.repo }),
+      ...(input.loginOwner === undefined ? {} : { loginOwner: input.loginOwner }),
     };
     const aliasLine = alias === undefined ? "" : `Public name: ${alias}\n`;
     const shownLabel = profile.label;

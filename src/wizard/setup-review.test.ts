@@ -56,6 +56,20 @@ function block(...lines: readonly string[]): string {
 }
 
 describe("willLines", () => {
+  test("should list the sign-in after the record when the run has a login step", () => {
+    // Act
+    const text = willLines(answers({ existing: "stop", loginOwner: "owner1" }), counts());
+
+    // Assert
+    expect(text).toBe(
+      block(
+        RECORD_LINE,
+        "  - make git sign in to github.com as owner1 for the settings repo",
+        STOP_LINE,
+      ),
+    );
+  });
+
   test("should count the check's changes when answer 4 is backup", () => {
     // Act
     const text = willLines(answers(), counts({ changes: 3 }));

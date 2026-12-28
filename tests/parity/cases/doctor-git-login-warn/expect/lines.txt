@@ -1,3 +1,3 @@
 OK       gh (signed in)
-WARN     git login: git signs in as another GitHub account; run the install line again
+WARN     git login: git signs in as another GitHub account; run mksync setup again
 OK       repo clone with origin

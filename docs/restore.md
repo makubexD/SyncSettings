@@ -26,19 +26,21 @@ Your own projects, and anything else outside the synced files, are also not here
 ## Restore Ubuntu
 
 Install Ubuntu 26.04 and sign in to the desktop. Open a terminal on the desktop, not a text console or SSH, because the GNOME
-settings need your desktop session. Then install the GitHub CLI, sign in, and run the installer through it (this works
-whether the repo is public or private):
+settings need your desktop session. Then install the GitHub CLI and sign in (setup clones your settings repo with it),
+and run the installer:
 
 ```bash
 sudo apt-get install gh
 gh auth login
-gh api -H 'Accept: application/vnd.github.raw' repos/makubexD/SyncSettings/contents/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/makubexD/SyncSettings/master/install.sh | bash
 ```
 
-It installs `git` and `jq` if needed (it asks first), clones the repo to `~/SyncSettings`, and runs `mksync setup`. Setup
+It installs `git` and `jq` if needed (it asks first), installs `mksync`, and runs `mksync setup`, which first asks for
+your settings repo and clones it (`--clone-repo <owner/name>`). Setup
 asks all its questions first, then shows a summary and asks `Save these choices and copy the settings? [Y/n]`; a no
 writes nothing, and so does a run with no terminal to answer it: it stops at the first question with
-`ERROR: setup needs a terminal or --yes.`, and the installer ends with `Setup needs a terminal. Run mksync setup when
+`ERROR: mksync setup needs a terminal, or --create-repo <name> or --clone-repo <owner/name> with --yes.` on a new
+machine (`ERROR: setup needs a terminal or --yes.` in a settings repo's folder), and the installer ends with `Setup needs a terminal. Run mksync setup when
 ready.` (pass `--yes` to apply without asking).
 Answer yes to `Also restore apps and packages from packages/linux (uses sudo)?`; after the confirm that runs
 the bootstrap built into `mksync`, described below, whose import step does what question 4 said (back up and replace,
@@ -151,18 +153,18 @@ until it updates.
 
 ## Windows
 
-A new Windows machine starts in PowerShell, as your own user: install the GitHub CLI, open a new window, sign in, and
-run the installer through it (this works whether the repo is public or private):
+A new Windows machine starts in PowerShell, cmd or Git Bash, as your own user: install the GitHub CLI, open a new
+window, sign in (setup clones your settings repo with it), and run the installer:
 
 ```powershell
 winget install --id GitHub.cli -e
-# open a new PowerShell window, then:
+# open a new window, then:
 gh auth login
-gh api -H 'Accept: application/vnd.github.raw' repos/makubexD/SyncSettings/contents/install.ps1 | Out-String | iex
+powershell -NoProfile -ExecutionPolicy Bypass -c "irm https://raw.githubusercontent.com/makubexD/SyncSettings/master/install.ps1 | iex"
 ```
 
-It offers to install Git and the GitHub CLI with `winget` (it asks first), clones the repo to `%USERPROFILE%\SyncSettings`,
-puts `mksync` on your user `PATH`, and runs `mksync setup`. Setup runs `doctor`, asks its questions, says how many
+It offers to install Git and the GitHub CLI with `winget` (it asks first), puts `mksync` on your user `PATH`, and runs
+`mksync setup`, which first asks for your settings repo and clones it. Setup runs `doctor`, asks its questions, says how many
 files differ, and applies it only after `Write the record and apply?` gets a yes, then asks for the values the
 configs need (your name and email for git, for example). On a machine with changes of its own, see the paragraph on
 question 4 [under Ubuntu](#restore-ubuntu): it works the same here. It keeps a `.bak` of every file it replaces. Then open a new window and run `mksync`; `Machine : matches the repo` means
@@ -180,7 +182,7 @@ and W6 (the global git ignore) still tell you it worked.
 ## macOS
 
 There is no bootstrap on a Mac: the package lists in `packages/linux/` are Ubuntu packages. Install Homebrew and run the
-[install line](../README.md#install), which installs `bash` and `jq`, clones the repo and runs `mksync setup`. Setup
+[install line](../README.md#install), which installs `bash` and `jq`, installs `mksync` and runs `mksync setup`, which clones your settings repo. Setup
 imports the files whose platform includes `macos` (shell, git credentials, terminal tools, VS Code, `CLAUDE.md`); install
 the apps behind them (`brew install tmux starship htop gh`, WezTerm, VS Code) yourself. Then restore the files from
 [Before you lose the machine](#before-you-lose-the-machine) and sign in to `gh`.

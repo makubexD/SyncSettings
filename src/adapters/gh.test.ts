@@ -9,7 +9,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { ownerToken, prCreate, resetOwnerTokenCache, runGh } from "./gh.ts";
+import { ownerToken, ownerTokenNow, prCreate, resetOwnerTokenCache, runGh } from "./gh.ts";
 
 const BASE = "master";
 
@@ -340,6 +340,35 @@ describe("ownerToken", () => {
       expect(readFileSync(log, "utf8").trim().split("\n")).toHaveLength(1);
     },
   );
+
+  test.skipIf(process.platform === "win32")(
+    "should share one gh call with ownerTokenNow when either asks first",
+    async () => {
+      // Arrange
+      const { log } = installStub(TOKEN_SCRIPT);
+
+      // Act
+      const now = ownerTokenNow(OWNER);
+      const later = await ownerToken(OWNER);
+      const again = ownerTokenNow(OWNER);
+
+      // Assert
+      expect([now, later, again]).toEqual([TOKEN, TOKEN, TOKEN]);
+      expect(readFileSync(log, "utf8").trim().split("\n")).toHaveLength(1);
+    },
+  );
+
+  test("should not run gh synchronously for a name GitHub doesn't allow", () => {
+    // Arrange
+    const { log } = installStub(TOKEN_SCRIPT);
+
+    // Act
+    const token = ownerTokenNow("bad name");
+
+    // Assert
+    expect(token).toBeUndefined();
+    expect(existsSync(log)).toBe(false);
+  });
 });
 
 describe("runGh token", () => {

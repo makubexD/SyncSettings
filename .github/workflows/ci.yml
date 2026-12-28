@@ -144,6 +144,8 @@ jobs:
         run: chmod +x dist/mksync-linux-x64 && tests/parity/run.sh --engine dist/mksync-linux-x64
       - name: Bootstrap tests
         run: tests/linux/bootstrap.sh
+      - name: Installer tests
+        run: tests/linux/install.sh
   program-macos:
     runs-on: macos-latest
     needs: [changes, program-build]

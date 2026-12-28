@@ -62,8 +62,8 @@ layered settings (base, OS, profile, machine). The bash and PowerShell engines w
 ## Tests
 
 - Everything local, in order, stopping at the first failure: `tests/all.sh` (lint, `bun test src`, config check, build,
-  shared cases against the program and under Node, then the Windows VM layer when `tests/windows-vm/vm.sh status` is
-  0).
+  shared cases against the program, the installer tests (`tests/linux/install.sh`), shared cases under Node, then the
+  Windows VM layer when `tests/windows-vm/vm.sh status` is 0).
 - Shared cases: `tests/parity/run.sh [--engine dist/mksync] [filter]`. Unit tests: `bun test src`. Bootstrap:
   `tests/linux/bootstrap.sh [filter]`. `run.ps1 -Engine dist/mksync.exe` runs in the local VM
   (`tests/windows-vm/README.md`).

@@ -8,6 +8,7 @@
  */
 
 import { recordClone } from "../adapters/clone.ts";
+import { ownerTokenNow } from "../adapters/gh.ts";
 import {
   cloneCopy,
   createOnGitHub,
@@ -145,13 +146,18 @@ export function makeStep(
         ? done()
         : failure(`ERROR: git couldn't push to ${you}/${choice.name}.`);
     }
-    const created = await createOnGitHub(choice.name, choice.folder);
+    const created = await createOnGitHub(choice.name, choice.folder, `${you}/${choice.name}`);
     if (created.ok) {
       return done();
     }
     const reason = created.stderr.split(/\r?\n/)[0]?.trim() || "no answer";
     return failure(`ERROR: gh couldn't make ${choice.name} on GitHub: ${reason}`);
   };
+}
+
+/** The owner part of `owner/name`. */
+function ownerOf(which: string): string {
+  return which.split("/")[0] ?? "";
 }
 
 /** Runs setup with no settings repo; closes the terminal. */
@@ -178,6 +184,9 @@ export async function setupNewRepo(
     // The name step's answers, so the run step knows an empty repo without
     // asking GitHub again.
     const names = new Map<string, NameState>();
+    // Contract "Settings repo", the owner's GitHub login: the which step's
+    // checks and the clone run as the repo's owner (gh.ts caches the token).
+    const tokenFor = (which: string): string | undefined => ownerTokenNow(ownerOf(which));
     const checks: RepoChecks = {
       you,
       nameTaken: (name) => {
@@ -185,7 +194,7 @@ export async function setupNewRepo(
         names.set(name, state);
         return state;
       },
-      readable: readableSettingsRepo,
+      readable: (which) => readableSettingsRepo(which, tokenFor(which)),
       folderPath: (given) => repoFolderPath(given, deps.home, deps.cwd, deps.separator),
       folderHasEntries,
       reuses: (path, target) => reusableFolder(path, target, you) !== undefined,
@@ -235,7 +244,7 @@ export async function setupNewRepo(
         ? undefined
         : choice.kind === "create"
           ? await starterCopy(deps.version, you)
-          : await cloneCopy(choice.which);
+          : await cloneCopy(choice.which, tokenFor(choice.which));
     if (copy !== undefined && !copy.ok) {
       return failure(copy.message);
     }
@@ -269,6 +278,7 @@ export async function setupNewRepo(
             sameAs: repoSameAs(choice, deps.os),
           },
           folder: choice.folder,
+          owner: choice.kind === "clone" ? ownerOf(choice.which) : you,
           terminal,
           make: makeStep(choice, copy, way, you, inFolder, () =>
             recordClone(deps.state, choice.folder, undefined),

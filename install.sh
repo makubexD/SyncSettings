@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
-# Install or update SyncSettings on Linux and macOS: clone the repo (or
-# fast-forward an existing clone), install the mksync program from the latest
-# release (or link the clone's launcher with --runtime), then run setup.
+# Install or update SyncSettings on Linux and macOS: install the mksync program
+# from the latest release (or, with --runtime, clone the program repo and link
+# its launcher), then run setup in the current folder. In Git Bash on Windows
+# it hands off to the PowerShell installer.
 # Designed to be piped into bash, so every line is a function definition and the
 # last line runs the installer. It runs on macOS's bash 3.2, so keep it free of
 # bash 4 syntax.
@@ -10,9 +11,8 @@ set -euo pipefail
 # The download folder, removed when the installer exits.
 work_tmp=''
 
-# 1 when gh carries the clone and the release files: it is signed in and
-# SYNCSETTINGS_RELEASE_URL names no other release. Decided once, in main.
-gh_release=0
+# Where Git Bash's handoff downloads the PowerShell installer from.
+PS1_URL_DEFAULT=https://raw.githubusercontent.com/makubexD/SyncSettings/master/install.ps1
 
 usage() {
     printf 'usage: install.sh [--yes] [--no-setup] [--runtime bun|node]\n'
@@ -49,8 +49,8 @@ read_answer() {
 }
 
 # The system the installer runs for: SYNC_OS when set (linux or macos), else
-# uname -s, as sync_os in scripts/linux/os.sh. Prints it and stops on anything
-# else.
+# uname -s, as sync_os in scripts/linux/os.sh, with windows for Git Bash, MSYS
+# and Cygwin. Prints it and stops on anything else.
 check_platform() {
     local os=${SYNC_OS:-} kernel
     if [[ -z $os ]]; then
@@ -59,8 +59,8 @@ check_platform() {
             Linux) os=linux ;;
             Darwin) os=macos ;;
             MINGW*|MSYS*|CYGWIN*)
-                printf 'ERROR: on Windows, run the PowerShell installer from the README.\n' >&2
-                exit 1
+                printf 'windows'
+                return 0
                 ;;
             *)
                 printf 'ERROR: unsupported system: %s.\n' "$kernel" >&2
@@ -205,66 +205,14 @@ is_clone_with_origin() {
     git -C "$dir" remote get-url origin > /dev/null 2>&1
 }
 
-# True when $1 is a github.com URL: the only remote gh's credential helper is
-# for.
-is_github_url() {
-    case $1 in
-        https://github.com/*|git@github.com:*|ssh://git@github.com/*) return 0 ;;
-    esac
-    return 1
-}
-
-# Run git with the credential helper gh provides. The two -c options cover that
-# one command only, so nothing is written to ~/.gitconfig.
-git_gh() {
-    git -c 'credential.https://github.com.helper=' \
-        -c "credential.https://github.com.helper=!${GH:-gh} auth git-credential" "$@"
-}
-
-# Make git sign in to github.com as the clone's owner: the owner comes from the
-# origin URL, and only when gh holds a token for that account does the clone get
-# a credential helper that asks gh for it. The token is never read into the
-# installer's output or stored. Writes nothing in any other case.
-write_clone_login() {
-    local dir=$1 origin rest owner helper
-    origin=$(git -C "$dir" config --get remote.origin.url 2> /dev/null || true)
-    case $origin in
-        https://github.com/*) rest=${origin#https://github.com/} ;;
-        ssh://git@github.com/*) rest=${origin#ssh://git@github.com/} ;;
-        git@github.com:*) rest=${origin#git@github.com:} ;;
-        *) return 0 ;;
-    esac
-    owner=${rest%%/*}
-    [[ $owner =~ ^[A-Za-z0-9-]{1,39}$ ]] || return 0
-    [[ -n $("${GH:-gh}" auth token --hostname github.com --user "$owner" 2> /dev/null) ]] || return 0
-
-    helper="!f() { test \$1 = get || return 0; t=\$(gh auth token --hostname github.com --user $owner) && test -n \$t && echo username=$owner && echo password=\$t; }; f"
-    if git -C "$dir" config --local --replace-all credential.https://github.com.helper '' \
-        && git -C "$dir" config --local --add credential.https://github.com.helper "$helper"; then
-        printf '  Git signs in to github.com as %s in %s\n' "$owner" "$dir"
-    else
-        # Undo a half write: the empty value alone would leave git with no helper.
-        git -C "$dir" config --local --unset-all credential.https://github.com.helper 2> /dev/null || true
-        printf 'WARNING: could not write the GitHub login to %s/.git/config.\n' "$dir" >&2
-    fi
-}
-
-# Clone the repo, or fast-forward an existing clone, then check it looks like
-# SyncSettings. With gh signed in, the clone carries gh's credential helper,
-# and so does a pull from github.com, where a pull from anywhere else has none.
+# With --runtime: clone the program repo, or fast-forward an existing clone,
+# then check it has the mksync launcher. The program repo is public: no
+# sign-in.
 install_repo() {
-    local dir=$1 url=$2 ref=$3 origin git_cmd=git
-
-    if (( gh_release )); then
-        git_cmd=git_gh
-    fi
+    local dir=$1 url=$2 ref=$3
 
     if is_clone_with_origin "$dir"; then
-        origin=$(git -C "$dir" remote get-url origin 2> /dev/null || true)
-        if ! is_github_url "$origin"; then
-            git_cmd=git
-        fi
-        if ! "$git_cmd" -C "$dir" pull --ff-only -q; then
+        if ! git -C "$dir" pull --ff-only -q; then
             printf 'ERROR: could not update %s; resolve it and run this again.\n' "$dir" >&2
             exit 1
         fi
@@ -274,20 +222,16 @@ install_repo() {
             printf "ERROR: %s exists and isn't a SyncSettings clone; set SYNCSETTINGS_DIR.\n" "$dir" >&2
             exit 1
         fi
-        if ! "$git_cmd" clone -q --branch "$ref" "$url" "$dir"; then
+        if ! git clone -q --branch "$ref" "$url" "$dir"; then
             printf 'ERROR: could not clone %s.\n' "$url" >&2
             exit 1
         fi
         printf '  Cloned into %s\n' "$dir"
     fi
 
-    if [[ ! -f $dir/mksync || ! -f $dir/sync-config.json ]]; then
+    if [[ ! -f $dir/mksync ]]; then
         printf "ERROR: %s doesn't look like SyncSettings.\n" "$dir" >&2
         exit 1
-    fi
-
-    if (( gh_release )); then
-        write_clone_login "$dir"
     fi
 }
 
@@ -320,32 +264,10 @@ release_tag() {
     esac
 }
 
-# The latest release tag: through gh when it is signed in, else release_tag.
-latest_tag() {
-    local base=$1
-    if (( gh_release )); then
-        "${GH:-gh}" release view --repo makubexD/SyncSettings --json tagName -q .tagName 2> /dev/null
-    else
-        release_tag "$base"
-    fi
-}
-
 # Download $1 to $2, or stop with the URL that failed.
 fetch_release_file() {
     if ! curl -fsSL -o "$2" "$1"; then
         printf 'ERROR: could not download %s.\n' "$1" >&2
-        exit 1
-    fi
-}
-
-# Download the release asset and SHA256SUMS through gh into $3, for a private
-# repo too.
-fetch_gh_release() {
-    local tag=$1 asset=$2 dir=$3
-    if ! "${GH:-gh}" release download "$tag" --repo makubexD/SyncSettings \
-        -p "$asset" -p SHA256SUMS -D "$dir" > /dev/null 2>&1; then
-        printf 'ERROR: could not download %s.\n' \
-            "https://github.com/makubexD/SyncSettings/releases/download/$tag/$asset" >&2
         exit 1
     fi
 }
@@ -435,7 +357,10 @@ path_hint() {
 install_program() {
     local dir=$1 bin=$2 os=$3 runtime=${4:-} base tmp tag asset hash link inst
     # Resolve the clone once, so "a symlink into the clone" compares real paths.
-    dir=$(cd "$dir" && pwd -P)
+    # Without --runtime there may be none.
+    if [[ -d $dir ]]; then
+        dir=$(cd "$dir" && pwd -P)
+    fi
     link=$bin/mksync
 
     if [[ -n $runtime ]]; then
@@ -455,16 +380,12 @@ install_program() {
 
     # GitHub's latest link lands on /releases while no release exists, so a
     # tag that isn't v<x.y.z> means there is none.
-    if ! tag=$(latest_tag "$base") || [[ ! $tag =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+    if ! tag=$(release_tag "$base") || [[ ! $tag =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
         printf 'ERROR: could not find the latest release at %s.\n' "$base" >&2
         exit 1
     fi
-    if (( gh_release )); then
-        fetch_gh_release "$tag" "$asset" "$tmp"
-    else
-        fetch_release_file "$base/download/$tag/$asset" "$tmp/$asset"
-        fetch_release_file "$base/download/$tag/SHA256SUMS" "$tmp/SHA256SUMS"
-    fi
+    fetch_release_file "$base/download/$tag/$asset" "$tmp/$asset"
+    fetch_release_file "$base/download/$tag/SHA256SUMS" "$tmp/SHA256SUMS"
 
     hash=$(sum_for "$tmp/SHA256SUMS" "$asset" || true)
     if [[ -z $hash || $(sha256_file "$tmp/$asset") != "$hash" ]]; then
@@ -482,25 +403,30 @@ install_program() {
     path_hint "$bin" "$os"
 }
 
-# Run `mksync setup` inside the clone, so it finds the repo and records it, with
-# stdin from the answers source and --yes when given.
+# Setup's two no-terminal lines: with a settings repo, and with none.
+NO_TERMINAL_LINE='ERROR: setup needs a terminal or --yes.'
+NO_TERMINAL_NO_REPO_LINE='ERROR: mksync setup needs a terminal, or --create-repo <name> or --clone-repo <owner/name> with --yes.'
+
+# Run `mksync setup` in the current folder, so a settings repo here is used
+# and, anywhere else, setup finds this machine's or asks for one; stdin from
+# the answers source and --yes when given.
 run_setup() {
-    local bin=$1 yes=$2 tty=$3 dir=$4 rc=0
+    local bin=$1 yes=$2 tty=$3 rc=0
     [[ $bin == /* ]] || bin=$PWD/$bin
     [[ $tty == /* ]] || tty=$PWD/$tty
     local errors
     if (( yes )); then
-        (cd "$dir" && "$bin/mksync" setup --yes < "$tty") || rc=$?
+        "$bin/mksync" setup --yes < "$tty" || rc=$?
     elif [ -t 0 ] < "$tty"; then
-        (cd "$dir" && "$bin/mksync" setup < "$tty") || rc=$?
+        "$bin/mksync" setup < "$tty" || rc=$?
     else
         # No terminal: setup's errors are kept so the no-terminal stop is told
         # apart from any other exit 2 (a bad machine name, say). The program is
         # installed, so that stop still ends the install with success.
         errors=$(mktemp)
-        (cd "$dir" && "$bin/mksync" setup < "$tty" 2> "$errors") || rc=$?
+        "$bin/mksync" setup < "$tty" 2> "$errors" || rc=$?
         cat "$errors" >&2
-        if (( rc == 2 )) && grep -Fxq 'ERROR: setup needs a terminal or --yes.' "$errors"; then
+        if (( rc == 2 )) && grep -Fxq -e "$NO_TERMINAL_LINE" -e "$NO_TERMINAL_NO_REPO_LINE" "$errors"; then
             rm -f "$errors"
             printf '  Setup needs a terminal. Run mksync setup when ready.\n'
             return 0
@@ -510,6 +436,30 @@ run_setup() {
     if (( rc != 0 )); then
         exit "$rc"
     fi
+}
+
+# Git Bash, MSYS or Cygwin on Windows: download install.ps1 into a temp file
+# and run it with powershell.exe, the flags as its variables and answers from
+# the terminal. Ends with its exit code.
+hand_off_to_windows() {
+    local yes=$1 no_setup=$2 runtime=$3 tty=$4 url file rc=0
+    if ! command -v powershell.exe > /dev/null 2>&1; then
+        printf 'ERROR: on Windows, run the PowerShell installer from the README.\n' >&2
+        exit 1
+    fi
+    url=${SYNCSETTINGS_PS1_URL:-$PS1_URL_DEFAULT}
+    work_tmp=$(mktemp -d)
+    trap 'if [[ -n $work_tmp ]]; then rm -rf "$work_tmp"; fi' EXIT
+    file=$work_tmp/install.ps1
+    fetch_release_file "$url" "$file"
+    printf '  Windows: running the PowerShell installer.\n'
+    (
+        if (( yes )); then export SYNCSETTINGS_YES=1; fi
+        if (( no_setup )); then export SYNCSETTINGS_NO_SETUP=1; fi
+        if [[ -n $runtime ]]; then export SYNCSETTINGS_RUNTIME=$runtime; fi
+        powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$(cygpath -w "$file")" < "$tty"
+    ) || rc=$?
+    exit "$rc"
 }
 
 main() {
@@ -550,11 +500,8 @@ main() {
 
     tty=$(resolve_tty)
 
-    # Once the repo is private, the clone and the release files both need a
-    # sign-in: gh carries them when it is signed in and no release URL
-    # overrides its GitHub one.
-    if [[ -z ${SYNCSETTINGS_RELEASE_URL:-} ]] && "${GH:-gh}" auth status > /dev/null 2>&1; then
-        gh_release=1
+    if [[ $os == windows ]]; then
+        hand_off_to_windows "$yes" "$no_setup" "$runtime" "$tty"
     fi
 
     if [[ $os == macos ]]; then
@@ -562,12 +509,16 @@ main() {
     else
         ensure_tools "$yes" "$tty"
     fi
-    install_repo "$dir" "$url" "$ref"
-    remove_old_sync_link "$dir"
+    if [[ -n $runtime ]]; then
+        install_repo "$dir" "$url" "$ref"
+    fi
+    if [[ -d $dir ]]; then
+        remove_old_sync_link "$dir"
+    fi
     install_program "$dir" "$bin" "$os" "$runtime"
 
     if (( ! no_setup )); then
-        run_setup "$bin" "$yes" "$tty" "$dir"
+        run_setup "$bin" "$yes" "$tty"
     fi
 
     printf '  Installed. Run mksync any time.\n'

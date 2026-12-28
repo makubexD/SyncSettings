@@ -1342,13 +1342,14 @@ More rules per command:
   check itself fails, the machine line is `not checked: run mksync check to see why` and the next command is
   `the machine check failed; run mksync check to see why.`
 - **`doctor`** checks what the program needs, in this order: `git`; on macOS `brew` (`MISSING brew: install from
-https://brew.sh`); `gh` and its sign-in; `git login`, only when `gh` holds a token for the owner of the clone's
-  `origin` (the owner as configured, `git config --get remote.origin.url`, before any `insteadOf`): `OK` when the
+https://brew.sh`); `gh` and its sign-in; `git login`, only when the clone's `origin` is over HTTPS (as configured,
+  `git config --get remote.origin.url`, before any `insteadOf`, starting `https://github.com/`, a `user@` allowed; over
+  SSH the keys decide) and `gh` holds a token for its owner: `OK` when the
   first effective `credential.https://github.com.helper` (read across all scopes with `git config --get-all`, in git's
   order; the effective ones are those after the last empty value) runs `gh auth token --hostname github.com --user
 <owner>` with the owner as a whole name, or is `gh auth git-credential` and `gh`'s active token
   (`gh auth token --hostname github.com`, asked only then) equals the owner's, else
-  `WARN git login: git signs in as another GitHub account; run the install line again` (tokens are compared in memory,
+  `WARN git login: git signs in as another GitHub account; run mksync setup again` (tokens are compared in memory,
   never printed; the doctor writes nothing); `repo clone with origin` (`WARN repo has no origin remote`); `machine record`
   (`WARN no machine record; run mksync setup`); `values` (`WARN <n> value(s) not set; mksync setup asks for them` without a record, `WARN <n> value(s) not saved yet; mksync push or pull fills them from this machine's files or asks for them` with one); then git's own view of its config, up to four `WARN` lines in this order, none of which changes the exit code:
   `WARN git also reads ~/.config/git/config; mksync syncs ~/.gitconfig only` when that file exists;
@@ -1798,7 +1799,8 @@ to make a second repo.
   answers are not in the review's "Change an answer" list, and Back from the profile question doesn't reach them.
 - **Running.** `repo` is the first run step, in the `Done: … Not started: …` and `Interrupted during …` lists.
   It moves the temp copy into `<folder>` and prints nothing; for a new repo it then runs
-  `gh repo create <name> --private --source <folder> --push`, or, when `<you>/<name>` exists and is empty, adds it as
+  `gh repo create <name> --private --source <folder> --push` and sets `origin` to `https://github.com/<you>/<name>.git`
+  (whatever gh's `git_protocol`; a failed set keeps gh's), or, when `<you>/<name>` exists and is empty, adds it as
   `origin` (`https://github.com/<you>/<name>.git`) and pushes `master` to it (`gh repo create` refuses a name that
   exists). Setup then goes on with that folder as its clone, and records it in `<state>/clone` as soon as this step
   succeeds (GitHub has the repo, or the clone is in its folder), so a rerun after a later failure finds it from any
@@ -1821,6 +1823,30 @@ to make a second repo.
   `ERROR: this machine already uses the settings repo at <repo>.` then
   `<folder> holds a setup that didn't finish; run mksync setup from another folder to use <repo>, or delete <folder>.`
   (both absolute paths). A starter that was pushed is a settings repo.
+- **The owner's GitHub login** (moved from the installers in S4, decided 2026-12-22). The owner is the `<owner>` of
+  `--clone-repo <owner/name>` (or the which step), `<you>` for a new repo, and otherwise the owner in the settings
+  repo's `origin` as configured (`git config --get remote.origin.url`, `https://github.com/`, `ssh://git@github.com/`
+  or `git@github.com:`). It must match `^[A-Za-z0-9-]{1,39}$`, and `gh auth token --hostname github.com --user <owner>`
+  must print a token (discarded, never printed; asked once per run). When both hold:
+  - the which step's checks and the clone (`gh repo view`, `gh api`, `gh repo clone`) run with `GH_TOKEN` set to that
+    token, in that child's environment only, so a machine whose active `gh` account is someone else's still reads
+    the owner's private repo; otherwise they run as `gh`'s active account, as before;
+  - when the settings repo's git reaches github.com over HTTPS, the summary's `This will:` lists
+    `make git sign in to github.com as <owner> for the settings repo`, and after a yes the `login` run step, after
+    `record`, writes into the settings repo's `.git/config` only
+    `credential.https://github.com.helper` as the empty value and then
+    `!f() { test $1 = get || return 0; t=$(gh auth token --hostname github.com --user <owner>) && test -n $t && echo username=<owner> && echo password=$t; }; f`
+    (no double quotes, which PowerShell 5.1 strips), and prints `  Git signs in to github.com as <owner> in <folder>`.
+    A rerun keeps exactly those two values. A failing write prints
+    `WARNING: could not write the GitHub login to <file>: <reason>.` on stderr, where `<file>` is the folder's
+    `.git/config` with the OS's separators and `<reason>` is git's first stderr line (`no answer` when it has none),
+    unsets the key again when the second value failed after the empty one, and the step still succeeds.
+
+  Over HTTPS means the `origin` the settings repo has before the summary (the temp clone's, for `--clone-repo`, as
+  `gh repo clone` set it from gh's `git_protocol`) starts `https://github.com/` (a `user@` before the host allowed),
+  or a new repo's, which has no origin yet and gets `https://github.com/<you>/<name>.git` either way (Running). An SSH origin has no `login`
+  step: SSH keys decide who signs in. Any other case writes and prints nothing, and the run has no `login` step. So `pull` and `push` sign in as the owner
+  while the active `gh` account stays the work one.
 - **The lookup error** for every other command becomes, exit 1 as today:
   `ERROR: mksync can't find your settings repo. Run mksync setup to make or clone one.` The moved-folder line
   becomes `ERROR: your settings repo is no longer at <path>. Go to its new folder and run mksync pull once there;
@@ -1873,8 +1899,7 @@ rewrites an older config through a pull request. Until then there is no `config`
 
 ### Install
 
-The installers clone the repo, since the program reads its config there, then install the program from the latest
-GitHub release ([design, "Release and update"](design-layers.md#release-and-update)). A release holds four programs,
+The installers install the program from the latest GitHub release ([design, "Release and update"](design-layers.md#release-and-update)). A release holds four programs,
 `mksync-linux-x64`, `mksync-linux-arm64`, `mksync-darwin-arm64` and `mksync-windows-x64.exe`, and `SHA256SUMS`. The
 installer picks the one for this OS and CPU and checks its SHA256 against `SHA256SUMS`, the only check. Nothing is
 written to the bin folder before it passes. Its errors, each exit 1:
@@ -1889,24 +1914,9 @@ ERROR: <asset>: checksum does not match SHA256SUMS.
 A latest link that names no `v<x.y.z>` tag (GitHub's `/releases` page while no release exists) is `could not find the
 latest release`.
 
-**Through `gh`.** When `SYNCSETTINGS_RELEASE_URL` is unset or empty and `gh auth status` succeeds (decided once per
-run), the installer works on a private repo too: the tag comes from
-`gh release view --repo makubexD/SyncSettings --json tagName -q .tagName`, the asset and `SHA256SUMS` from
-`gh release download <tag> --repo makubexD/SyncSettings -p <asset> -p SHA256SUMS -D <temp folder>`, and the checks
-above run unchanged. The clone, and the pull of an existing clone whose origin is on `github.com`, runs with
-`-c credential.https://github.com.helper= -c 'credential.https://github.com.helper=!gh auth git-credential'` for that
-one git command; nothing is written to `~/.gitconfig`. A failing `gh` gives the same error lines as a failing
-download. Otherwise the installer downloads over HTTPS as above.
-
-**The clone's GitHub login.** After the clone or pull, through `gh` and with an origin on `github.com`: the owner from
-`git config --get remote.origin.url` must match `^[A-Za-z0-9-]{1,39}$`, and `gh auth token --hostname github.com --user <owner>` must print
-a token (discarded, never printed). Then the installer writes, into the clone's `.git/config` only,
-`credential.https://github.com.helper` as the empty value and then
-`!f() { test $1 = get || return 0; t=$(gh auth token --hostname github.com --user <owner>) && test -n $t && echo username=<owner> && echo password=$t; }; f`
-(no double quotes, which PowerShell 5.1 strips), and prints `  Git signs in to github.com as <owner> in <dir>`. A rerun
-keeps exactly those two values; a failing write is a warning, and when the second value fails after the empty one was
-written, the key is unset again, and the install goes on. So a machine whose active `gh` account, or Git Credential Manager login, is someone
-else's still pulls the owner's private repo. Any other case writes nothing.
+They clone nothing, except with `--runtime` (below): setup makes or clones the settings repo
+([Settings repo](#settings-repo)). The program repo is public, so the downloads are plain HTTPS and need no sign-in
+(decided in S4, 2026-12-22); `SHA256SUMS` stays the only check.
 
 **`gh` as the owner.** Every `gh` call the program makes (`pr create`, `release view`, `release download`, `repo view`)
 runs with `GH_TOKEN` set, in that child's environment only, to `gh auth token --hostname github.com --user <owner>`'s answer for the clone's
@@ -1915,26 +1925,38 @@ active account, as before. `gh pr create` also gets `--repo github.com/<owner>/<
 origin is a `github.com` repo. The active account is never switched.
 
 The run-from-clone fallback, for a machine that blocks the program: `--runtime bun|node` (`SYNCSETTINGS_RUNTIME` on
-Windows) skips the download and puts the clone's launcher on `PATH` instead ([The program](#the-program)).
+Windows) clones the program repo (or fast-forwards an existing clone) and puts the clone's launcher on `PATH` instead
+of the download ([The program](#the-program)).
 
-`install.sh`, run with a signed-in `gh` as
-`gh api -H 'Accept: application/vnd.github.raw' repos/makubexD/SyncSettings/contents/install.sh | bash` (flags after
-`bash -s --`; while the repo is public, `curl -fsSL https://raw.githubusercontent.com/makubexD/SyncSettings/master/install.sh | bash`
-works too):
+Both installers run `mksync setup` in the folder they were started from, so a settings repo there (or found through
+`<state>/clone`) is used and, anywhere else, setup asks for one ([Settings repo](#settings-repo)). Setup's two
+no-terminal lines, `ERROR: setup needs a terminal or --yes.` and
+`ERROR: mksync setup needs a terminal, or --create-repo <name> or --clone-repo <owner/name> with --yes.`, are both
+the no-terminal stop below.
 
-- Linux and macOS ([macOS](#macos) has its own rules); Windows shells and other systems stop with a message, exit 1.
+`install.sh`, run as `curl -fsSL https://raw.githubusercontent.com/makubexD/SyncSettings/master/install.sh | bash`
+(flags after `bash -s --`):
+
+- Linux and macOS ([macOS](#macos) has its own rules). In Git Bash, MSYS or Cygwin on Windows (`uname -s` is
+  `MINGW*`, `MSYS*` or `CYGWIN*`) it hands off: it downloads `install.ps1` from the same place (with
+  `SYNCSETTINGS_PS1_URL` as the override) into a temp file, prints `  Windows: running the PowerShell installer.`,
+  and runs `powershell.exe -NoProfile -ExecutionPolicy Bypass -File <file>` (the path through `cygpath -w`) with
+  answers from the terminal; `--yes`, `--no-setup` and `--runtime <r>` become `SYNCSETTINGS_YES=1`,
+  `SYNCSETTINGS_NO_SETUP=1` and `SYNCSETTINGS_RUNTIME=<r>` in its environment, and the installer ends with its exit
+  code. No `powershell.exe` stops it with `ERROR: on Windows, run the PowerShell installer from the README.`, and a
+  failed download with `ERROR: could not download <url>.`, each exit 1. Other systems stop with a message, exit 1.
 - Missing `git`, `jq` or `cmp`: offers `sudo apt-get install` where `apt-get` exists. Otherwise it names the packages
   and exits 1. Unlike the `[Y/n]` rule below, end of input at this question is no: nobody is there to answer, so it
   installs nothing and exits 1.
-- Clones the repo, or fast-forwards an existing clone, so running it again updates. A folder that isn't a clone, or a
-  `mksync` that isn't its link, stops it without touching either.
+- With `--runtime`, clones the program repo, or fast-forwards an existing clone. A folder that isn't a clone, or a
+  clone with no `mksync` launcher, stops it without touching it.
 - Installs the program as `$SYNCSETTINGS_BIN/mksync` (a temp file and a rename, mode 0755), or with
-  `--runtime bun|node` links the clone's `mksync` launcher there. An existing `mksync` that is neither a link into the
-  clone nor the same bytes stops it with `ERROR: <bin>/mksync already exists; remove it and run this again.`, exit 1;
-  the same bytes are left as they are. Prints the `PATH` line if needed, then runs `mksync setup` (`--yes` passed on)
-  in the clone's folder unless `--no-setup`, and ends with `  Installed. Run mksync any time.`
-- Removes `~/.local/bin/sync` when it is a symlink into the clone, a left-over of installers from before v1.0.0, and
-  prints `removed the old sync link`; anything else at that path is left alone
+  `--runtime bun|node` links the clone's `mksync` launcher there. An existing `mksync` that is neither a link into
+  `$SYNCSETTINGS_DIR` nor the same bytes stops it with `ERROR: <bin>/mksync already exists; remove it and run this
+  again.`, exit 1; the same bytes are left as they are. Prints the `PATH` line if needed, then runs `mksync setup`
+  (`--yes` passed on) unless `--no-setup`, and ends with `  Installed. Run mksync any time.`
+- Removes `~/.local/bin/sync` when it is a symlink into `$SYNCSETTINGS_DIR`, a left-over of installers from before
+  v1.0.0, and prints `removed the old sync link`; anything else at that path is left alone
   ([cut-over decision 9](archive/plan-single-engine-9-cutover.md)).
 - `usage: install.sh [--yes] [--no-setup] [--runtime bun|node]` on stderr, exit 1, for any other argument.
 - The script is functions with `main "$@"` as its last line, so a cut-off download runs nothing.
@@ -1942,32 +1964,33 @@ works too):
   no `--yes`, setup stops at its first question with the [no-terminal rule](#no-terminal); the installer then prints
   `  Setup needs a terminal. Run mksync setup when ready.` and exits 0, since the program is installed. It tells that
   stop apart by setup's error: when the answers source is not a terminal, setup's stderr is kept and printed after it
-  ends, and only exit 2 with the line `ERROR: setup needs a terminal or --yes.` gets the hint. Any other failed setup
-  (a bad machine name, an empty answer at question 1) ends the installer with setup's exit code.
+  ends, and only exit 2 with one of setup's two no-terminal lines gets the hint. Any other failed setup (a bad
+  machine name, `--yes` with no settings repo and no repo flag) ends the installer with setup's exit code.
 
 | Variable                          | Default                                                                 |
 | --------------------------------- | ----------------------------------------------------------------------- |
-| `SYNCSETTINGS_REPO_URL`           | `https://github.com/makubexD/SyncSettings.git`                          |
-| `SYNCSETTINGS_DIR`                | `$HOME/SyncSettings`                                                    |
-| `SYNCSETTINGS_REF`                | `master`                                                                |
+| `SYNCSETTINGS_REPO_URL` (`--runtime`) | `https://github.com/makubexD/SyncSettings.git`                      |
+| `SYNCSETTINGS_DIR` (`--runtime`)  | `$HOME/SyncSettings`                                                    |
+| `SYNCSETTINGS_REF` (`--runtime`)  | `master`                                                                |
 | `SYNCSETTINGS_BIN`                | `$HOME/.local/bin`                                                      |
 | `SYNCSETTINGS_RELEASE_URL`        | `https://github.com/makubexD/SyncSettings/releases`                     |
+| `SYNCSETTINGS_PS1_URL` (Git Bash) | `https://raw.githubusercontent.com/makubexD/SyncSettings/master/install.ps1` |
 | `SYNCSETTINGS_TTY`                | stdin if it's a terminal, else `/dev/tty` if readable, else `/dev/null` |
 | `SYNC_ARCH`                       | `uname -m`                                                              |
 | `SYNC_OS_RELEASE` (status, setup, bootstrap) | `/etc/os-release` |
 | `SYNC_BOOTSTRAP_SCRIPT` (setup, bootstrap) | the program's built-in bootstrap; the shared cases name a stub here      |
 
-`install.ps1`, run in PowerShell with a signed-in `gh` as
-`gh api -H 'Accept: application/vnd.github.raw' repos/makubexD/SyncSettings/contents/install.ps1 | Out-String | iex`
-(while the repo is public, `irm https://raw.githubusercontent.com/makubexD/SyncSettings/master/install.ps1 | iex` works
-too):
+`install.ps1`, run as
+`powershell -NoProfile -ExecutionPolicy Bypass -c "irm https://raw.githubusercontent.com/makubexD/SyncSettings/master/install.ps1 | iex"`,
+the same line in PowerShell 5.1 or 7, cmd and Git Bash (in PowerShell, `irm … | iex` alone works too):
 
 - Windows only; elsewhere it points to the bash installer, exit 1. It needs PowerShell 5.1. Errors are thrown and caught
   at the top, so `iex` never closes the user's window.
-- Missing `git` (required) or `gh` (for push): offers `winget install --id Git.Git` / `GitHub.cli` where `winget` exists,
-  then reloads `Path` for the session. Git still missing stops it; gh missing is a warning.
-- Clones the repo, or fast-forwards an existing clone, so running it again updates. A folder that isn't a clone stops
-  it without touching it.
+- Missing `git` (required) or `gh` (for setup's settings repo and for push): offers `winget install --id Git.Git` /
+  `GitHub.cli` where `winget` exists, then reloads `Path` for the session. Git still missing stops it; gh missing is a
+  warning.
+- With `SYNCSETTINGS_RUNTIME`, clones the program repo, or fast-forwards an existing clone. A folder that isn't a
+  clone, or a clone with no `mksync.cmd`, stops it without touching it.
 - Installs the program as `mksync.exe` in the bin folder (a temp file and a move). With `SYNCSETTINGS_RUNTIME=bun|node`
   it writes two launchers there instead: `mksync.cmd`, marked `rem SyncSettings launcher` on its second line, which
   calls the clone's `mksync.cmd`; and `mksync` (no extension, ASCII, LF), marked `# SyncSettings launcher` on its
@@ -1976,22 +1999,22 @@ too):
   `ERROR: <path> already exists; remove it and run this again.`; installing the program removes its own `mksync.cmd`
   and `mksync`. It also removes the old default launcher, `%LOCALAPPDATA%\SyncSettings\bin\mksync.cmd`, when it is
   ours.
-- Adds the bin folder to the user `Path` if missing (new windows pick it up), then runs `mksync setup` in the clone's folder unless
-  `SYNCSETTINGS_NO_SETUP=1`, on the console itself (`Start-Process -NoNewWindow -Wait`, no pipe, UTF-8 output), so
-  setup sees a terminal and asks with its terminal layout; a cancelled setup (exit 130) ends it with
+- Adds the bin folder to the user `Path` if missing (new windows pick it up), then runs `mksync setup` in the current
+  folder unless `SYNCSETTINGS_NO_SETUP=1`, on the console itself (`Start-Process -NoNewWindow -Wait`, no pipe, UTF-8
+  output), so setup sees a terminal and asks with its terminal layout; a cancelled setup (exit 130) ends it with
   `  Setup was cancelled. Run mksync setup when ready.`, exit 130; a setup that stops with the
   [no-terminal rule](#no-terminal) (stdin redirected, so setup's stderr is kept and printed after it ends; exit 2 with
-  the line `ERROR: setup needs a terminal or --yes.`) ends it with
-  `  Setup needs a terminal. Run mksync setup when ready.`, exit 0; and any other failed setup stops it with
-  `ERROR: setup failed; run mksync setup to see why.`
+  one of setup's two no-terminal lines) ends it with `  Setup needs a terminal. Run mksync setup when ready.`, exit 0;
+  and any other failed setup stops it with `ERROR: setup failed; run mksync setup to see why.`
 - The script is one function called on its last line, so a cut-off download runs nothing. It takes no parameters, since
-  `iex` can't pass any; settings come from the environment.
+  `iex` can't pass any; settings come from the environment. Run as a file (`-File`, as `install.sh` hands off), it
+  exits with the installer's code.
 
 | Variable                   | Default                                             |
 | -------------------------- | --------------------------------------------------- |
-| `SYNCSETTINGS_REPO_URL`    | `https://github.com/makubexD/SyncSettings.git`      |
-| `SYNCSETTINGS_DIR`         | `%USERPROFILE%\SyncSettings`                        |
-| `SYNCSETTINGS_REF`         | `master`                                            |
+| `SYNCSETTINGS_REPO_URL` (runtime) | `https://github.com/makubexD/SyncSettings.git` |
+| `SYNCSETTINGS_DIR` (runtime) | `%USERPROFILE%\SyncSettings`                      |
+| `SYNCSETTINGS_REF` (runtime) | `master`                                          |
 | `SYNCSETTINGS_BIN`         | `%LOCALAPPDATA%\mksync`                             |
 | `SYNCSETTINGS_YES`         | unset; `1` answers the `[Y/n]` questions            |
 | `SYNCSETTINGS_NO_SETUP`    | unset; `1` skips `mksync setup`                     |
@@ -2006,7 +2029,7 @@ too):
 ([design, "Decided in phase 9"](design-layers.md#decided-in-phase-9), decision 5). It reads the latest tag at
 `MKSYNC_RELEASE_URL` (default `https://github.com/makubexD/SyncSettings/releases`) and compares it with its own
 version (`mksync --version`). With `MKSYNC_RELEASE_URL` unset or empty and `gh auth status` succeeding, the tag and
-the files come through `gh release view` and `gh release download`, as the installers do ([Install](#install)); a
+the files come through `gh release view` and `gh release download` (the installers download over HTTPS only); a
 failing `gh` call gives the same error line, with `gh`'s first stderr line as the reason:
 
 - Not newer: `mksync <version> is up to date.`, exit 0, nothing downloaded but the tag.
@@ -3258,6 +3281,7 @@ Profiles on this machine:
   ```text
   This will:
     - save this machine's record (profile <profile>)
+    - make git sign in to github.com as <owner> for the settings repo
     - <files line>
     - install apps and packages from packages/linux (uses sudo)
     - sync <path> on every <profile> machine
@@ -3271,7 +3295,8 @@ Profiles on this machine:
   `OUT` plus `BOTH` plus `?` count `<o>` is above 0, then the `backup` line with the diff's `IN` count when it is above
   0 (keep's import takes those), and the match line when both are 0. `keep` after a failed diff (no counts)
   → `copy this machine's changed files into the repo folder; mksync push sends them for review`. Keep only exports into
-  the clone: nothing is sent during setup. The install line is there only when the bootstrap will run (answered `y`, or
+  the clone: nothing is sent during setup. The sign-in line is there only when the run will have the `login` step
+  ([Settings repo](#settings-repo), the owner's GitHub login). The install line is there only when the bootstrap will run (answered `y`, or
   `--bootstrap`). Each linked folder answered 1 or 2 adds one line, in question order:
   `sync <path> on every <profile> machine` (1) or `sync <path> only here` (2), `<path>` in `~/` form.
 
@@ -3356,7 +3381,8 @@ Profiles on this machine:
   `Change an answer` print `Every answer came from a flag; nothing to change here.` and show the review again.
 - **Cancel and interrupt**, piped or at a terminal. Ctrl-C at a question or at the review prints
   `Cancelled: nothing was written.` on stdout and exits 130, nothing written. After a yes, the run steps go in this
-  order, each only when this run has it: `profile`, `record`, `push` (keep's export), `import` (not with `stop`, nor
+  order, each only when this run has it: `profile`, `record`, `login` ([the owner's GitHub login](#settings-repo)),
+  `push` (keep's export), `import` (not with `stop`, nor
   with the bootstrap chosen, whose script imports), `bootstrap`. Ctrl-C during a run step lets that step end (a
   program it started gets the Ctrl-C too and may stop at once), starts nothing after it, prints
   `Interrupted during <step>; not started: <steps>.` (`not started: none.` after the last step), and exits 130. A run

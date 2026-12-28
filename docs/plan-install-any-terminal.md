@@ -1,6 +1,7 @@
 # Install from any terminal
 
-Approved by the user on 2026-12-18. Folded into the split's S4 on 2026-12-19
+**Done** in the split's S4, 2026-12-22 ([steps](plan-split-repo-4.md)). Approved by the user on 2026-12-18. Folded
+into the split's S4 on 2026-12-19
 ([`plan-split-repo.md`](plan-split-repo.md)): the program downloads from its public release, so the `gh api` lines
 below become plain `curl … | bash` and `irm … | iex`; the rest of this plan stands.
 

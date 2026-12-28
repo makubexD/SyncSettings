@@ -4,14 +4,16 @@
 #   curl -fsSLo /tmp/mksync-checks.sh https://raw.githubusercontent.com/makubexD/SyncSettings/master/tests/macos/manual-checks.sh
 #   /bin/bash /tmp/mksync-checks.sh
 #
-# M1 runs the README install line for real: it clones (or updates) ~/SyncSettings, links mksync and runs
-# setup, which asks before it installs anything or applies settings to this Mac. M2-M4 write nothing.
+# M1 runs the README install line for real: it installs mksync and runs setup, which asks before it installs
+# anything or applies settings to this Mac. It runs from the settings repo at SYNCSETTINGS_DIR when there is one
+# there (with SYNCSETTINGS_REPO_URL set, M1 clones it there first), so setup uses it; anywhere else setup asks
+# for a settings repo. M2-M4 write nothing.
 # The report goes to ~/mksync-macos-checks-<time>.txt; it holds file names and command output, never file
 # contents. Read it before sharing it.
 #
 # It exits 1 when any check fails, else 0. CI runs it in the macos-checks job: SYNCSETTINGS_INSTALL_URL
-# points at the branch's own install.sh (a file:// URL works), and the installer's own SYNCSETTINGS_REPO_URL,
-# SYNCSETTINGS_REF, SYNCSETTINGS_DIR and SYNCSETTINGS_TTY pass through the pipe.
+# points at the branch's own install.sh (a file:// URL works), SYNCSETTINGS_REPO_URL and SYNCSETTINGS_REF name
+# the branch this script clones into SYNCSETTINGS_DIR, and SYNCSETTINGS_TTY passes through the pipe.
 #
 # This runs under the stock /bin/bash 3.2 (M1 is what installs a newer one), so no bash 4 features.
 set -u
@@ -81,8 +83,15 @@ if [ -n "$BREW_BASH" ] && command -v jq > /dev/null 2>&1; then
 else
     say 'Homebrew bash or jq is missing: M1 expects the installer to ask to install them.'
 fi
-if [ -e "$DIR" ]; then
-    say "$DIR already exists: the installer updates it instead of cloning."
+if [ -n "${SYNCSETTINGS_REPO_URL:-}" ] && [ ! -e "$DIR" ]; then
+    say "\$ git clone -q --branch ${SYNCSETTINGS_REF:-master} $SYNCSETTINGS_REPO_URL $DIR"
+    git clone -q --branch "${SYNCSETTINGS_REF:-master}" "$SYNCSETTINGS_REPO_URL" "$DIR" 2>&1 | tee -a "$REPORT"
+fi
+if [ -f "$DIR/sync-config.json" ]; then
+    say "Running the install line from $DIR, so setup uses that settings repo."
+    cd "$DIR" || exit 1
+else
+    say "No settings repo at $DIR: setup asks for one."
 fi
 
 # -- M1 --------------------------------------------------------------------------

@@ -1000,4 +1000,44 @@ describe("runRunSteps", () => {
         "ERROR: cannot import\nDone: profile, record. Not started: none.\n",
     });
   });
+
+  test("should go on after login's warning and name login as done when import fails", async () => {
+    // Arrange
+    const warned: Result = {
+      code: 0,
+      stdout: "",
+      stderr: "WARNING: could not write the GitHub login to x: no answer.\n",
+    };
+    const run = steps(["profile", "record", "login", "import"], {
+      login: { result: warned },
+      import: { result: IMPORT_FAILED },
+    });
+
+    // Act
+    const result = await runRunSteps(run.steps, undefined);
+
+    // Assert
+    expect(run.started).toEqual(["profile", "record", "login", "import"]);
+    expect(result.code).toBe(1);
+    expect(result.stderr).toContain(warned.stderr);
+    expect(result.stderr).toEndWith(
+      "ERROR: cannot import\nDone: profile, record, login. Not started: none.\n",
+    );
+  });
+
+  test("should start nothing after login when Ctrl-C comes during login", async () => {
+    // Arrange
+    const controller = new AbortController();
+    const run = steps(["profile", "record", "login", "import"], {
+      login: { during: () => controller.abort() },
+    });
+
+    // Act
+    const result = await runRunSteps(run.steps, controller.signal);
+
+    // Assert
+    expect(result.code).toBe(130);
+    expect(result.stdout).toBe("Interrupted during login; not started: import.\n");
+    expect(run.started).toEqual(["profile", "record", "login"]);
+  });
 });

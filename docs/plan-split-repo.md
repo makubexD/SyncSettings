@@ -35,7 +35,10 @@ which was sanitized, so nothing new is exposed.
    `sync-config.json`, `.gitignore`, the `leak-scan` workflow), and a `doctor` check that the settings repo is
    private and its starter files are current. ⚠ creates a GitHub repo: the shared cases run on a `gh` stub; nothing
    reaches the real account until S5. Docs: README, `docs/daily-workflow.md`.
-4. **S4: installers from any terminal.** [`plan-install-any-terminal.md`](plan-install-any-terminal.md) folds in
+4. **S4: installers from any terminal.** **Done** 2026-12-22 ([steps](plan-split-repo-4.md)): the installers clone
+   nothing without `--runtime`, download over HTTPS only and run setup in the current folder; Git Bash hands off to
+   `install.ps1`; setup writes the owner's GitHub login. As planned:
+   [`plan-install-any-terminal.md`](plan-install-any-terminal.md) folds in
    here: the program downloads from the public release with plain `curl … | bash` and
    `powershell -NoProfile -ExecutionPolicy Bypass -c "irm … | iex"` (the Windows line works in PowerShell, cmd and Git
    Bash), and `install.sh` in Git Bash hands off to `install.ps1`. Then setup. `tests/linux/install.sh` and the
@@ -82,7 +85,8 @@ which was sanitized, so nothing new is exposed.
 
 ## Open
 
-- Phase 10 part B's attestation removal, reversed or kept for the public program's releases (S4).
+- ~~Phase 10 part B's attestation removal, reversed or kept for the public program's releases (S4).~~ Kept, SHA256
+  only ([S4 steps](plan-split-repo-4.md)).
 - The migration order for the work machines, work #2 last (S5).
 
 ## Needs the user

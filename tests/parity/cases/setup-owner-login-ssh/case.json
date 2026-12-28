@@ -1,0 +1,69 @@
+{
+  "description": "setup in a settings repo whose origin is the owner's repo over SSH, with gh holding the owner's token: SSH keys decide who signs in, so the summary has no sign-in line, the run has no login step and doctor shows no git login line (Settings repo, the owner's GitHub login; doctor).",
+  "os": [
+    "windows"
+  ],
+  "git": "remote",
+  "configV2": {
+    "schemaVersion": 2,
+    "excludePatterns": [
+      "*.bak"
+    ],
+    "modules": {
+      "unsorted": {
+        "description": "Entries converted from v1, not sorted yet."
+      }
+    },
+    "entries": [
+      {
+        "file": "parity/a.conf",
+        "module": "unsorted",
+        "merge": "whole",
+        "localPath": "~/.config/parity/a.conf",
+        "description": "Parity case file"
+      }
+    ]
+  },
+  "env": {
+    "SYNC_HOSTNAME": "wk1-laptop",
+    "SYNC_DOMAIN": "",
+    "SYNC_TOOLS": "git,gh,claude"
+  },
+  "commands": [
+    {
+      "command": "doctor"
+    },
+    {
+      "command": "args",
+      "argv": [
+        "setup",
+        "--profile",
+        "personal",
+        "--reach",
+        "all",
+        "--name",
+        "wk1-laptop",
+        "--claude",
+        "none",
+        "--mode",
+        "pull-only",
+        "--existing",
+        "stop",
+        "--no-bootstrap",
+        "--yes"
+      ],
+      "stderr": true
+    },
+    {
+      "command": "doctor"
+    }
+  ],
+  "stubs": [
+    "gh"
+  ],
+  "originUrl": "git@github.com:owner1/SyncSettings.git",
+  "ghAccounts": [
+    "work1",
+    "owner1"
+  ]
+}

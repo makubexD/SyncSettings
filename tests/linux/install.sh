@@ -69,7 +69,7 @@ make_git_repo() {
 
 # The release folder install.sh downloads from: latest holds v9.9.9, and the
 # four programs are scripts that log their arguments to $t/stub/log and, for
-# setup, write the clone's dotfiles into HOME as the program would.
+# setup, the folder it ran in.
 make_install_release() {
     local dir=$t/release/download/v9.9.9 asset
     mkdir -p "$dir"
@@ -81,9 +81,6 @@ printf 'mksync %s\n' "\$*" >> "$t/stub/log"
 if [ "\$1" = setup ]; then
     printf 'setup ran in %s
 ' "\$PWD" >> "$t/stub/log"
-    mkdir -p "\$HOME/.config/fixture"
-    cp "\$HOME/SyncSettings/dotfiles/linux/plain.txt" "\$HOME/.config/fixture/plain.txt"
-    cp "\$HOME/SyncSettings/dotfiles/common/shared.conf" "\$HOME/.config/fixture/shared.conf"
     printf 'Setup done.\n'
     if [ -n "\${STUB_SETUP_ERROR:-}" ]; then
         printf '%s\n' "\$STUB_SETUP_ERROR" >&2
@@ -142,9 +139,10 @@ EOF
     chmod +x "$t/stub/curl"
 }
 
-# Bare origin for the install cases: the clone's launcher, install.sh, a
-# minimal config and dotfiles, pushed to $t/origin.git. install.sh clones it
-# into a throwaway HOME, next to a release folder and the curl stub.
+# Bare origin for the install cases: the program repo's launcher, install.sh,
+# a minimal config and dotfiles, pushed to $t/origin.git. install.sh clones it
+# into a throwaway HOME with --runtime only, next to a release folder, the curl
+# stub and a gh stub that logs any call.
 setup_install_origin() {
     new_tmp
     mkdir -p "$t/repo/dotfiles/linux" "$t/repo/dotfiles/common" "$t/home" "$t/stub"
@@ -157,14 +155,16 @@ setup_install_origin() {
     make_git_repo
     make_install_release
     make_curl_stub
+    cat > "$t/stub/gh" <<EOF
+#!/bin/sh
+printf 'gh %s\n' "\$*" >> "$t/stub/gh.log"
+exit 1
+EOF
+    chmod +x "$t/stub/gh"
 }
 
 # Stubs for the install cases: sudo and apt-get log their arguments (the
-# install one links the real jq into the stub folder) and gh answers as a
-# signed-in CLI does. Every gh call is logged to gh.log; auth status fails while
-# a gh-not-signed-in file is in the stub folder, release view prints the case's
-# latest tag, and release download copies the -p files out of the case's
-# release folder into -D.
+# install one links the real jq into the stub folder).
 make_install_stubs() {
     cat > "$t/stub/sudo" <<EOF
 #!/bin/sh
@@ -181,53 +181,6 @@ fi
 exit 0
 EOF
     chmod +x "$t/stub/apt-get"
-    cat > "$t/stub/gh" <<EOF
-#!/bin/sh
-printf 'gh %s\n' "\$*" >> "$t/stub/gh.log"
-cmd=\$1
-shift
-case \$cmd in
-    auth)
-        if [ -e "$t/stub/gh-not-signed-in" ]; then
-            printf 'You are not logged into any GitHub hosts.\n' >&2
-            exit 1
-        fi
-        if [ "\$1" = token ]; then
-            [ -e "$t/stub/gh-token-fails" ] && exit 1
-            case \$5 in
-                acme|other) printf 'ghp_secret_%s\n' "\$5" ;;
-                *) exit 1 ;;
-            esac
-        fi
-        ;;
-    release)
-        sub=\$1
-        shift
-        case \$sub in
-            view) cat "$t/release/latest" ;;
-            download)
-                tag=\$1
-                shift
-                names=''
-                dir=''
-                while [ "\$#" -gt 0 ]; do
-                    case \$1 in
-                        -p) names="\$names \$2"; shift 2 ;;
-                        -D) dir=\$2; shift 2 ;;
-                        *) shift ;;
-                    esac
-                done
-                for name in \$names; do
-                    cp "$t/release/download/\$tag/\$name" "\$dir/\$name" || exit 1
-                done
-                ;;
-            *) exit 1 ;;
-        esac
-        ;;
-esac
-exit 0
-EOF
-    chmod +x "$t/stub/gh"
 }
 
 # Stubs for the macOS install cases: the install stubs plus a brew that logs its
@@ -267,18 +220,18 @@ make_install_path() {
     done
 }
 
-# Run install.sh against the bare origin with a throwaway HOME. $1 is the PATH,
-# $2 the answers source, and the rest are installer arguments. A case sets
-# SYNCSETTINGS_RELEASE_URL to '' to send the installer through gh, with the
-# case's file:// release as the default otherwise.
+# Run install.sh from $t with a throwaway HOME; --runtime clones the bare
+# origin. $1 is the PATH, $2 the answers source, and the rest are installer
+# arguments. The release is the case's file:// one.
 run_install() {
     local path=$1 tty=$2
     shift 2
     rc=0
-    (cd "$t" && PATH="$path" HOME="$t/home" GH="$t/stub/gh" GIT_CONFIG_GLOBAL="$t/home/.gitconfig" \
+    (cd "$t" && PATH="$path" HOME="$t/home" GIT_CONFIG_GLOBAL="$t/home/.gitconfig" \
         SYNC_OS="${SYNC_OS:-}" SYNC_ARCH="${SYNC_ARCH:-}" SYNC_BREW_BASH="${SYNC_BREW_BASH:-}" \
         SYNCSETTINGS_REPO_URL="${REPO_URL:-$t/origin.git}" SYNCSETTINGS_TTY="$tty" \
         SYNCSETTINGS_RELEASE_URL="${SYNCSETTINGS_RELEASE_URL-file://$t/release}" \
+        SYNCSETTINGS_PS1_URL="${SYNCSETTINGS_PS1_URL:-}" \
         GIT_TERMINAL_PROMPT=0 "$REPO/install.sh" "$@") > "$out" 2>&1 || rc=$?
 }
 
@@ -290,8 +243,12 @@ case_install_fresh() {
     SYNC_ARCH=x86_64 run_install "$t/stub:$PATH" /dev/null --no-setup
     (( rc == 0 )) || fail "install.sh exited $rc, want 0"
 
-    grep -Fq "  Cloned into $t/home/SyncSettings" "$out" || fail "missing the Cloned into line"
-    [[ -d $t/home/SyncSettings/.git ]] || fail "the clone was not created"
+    # Contract "Install": the installer clones nothing and never calls gh.
+    [[ ! -e $t/home/SyncSettings ]] || fail "the installer cloned without --runtime"
+    if grep -Fq 'Cloned into' "$out"; then
+        fail "the installer printed a Cloned into line"
+    fi
+    [[ ! -e $t/stub/gh.log ]] || fail "the installer called gh: $(cat "$t/stub/gh.log")"
     [[ -f $t/home/.local/bin/mksync ]] || fail "mksync is not the downloaded program"
     [[ ! -L $t/home/.local/bin/mksync ]] || fail "mksync is a symlink"
     cmp -s "$t/home/.local/bin/mksync" "$t/release/download/v9.9.9/mksync-linux-x64" \
@@ -299,16 +256,16 @@ case_install_fresh() {
     grep -Fq "export PATH=\"$t/home/.local/bin:\$PATH\"" "$out" || fail "missing the PATH hint"
 }
 
-case_install_update() {
+case_install_runtime_update() {
     setup_install_origin
-    run_install "$t/stub:$PATH" /dev/null --no-setup
+    run_install "$t/stub:$PATH" /dev/null --no-setup --runtime node
     (( rc == 0 )) || fail "the first install exited $rc, want 0"
 
     printf 'updated\n' > "$t/repo/dotfiles/linux/plain.txt"
     git -C "$t/repo" -c user.name=t -c user.email=t@example.com commit -qam update
     git -C "$t/repo" push -q origin master
 
-    run_install "$t/stub:$PATH" /dev/null --no-setup
+    run_install "$t/stub:$PATH" /dev/null --no-setup --runtime node
     (( rc == 0 )) || fail "the second install exited $rc, want 0"
 
     grep -Fq "  Updated $t/home/SyncSettings" "$out" || fail "missing the Updated line"
@@ -316,12 +273,12 @@ case_install_update() {
         || fail "the clone is not at origin's HEAD"
 }
 
-case_install_not_a_clone() {
+case_install_runtime_not_a_clone() {
     setup_install_origin
     mkdir -p "$t/home/SyncSettings"
     printf 'keep\n' > "$t/home/SyncSettings/file.txt"
 
-    run_install "$t/stub:$PATH" /dev/null --no-setup
+    run_install "$t/stub:$PATH" /dev/null --no-setup --runtime node
     (( rc == 1 )) || fail "install.sh exited $rc, want 1"
 
     grep -Fq "ERROR: $t/home/SyncSettings exists and isn't a SyncSettings clone; set SYNCSETTINGS_DIR." "$out" \
@@ -329,28 +286,42 @@ case_install_not_a_clone() {
     [[ $(cat "$t/home/SyncSettings/file.txt") == keep ]] || fail "the folder was touched"
 }
 
-# The clone check wants mksync and sync-config.json: a clone without the old
-# sync is still accepted.
-case_install_mksync_clone() {
+# The clone check wants only the mksync launcher: the program repo holds no
+# settings (no sync-config.json) after the split, nor the old sync.
+case_install_runtime_program_repo() {
     setup_install_origin
-    git -C "$t/repo" rm -q sync
-    git -C "$t/repo" -c user.name=t -c user.email=t@example.com commit -q -m drop-sync
+    git -C "$t/repo" rm -q sync sync-config.json
+    git -C "$t/repo" -c user.name=t -c user.email=t@example.com commit -q -m program-only
     git -C "$t/repo" push -q origin master
 
-    SYNC_ARCH=x86_64 run_install "$t/stub:$PATH" /dev/null --no-setup
+    run_install "$t/stub:$PATH" /dev/null --no-setup --runtime node
     (( rc == 0 )) || fail "install.sh exited $rc, want 0"
 
     [[ -f $t/home/SyncSettings/mksync ]] || fail "the clone has no mksync"
-    [[ ! -e $t/home/SyncSettings/sync ]] || fail "the clone still has sync"
+    [[ ! -e $t/home/SyncSettings/sync-config.json ]] || fail "the clone has a config"
+}
+
+# A clone with no mksync launcher isn't the program repo.
+case_install_runtime_no_launcher() {
+    setup_install_origin
+    git -C "$t/repo" rm -q mksync
+    git -C "$t/repo" -c user.name=t -c user.email=t@example.com commit -q -m no-launcher
+    git -C "$t/repo" push -q origin master
+
+    run_install "$t/stub:$PATH" /dev/null --no-setup --runtime node
+    (( rc == 1 )) || fail "install.sh exited $rc, want 1"
+
+    grep -Fq "ERROR: $t/home/SyncSettings doesn't look like SyncSettings." "$out" \
+        || fail "missing the doesn't-look-like error"
 }
 
 # A folder with only the old sync marker, no mksync, is not taken as a clone.
-case_install_old_sync_not_a_clone() {
+case_install_runtime_old_sync_not_a_clone() {
     setup_install_origin
     mkdir -p "$t/home/SyncSettings"
     printf '#!/bin/sh\n' > "$t/home/SyncSettings/sync"
 
-    run_install "$t/stub:$PATH" /dev/null --no-setup
+    run_install "$t/stub:$PATH" /dev/null --no-setup --runtime node
     (( rc == 1 )) || fail "install.sh exited $rc, want 1"
 
     grep -Fq "ERROR: $t/home/SyncSettings exists and isn't a SyncSettings clone; set SYNCSETTINGS_DIR." "$out" \
@@ -358,17 +329,15 @@ case_install_old_sync_not_a_clone() {
     [[ -f $t/home/SyncSettings/sync ]] || fail "the folder was touched"
 }
 
-# The old ~/.local/bin/sync link into the clone is removed, with its line.
+# The old ~/.local/bin/sync link into an old clone is removed, with its line.
 case_install_removes_old_sync_link() {
     setup_install_origin
-    run_install "$t/stub:$PATH" /dev/null --no-setup
-    (( rc == 0 )) || fail "the first install exited $rc, want 0"
-
-    mkdir -p "$t/home/.local/bin"
+    mkdir -p "$t/home/SyncSettings" "$t/home/.local/bin"
+    printf '#!/bin/sh\n' > "$t/home/SyncSettings/sync"
     ln -s "$t/home/SyncSettings/sync" "$t/home/.local/bin/sync"
 
     run_install "$t/stub:$PATH" /dev/null --no-setup
-    (( rc == 0 )) || fail "the second install exited $rc, want 0"
+    (( rc == 0 )) || fail "install.sh exited $rc, want 0"
 
     [[ ! -e $t/home/.local/bin/sync && ! -L $t/home/.local/bin/sync ]] || fail "the old sync link was kept"
     grep -Fxq 'removed the old sync link' "$out" || fail "missing the removed-link line"
@@ -488,7 +457,7 @@ case_install_macos_fresh() {
     cmp -s "$t/home/.local/bin/mksync" "$t/release/download/v9.9.9/mksync-darwin-arm64" \
         || fail "mksync is not the downloaded macOS program"
     grep -Fq 'Setup done.' "$out" || fail "setup did not run under the Homebrew bash"
-    [[ -f $t/home/.config/fixture/shared.conf ]] || fail "setup did not import the common fixture"
+    grep -Fxq "setup ran in $t" "$t/stub/log" || fail "setup did not run in the start folder"
 }
 
 case_install_macos_deps_eof() {
@@ -539,11 +508,13 @@ case_install_runs_setup() {
     run_install "$t/stub:$PATH" /dev/null --yes
     (( rc == 0 )) || fail "install.sh exited $rc, want 0"
 
-    [[ -f $t/home/.config/fixture/plain.txt ]] || fail "setup did not import plain.txt"
     grep -Fq 'Setup done.' "$out" || fail "missing the Setup done line"
     grep -Fq 'Installed. Run mksync any time.' "$out" || fail "missing the Installed line"
-    # Setup runs inside the clone, so it finds the repo and records it.
-    grep -Fxq "setup ran in $t/home/SyncSettings" "$t/stub/log"         || fail "setup did not run in the clone: $(grep 'setup ran in' "$t/stub/log")"
+    # Contract "Install": setup runs in the folder the installer started in,
+    # so a settings repo there is used and, anywhere else, setup asks for one.
+    grep -Fxq "setup ran in $t" "$t/stub/log" \
+        || fail "setup did not run in the start folder: $(grep 'setup ran in' "$t/stub/log")"
+    grep -Fq 'mksync setup --yes' "$t/stub/log" || fail "setup did not get --yes"
 }
 
 # Contract "No terminal": with no terminal and no --yes, setup stops with exit 2;
@@ -559,6 +530,23 @@ case_install_setup_needs_terminal() {
     (( rc == 0 )) || fail "install.sh exited $rc, want 0"
 
     grep -Fxq 'ERROR: setup needs a terminal or --yes.' "$out" || fail "setup's error was not shown"
+    grep -Fxq '  Setup needs a terminal. Run mksync setup when ready.' "$out" || fail "missing the needs-a-terminal hint"
+    grep -Fq 'Installed. Run mksync any time.' "$out" || fail "missing the Installed line"
+}
+
+# With no settings repo, setup's no-terminal line names the repo flags; it is
+# the same stop, so it gets the same hint.
+case_install_setup_needs_terminal_no_repo() {
+    setup_install_origin
+    make_install_stubs
+    printf 'PRETTY_NAME="Test OS"\nID=debian\n' > "$t/os-release"
+    export SYNC_OS_RELEASE="$t/os-release"
+
+    STUB_SETUP_EXIT=2 \
+        STUB_SETUP_ERROR='ERROR: mksync setup needs a terminal, or --create-repo <name> or --clone-repo <owner/name> with --yes.' \
+        run_install "$t/stub:$PATH" /dev/null
+    (( rc == 0 )) || fail "install.sh exited $rc, want 0"
+
     grep -Fxq '  Setup needs a terminal. Run mksync setup when ready.' "$out" || fail "missing the needs-a-terminal hint"
     grep -Fq 'Installed. Run mksync any time.' "$out" || fail "missing the Installed line"
 }
@@ -601,7 +589,7 @@ case_install_partial() {
     (( rc == 0 )) || fail "the partial download exited $rc, want 0"
 
     [[ ! -e $t/home/SyncSettings ]] || fail "the partial download cloned"
-    [[ ! -e $t/home/.local/bin/mksync ]] || fail "the partial download linked mksync"
+    [[ ! -e $t/home/.local/bin/mksync ]] || fail "the partial download installed mksync"
 }
 
 # The installer downloads the release program, checks it, installs it 0755 and
@@ -692,162 +680,82 @@ case_install_twice() {
     [[ $(file_mode "$t/home/.local/bin/mksync") == "$mode" ]] || fail "the second install changed the mode"
 }
 
-# gh signed in and no release URL: the tag and both release files come through
-# gh, and curl never runs.
-case_install_gh_download() {
-    setup_install_origin
-    make_install_stubs
-    SYNCSETTINGS_RELEASE_URL=''
-
-    SYNC_ARCH=x86_64 run_install "$t/stub:$PATH" /dev/null --no-setup
-    (( rc == 0 )) || fail "install.sh exited $rc, want 0"
-
-    [[ ! -s $t/stub/curl.log ]] || fail "curl ran although gh is signed in"
-    grep -Fq 'gh release view --repo makubexD/SyncSettings --json tagName -q .tagName' "$t/stub/gh.log" \
-        || fail "gh release view did not name the tag"
-    grep -Fq 'gh release download v9.9.9 --repo makubexD/SyncSettings -p mksync-linux-x64 -p SHA256SUMS' \
-        "$t/stub/gh.log" || fail "gh release download did not fetch the asset and SHA256SUMS"
-    cmp -s "$t/home/.local/bin/mksync" "$t/release/download/v9.9.9/mksync-linux-x64" \
-        || fail "mksync is not the downloaded program"
-}
-
-# gh signed in and no release URL: the clone carries gh's credential helper as
-# git options for that one command, and it still clones the case's local origin.
-case_install_gh_clone_helper() {
-    local real_git
-    setup_install_origin
-    make_install_stubs
-    real_git=$(command -v git)
-    cat > "$t/stub/git" <<EOF
+# Git Bash on Windows: a uname that says MINGW, and a powershell.exe that logs
+# its arguments, the SYNCSETTINGS_ variables it got, and the first line of the
+# file it was given, then exits 7. cygpath -w marks the path it turns.
+make_git_bash_stubs() {
+    # make_install_path may have linked the real tools here: a write would go
+    # through the link into the real file.
+    rm -f "$t/stub/uname" "$t/stub/cygpath" "$t/stub/powershell.exe"
+    cat > "$t/stub/uname" <<EOF
 #!/bin/sh
-printf 'git %s\n' "\$*" >> "$t/stub/git.log"
-exec "$real_git" "\$@"
+printf 'MINGW64_NT-10.0-26200\n'
 EOF
-    chmod +x "$t/stub/git"
-    SYNCSETTINGS_RELEASE_URL=''
-
-    SYNC_ARCH=x86_64 run_install "$t/stub:$PATH" /dev/null --no-setup
-    (( rc == 0 )) || fail "install.sh exited $rc, want 0"
-
-    grep -Fq "credential.https://github.com.helper=!$t/stub/gh auth git-credential" "$t/stub/git.log" \
-        || fail "the clone did not carry gh's credential helper"
-    grep -Fq "clone -q --branch master $t/origin.git $t/home/SyncSettings" "$t/stub/git.log" \
-        || fail "the clone did not come from the case's origin"
-    [[ -d $t/home/SyncSettings/.git ]] || fail "the clone was not created"
+    cat > "$t/stub/cygpath" <<EOF
+#!/bin/sh
+printf 'W:%s\n' "\$2"
+EOF
+    cat > "$t/stub/powershell.exe" <<EOF
+#!/bin/sh
+printf 'powershell %s\n' "\$*" >> "$t/stub/ps.log"
+printf 'yes=%s no_setup=%s runtime=%s\n' "\${SYNCSETTINGS_YES:-}" "\${SYNCSETTINGS_NO_SETUP:-}" "\${SYNCSETTINGS_RUNTIME:-}" >> "$t/stub/ps.log"
+file=\${5#W:}
+head -n 1 "\$file" >> "$t/stub/ps.log"
+exit 7
+EOF
+    chmod +x "$t/stub/uname" "$t/stub/cygpath" "$t/stub/powershell.exe"
+    printf '# the PowerShell installer\n' > "$t/install.ps1"
 }
 
-# gh not signed in and no release URL: the plain curl path asks GitHub for the
-# latest release, and gh serves no release files.
-case_install_gh_not_signed_in() {
+# Contract "Install": in Git Bash, install.sh hands off to install.ps1, run as
+# a file, with the flags as its variables, and ends with its exit code.
+case_install_git_bash_handoff() {
     setup_install_origin
-    make_install_stubs
-    : > "$t/stub/gh-not-signed-in"
-    SYNCSETTINGS_RELEASE_URL=''
+    make_git_bash_stubs
 
-    SYNC_ARCH=x86_64 run_install "$t/stub:$PATH" /dev/null --no-setup
+    SYNC_OS='' SYNCSETTINGS_PS1_URL="file://$t/install.ps1" \
+        run_install "$t/stub:$PATH" /dev/null --yes --no-setup --runtime node
+    (( rc == 7 )) || fail "install.sh exited $rc, want install.ps1's 7"
+
+    grep -Fxq '  Windows: running the PowerShell installer.' "$out" || fail "missing the handoff line"
+    grep -Eq '^powershell -NoProfile -ExecutionPolicy Bypass -File W:/' "$t/stub/ps.log" \
+        || fail "powershell.exe did not run the file: $(cat "$t/stub/ps.log")"
+    grep -Fxq 'yes=1 no_setup=1 runtime=node' "$t/stub/ps.log" || fail "the flags did not become variables"
+    grep -Fxq '# the PowerShell installer' "$t/stub/ps.log" || fail "powershell.exe did not get install.ps1"
+    [[ ! -e $t/home/SyncSettings && ! -e $t/home/.local/bin/mksync ]] || fail "install.sh installed itself too"
+}
+
+# Without flags, install.ps1 gets none of the variables.
+case_install_git_bash_handoff_no_flags() {
+    setup_install_origin
+    make_git_bash_stubs
+
+    SYNC_OS='' SYNCSETTINGS_PS1_URL="file://$t/install.ps1" run_install "$t/stub:$PATH" /dev/null
+    (( rc == 7 )) || fail "install.sh exited $rc, want 7"
+    grep -Fxq 'yes= no_setup= runtime=' "$t/stub/ps.log" || fail "a variable was set: $(cat "$t/stub/ps.log")"
+}
+
+# No powershell.exe: the old stop.
+case_install_git_bash_no_powershell() {
+    setup_install_origin
+    make_install_path
+    make_git_bash_stubs
+    rm -f "$t/stub/powershell.exe"
+
+    SYNC_OS='' SYNCSETTINGS_PS1_URL="file://$t/install.ps1" run_install "$t/stub" /dev/null
     (( rc == 1 )) || fail "install.sh exited $rc, want 1"
-
-    grep -Fq 'https://github.com/makubexD/SyncSettings/releases/latest' "$t/stub/curl.log" \
-        || fail "the curl path did not ask for the latest release"
-    grep -Fq 'ERROR: could not find the latest release at https://github.com/makubexD/SyncSettings/releases.' \
-        "$out" || fail "missing the no-release error"
-    if grep -q '^gh release ' "$t/stub/gh.log"; then
-        fail "gh fetched the release while not signed in"
-    fi
+    grep -Fxq 'ERROR: on Windows, run the PowerShell installer from the README.' "$out" || fail "missing the stop"
 }
 
-# A github.com origin for the login cases: the throwaway HOME rewrites the URL
-# to the local bare repo, so the clone's stored origin stays a GitHub URL.
-use_github_origin() {
-    git config --file "$t/home/.gitconfig" "url.$t/origin.git.insteadOf" "$1"
-    REPO_URL=$1
-}
-
-login_lines() {
-    git -C "$t/home/SyncSettings" config --local --get-all credential.https://github.com.helper 2> /dev/null || true
-}
-
-# shellcheck disable=SC2016  # the helper text git runs, kept literal
-want_helper='!f() { test $1 = get || return 0; t=$(gh auth token --hostname github.com --user acme) && test -n $t && echo username=acme && echo password=$t; }; f'
-
-case_install_gh_login() {
+# A failed download of install.ps1 stops with its URL.
+case_install_git_bash_download_fails() {
     setup_install_origin
-    make_install_stubs
-    use_github_origin https://github.com/acme/SyncSettings.git
-    SYNCSETTINGS_RELEASE_URL=''
+    make_git_bash_stubs
 
-    SYNC_ARCH=x86_64 run_install "$t/stub:$PATH" /dev/null --no-setup
-    (( rc == 0 )) || fail "install.sh exited $rc, want 0"
-
-    [[ $(login_lines) == $'\n'"$want_helper" ]] || fail "the clone's helper lines are not '' and the helper: $(login_lines)"
-    grep -Fq "  Git signs in to github.com as acme in $t/home/SyncSettings" "$out" || fail "missing the login line"
-    if grep -Fq ghp_secret "$out"; then
-        fail "the token is in the installer output"
-    fi
-
-    SYNC_ARCH=x86_64 run_install "$t/stub:$PATH" /dev/null --no-setup
-    (( rc == 0 )) || fail "the rerun exited $rc, want 0"
-    [[ $(login_lines) == $'\n'"$want_helper" ]] || fail "the rerun did not leave exactly two lines: $(login_lines)"
-    if grep -Fq ghp_secret "$out"; then
-        fail "the token is in the rerun output"
-    fi
-}
-
-case_install_gh_login_bad_owner() {
-    setup_install_origin
-    make_install_stubs
-    # shellcheck disable=SC2016  # a literal $(...) the installer must refuse
-    use_github_origin 'https://github.com/ac$(me)/SyncSettings.git'
-    SYNCSETTINGS_RELEASE_URL=''
-
-    SYNC_ARCH=x86_64 run_install "$t/stub:$PATH" /dev/null --no-setup
-    (( rc == 0 )) || fail "install.sh exited $rc, want 0"
-    [[ -z $(login_lines) ]] || fail "a bad owner name wrote a helper"
-}
-
-case_install_gh_login_not_signed_in() {
-    setup_install_origin
-    make_install_stubs
-    : > "$t/stub/gh-not-signed-in"
-    use_github_origin https://github.com/acme/SyncSettings.git
-    SYNCSETTINGS_RELEASE_URL=file://$t/release
-
-    SYNC_ARCH=x86_64 run_install "$t/stub:$PATH" /dev/null --no-setup
-    (( rc == 0 )) || fail "install.sh exited $rc, want 0"
-    [[ -z $(login_lines) ]] || fail "an unsigned gh wrote a helper"
-}
-
-case_install_gh_login_token_fails() {
-    setup_install_origin
-    make_install_stubs
-    : > "$t/stub/gh-token-fails"
-    use_github_origin https://github.com/acme/SyncSettings.git
-    SYNCSETTINGS_RELEASE_URL=''
-
-    SYNC_ARCH=x86_64 run_install "$t/stub:$PATH" /dev/null --no-setup
-    (( rc == 0 )) || fail "install.sh exited $rc, want 0"
-    [[ -z $(login_lines) ]] || fail "a failing auth token wrote a helper"
-}
-
-case_install_gh_login_unknown_account() {
-    setup_install_origin
-    make_install_stubs
-    use_github_origin git@github.com:nobody/SyncSettings.git
-    SYNCSETTINGS_RELEASE_URL=''
-
-    SYNC_ARCH=x86_64 run_install "$t/stub:$PATH" /dev/null --no-setup
-    (( rc == 0 )) || fail "install.sh exited $rc, want 0"
-    [[ -z $(login_lines) ]] || fail "an account gh does not hold wrote a helper"
-}
-
-case_install_gh_login_non_github() {
-    setup_install_origin
-    make_install_stubs
-    SYNCSETTINGS_RELEASE_URL=''
-
-    SYNC_ARCH=x86_64 run_install "$t/stub:$PATH" /dev/null --no-setup
-    (( rc == 0 )) || fail "install.sh exited $rc, want 0"
-    [[ -z $(login_lines) ]] || fail "a non-GitHub origin wrote a helper"
+    SYNC_OS='' SYNCSETTINGS_PS1_URL="file://$t/missing.ps1" run_install "$t/stub:$PATH" /dev/null
+    (( rc == 1 )) || fail "install.sh exited $rc, want 1"
+    grep -Fxq "ERROR: could not download file://$t/missing.ps1." "$out" || fail "missing the download error"
+    [[ ! -e $t/stub/ps.log ]] || fail "powershell.exe ran after a failed download"
 }
 
 # -- Runner --------------------------------------------------------------------

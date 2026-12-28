@@ -498,7 +498,7 @@ describe("git login line", () => {
   const OTHER_TOKEN = "tok-other-secret";
   const OK_LINE = "  OK       git login";
   const WARN_LINE =
-    "  WARN     git login: git signs in as another GitHub account; run the install line again";
+    "  WARN     git login: git signs in as another GitHub account; run mksync setup again";
 
   function loginLines(gitLogin: DoctorFacts["gitLogin"]): readonly string[] {
     return doctorLines(facts(gitLogin === undefined ? {} : { gitLogin })).lines;

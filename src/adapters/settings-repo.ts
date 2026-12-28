@@ -20,7 +20,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve, sep } from "node:path";
-import { ghBinary, runGh } from "./gh.ts";
+import { ghBinary, ghEnv, runGh } from "./gh.ts";
 import { run } from "./process.ts";
 import { starterFiles } from "./starter.ts";
 
@@ -42,11 +42,15 @@ export const STARTER_COMMIT = "Start from mksync's starter";
 /** The temp copy's folder name prefix. */
 const COPY_PREFIX = "mksync-settings-";
 
-function ghSync(args: readonly string[]): { code: number; stdout: string; stderr: string } {
+function ghSync(
+  args: readonly string[],
+  token?: string,
+): { code: number; stdout: string; stderr: string } {
   const result = spawnSync(ghBinary(), [...args], {
     encoding: "utf8",
     timeout: CHECK_TIMEOUT_MS,
     windowsHide: true,
+    ...(token === undefined ? {} : { env: ghEnv(token) }),
   });
   return {
     code: result.status ?? -1,
@@ -167,11 +171,14 @@ export function halfDoneStarter(folder: string): boolean {
   );
 }
 
-/** True when `owner/name` can be read and holds a `sync-config.json`. */
-export function readableSettingsRepo(which: string): boolean {
+/**
+ * True when `owner/name` can be read and holds a `sync-config.json`; with the
+ * owner's token, gh reads it as the owner.
+ */
+export function readableSettingsRepo(which: string, token?: string): boolean {
   return (
-    ghSync(["repo", "view", which]).code === 0 &&
-    ghSync(["api", "-H", RAW_HEADER, `repos/${which}/contents/sync-config.json`]).code === 0
+    ghSync(["repo", "view", which], token).code === 0 &&
+    ghSync(["api", "-H", RAW_HEADER, `repos/${which}/contents/sync-config.json`], token).code === 0
   );
 }
 
@@ -251,11 +258,19 @@ export async function starterCopy(version: string, you: string): Promise<TempCop
   }
 }
 
-/** The existing repo, cloned read-only into a temp folder. */
-export async function cloneCopy(which: string): Promise<TempCopy> {
+/**
+ * The existing repo, cloned read-only into a temp folder; with the owner's
+ * token, as the owner.
+ */
+export async function cloneCopy(which: string, token?: string): Promise<TempCopy> {
   const parent = tempParent();
   const root = join(parent, "repo");
-  const cloned = await runGh(parent, ["repo", "clone", which, root], TRANSFER_TIMEOUT_MS);
+  const cloned = await runGh(
+    parent,
+    ["repo", "clone", which, root],
+    TRANSFER_TIMEOUT_MS,
+    token,
+  );
   if (!cloned.ok) {
     rmSync(parent, { recursive: true, force: true });
     const reason = cloned.stderr.split(/\r?\n/)[0]?.trim() || "no answer";
@@ -303,15 +318,24 @@ export async function pushStarter(folder: string, repo: string): Promise<boolean
   );
 }
 
-/** `gh repo create <name> --private --source <folder> --push`. */
+/**
+ * `gh repo create <name> --private --source <folder> --push`, then `origin`
+ * set to `repo`'s HTTPS address whatever gh's `git_protocol` chose, so the
+ * owner's login (contract "Settings repo") applies. GitHub has the repo by
+ * then, so a failed set keeps gh's origin and the step still succeeds.
+ */
 export async function createOnGitHub(
   name: string,
   folder: string,
+  repo: string,
 ): Promise<{ readonly ok: boolean; readonly stderr: string }> {
   const made = await runGh(
     folder,
     ["repo", "create", name, "--private", "--source", folder, "--push"],
     TRANSFER_TIMEOUT_MS,
   );
+  if (made.ok) {
+    await gitIn(folder, ["remote", "set-url", "origin", githubUrl(repo)], CHECK_TIMEOUT_MS);
+  }
   return { ok: made.ok, stderr: made.stderr };
 }

@@ -1,0 +1,56 @@
+{
+  "schemaVersion": 2,
+  "excludePatterns": [
+    "*.pem",
+    "*.key",
+    "*.pfx",
+    "*.p12",
+    "*.bak",
+    "id_rsa*",
+    "id_ed25519*",
+    "id_ecdsa*",
+    "id_dsa*",
+    "*.credential*",
+    "credentials",
+    "credentials.json",
+    ".env",
+    ".env.*",
+    "*.env",
+    "*.secret*",
+    "*.token*",
+    ".git-credentials",
+    ".netrc",
+    ".npmrc",
+    ".pgpass",
+    "hosts.yml",
+    "auth.json",
+    "secrets.yaml",
+    "token"
+  ],
+  "modules": {
+    "git": {
+      "description": "Git settings"
+    }
+  },
+  "entries": [
+    {
+      "file": "git/.gitconfig",
+      "module": "git",
+      "merge": "gitconfig",
+      "localPath": "~/.gitconfig",
+      "sanitize": [
+        {
+          "placeholder": "<YOUR_NAME>",
+          "prompt": "Full name for git commits",
+          "suggest": ["git-user-name", "passwd-name"]
+        },
+        {
+          "placeholder": "<YOUR_EMAIL>",
+          "prompt": "Email for git commits",
+          "suggest": "git-user-email"
+        }
+      ],
+      "description": "Git global configuration: an example entry; add your own the same way"
+    }
+  ]
+}

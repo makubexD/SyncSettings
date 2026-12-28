@@ -2,3 +2,4 @@ auth status
 api user
 repo view
 repo view
+auth token

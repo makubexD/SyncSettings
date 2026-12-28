@@ -38,22 +38,21 @@ program itself is updated with `mksync update`, which replaces it only when a ne
 page is the same flow step by step. If `mksync` stops with something you don't recognize, see
 [Troubleshooting `mksync`](#troubleshooting-mksync).
 
-A machine that doesn't have `mksync` yet starts with the install line, which goes through a signed-in GitHub CLI so it
-works whether the repo is public or private ([README](../README.md#install) has the macOS and `--runtime node` forms):
+A machine that doesn't have `mksync` yet starts with the install line ([README](../README.md#install) has the
+`--runtime node` form). Setup makes or clones your settings repo with the GitHub CLI, so sign in to it first
+(`gh auth login`):
 
 ```bash
-sudo apt-get install gh && gh auth login
-gh api -H 'Accept: application/vnd.github.raw' repos/makubexD/SyncSettings/contents/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/makubexD/SyncSettings/master/install.sh | bash
 ```
 
 ```powershell
-winget install --id GitHub.cli -e
-# open a new PowerShell window, then:
-gh auth login
-gh api -H 'Accept: application/vnd.github.raw' repos/makubexD/SyncSettings/contents/install.ps1 | Out-String | iex
+powershell -NoProfile -ExecutionPolicy Bypass -c "irm https://raw.githubusercontent.com/makubexD/SyncSettings/master/install.ps1 | iex"
 ```
 
-With `gh` signed in, `mksync update` and the installer download the release through it too.
+The Windows line works in PowerShell, cmd and Git Bash; in Git Bash the Linux line runs it for you. Setup runs in the
+folder you started from, so start in your settings repo's folder if this machine already has one. With `gh` signed in,
+`mksync update` downloads the release through it.
 
 ### The first run
 
@@ -726,15 +725,15 @@ after a command that takes none says `ERROR: unexpected argument <word>.`, exit 
 
 | What you see                                                                                                                                                                                   | What to do                                                                                                                                                                                                                                                                        |
 | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Windows: `running scripts is disabled on this system`                                                                                                                                          | It comes from running a `.ps1` directly. `mksync.exe` needs no execution policy, and the installer runs through `gh api … \| Out-String \| iex`, which isn't blocked by it                                                                                                        |
+| Windows: `running scripts is disabled on this system`                                                                                                                                          | It comes from running a `.ps1` directly. `mksync.exe` needs no execution policy, and the install line runs the installer with `-ExecutionPolicy Bypass`, which isn't blocked by it                                                                                                |
 | Windows: the installer prints `ERROR: install Git from https://git-scm.com, …`                                                                                                                 | There's no `winget` on this machine (it comes with App Installer from the Microsoft Store). Install Git from that link, open a new window, and run the installer again. `gh` can come later; `doctor` says how                                                                    |
 | `mksync` is not recognized, or `command not found`                                                                                                                                             | The window was open before the install changed `PATH`. Open a new one. If a new window still can't find it, run the install line again; on Linux and macOS it prints the `PATH` line to add when `~/.local/bin` isn't on it                                                       |
 | macOS: `ERROR: install bash and jq with Homebrew (brew install bash jq), then run this again.`                                                                                                 | The installer needs Homebrew's bash and `jq` (macOS's own bash is too old). Run `brew install bash jq`, then the install line again. More in [Restore: macOS](restore.md#troubleshooting-on-macos)                                                                                |
 | `Next: the machine check failed; run mksync check to see why.`                                                                                                                                 | The status couldn't compare the repo with this machine. Run `mksync check` and read its `ERROR` lines                                                                                                                                                                             |
 | `ERROR: <command> needs a terminal or --yes.` (or `needs a terminal.`), exit 2                                                                                                                 | The command asks a question, but it ran with no terminal and no answer piped in (a script, CI, Claude Code's `!`). Run it in a terminal, or add `--yes` where the line offers it. Nothing was written                                                                             |
-| Installer: `Setup needs a terminal. Run mksync setup when ready.`                                                                                                                              | The program is installed, but setup had no terminal to ask in. Open a terminal, go to the clone's folder and run `mksync setup`                                                                                                                                                   |
+| Installer: `Setup needs a terminal. Run mksync setup when ready.`                                                                                                                              | The program is installed, but setup had no terminal to ask in. Open a terminal and run `mksync setup` (from your settings repo's folder, or any folder on a new machine)                                                                                                          |
 | `WARN gh: not signed in; run gh auth login`                                                                                                                                                    | Run `gh auth login` once. Only `mksync push` needs it, to open the pull request                                                                                                                                                                                                   |
-| `WARN git login: git signs in as another GitHub account; run the install line again`                                                                                                           | This machine has two GitHub accounts and the clone signs in as the one that isn't the repo's owner. Run the install line again: it sets the clone to sign in as the owner (README, "Two GitHub accounts on one machine")                                                          |
+| `WARN git login: git signs in as another GitHub account; run mksync setup again`                                                                                                               | This machine has two GitHub accounts and the settings repo signs in as the one that isn't its owner. Run `mksync setup` again: it sets the repo to sign in as the owner (README, "Two GitHub accounts on one machine")                                                            |
 | `SKIPPED <file>  (needs <PLACEHOLDER>: mksync push asks for it)`                                                                                                                               | A file has a placeholder (your name, email, a path) with no value yet. Run `mksync push` (or `pull`) in a terminal; it asks for the value and saves it on this machine, never in the repo                                                                                         |
 | `WARN <n> value(s) not set; mksync setup asks for them` (no record yet), or `WARN <n> value(s) not saved yet; …` (with one: `mksync push` or `pull` reads them from your files and saves them) | The same thing, seen from `doctor`                                                                                                                                                                                                                                                |
 | `WARN git also reads ~/.config/git/config; mksync syncs ~/.gitconfig only`                                                                                                                     | Git reads both files, so settings there apply here but never reach other machines. Move them into `~/.gitconfig` and delete the file, or keep it knowing it stays local                                                                                                           |
