@@ -1,0 +1,30 @@
+{
+  "description": "An arrayKeys path inside another keyed path stops every command, exit 1 (Config, shape checks; json entries, item keys).",
+  "configV2": {
+    "schemaVersion": 2,
+    "modules": {
+      "parity": {
+        "description": "Parity case files"
+      }
+    },
+    "entries": [
+      {
+        "module": "parity",
+        "localPath": "~/.config/parity/settings.json",
+        "description": "Parity file",
+        "file": "parity/settings.json",
+        "merge": "json",
+        "arrayKeys": {
+          "profiles.list": "guid",
+          "profiles.list.font": "name"
+        }
+      }
+    ]
+  },
+  "commands": [
+    {
+      "command": "status",
+      "stderr": true
+    }
+  ]
+}

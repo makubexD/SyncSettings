@@ -20,12 +20,13 @@ layer and asks about the edited copy as a new item: the same silent loss this pl
    arrays merge today. A changed field goes to the layer that set it; a new item is a new setting (asked, or taken from
    `destinations`); a removed item is removed from the layer that added it, or by a `mksync:remove` marker.
 3. **Paths.** A keyed item prints as `<array>[<field>=<value>]` and a key inside it continues with `.`:
-   `profiles.list[guid={61c54bbd-…}].font.size`. The preview, `setting list`, `profile show`, `setting move`,
+   `profiles.list[guid={61c54bbd-…}].font.size`. The preview, `setting list`, `profile compare`, `setting move`,
    `setting hold`, `setting unhold`, `setting revert` and `destinations` all use this form, and the commands that take
    a `<key>` read it back. A `destinations` entry for `<array>[]` also answers each new item of a keyed array.
 4. **Stop, don't guess.** In a keyed array of any layer or of the local file, an item that isn't an object, has no key
    field, has a key that isn't a string, or repeats another item's key stops that file: `ERROR`, note
-   `<array>: each item needs its own "<field>"`, nothing of that file written. One bad file doesn't stop the rest.
+   `<array>: needs an array of items, each with its own "<field>"`, nothing of that file written. One bad file doesn't
+   stop the rest.
 5. **Config check.** `arrayKeys` only on a `json` entry (`can not use arrayKeys with merge <merge>`), an object of
    non-empty strings (`needs arrayKeys as an object of non-empty field names`), no path inside another keyed path
    (`has arrayKeys path <p> inside keyed path <q>`). Each stops with exit 1, as every other shape check does.
@@ -42,6 +43,9 @@ layer and asks about the edited copy as a new item: the same silent loss this pl
 - Terminal's generated profiles (WSL, Git Bash, Visual Studio shells) carry the same `guid` on every machine. A machine
   without that program should not show the profile: check on a real machine.
 - Terminal rewrites `settings.json` in its own layout; the next `mksync status` must still say it matches.
+- Every `actions` item carries an `id` and every `keybindings` item a string `keys` (CLI-26). An old-style action
+  without `id`, an unbind (`"command": null`) or a `keys` list stops the file with `ERROR`: check a real Terminal file
+  on each work machine before the first pull; if one fails, take `actions` or `keybindings` out of `arrayKeys`.
 
 ### Steps
 
