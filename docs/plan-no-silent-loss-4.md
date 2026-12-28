@@ -5,7 +5,7 @@ Phase 4 of [`plan-no-silent-loss.md`](plan-no-silent-loss.md), gaps I and J. Bra
 keys, (2) a layered merge for shell rc files, (3) a `check-config` warning for `whole` on a file type with a finer
 merge. Development comes first: nothing here runs on the real machines until the final round.
 
-## Part 1: item keys for `json` arrays
+## Part 1: item keys for `json` arrays **Done** 2026-12-28
 
 ### Decided (2026-12-28, option B, approved by the user)
 
@@ -58,4 +58,6 @@ layer and asks about the edited copy as a new item: the same silent loss this pl
 3. **Code.** The keying helper (`src/core/json/`), merge and split, path printing and parsing for move, hold, revert,
    list and show, the config check. Unit tests first for each.
 4. **The Windows Terminal entry.** `sync-config.json` switches; a case shows the repo file matching itself.
-5. **Audits and docs.** `cli-auditor` pass, CHANGELOG, this file marked **Done**.
+5. **Audits and docs.** `cli-auditor` pass, CHANGELOG, this file marked **Done**. The audit's CLI-21 to CLI-25 were
+   fixed (a whole item by its printed path in move, hold and revert; quoted keyed paths in help; config-error cases);
+   CLI-26 is under "Confirm on Windows".

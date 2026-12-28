@@ -1,0 +1,44 @@
+{
+  "description": "setting hold takes a whole keyed item this machine adds, by the path the change block prints for it, and records the hold (mksync setting hold; json entries, item keys).",
+  "os": [
+    "windows"
+  ],
+  "configV2": {
+    "schemaVersion": 2,
+    "modules": {
+      "parity": {
+        "description": "Parity case files"
+      }
+    },
+    "entries": [
+      {
+        "file": "parity/settings.json",
+        "module": "parity",
+        "merge": "json",
+        "localPath": "~/.config/parity/settings.json",
+        "arrayKeys": {
+          "profiles.list": "guid"
+        },
+        "description": "Parity JSON settings"
+      }
+    ]
+  },
+  "env": {
+    "SYNC_HOSTNAME": "home-desk",
+    "SYNC_DOMAIN": "",
+    "MKSYNC_VISIBILITY": "public"
+  },
+  "git": "remote",
+  "commands": [
+    {
+      "command": "args",
+      "argv": [
+        "setting",
+        "hold",
+        "parity/settings.json",
+        "profiles.list[guid={d}]"
+      ]
+    }
+  ],
+  "syncPoint": true
+}

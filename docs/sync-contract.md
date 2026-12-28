@@ -2856,14 +2856,14 @@ order is the base's items, then each later layer's new items. Export treats each
 goes to the latest layer that sets it, a removed item is removed from the layer that added it, and a new item is a new
 key. A `mksync:remove` marker takes an item out by naming its key value as the last segment
 (`{"key": ["profiles", "list", "{61c54bbd-…}"]}`); a marker with `item` doesn't match a keyed array. A keyed item's key
-path is `<array>[<field>=<value>]`, and a key inside it follows with `.`:
-`profiles.list[guid={61c54bbd-…}].font.size`. Every output that prints a key path prints this form, and every `<key>`
-argument reads it: `setting move`, `hold`, `unhold` and `revert` also take a whole item by the path the change block
-prints for a new or removed one (`profiles.list[guid={61c54bbd-…}]`), and a revert's or move's line shows it as its
-compact value, cut. Type a keyed path in single quotes: PowerShell and zsh act on `{}` and `[]`. A `destinations` entry for `<array>[]` also answers each new item of a keyed array. In any layer or
-the local file, a keyed path whose value isn't an array, or an item that isn't an object, lacks the field, holds a
-non-string value there, or repeats another item's value, gives `ERROR` with the note
-`<array>: needs an array of items, each with its own "<field>"`, and nothing of that file is written.
+path is `<array>[<field>=<value>]`, and a key inside it follows with `.`: `profiles.list[guid={61c54bbd-…}].font.size`.
+Every output that prints a key path prints this form, and every `<key>` argument reads it: `setting move`, `hold`,
+`unhold` and `revert` also take a whole item by the path the change block prints for a new or removed one
+(`profiles.list[guid={61c54bbd-…}]`), and a revert's or move's line shows it as its compact value, cut. Type a keyed
+path in single quotes: PowerShell and zsh act on `{}` and `[]`. A `destinations` entry for `<array>[]` also answers each
+new item of a keyed array. In any layer or the local file, a keyed path whose value isn't an array, or an item that
+isn't an object, lacks the field, holds a non-string value there, or repeats another item's value, gives `ERROR` with
+the note `<array>: needs an array of items, each with its own "<field>"`, and nothing of that file is written.
 
 **`json` entries, export.** The local file is parsed and compared with what import would write now. Each change goes
 to one layer, then that layer is sanitized and written in the layout above with LF:

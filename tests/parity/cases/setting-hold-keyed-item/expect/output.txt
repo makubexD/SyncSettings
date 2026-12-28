@@ -1,0 +1,1 @@
+Held parity settings.json profiles.list[guid={d}] on this machine.
