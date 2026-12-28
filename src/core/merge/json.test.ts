@@ -1495,3 +1495,27 @@ describe("item keys", () => {
     );
   });
 });
+
+describe("the repo's Windows Terminal entry", () => {
+  const REPO_ROOT = `${import.meta.dir}/../../..`;
+  const TERMINAL_FILE = "windows-terminal/settings.json";
+
+  test("should merge the repo's terminal file back to the same settings with its arrayKeys", async () => {
+    // Arrange
+    const config = JSON.parse(await Bun.file(`${REPO_ROOT}/sync-config.json`).text()) as {
+      readonly entries: readonly { readonly file: string; readonly arrayKeys?: Record<string, string> }[];
+    };
+    const entry = config.entries.find((item) => item.file === TERMINAL_FILE);
+    const repoPath = `dotfiles/windows/${TERMINAL_FILE}`;
+    const text = await Bun.file(`${REPO_ROOT}/${repoPath}`).text();
+
+    // Act
+    const merged = mergeJson([layer(repoPath, text)], CRLF, undefined, entry?.arrayKeys ?? {});
+
+    // Assert
+    expect(entry?.arrayKeys?.["profiles.list"]).toBe("guid");
+    const before = parseJson(text);
+    const after = merged.ok ? parseJson(new TextDecoder().decode(merged.value)) : merged;
+    expect(before.ok && after.ok && jsonEqual(before.value, after.value)).toBe(true);
+  });
+});
