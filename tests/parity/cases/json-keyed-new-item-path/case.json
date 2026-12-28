@@ -1,0 +1,37 @@
+{
+  "description": "With no record, a new item of a keyed array keeps the needs a destination ERROR, naming the item by its keyed path, and nothing of the file is written (json entries, item keys; New settings).",
+  "os": [
+    "windows"
+  ],
+  "configV2": {
+    "schemaVersion": 2,
+    "modules": {
+      "parity": {
+        "description": "Parity case files"
+      }
+    },
+    "entries": [
+      {
+        "file": "parity/settings.json",
+        "module": "parity",
+        "merge": "json",
+        "localPath": "~/.config/parity/settings.json",
+        "arrayKeys": {
+          "profiles.list": "guid"
+        },
+        "description": "Parity JSON settings"
+      }
+    ]
+  },
+  "env": {
+    "SYNC_HOSTNAME": "home-desk",
+    "SYNC_DOMAIN": "",
+    "MKSYNC_VISIBILITY": "public"
+  },
+  "git": "committed",
+  "commands": [
+    {
+      "command": "export"
+    }
+  ]
+}

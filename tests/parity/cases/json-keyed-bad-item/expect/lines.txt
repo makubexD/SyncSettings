@@ -1,0 +1,1 @@
+ERROR dotfiles/windows/parity/settings.json profiles.list: needs an array of items, each with its own "guid"

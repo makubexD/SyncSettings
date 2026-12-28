@@ -292,6 +292,10 @@ two must be exact opposites: pull right after push writes the same bytes, and pu
    aren't there yet, in that layer's order. Two items are the same when they are equal as JSON (same keys and values,
    key order ignored). This covers `permissions.allow`, each `hooks.<event>[]`, and VS Code lists such as
    `chat.plugins.marketplaces`: a layer adds items and never needs to repeat the base's.
+   An entry's `arrayKeys` names arrays whose items are matched by one field instead (Windows Terminal's profiles by
+   `guid`): items with the same value merge key by key, as objects do, and a keyed item's path is
+   `<array>[<field>=<value>]`. Decided in no-silent-loss phase 4, 2026-12-28 ([steps](plan-no-silent-loss-4.md)): with
+   whole-item equality, editing one field of a shared terminal profile removed it from every machine's layer.
 3. **Key order:** the base's keys in the base's order, then keys that only later layers have, in the order those layers
    list them. The order of a layer's file is the order it's written in the repo.
 4. **Layout:** two-space indent, one key per line, `": "` after a key, empty objects and arrays as `{}` and `[]`, and a
