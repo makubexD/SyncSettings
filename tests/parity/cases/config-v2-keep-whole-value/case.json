@@ -1,0 +1,27 @@
+{
+  "description": "A keepWhole that is not a non-empty string stops every command, exit 1: needs keepWhole as a non-empty reason. (Config, shape checks; keepWhole).",
+  "configV2": {
+    "schemaVersion": 2,
+    "modules": {
+      "parity": {
+        "description": "Parity case files"
+      }
+    },
+    "entries": [
+      {
+        "file": "git/.gitconfig",
+        "module": "parity",
+        "merge": "whole",
+        "localPath": "~/.config/parity/.gitconfig",
+        "keepWhole": "",
+        "description": "Parity git config"
+      }
+    ]
+  },
+  "commands": [
+    {
+      "command": "status",
+      "stderr": true
+    }
+  ]
+}

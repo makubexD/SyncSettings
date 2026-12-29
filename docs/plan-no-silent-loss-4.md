@@ -119,3 +119,28 @@ the probe raised, the user chose "always list the machine's layers" and "keep on
    "kept in profile" note, clearer config errors and the run order in the docs. A second pass's CLI-36 to CLI-38
    were fixed too: a code span in the contract, both notes on the base's line, and Linux and macOS twins of the core
    cases (`-linux`, `-macos`).
+
+## Part 3: `whole` where a finer merge exists **Done** 2026-12-29
+
+### Decided (2026-12-29, option B, approved by the user)
+
+`tools/check-config.ts` fails (exit 1, so CI goes red) when an entry is `whole` on a file type with a finer merge: a
+`.json` file (`json`) or a git config file, `.gitconfig` or `.gitconfig.<name>` (`gitconfig`). An entry that really
+means `whole` says why in a new field, `keepWhole`, a short non-empty reason such as `switches to merge gitconfig once every machine
+runs v1.13.0`. A warning was turned down: one that prints on every run gets ignored. The program accepts `keepWhole`
+only on a `whole` entry; older versions ignore it, so work #2 (v1.12.0) still reads the config. The four git entries
+(`.gitconfig` and the three `.gitconfig.local`) get a `keepWhole` until the `merge: gitconfig` switch
+([`plan-profile-isolation-5.md`](plan-profile-isolation-5.md), "After the finish") removes it.
+
+### Steps
+
+1. **Contract and docs first.** `docs/sync-contract.md` (shape checks), `docs/configuration.md` (`keepWhole`),
+   `docs/design-layers.md` (the Open item decided). Docs: those three.
+2. **Shared cases, red.** `keepWhole` on another merge, and a `keepWhole` that isn't a non-empty string, stop every
+   command; a `whole` entry with `keepWhole` pulls as before. Show each failing against the current program.
+3. **Code.** The config check in `src/core/config/v2.ts`; the `check-config` rule in its own module with unit tests
+   first (`tools/whole-merge.ts`).
+4. **The git entries.** `sync-config.json` gets the four `keepWhole` reasons; `check-config` passes on the repo.
+5. **Audit and docs.** `cli-auditor` pass, CHANGELOG, this file marked **Done**. The audit's CLI-39 to CLI-41 were
+   fixed: a `keepWhole` on the wrong merge is named before its value, the docs say "short reason" as the code checks,
+   and the check's line shows the field to add and matches `.gitconfig` in any letter case.

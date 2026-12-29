@@ -52,6 +52,7 @@ where a new file belongs, see [layout.md](layout.md).
 | `arrayKeys`         | no                             | `json` entries: arrays whose items merge by a field, as Windows Terminal's profiles by `guid` ([details](#arraykeys))                                                                 |
 | `importName`        | `import` entries               | The side file each layer is written to, e.g. `CLAUDE.{layer}.md`                                                                                                                      |
 | `importStyle`       | `import` entries               | `markdown` (default, `@` lines) or `shell` (`if [ -f … ]; then . …; fi` lines), see [`importStyle`](#importstyle)                                                                     |
+| `keepWhole`         | no                             | `whole` entries: why a `.json` or git config file stays `whole`, see [`keepWhole`](#keepwhole)                                                                                       |
 | `linked`            | no                             | `true` on a file that names folders to offer as `dir` entries ([details](#linked))                                                                                                    |
 | `elevate`           | no                             | Reserved; only `false` is accepted                                                                                                                                                    |
 
@@ -385,6 +386,30 @@ shared text, and on a work profile push moves them to `~/.bashrc.<profile>`. Eit
 next pull, shared lines sit above the block, so they run before the profile and machine files, and lines moved to
 the profile file run after the OS layer's text. Every local path of a `shell` entry stays under `~/`, and neither the local paths
 nor the `importName` may hold `"`, `$`, `` ` `` or `\`. The rules: contract, [`import` entries](sync-contract.md#layers).
+
+## `keepWhole`
+
+```json
+{
+  "file": "git/.gitconfig",
+  "module": "git",
+  "merge": "whole",
+  "localPath": "~/.gitconfig",
+  "keepWhole": "switches to merge gitconfig once every machine runs v1.13.0"
+}
+```
+
+A `.json` file has the `json` merge and a git config file (`.gitconfig`, `.gitconfig.<name>`, any letter case) has `gitconfig`: both
+keep each layer's keys apart, so a profile's change stays in its profile. `whole` lets the last layer win the whole
+file. The config check (`bun tools/check-config.ts`, run by CI and `tests/all.sh`) fails on such a file set to `whole`:
+
+```text
+git/.gitconfig: merge whole on a git config file; use merge gitconfig, or add "keepWhole": "<why it stays whole>" to the entry
+```
+
+When the file really must stay `whole`, `keepWhole` gives a short reason. `mksync` doesn't read the reason; it stops
+on a `keepWhole` that is not a non-empty string (`needs keepWhole as a non-empty reason`) or that sits on another merge
+(`can not use keepWhole with merge <merge>`), exit 1. Older versions accept the field without checking it.
 
 ## `linked`
 

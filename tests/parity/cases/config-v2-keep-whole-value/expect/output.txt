@@ -1,0 +1,1 @@
+ERROR: sync-config.json: entry git/.gitconfig needs keepWhole as a non-empty reason.

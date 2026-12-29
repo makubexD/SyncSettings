@@ -1,0 +1,1 @@
+ERROR: sync-config.json: entry tool/settings.json can not use keepWhole with merge json.

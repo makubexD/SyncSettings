@@ -1,0 +1,29 @@
+{
+  "description": "A whole entry with keepWhole pulls byte for byte as before: CREATED (Config, shape checks; keepWhole).",
+  "configV2": {
+    "schemaVersion": 2,
+    "modules": {
+      "parity": {
+        "description": "Parity case files"
+      }
+    },
+    "entries": [
+      {
+        "file": "git/.gitconfig",
+        "module": "parity",
+        "merge": "whole",
+        "localPath": "~/.config/parity/.gitconfig",
+        "keepWhole": "switches to merge gitconfig once every machine runs v1.13.0",
+        "description": "Parity git config"
+      }
+    ]
+  },
+  "commands": [
+    {
+      "command": "import",
+      "options": {
+        "force": true
+      }
+    }
+  ]
+}

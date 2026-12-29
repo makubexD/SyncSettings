@@ -2388,8 +2388,9 @@ the merged result`, `no value at <path>`) prints the key path without `escapeCon
     listed, lines below the block are base text, and a work profile keeps only added lines. Windows Terminal's
     settings: decided and built 2026-12-28, `json` with `arrayKeys` so each item merges by its `guid` (or `name`, `id`,
     `keys`) ([steps](plan-no-silent-loss-4.md)).
-  - _`whole` where a finer merge exists (phase 4)._ `tools/check-config.ts` could warn on `whole` for a `.json` file or
-    a git config file. Open: a warning or an error, and how an entry says it means `whole`.
+  - _`whole` where a finer merge exists (phase 4)._ Decided 2026-12-29: `tools/check-config.ts` fails on `whole` for a
+    `.json` file or a git config file unless the entry gives `keepWhole`, a short reason
+    ([steps](plan-no-silent-loss-4.md)).
   - _Conciliation (after the plan)._ An on-demand command that reads every profile layer, finds keys each profile sets
     to the same value, and offers to move them to the base or an OS layer through `setting move`. Open: its name, how
     it reads profiles it isn't on (the repo store after the private switch), and what "every profile" means for a
