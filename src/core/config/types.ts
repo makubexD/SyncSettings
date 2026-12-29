@@ -65,6 +65,8 @@ export interface ConfigV2Entry {
   readonly elevate?: false;
   /** A file entry read for linked folders (contract "Linked folders"). */
   readonly linked?: true;
+  /** Why a `whole` entry keeps a file that has a finer merge (`tools/check-config.ts`). */
+  readonly keepWhole?: string;
   readonly description?: string;
 }
 

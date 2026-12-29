@@ -20,13 +20,18 @@ const DRIVE_LETTER_RE = /^[A-Za-z]:/;
 
 // Fields a merge can not use, in the order the first present one is named.
 const DISALLOWED_FIELDS: Readonly<Record<MergeType, readonly string[]>> = {
-  dir: ["sanitize", "dconfPath", "keys", "arrayKeys", "importStyle"],
-  dconf: ["localPath", "sanitize", "arrayKeys", "importStyle"],
+  dir: ["sanitize", "dconfPath", "keys", "arrayKeys", "importStyle", "keepWhole"],
+  dconf: ["localPath", "sanitize", "arrayKeys", "importStyle", "keepWhole"],
   whole: ["dconfPath", "keys", "arrayKeys", "importStyle"],
-  json: ["dconfPath", "keys", "importStyle"],
-  import: ["dconfPath", "keys", "arrayKeys"],
-  gitconfig: ["dconfPath", "keys", "arrayKeys", "importStyle"],
+  json: ["dconfPath", "keys", "importStyle", "keepWhole"],
+  import: ["dconfPath", "keys", "arrayKeys", "keepWhole"],
+  gitconfig: ["dconfPath", "keys", "arrayKeys", "importStyle", "keepWhole"],
 };
+
+/** Contract "Config", shape checks: a `whole` entry's `keepWhole` is a non-empty reason. */
+function isReason(value: unknown): boolean {
+  return typeof value === "string" && value.trim() !== "";
+}
 
 /** Characters a shell import line can't hold inside its double quotes. */
 const SHELL_UNSAFE_RE = /["$`\\]/;
@@ -232,6 +237,7 @@ interface ConfigMessages {
   readonly escapeBackslashes: (file: string) => string;
   readonly elevate: (file: string) => string;
   readonly linked: (file: string) => string;
+  readonly keepWhole: (file: string) => string;
   readonly importName: (file: string) => string;
   readonly importStyle: (file: string) => string;
   readonly shellHome: (file: string) => string;
@@ -269,6 +275,7 @@ function configMessages(configFile: string): ConfigMessages {
       `${prefix}: entry ${file} can not use escapeBackslashes with merge json.`,
     elevate: (file) => `${prefix}: entry ${file} has elevate other than false.`,
     linked: (file) => `${prefix}: entry ${file} has linked other than true.`,
+    keepWhole: (file) => `${prefix}: entry ${file} needs keepWhole as a non-empty reason.`,
     importName: (file) => `${prefix}: entry ${file} needs {layer} in importName.`,
     importStyle: (file) => `${prefix}: entry ${file} needs importStyle markdown or shell.`,
     shellHome: (file) =>
@@ -454,6 +461,10 @@ export function parseV2(
 
     if (Object.hasOwn(record, "linked") && record.linked !== true) {
       return failure(messages.linked(file), 1);
+    }
+
+    if (merge === "whole" && Object.hasOwn(record, "keepWhole") && !isReason(record.keepWhole)) {
+      return failure(messages.keepWhole(file), 1);
     }
 
     if (

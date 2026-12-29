@@ -166,7 +166,7 @@ ERROR: <config file>: entry <file> needs a dconfPath like /org/gnome/shell/.
 The other shape checks stop the same way, exit 1, with these endings after `entry <file>`: `needs file and localPath
 as strings`, `names unknown module <m>`, `has an unknown merge <m>`, `can not use <field> with merge <merge>`,
 `can not use escapeBackslashes with merge json`, `has elevate other than false`, `has linked other than true`,
-`needs {layer} in importName`, `needs importStyle markdown or shell`, `needs localPath and localPaths under ~/ for importStyle shell`,
+`needs keepWhole as a non-empty reason`, `needs {layer} in importName`, `needs importStyle markdown or shell`, `needs localPath and localPaths under ~/ for importStyle shell`,
 `` needs localPath, localPaths and importName without ", $, ` or \ for importStyle shell ``, `has an os that is not a list of linux, macos or windows`, `lists os <os> outside module
 <m>`, `has a trailing / in file`, `needs keys as a non-empty list of strings`, `needs arrayKeys as an object of non-empty field names`, `has arrayKeys
 path <p> inside keyed path <q>` and `is inside dir entry <dir>`; a module

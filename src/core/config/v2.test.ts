@@ -5,6 +5,8 @@ import { parseV2 } from "./v2.ts";
 
 const CONFIG_FILE = "sync-config.json";
 
+const KEEP_WHOLE_REASON = "switches to merge gitconfig once every machine runs v1.13.0";
+
 const MODULES = {
   git: { description: "Git settings" },
   gnome: { description: "GNOME desktop", os: ["linux"] },
@@ -379,6 +381,45 @@ describe("parseV2", () => {
 
     // Act / Assert
     expectError(configWith([bad]), `ERROR: ${CONFIG_FILE}: entry ${bad.file as string} can not use importStyle with merge whole.`, 1);
+  });
+
+  test.each([
+    ["an empty keepWhole", ""],
+    ["a blank keepWhole", "  "],
+    ["a keepWhole that isn't a string", true],
+  ])("should stop with exit 1 when a whole entry has %s", (_label, keepWhole) => {
+    // Arrange
+    const bad = entry({ merge: "whole", keepWhole });
+
+    // Act / Assert
+    expectError(configWith([bad]), `ERROR: ${CONFIG_FILE}: entry ${bad.file as string} needs keepWhole as a non-empty reason.`, 1);
+  });
+
+  test.each(["json", "gitconfig"])("should stop with exit 1 when keepWhole is on a %s entry", (merge) => {
+    // Arrange
+    const bad = entry({ merge, keepWhole: KEEP_WHOLE_REASON });
+
+    // Act / Assert
+    expectError(configWith([bad]), `ERROR: ${CONFIG_FILE}: entry ${bad.file as string} can not use keepWhole with merge ${merge}.`, 1);
+  });
+
+  test("should name the merge first when keepWhole is empty on a json entry", () => {
+    // Arrange
+    const bad = entry({ merge: "json", keepWhole: "" });
+
+    // Act / Assert
+    expectError(configWith([bad]), `ERROR: ${CONFIG_FILE}: entry ${bad.file as string} can not use keepWhole with merge json.`, 1);
+  });
+
+  test("should accept keepWhole on a whole entry", () => {
+    // Arrange
+    const good = entry({ merge: "whole", keepWhole: KEEP_WHOLE_REASON });
+
+    // Act
+    const result = parseV2(configWith([good]));
+
+    // Assert
+    expect(result.ok).toBe(true);
   });
 
   test("should accept a shell import entry under ~/", () => {

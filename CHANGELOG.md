@@ -6,6 +6,10 @@ Newest first. Each release is a `v<x.y.z>` tag on `master`; update a machine wit
 
 ### Added
 
+- A new entry field, `keepWhole`: a short reason why a `.json` or git config file stays `merge: "whole"`. The
+  config check (`bun tools/check-config.ts`, run in CI) now fails on such a file set to `whole` without it, naming the
+  finer merge (`json` or `gitconfig`). `mksync` accepts `keepWhole` only on a `whole` entry. The `.gitconfig` and
+  `.gitconfig.local` entries carry one until they switch to `merge: "gitconfig"`.
 - Shell rc files merge in layers: the Linux and Windows `~/.bashrc` and the macOS `~/.zshrc` become `import` entries
   with the new `importStyle: "shell"`. The rc file is the repo's text plus one line per later layer that runs
   `~/.bashrc.<profile>` or `~/.bashrc.<machine>` when it exists. Create one of those files for lines only this job or

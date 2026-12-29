@@ -1,0 +1,27 @@
+{
+  "description": "keepWhole on another merge stops every command, exit 1: can not use keepWhole with merge json. (Config, shape checks; keepWhole).",
+  "configV2": {
+    "schemaVersion": 2,
+    "modules": {
+      "parity": {
+        "description": "Parity case files"
+      }
+    },
+    "entries": [
+      {
+        "file": "tool/settings.json",
+        "module": "parity",
+        "merge": "json",
+        "localPath": "~/.config/parity/settings.json",
+        "keepWhole": "switches to merge gitconfig once every machine runs v1.13.0",
+        "description": "Parity settings"
+      }
+    ]
+  },
+  "commands": [
+    {
+      "command": "status",
+      "stderr": true
+    }
+  ]
+}
