@@ -1,0 +1,38 @@
+{
+  "description": "Import calls a shell import file UNCHANGED when its base text and block are what pull writes, though the base layer's last line sits below the block (Layers (program only), import entries, the block).",
+  "os": [
+    "windows"
+  ],
+  "configV2": {
+    "schemaVersion": 2,
+    "modules": {
+      "parity": {
+        "description": "Parity case files"
+      }
+    },
+    "entries": [
+      {
+        "file": "shell/bashrc",
+        "module": "parity",
+        "merge": "import",
+        "localPath": "~/.config/parity/bashrc",
+        "importName": "bashrc.{layer}",
+        "importStyle": "shell",
+        "description": "Parity shell rc"
+      }
+    ]
+  },
+  "env": {
+    "SYNC_HOSTNAME": "home-desk",
+    "SYNC_DOMAIN": "",
+    "MKSYNC_VISIBILITY": "public"
+  },
+  "commands": [
+    {
+      "command": "import",
+      "options": {
+        "force": true
+      }
+    }
+  ]
+}

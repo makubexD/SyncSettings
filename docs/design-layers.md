@@ -76,11 +76,11 @@ Every entry in `sync-config.json` today, and where it lands. The columns:
 | `dotfiles/windows/git/.gitconfig.local`                 | `git`              | OS (Windows)                                                                           | Windows                          | whole file | `<YOUR_GH_USERNAME>`, `<YOUR_GH_ORG>`: profile; `<GH_CLI_PATH>`: machine |
 | `dotfiles/linux/git/.gitconfig.local`                   | `git`              | OS (Linux)                                                                             | Linux                            | whole file |                                                                          |
 | `dotfiles/macos/git/.gitconfig.local`                   | `git`              | OS (macOS)                                                                             | macOS                            | whole file |                                                                          |
-| `dotfiles/macos/shell/.zshrc`                           | `shell`            | OS (macOS)                                                                             | macOS                            | whole file |                                                                          |
+| `dotfiles/macos/shell/.zshrc`                           | `shell`            | OS (macOS)                                                                             | macOS                            | import     |                                                                          |
 | `dotfiles/macos/shell/.zprofile`                        | `shell`            | OS (macOS)                                                                             | macOS                            | whole file |                                                                          |
-| `dotfiles/windows/shell/.bashrc`                        | `shell`            | OS (Windows)                                                                           | Windows                          | whole file | linked folders: profile ("Linked folders")                               |
+| `dotfiles/windows/shell/.bashrc`                        | `shell`            | OS (Windows)                                                                           | Windows                          | import     | linked folders: profile ("Linked folders")                               |
 | `dotfiles/windows/shell/.bash_profile`                  | `shell`            | OS (Windows)                                                                           | Windows                          | whole file |                                                                          |
-| `dotfiles/linux/shell/.bashrc`                          | `shell`            | OS (Linux)                                                                             | Linux                            | whole file |                                                                          |
+| `dotfiles/linux/shell/.bashrc`                          | `shell`            | OS (Linux)                                                                             | Linux                            | import     |                                                                          |
 | `dotfiles/linux/shell/.profile`                         | `shell`            | OS (Linux)                                                                             | Linux                            | whole file |                                                                          |
 | `dotfiles/common/tmux/.tmux.conf`                       | `tmux`             | base, `os`: Linux, macOS                                                               | Linux, macOS                     | whole file |                                                                          |
 | `dotfiles/common/starship/starship.toml`                | `starship`         | base, `os`: Linux, macOS                                                               | Linux, macOS                     | whole file |                                                                          |
@@ -2383,10 +2383,11 @@ the merged result`, `no value at <path>`) prints the key path without `escapeCon
     machine layer as a marker), whether a held key that the repo then changes is still held, and the command names
     and flags (the `cli` skill and "Front door"). A revert takes the repo's value back for one key, keeping a `.bak`
     (built on `revertGitKey` and its `json` counterpart).
-  - _Layered shell rc files and Windows Terminal (phase 4)._ A shell rc is `whole`, so a machine's difference is a
-    whole private copy. Open: an `import`-like merge that writes each layer beside the local file and sources it from
-    the base text, or a marked block per layer. Windows Terminal's settings: decided and built 2026-12-28, `json` with
-    `arrayKeys` so each item merges by its `guid` (or `name`, `id`, `keys`) ([steps](plan-no-silent-loss-4.md)).
+  - _Layered shell rc files and Windows Terminal (phase 4)._ Shell rc files: decided 2026-12-28, `import` with
+    `importStyle` `shell`, so each layer is a side file (`~/.bashrc.work-1`) the rc file sources, every later layer is
+    listed, lines below the block are base text, and a work profile keeps only added lines. Windows Terminal's
+    settings: decided and built 2026-12-28, `json` with `arrayKeys` so each item merges by its `guid` (or `name`, `id`,
+    `keys`) ([steps](plan-no-silent-loss-4.md)).
   - _`whole` where a finer merge exists (phase 4)._ `tools/check-config.ts` could warn on `whole` for a `.json` file or
     a git config file. Open: a warning or an error, and how an entry says it means `whole`.
   - _Conciliation (after the plan)._ An on-demand command that reads every profile layer, finds keys each profile sets

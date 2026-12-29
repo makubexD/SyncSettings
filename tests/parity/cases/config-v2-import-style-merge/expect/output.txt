@@ -1,0 +1,1 @@
+ERROR: sync-config.json: entry shell/bashrc can not use importStyle with merge whole.

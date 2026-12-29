@@ -61,3 +61,55 @@ layer and asks about the edited copy as a new item: the same silent loss this pl
 5. **Audits and docs.** `cli-auditor` pass, CHANGELOG, this file marked **Done**. The audit's CLI-21 to CLI-25 were
    fixed (a whole item by its printed path in move, hold and revert; quoted keyed paths in help; config-error cases);
    CLI-26 is under "Confirm on Windows".
+
+## Part 2: layered shell rc files
+
+### Decided (2026-12-28, option A, approved by the user)
+
+The user compared one file per layer, sourced from the rc file (A), with marked blocks inside one file (B), and chose
+A: it builds on the `import` merge `CLAUDE.md` already uses, and each layer stays a plain file. Then, on two questions
+the probe raised, the user chose "always list the machine's layers" and "keep only added lines".
+
+1. **`importStyle`.** An `import` entry may set `importStyle`: `markdown` (the default, as today) or `shell`. Shell
+   writes the marker `# mksync: layers below are written by mksync pull` and, per layer,
+   `if [ -f "$HOME/<path>" ]; then . "$HOME/<path>"; fi`, where `<path>` is the side file's path under `~/`. A shell
+   entry needs a `localPath` under `~/`, and an `importName` without `"`, `$`, `` ` `` or `\`; otherwise the config
+   stops with exit 1.
+2. **Every layer listed (shell only).** The block names every layer after the base text's on this machine (the OS,
+   profile and machine slots that come after it), whether or not it holds a file: the `[ -f ]` guard skips a missing
+   one. A machine starts its own layer by creating the side file (`~/.bashrc.work-1`): it runs at once, and the next
+   push adds it to that layer. Pull writes a side file only for a layer that holds one. `markdown` keeps listing only
+   layers that hold a file, since an `@` line can't be guarded.
+3. **Lines below the block (both styles).** The marker that counts is the last marker line whose next non-blank line
+   is an import line or the end of the file. The block is that marker with the import and blank lines after it. Lines
+   after the block (an installer appends its loader there) are base text, stored after the text above the marker; the
+   next pull writes them above the block. Until now any such line turned the whole block into base text.
+4. **Compared by parts.** Import calls the local file `UNCHANGED` when its base text and block are what pull would
+   write: lines below the block that the base layer already holds, blank lines after the block and a missing final
+   newline aren't a change.
+5. **A work profile keeps only added lines (both styles).** When a profile's reach is `profile` and the base text
+   gains lines (every line of the layer's base text still there, in order), push keeps the new lines in the profile's
+   side file, after its own text, and leaves the base layer as it is. A base text that lost or changed a line stops
+   that file with `ERROR`, note `a work profile keeps only added lines; undo the shared change or push it from
+   personal`, nothing of it sent. Until now the whole base text was copied into the profile, so it ran twice.
+6. **The rc entries.** The Linux and Windows `.bashrc` and the macOS `.zshrc` become `import` with `importStyle`
+   `shell` and `importName` `.bashrc.{layer}` (`.zshrc.{layer}`). Login files (`.profile`, `.bash_profile`,
+   `.zprofile`) stay `whole`. A machine with a record sees `IN` for its rc file once: the first pull adds the block.
+
+### Confirm on Windows (final round)
+
+- Git Bash's `$HOME` is the folder the program calls `~` (`C:\Users\<user>`), so the block's lines find the side
+  files: check on a real work machine before its first pull of the new entry.
+
+### Steps
+
+1. **Contract and docs first.** `docs/sync-contract.md` ("`import` entries", "Move a change"), `docs/configuration.md`
+   (`importStyle`), `docs/design-layers.md` (decision). Docs: those three.
+2. **Shared cases, red.** A shell entry's pull writes the block for every later slot and only the side files that
+   exist; a new local side file is pushed to its layer; lines below the block are base text on export and `UNCHANGED`
+   on import (markdown too); a work profile keeps added lines, and stops on a removed one; config errors for
+   `importStyle`. Show each failing against the current program.
+3. **Code.** `src/core/merge/import.ts` (style, slots, tail, parsed compare), the config check, the snapshot reading
+   every slot's side file, the narrowing. Unit tests first for each.
+4. **The rc entries.** `sync-config.json` switches; a case shows the repo file matching itself.
+5. **Audits and docs.** `cli-auditor` pass, CHANGELOG, this file marked **Done**.

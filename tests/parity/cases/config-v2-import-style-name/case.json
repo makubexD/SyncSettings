@@ -1,0 +1,28 @@
+{
+  "description": "An import entry's importStyle check stops every command, exit 1: needs an importName without \", $, ` or \\ for importStyle shell. (Config, shape checks; import entries, importStyle).",
+  "configV2": {
+    "schemaVersion": 2,
+    "modules": {
+      "parity": {
+        "description": "Parity case files"
+      }
+    },
+    "entries": [
+      {
+        "file": "shell/bashrc",
+        "module": "parity",
+        "merge": "import",
+        "localPath": "~/.config/parity/bashrc",
+        "importName": "bashrc.$x.{layer}",
+        "importStyle": "shell",
+        "description": "Parity shell rc"
+      }
+    ]
+  },
+  "commands": [
+    {
+      "command": "status",
+      "stderr": true
+    }
+  ]
+}

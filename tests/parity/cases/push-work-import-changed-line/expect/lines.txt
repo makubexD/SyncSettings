@@ -1,0 +1,1 @@
+ERROR dotfiles/windows/shell/bashrc (a work profile keeps only added lines; undo the shared change or push it from personal)

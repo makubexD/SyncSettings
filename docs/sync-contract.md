@@ -2888,8 +2888,9 @@ latest layer. A new setting with no layer to go to gives `ERROR`, note `new sett
 once per setting, and nothing of that file is written. `<key path>` joins keys with `.` and an array item as `[]`
 (`permissions.allow[]`), a keyed item as `<array>[<field>=<value>]` ([item keys](#json-item-keys)). A local file that isn't JSON gives `ERROR`, note `not valid JSON`.
 
-**`import` entries** (`CLAUDE.md`). Import writes the local file as the base text, then, when a later layer holds the
-file, the marker line and one `@<importName>` line per such layer, in layer order:
+**`import` entries** (`CLAUDE.md`, shell rc files). Import writes the local file as the base text (the first layer
+that holds the file), then, when the block names a layer, the marker line and one import line per such layer, in
+layer order:
 
 ```markdown
 <!-- mksync: layers below are written by mksync pull -->
@@ -2898,23 +2899,62 @@ file, the marker line and one `@<importName>` line per such layer, in layer orde
 @CLAUDE.work-1.md
 ```
 
-Each of those layers is written next to the local file under its `importName` (`{layer}` is the OS, profile or
-machine name), with its own status line. `importName` must hold `{layer}`; an `import` entry whose `importName` is
-missing, isn't a string, or lacks it stops with exit 1 when the config is read:
+Each of those layers that holds a file is written next to the local file under its `importName` (`{layer}` is the OS,
+profile or machine name), with its own status line. `importName` must hold `{layer}`; an `import` entry whose
+`importName` is missing, isn't a string, or lacks it stops with exit 1 when the config is read:
 
 ```text
 ERROR: sync-config.v2.json: entry <file> needs {layer} in importName.
 ```
 
-Export stores the text above the marker in the base layer, compared with CRLF
-folded to LF; an edit to the block itself is not stored and prints the note
-`import block is written by mksync, edit not pushed` on the base's status line. The marker that counts is the last
-marker line followed only by `@` lines and blank lines; a marker line quoted inside the base text stays base text.
-Blank lines after the block and a missing final newline aren't an edit to it. Each side file is exported to its layer as a whole file, with CRLF folded to LF before it is sanitized and
-compared, on every OS. Text is written with CRLF on Windows and LF elsewhere.
+**`importStyle`.** `markdown` (the default) writes the lines above and names only the layers that hold a file. `shell`
+writes, for a file a shell sources (`.bashrc`):
+
+```sh
+# mksync: layers below are written by mksync pull
+if [ -f "$HOME/.bashrc.work-1" ]; then . "$HOME/.bashrc.work-1"; fi
+if [ -f "$HOME/.bashrc.wk1-laptop" ]; then . "$HOME/.bashrc.wk1-laptop"; fi
+```
+
+The path is the side file's under `~/`. A `shell` block names every layer after the base text's on this machine (the
+OS, profile and machine slots after it), whether or not it holds a file: the `[ -f ]` test skips a missing one. To
+start this machine's own layer, create its side file (`~/.bashrc.work-1`); it runs at once, and the next push adds it
+to that layer (`ADDED profiles/work-1/<file>`). Pull writes a side file only for a layer that holds one. Each stops
+with exit 1 when the config is read:
+
+```text
+ERROR: sync-config.v2.json: entry <file> needs importStyle markdown or shell.
+ERROR: sync-config.v2.json: entry <file> needs a localPath under ~/ for importStyle shell.
+ERROR: sync-config.v2.json: entry <file> needs an importName without ", $, ` or \ for importStyle shell.
+```
+
+`importStyle` on another merge is `can not use importStyle with merge <merge>`, exit 1.
+
+**The block.** The marker that counts is the last marker line whose next non-blank line is an import line of the
+entry's style, or the end of the file; a marker line quoted inside the base text stays base text. The block is that
+marker with the import lines and blank lines after it. Lines after the block (an installer appends its loader there)
+are base text too: export stores them after the text above the marker, and the next pull writes them above the block.
+An edit to the block itself is not stored and prints the note `import block is written by mksync, edit not pushed` on
+the base's status line. Export compares the base text with CRLF folded to LF. Each side file is exported to its layer
+as a whole file, with CRLF folded to LF before it is sanitized and compared, on every OS. Text is written with CRLF on
+Windows and LF elsewhere.
+
+Import calls the local file `UNCHANGED` when its base text and block are what pull would write, so lines below the
+block that the base layer already holds, blank lines after the block and a missing final newline aren't a change.
 
 Side files are local files like any other: import compares each one, asks before overwriting it and backs it up as
-`<file>.bak`. On export, a side file that isn't there locally leaves its layer as it is (`UNCHANGED`).
+`<file>.bak`. On export, a side file that isn't there locally leaves its layer as it is (`UNCHANGED`); one for a layer
+that holds no file prints no line.
+
+**A work profile's push** ([Profile reach](#profile-reach) `profile`). When the base text only gains lines (every line
+of the base layer still there, in order), push keeps the new lines in the profile's side file, after its own text, and
+leaves the base layer as it is. A base text that lost or changed a line stops that file:
+
+```text
+ERROR      <base layer path>  (a work profile keeps only added lines; undo the shared change or push it from personal)
+```
+
+and nothing of the file is sent; the rest of the push goes on.
 
 **`gitconfig` entries** (`.gitconfig`, `.gitconfig.local`) merge git config files key by key. A key is (section,
 subsection, name). Section and name compare without case and the subsection with case, as git does. A key's value is
