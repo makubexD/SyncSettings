@@ -377,11 +377,14 @@ what's left out on purpose.
 }
 ```
 
-`~/.bashrc` gets the repo's text, then one line per later layer (profile, machine) that runs `~/.bashrc.<layer>` when
-it exists. Put lines only this job needs in `~/.bashrc.<profile>` and lines only this machine needs in
-`~/.bashrc.<machine>`; push stores each in its own layer. An installer that appends to `~/.bashrc` (nvm) is fine: the
-appended lines count as shared text, and on a work profile push moves them to `~/.bashrc.<profile>`. The rules:
-contract, [`import` entries](sync-contract.md#layers).
+`~/.bashrc` gets the repo's text, then one line for each layer after the one holding that text (the OS when the
+text is in `dotfiles/common/`, then the profile and the machine) that runs `~/.bashrc.<layer>` when it exists. Put
+lines only this job needs in `~/.bashrc.<profile>` and lines only this machine needs in `~/.bashrc.<machine>`; push
+stores each in its own layer. An installer that appends to `~/.bashrc` (nvm) is fine: the appended lines count as
+shared text, and on a work profile push moves them to `~/.bashrc.<profile>`. Either way they change place: after the
+next pull, shared lines sit above the block, so they run before the profile and machine files, and lines moved to
+the profile file run after the OS layer's text. Every local path of a `shell` entry stays under `~/`, and neither the local paths
+nor the `importName` may hold `"`, `$`, `` ` `` or `\`. The rules: contract, [`import` entries](sync-contract.md#layers).
 
 ## `linked`
 

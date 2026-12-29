@@ -1,0 +1,44 @@
+{
+  "description": "On a work profile, push with --yes keeps only the lines the base text of a shell import entry gained (one an installer appended below the block) in the profile's side file, leaves the OS layer as it was and opens the PR, exit 0 (Layers (program only), import entries, a work profile's push), on Linux.",
+  "os": [
+    "linux"
+  ],
+  "configV2": {
+    "schemaVersion": 2,
+    "modules": {
+      "parity": {
+        "description": "Parity case files"
+      }
+    },
+    "entries": [
+      {
+        "file": "shell/bashrc",
+        "module": "parity",
+        "merge": "import",
+        "localPath": "~/.config/parity/bashrc",
+        "importName": "bashrc.{layer}",
+        "importStyle": "shell",
+        "description": "Parity shell rc"
+      }
+    ]
+  },
+  "env": {
+    "GIT_CONFIG_GLOBAL": "../home/gitconfig",
+    "SYNC_HOSTNAME": "wk1-laptop",
+    "SYNC_DOMAIN": "",
+    "MKSYNC_VISIBILITY": "private"
+  },
+  "git": "remote",
+  "syncPoint": true,
+  "stubs": [
+    "gh"
+  ],
+  "commands": [
+    {
+      "command": "push",
+      "options": {
+        "yes": true
+      }
+    }
+  ]
+}

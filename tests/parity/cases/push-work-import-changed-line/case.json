@@ -1,5 +1,5 @@
 {
-  "description": "On a work profile, push stops a shell import entry whose base text changed a shared line with ERROR, sends nothing of it and opens no PR, exit 0 (Layers (program only), import entries, a work profile's push).",
+  "description": "On a work profile, push stops when a shell import entry's base text changed a shared line, naming that file and the work-profile rule instead of could-not-tell; nothing is sent and no PR is opened, exit 1 (Layers (program only), import entries, a work profile's push).",
   "os": [
     "windows"
   ],

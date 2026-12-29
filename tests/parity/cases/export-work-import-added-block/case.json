@@ -1,0 +1,35 @@
+{
+  "description": "On a work profile, export keeps the whole run of lines the base text gained, blank line and closing fi included, after the profile side file's own if/fi block, and notes it on the base's line (Layers (program only), import entries, a work profile's push).",
+  "os": [
+    "windows"
+  ],
+  "configV2": {
+    "schemaVersion": 2,
+    "modules": {
+      "parity": {
+        "description": "Parity case files"
+      }
+    },
+    "entries": [
+      {
+        "file": "shell/bashrc",
+        "module": "parity",
+        "merge": "import",
+        "localPath": "~/.config/parity/bashrc",
+        "importName": "bashrc.{layer}",
+        "importStyle": "shell",
+        "description": "Parity shell rc"
+      }
+    ]
+  },
+  "env": {
+    "SYNC_HOSTNAME": "wk1-laptop",
+    "SYNC_DOMAIN": "",
+    "MKSYNC_VISIBILITY": "public"
+  },
+  "commands": [
+    {
+      "command": "export"
+    }
+  ]
+}

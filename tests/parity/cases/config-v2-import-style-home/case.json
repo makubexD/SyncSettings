@@ -1,5 +1,5 @@
 {
-  "description": "An import entry's importStyle check stops every command, exit 1: needs a localPath under ~/ for importStyle shell. (Config, shape checks; import entries, importStyle).",
+  "description": "An import entry's importStyle check stops every command, exit 1: needs localPath and localPaths under ~/ for importStyle shell. (Config, shape checks; import entries, importStyle).",
   "configV2": {
     "schemaVersion": 2,
     "modules": {

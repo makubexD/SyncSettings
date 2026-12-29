@@ -2604,3 +2604,7 @@ doctor`'s `bash` line is `OK`. A work machine without Git Bash still can't push 
   by `id` and `keybindings` by `keys` (CLI-26). An old-style action without `id`, an unbind (`"command": null`) or a
   `keys` list stops the file with `ERROR`. Check a real Terminal file on each work machine before the first pull; if
   one fails, take that array out of `arrayKeys` ([plan](plan-no-silent-loss-4.md#confirm-on-windows-final-round)).
+- **Layered `.bashrc` under Git Bash (no-silent-loss phase 4 part 2, 2026-12-28; final round).** The block's lines run
+  `"$HOME/.bashrc.<layer>"`; Git Bash's `$HOME` is the user profile (work #1, "`$HOME` in commands" above), the folder
+  the program calls `~`. Check on each work machine that `. ~/.bashrc` still starts cleanly after the first pull of the
+  new entry, and that `~/.bashrc.<profile>` runs when it exists.

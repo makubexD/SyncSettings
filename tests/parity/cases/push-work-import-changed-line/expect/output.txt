@@ -1,1 +1,0 @@
-ERROR dotfiles/windows/shell/bashrc

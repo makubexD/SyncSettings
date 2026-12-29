@@ -1,5 +1,5 @@
 {
-  "description": "An import entry's importStyle check stops every command, exit 1: needs an importName without \", $, ` or \\ for importStyle shell. (Config, shape checks; import entries, importStyle).",
+  "description": "An import entry's importStyle check stops every command, exit 1, for a $ in importName: needs localPath, localPaths and importName without \", $, ` or \\ for importStyle shell. (Config, shape checks; import entries, importStyle).",
   "configV2": {
     "schemaVersion": 2,
     "modules": {

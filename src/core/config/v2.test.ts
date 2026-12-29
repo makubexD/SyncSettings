@@ -358,6 +358,40 @@ describe("parseV2", () => {
     expectError(configWith([bad]), importNameError(bad.file as string), 1);
   });
 
+  test.each([
+    ["an importStyle other than markdown or shell", { importStyle: "bash" }, "needs importStyle markdown or shell."],
+    ["a shell entry whose localPath isn't under ~/", { localPath: "/opt/x/rc" }, "needs localPath and localPaths under ~/ for importStyle shell."],
+    ["a shell entry whose localPaths value isn't under ~/", { localPaths: { windows: "C:/x/rc" } }, "needs localPath and localPaths under ~/ for importStyle shell."],
+    ["a shell entry whose importName holds $", { importName: "rc.$x.{layer}" }, 'needs localPath, localPaths and importName without ", $, ` or \\ for importStyle shell.'],
+    ["a shell entry whose localPath holds $", { localPath: "~/a$b/rc" }, 'needs localPath, localPaths and importName without ", $, ` or \\ for importStyle shell.'],
+    ["a shell entry whose localPath holds a backslash", { localPath: "~\\rc" }, "has a backslash in localPath."],
+  ])("should stop with exit 1 when %s", (_label, change, message) => {
+    // Arrange
+    const bad = entry({ merge: "import", importName: "rc.{layer}", localPath: "~/rc", importStyle: "shell", ...change });
+
+    // Act / Assert
+    expectError(configWith([bad]), `ERROR: ${CONFIG_FILE}: entry ${bad.file as string} ${message}`, 1);
+  });
+
+  test("should stop with exit 1 when importStyle is on an entry whose merge isn't import", () => {
+    // Arrange
+    const bad = entry({ merge: "whole", importStyle: "shell" });
+
+    // Act / Assert
+    expectError(configWith([bad]), `ERROR: ${CONFIG_FILE}: entry ${bad.file as string} can not use importStyle with merge whole.`, 1);
+  });
+
+  test("should accept a shell import entry under ~/", () => {
+    // Arrange
+    const good = entry({ merge: "import", importName: ".bashrc.{layer}", localPath: "~/.bashrc", importStyle: "shell" });
+
+    // Act
+    const result = parseV2(configWith([good]));
+
+    // Assert
+    expect(result.ok).toBe(true);
+  });
+
   test("an import entry with no importName stops with exit 1", () => {
     // Arrange
     const bad = entry({ merge: "import" });

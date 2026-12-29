@@ -1,0 +1,8 @@
+if [ -d a ]; then
+  PATH=a:$PATH
+fi
+export EDITOR=vi
+
+if [ -d b ]; then
+  PATH=b:$PATH
+fi

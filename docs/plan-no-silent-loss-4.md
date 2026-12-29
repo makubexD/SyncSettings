@@ -62,7 +62,7 @@ layer and asks about the edited copy as a new item: the same silent loss this pl
    fixed (a whole item by its printed path in move, hold and revert; quoted keyed paths in help; config-error cases);
    CLI-26 is under "Confirm on Windows".
 
-## Part 2: layered shell rc files
+## Part 2: layered shell rc files **Done** 2026-12-29
 
 ### Decided (2026-12-28, option A, approved by the user)
 
@@ -73,8 +73,8 @@ the probe raised, the user chose "always list the machine's layers" and "keep on
 1. **`importStyle`.** An `import` entry may set `importStyle`: `markdown` (the default, as today) or `shell`. Shell
    writes the marker `# mksync: layers below are written by mksync pull` and, per layer,
    `if [ -f "$HOME/<path>" ]; then . "$HOME/<path>"; fi`, where `<path>` is the side file's path under `~/`. A shell
-   entry needs a `localPath` under `~/`, and an `importName` without `"`, `$`, `` ` `` or `\`; otherwise the config
-   stops with exit 1.
+   entry needs every local path under `~/`, and local paths and `importName` without `"`, `$`, `` ` `` or `\`;
+   otherwise the config stops with exit 1.
 2. **Every layer listed (shell only).** The block names every layer after the base text's on this machine (the OS,
    profile and machine slots that come after it), whether or not it holds a file: the `[ -f ]` guard skips a missing
    one. A machine starts its own layer by creating the side file (`~/.bashrc.work-1`): it runs at once, and the next
@@ -88,10 +88,12 @@ the probe raised, the user chose "always list the machine's layers" and "keep on
    write: lines below the block that the base layer already holds, blank lines after the block and a missing final
    newline aren't a change.
 5. **A work profile keeps only added lines (both styles).** When a profile's reach is `profile` and the base text
-   gains lines (every line of the layer's base text still there, in order), push keeps the new lines in the profile's
-   side file, after its own text, and leaves the base layer as it is. A base text that lost or changed a line stops
-   that file with `ERROR`, note `a work profile keeps only added lines; undo the shared change or push it from
-   personal`, nothing of it sent. Until now the whole base text was copied into the profile, so it ran twice.
+   gains lines (every line of the layer's base text still there, in order), export keeps the new lines in the
+   profile's side file, blank ones included, after its own text, and leaves the base layer as it is (its line notes
+   `added lines kept in profile <p>`); a side file that already ends with those lines gets nothing again. A base text
+   that lost or changed a line stops that file with `ERROR`, note `a work profile keeps only added lines; undo the
+   shared change or push it from personal`, nothing of it written; push stops before sending anything and prints that
+   reason. Until now the whole base text was copied into the profile, so it ran twice.
 6. **The rc entries.** The Linux and Windows `.bashrc` and the macOS `.zshrc` become `import` with `importStyle`
    `shell` and `importName` `.bashrc.{layer}` (`.zshrc.{layer}`). Login files (`.profile`, `.bash_profile`,
    `.zprofile`) stay `whole`. A machine with a record sees `IN` for its rc file once: the first pull adds the block.
@@ -112,4 +114,8 @@ the probe raised, the user chose "always list the machine's layers" and "keep on
 3. **Code.** `src/core/merge/import.ts` (style, slots, tail, parsed compare), the config check, the snapshot reading
    every slot's side file, the narrowing. Unit tests first for each.
 4. **The rc entries.** `sync-config.json` switches; a case shows the repo file matching itself.
-5. **Audits and docs.** `cli-auditor` pass, CHANGELOG, this file marked **Done**.
+5. **Audits and docs.** `cli-auditor` pass, CHANGELOG, this file marked **Done**. The audit's CLI-28 to CLI-35 were
+   fixed: shell-safe local paths, the whole added run kept with its blank lines, push's own reason, the base's
+   "kept in profile" note, clearer config errors and the run order in the docs. A second pass's CLI-36 to CLI-38
+   were fixed too: a code span in the contract, both notes on the base's line, and Linux and macOS twins of the core
+   cases (`-linux`, `-macos`).

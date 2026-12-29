@@ -20,13 +20,51 @@ const DRIVE_LETTER_RE = /^[A-Za-z]:/;
 
 // Fields a merge can not use, in the order the first present one is named.
 const DISALLOWED_FIELDS: Readonly<Record<MergeType, readonly string[]>> = {
-  dir: ["sanitize", "dconfPath", "keys", "arrayKeys"],
-  dconf: ["localPath", "sanitize", "arrayKeys"],
-  whole: ["dconfPath", "keys", "arrayKeys"],
-  json: ["dconfPath", "keys"],
+  dir: ["sanitize", "dconfPath", "keys", "arrayKeys", "importStyle"],
+  dconf: ["localPath", "sanitize", "arrayKeys", "importStyle"],
+  whole: ["dconfPath", "keys", "arrayKeys", "importStyle"],
+  json: ["dconfPath", "keys", "importStyle"],
   import: ["dconfPath", "keys", "arrayKeys"],
-  gitconfig: ["dconfPath", "keys", "arrayKeys"],
+  gitconfig: ["dconfPath", "keys", "arrayKeys", "importStyle"],
 };
+
+/** Characters a shell import line can't hold inside its double quotes. */
+const SHELL_UNSAFE_RE = /["$`\\]/;
+
+/** Every local path an entry names: `localPath` and each `localPaths` value. */
+function localPathsOf(record: Readonly<Record<string, unknown>>): readonly unknown[] {
+  const perOs = isRecord(record.localPaths) ? Object.values(record.localPaths) : [];
+  return [record.localPath, ...perOs];
+}
+
+/**
+ * Contract "import entries", importStyle: `markdown` or `shell`; a shell
+ * entry's local paths sit under `~/` and its `importName` fits inside the
+ * line's double quotes. The message to stop with, or undefined.
+ */
+function importStyleError(
+  record: Readonly<Record<string, unknown>>,
+  merge: MergeType,
+): "importStyle" | "shellHome" | "shellName" | undefined {
+  if (merge !== "import" || !Object.hasOwn(record, "importStyle")) {
+    return undefined;
+  }
+  const style = record.importStyle;
+  if (style !== "markdown" && style !== "shell") {
+    return "importStyle";
+  }
+  if (style === "markdown") {
+    return undefined;
+  }
+  const paths = localPathsOf(record).filter((path) => path !== undefined);
+  if (!paths.every((path) => typeof path === "string" && path.startsWith("~/"))) {
+    return "shellHome";
+  }
+  const quoted = [...paths, record.importName];
+  return quoted.some((value) => typeof value === "string" && SHELL_UNSAFE_RE.test(value))
+    ? "shellName"
+    : undefined;
+}
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -195,6 +233,9 @@ interface ConfigMessages {
   readonly elevate: (file: string) => string;
   readonly linked: (file: string) => string;
   readonly importName: (file: string) => string;
+  readonly importStyle: (file: string) => string;
+  readonly shellHome: (file: string) => string;
+  readonly shellName: (file: string) => string;
   readonly dconfPath: (file: string) => string;
   readonly backslash: (file: string) => string;
   readonly os: (file: string, os: string, module: string) => string;
@@ -229,6 +270,11 @@ function configMessages(configFile: string): ConfigMessages {
     elevate: (file) => `${prefix}: entry ${file} has elevate other than false.`,
     linked: (file) => `${prefix}: entry ${file} has linked other than true.`,
     importName: (file) => `${prefix}: entry ${file} needs {layer} in importName.`,
+    importStyle: (file) => `${prefix}: entry ${file} needs importStyle markdown or shell.`,
+    shellHome: (file) =>
+      `${prefix}: entry ${file} needs localPath and localPaths under ~/ for importStyle shell.`,
+    shellName: (file) =>
+      `${prefix}: entry ${file} needs localPath, localPaths and importName without ", $, \` or \\ for importStyle shell.`,
     dconfPath: (file) => `${prefix}: entry ${file} needs a dconfPath like /org/gnome/shell/.`,
     backslash: (file) => `${prefix}: entry ${file} has a backslash in localPath.`,
     os: (file, os, module) =>
@@ -419,6 +465,11 @@ export function parseV2(
 
     if (hasBackslash(record.localPath) || localPathsHaveBackslash(record.localPaths)) {
       return failure(messages.backslash(file), 1);
+    }
+
+    const styleError = importStyleError(record, merge);
+    if (styleError !== undefined) {
+      return failure(messages[styleError](file), 1);
     }
 
     const unknownKey = unknownLocalPathsKey(record.localPaths);

@@ -12,7 +12,9 @@ import type { JsonValue } from "../json/value.ts";
 import { effectiveOs, selectEntries } from "../layers/select.ts";
 import type { LayerName, SelectedEntry } from "../layers/select.ts";
 import { exportDconf } from "../merge/dconf.ts";
+import { importStyleLines } from "../merge/import.ts";
 import { strategyFor } from "../merge/strategy.ts";
+import { narrowedProfile } from "./move.ts";
 import type {
   LayerFile,
   MergeStrategy,
@@ -479,6 +481,11 @@ function planFile(state: State, selected: SelectedEntry): void {
     sanitize: sanitizeBytes,
     compare: (layer, compared) => same(layer, compared, compareWithRepo),
     ...(entry.importName !== undefined ? { importName: entry.importName } : {}),
+    importLines: importStyleLines(
+      entry.importStyle,
+      configuredLocal(entry, state.snapshot.os),
+    ),
+    ...keepAddedInContext(state, selected, layers, local.path),
   };
   // Contract "What a hold does": a held key goes to the split as the layers
   // hold it, so no layer changes there.
@@ -530,8 +537,18 @@ function planFile(state: State, selected: SelectedEntry): void {
     return;
   }
 
+  // Contract "import entries": the kept lines and an edited block are both
+  // the base file's news, so both notes go on its line, none on the profile's.
+  if (result.keptNote !== undefined) {
+    const notes = [result.keptNote, result.note].filter(
+      (note) => note !== undefined,
+    );
+    pushStatus(state, "UNCHANGED", result.label, notes.join("; "));
+  }
   if (result.changes.length === 0) {
-    pushStatus(state, "UNCHANGED", result.label, result.note);
+    if (result.keptNote === undefined) {
+      pushStatus(state, "UNCHANGED", result.label, result.note);
+    }
   } else {
     for (const change of result.changes) {
       state.pending = [];
@@ -541,7 +558,7 @@ function planFile(state: State, selected: SelectedEntry): void {
         local,
         sanitizeBytes(change.bytes),
         sanitized,
-        result.note,
+        result.keptNote === undefined ? result.note : undefined,
       );
     }
   }
@@ -556,14 +573,20 @@ function planFile(state: State, selected: SelectedEntry): void {
       continue;
     }
     if (sideLocal === undefined || sideLocal.kind !== "file") {
-      // The snapshot reads an entry's own local path, not the layer files beside
-      // it, so a side file it doesn't list has nothing to push: the layer file
-      // stays as it is.
-      pushStatus(state, "UNCHANGED", side.repoPath);
+      // No local side file: the layer file stays as it is, and a slot whose
+      // layer holds none has nothing to report.
+      if (side.inLayer) {
+        pushStatus(state, "UNCHANGED", side.repoPath);
+      }
       continue;
     }
     if (state.isExcluded(sidePath)) {
       pushStatus(state, "SKIPPED", side.repoPath, EXCLUDE_NOTE);
+      continue;
+    }
+    // The split already wrote this layer: the lines a work profile keeps
+    // were added to the side file's own text.
+    if (result.changes.some((change) => change.repoPath === side.repoPath)) {
       continue;
     }
     // Pull writes a side file with this OS's line endings; the layer file in
@@ -577,6 +600,50 @@ function planFile(state: State, selected: SelectedEntry): void {
       sanitized,
     );
   }
+}
+
+/**
+ * Contract "import entries", a work profile's push: on a profile whose reach
+ * is `profile`, the profile slot keeps the lines an import entry's base text
+ * gained. Its text so far is the local side file's, else the layer's.
+ */
+function keepAddedInContext(
+  state: State,
+  selected: SelectedEntry,
+  layers: readonly LayerFile[],
+  localPath: string,
+): {
+  readonly keepAddedIn?: {
+    readonly repoPath: string;
+    readonly text: string;
+    readonly profile: string;
+  };
+} {
+  const importName = selected.entry.importName;
+  const slot = selected.slots.find((candidate) => candidate.name === "profile");
+  if (
+    selected.entry.merge !== "import" ||
+    importName === undefined ||
+    slot === undefined ||
+    narrowedProfile(state.snapshot) === undefined
+  ) {
+    return {};
+  }
+  const separator = separatorFor(state.snapshot.os);
+  const sidePath = joinPath(
+    parentDir(localPath, separator),
+    importName.replaceAll("{layer}", slot.label),
+    separator,
+  );
+  const side = state.snapshot.localFiles.get(sidePath);
+  const layer = layers.find((candidate) => candidate.repoPath === slot.repoPath);
+  const bytes =
+    side !== undefined && side.kind === "file"
+      ? side.bytes
+      : (layer?.hydrated ?? layer?.bytes);
+  const text =
+    bytes === undefined ? "" : new TextDecoder().decode(foldCrlf(bytes));
+  return { keepAddedIn: { repoPath: slot.repoPath, text, profile: slot.label } };
 }
 
 function planDir(state: State, selected: SelectedEntry): void {

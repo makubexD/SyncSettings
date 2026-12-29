@@ -6,7 +6,11 @@ import { selectEntries } from "../layers/select.ts";
 import type { SelectedEntry } from "../layers/select.ts";
 import { dconfNeedsLoad } from "../merge/dconf.ts";
 import { sameGitConfig } from "../merge/gitconfig.ts";
-import { mergeImport } from "../merge/import.ts";
+import {
+  importStyleLines,
+  importUnchanged,
+  mergeImport,
+} from "../merge/import.ts";
 import { parseJsonBytes } from "../merge/json.ts";
 import { strategyFor } from "../merge/strategy.ts";
 import type { LayerFile } from "../merge/types.ts";
@@ -433,16 +437,18 @@ function planImportFile(
   const hydrated = new Map(
     layers.map((layer) => [layer.repoPath, layer.bytes]),
   );
-  // MergeStrategy.merge returns only local bytes; the plan needs side files.
-  const merged = mergeImport(
-    selected.layers.map((layer) => ({
-      label: layer.label,
-      repoPath: layer.repoPath,
-      bytes: hydrated.get(layer.repoPath),
-    })),
-    importName,
-    eol,
+  // Every slot: a shell block names the ones that hold no file too.
+  const slotLayers = selected.slots.map((layer) => ({
+    label: layer.label,
+    repoPath: layer.repoPath,
+    bytes: hydrated.get(layer.repoPath),
+  }));
+  const lines = importStyleLines(
+    entry.importStyle,
+    configuredLocal(entry, state.snapshot.os),
   );
+  // MergeStrategy.merge returns only local bytes; the plan needs side files.
+  const merged = mergeImport(slotLayers, importName, eol, lines);
   if (!merged.ok) {
     const line = pushStatus(state, "ERROR", label, merged.error);
     recordStep(state, label, line, false);
@@ -450,7 +456,19 @@ function planImportFile(
   }
 
   ensureParentDir(state, localPath);
-  applyBytes(state, label, localPath, label, merged.value.local, sanitized);
+  // Contract "import entries": read by parts, a file whose base text and
+  // block are what pull writes is unchanged.
+  const local = state.snapshot.localFiles.get(localPath);
+  if (
+    local !== undefined &&
+    local.kind === "file" &&
+    importUnchanged(local.bytes, slotLayers, importName, lines)
+  ) {
+    const line = pushStatus(state, "UNCHANGED", label);
+    recordStep(state, label, line, false);
+  } else {
+    applyBytes(state, label, localPath, label, merged.value.local, sanitized);
+  }
 
   const separator = separatorFor(state.snapshot.os);
   const folder = parentDir(localPath, separator);

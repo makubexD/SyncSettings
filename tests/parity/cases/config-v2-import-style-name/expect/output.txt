@@ -1,1 +1,1 @@
-ERROR: sync-config.json: entry shell/bashrc needs an importName without ", $, ` or \ for importStyle shell.
+ERROR: sync-config.json: entry shell/bashrc needs localPath, localPaths and importName without ", $, ` or \ for importStyle shell.

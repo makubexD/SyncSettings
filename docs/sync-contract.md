@@ -166,7 +166,8 @@ ERROR: <config file>: entry <file> needs a dconfPath like /org/gnome/shell/.
 The other shape checks stop the same way, exit 1, with these endings after `entry <file>`: `needs file and localPath
 as strings`, `names unknown module <m>`, `has an unknown merge <m>`, `can not use <field> with merge <merge>`,
 `can not use escapeBackslashes with merge json`, `has elevate other than false`, `has linked other than true`,
-`needs {layer} in importName`, `has an os that is not a list of linux, macos or windows`, `lists os <os> outside module
+`needs {layer} in importName`, `needs importStyle markdown or shell`, `needs localPath and localPaths under ~/ for importStyle shell`,
+`` needs localPath, localPaths and importName without ", $, ` or \ for importStyle shell ``, `has an os that is not a list of linux, macos or windows`, `lists os <os> outside module
 <m>`, `has a trailing / in file`, `needs keys as a non-empty list of strings`, `needs arrayKeys as an object of non-empty field names`, `has arrayKeys
 path <p> inside keyed path <q>` and `is inside dir entry <dir>`; a module
 gets `module <m> has an os that is not a list of linux, macos or windows`, then `module <m> needs profiles as a non-empty
@@ -2916,7 +2917,9 @@ if [ -f "$HOME/.bashrc.work-1" ]; then . "$HOME/.bashrc.work-1"; fi
 if [ -f "$HOME/.bashrc.wk1-laptop" ]; then . "$HOME/.bashrc.wk1-laptop"; fi
 ```
 
-The path is the side file's under `~/`. A `shell` block names every layer after the base text's on this machine (the
+The path is the side file's under `~/`, so every local path of a `shell` entry (`localPath` and each `localPaths`
+value) must start with `~/`, and neither they nor `importName` may hold `"`, `$`, `` ` `` or `\`, which the line's
+double quotes would read. A backslash in a local path gets `has a backslash in localPath` first. A `shell` block names every layer after the base text's on this machine (the
 OS, profile and machine slots after it), whether or not it holds a file: the `[ -f ]` test skips a missing one. To
 start this machine's own layer, create its side file (`~/.bashrc.work-1`); it runs at once, and the next push adds it
 to that layer (`ADDED profiles/work-1/<file>`). Pull writes a side file only for a layer that holds one. Each stops
@@ -2924,8 +2927,8 @@ with exit 1 when the config is read:
 
 ```text
 ERROR: sync-config.v2.json: entry <file> needs importStyle markdown or shell.
-ERROR: sync-config.v2.json: entry <file> needs a localPath under ~/ for importStyle shell.
-ERROR: sync-config.v2.json: entry <file> needs an importName without ", $, ` or \ for importStyle shell.
+ERROR: sync-config.v2.json: entry <file> needs localPath and localPaths under ~/ for importStyle shell.
+ERROR: sync-config.v2.json: entry <file> needs localPath, localPaths and importName without ", $, ` or \ for importStyle shell.
 ```
 
 `importStyle` on another merge is `can not use importStyle with merge <merge>`, exit 1.
@@ -2947,14 +2950,24 @@ Side files are local files like any other: import compares each one, asks before
 that holds no file prints no line.
 
 **A work profile's push** ([Profile reach](#profile-reach) `profile`). When the base text only gains lines (every line
-of the base layer still there, in order), push keeps the new lines in the profile's side file, after its own text, and
-leaves the base layer as it is. A base text that lost or changed a line stops that file:
+of the base layer still there, in order), export keeps the new lines, blank ones included, in the profile's side
+file, after its own text (the local side file's, else the layer's), and leaves the base layer as it is: its line reads
+`UNCHANGED <base layer path>  (added lines kept in profile <p>)`, followed by `; import block is written by mksync,
+edit not pushed` when the block was edited too. When the side file already ends with exactly those
+lines (a second push before the pull), nothing is added again. After the next pull the kept lines run from the side
+file, after the OS layer's text, not where they were typed. A base text that lost or changed a line stops that file,
+and nothing of it is written:
 
 ```text
 ERROR      <base layer path>  (a work profile keeps only added lines; undo the shared change or push it from personal)
 ```
 
-and nothing of the file is sent; the rest of the push goes on.
+Push's diff can't read that file either, so push stops before it sends anything, exit 1, with the reason instead
+of the usual `could not tell which side is newer` (which suggests `--force`; the file is refused with it too):
+
+```text
+ERROR: <base layer path>: a work profile keeps only added lines; undo the shared change or push it from personal.
+```
 
 **`gitconfig` entries** (`.gitconfig`, `.gitconfig.local`) merge git config files key by key. A key is (section,
 subsection, name). Section and name compare without case and the subsection with case, as git does. A key's value is

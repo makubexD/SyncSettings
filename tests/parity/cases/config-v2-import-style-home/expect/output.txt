@@ -1,1 +1,1 @@
-ERROR: sync-config.json: entry shell/bashrc needs a localPath under ~/ for importStyle shell.
+ERROR: sync-config.json: entry shell/bashrc needs localPath and localPaths under ~/ for importStyle shell.

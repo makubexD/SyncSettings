@@ -34,6 +34,9 @@ export interface SanitizeRule {
   readonly suggest?: readonly SuggestSource[];
 }
 
+/** Contract "import entries", importStyle. */
+export type ImportStyle = "markdown" | "shell";
+
 export type MergeType = "whole" | "json" | "import" | "dconf" | "dir" | "gitconfig";
 
 export interface ConfigV2Module {
@@ -55,6 +58,8 @@ export interface ConfigV2Entry {
   /** A `json` entry's keyed arrays (contract "json entries, item keys"). */
   readonly arrayKeys?: Readonly<Record<string, string>>;
   readonly importName?: string;
+  /** Contract "import entries": how the block's lines are written; `markdown` when unset. */
+  readonly importStyle?: ImportStyle;
   readonly dconfPath?: string;
   readonly keys?: readonly string[];
   readonly elevate?: false;
