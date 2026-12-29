@@ -1,0 +1,9 @@
+{
+  "modules": [
+    "parity"
+  ],
+  "values": {},
+  "destinations": {},
+  "reach": "all",
+  "retired": false
+}

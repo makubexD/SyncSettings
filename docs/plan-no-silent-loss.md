@@ -104,7 +104,8 @@ ever committed: `git log --all -S draft-` finds nothing, and no PR carried it.
 4. **Finer merges** (I, J): Windows Terminal's settings to `json`, so each profile layer adds its terminal profiles;
    a layered merge for shell rc files (decided in the design first); and a `check-config` warning for `whole` on a
    file type with a finer merge. Each a design decision before its cases
-   ([`plan-no-silent-loss-4.md`](plan-no-silent-loss-4.md); part 1, Windows Terminal, **Done** 2026-12-28).
+   ([`plan-no-silent-loss-4.md`](plan-no-silent-loss-4.md); part 1, Windows Terminal, **Done** 2026-12-28;
+   part 2, shell rc files, **Done** 2026-12-29).
 5. **Restore work #2** (K): put every lost setting back from the copy, `mksync push` with `p`, then check that
    `mksync setting list` shows them in profile `work2` and that a pull keeps them.
 6. **Audit the other machines** (L): a read-only comparison of each `.bak` and dated backup with the live file, on

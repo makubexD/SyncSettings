@@ -1,0 +1,9 @@
+shared one
+# mksync: layers below are written by mksync pull
+if [ -f "$HOME/.config/parity/bashrc.windows" ]; then . "$HOME/.config/parity/bashrc.windows"; fi
+if [ -f "$HOME/.config/parity/bashrc.work-1" ]; then . "$HOME/.config/parity/bashrc.work-1"; fi
+export EDITOR=vi
+
+if [ -d b ]; then
+  PATH=b:$PATH
+fi

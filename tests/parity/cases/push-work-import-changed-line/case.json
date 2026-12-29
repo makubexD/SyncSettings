@@ -1,0 +1,44 @@
+{
+  "description": "On a work profile, push stops when a shell import entry's base text changed a shared line, naming that file and the work-profile rule instead of could-not-tell; nothing is sent and no PR is opened, exit 1 (Layers (program only), import entries, a work profile's push).",
+  "os": [
+    "windows"
+  ],
+  "configV2": {
+    "schemaVersion": 2,
+    "modules": {
+      "parity": {
+        "description": "Parity case files"
+      }
+    },
+    "entries": [
+      {
+        "file": "shell/bashrc",
+        "module": "parity",
+        "merge": "import",
+        "localPath": "~/.config/parity/bashrc",
+        "importName": "bashrc.{layer}",
+        "importStyle": "shell",
+        "description": "Parity shell rc"
+      }
+    ]
+  },
+  "env": {
+    "GIT_CONFIG_GLOBAL": "../home/gitconfig",
+    "SYNC_HOSTNAME": "wk1-laptop",
+    "SYNC_DOMAIN": "",
+    "MKSYNC_VISIBILITY": "private"
+  },
+  "git": "remote",
+  "syncPoint": true,
+  "stubs": [
+    "gh"
+  ],
+  "commands": [
+    {
+      "command": "push",
+      "options": {
+        "yes": true
+      }
+    }
+  ]
+}

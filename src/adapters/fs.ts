@@ -485,7 +485,12 @@ function addImportSideFiles(
   }
   const p = pathFor(os);
   const folder = p.dirname(path);
-  for (const layer of selected.layers.slice(1)) {
+  // Every slot after the base text's: a shell block names slots that hold no
+  // file, and a side file the machine created there is pushed to its layer.
+  const first = selected.slots.findIndex(
+    (slot) => slot.repoPath === selected.layers[0]?.repoPath,
+  );
+  for (const layer of selected.slots.slice(first + 1)) {
     addLocalEntry(
       p.join(folder, importName.replaceAll("{layer}", layer.label)),
       os,

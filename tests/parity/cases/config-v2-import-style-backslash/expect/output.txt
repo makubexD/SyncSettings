@@ -1,0 +1,1 @@
+ERROR: sync-config.json: entry shell/bashrc has a backslash in localPath.

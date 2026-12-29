@@ -1,0 +1,35 @@
+{
+  "description": "Lines an installer appended below a shell import block are base text: export stores them after the text above the marker and keeps the block out (Layers (program only), import entries, the block), on Linux.",
+  "os": [
+    "linux"
+  ],
+  "configV2": {
+    "schemaVersion": 2,
+    "modules": {
+      "parity": {
+        "description": "Parity case files"
+      }
+    },
+    "entries": [
+      {
+        "file": "shell/bashrc",
+        "module": "parity",
+        "merge": "import",
+        "localPath": "~/.config/parity/bashrc",
+        "importName": "bashrc.{layer}",
+        "importStyle": "shell",
+        "description": "Parity shell rc"
+      }
+    ]
+  },
+  "env": {
+    "SYNC_HOSTNAME": "home-desk",
+    "SYNC_DOMAIN": "",
+    "MKSYNC_VISIBILITY": "public"
+  },
+  "commands": [
+    {
+      "command": "export"
+    }
+  ]
+}

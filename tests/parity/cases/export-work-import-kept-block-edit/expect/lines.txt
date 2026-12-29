@@ -1,0 +1,3 @@
+UNCHANGED dotfiles/common/shell/bashrc added lines kept in profile work-1; import block is written by mksync, edit not pushed
+MODIFIED profiles/work-1/shell/bashrc
+! MODIFIED profiles/work-1/shell/bashrc import block

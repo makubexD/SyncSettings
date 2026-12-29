@@ -51,6 +51,7 @@ where a new file belongs, see [layout.md](layout.md).
 | `localOnlyKeys`     | no                             | `json` entries: top-level keys kept from the local file; only a new file takes the layers' value ([details](#localonlykeys))                                                          |
 | `arrayKeys`         | no                             | `json` entries: arrays whose items merge by a field, as Windows Terminal's profiles by `guid` ([details](#arraykeys))                                                                 |
 | `importName`        | `import` entries               | The side file each layer is written to, e.g. `CLAUDE.{layer}.md`                                                                                                                      |
+| `importStyle`       | `import` entries               | `markdown` (default, `@` lines) or `shell` (`if [ -f … ]; then . …; fi` lines), see [`importStyle`](#importstyle)                                                                     |
 | `linked`            | no                             | `true` on a file that names folders to offer as `dir` entries ([details](#linked))                                                                                                    |
 | `elevate`           | no                             | Reserved; only `false` is accepted                                                                                                                                                    |
 
@@ -362,15 +363,40 @@ Add an entry for it, such as `gnome/dconf/media-keys.ini` with that `dconfPath`,
 [Adding an entry](#adding-an-entry). [layout.md](layout.md#which-dconf-settings-are-synced) lists what's synced and
 what's left out on purpose.
 
+## `importStyle`
+
+```json
+{
+  "file": "shell/.bashrc",
+  "module": "shell",
+  "merge": "import",
+  "localPath": "~/.bashrc",
+  "os": ["linux"],
+  "importName": ".bashrc.{layer}",
+  "importStyle": "shell"
+}
+```
+
+`~/.bashrc` gets the repo's text, then one line for each layer after the one holding that text (the OS when the
+text is in `dotfiles/common/`, then the profile and the machine) that runs `~/.bashrc.<layer>` when it exists. Put
+lines only this job needs in `~/.bashrc.<profile>` and lines only this machine needs in `~/.bashrc.<machine>`; push
+stores each in its own layer. An installer that appends to `~/.bashrc` (nvm) is fine: the appended lines count as
+shared text, and on a work profile push moves them to `~/.bashrc.<profile>`. Either way they change place: after the
+next pull, shared lines sit above the block, so they run before the profile and machine files, and lines moved to
+the profile file run after the OS layer's text. Every local path of a `shell` entry stays under `~/`, and neither the local paths
+nor the `importName` may hold `"`, `$`, `` ` `` or `\`. The rules: contract, [`import` entries](sync-contract.md#layers).
+
 ## `linked`
 
 ```json
 {
   "file": "shell/.bashrc",
   "module": "shell",
-  "merge": "whole",
+  "merge": "import",
   "localPath": "~/.bashrc",
   "os": ["windows"],
+  "importName": ".bashrc.{layer}",
+  "importStyle": "shell",
   "linked": true
 }
 ```

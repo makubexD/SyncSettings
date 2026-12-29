@@ -1,6 +1,7 @@
 import type { Result } from "../config/types.ts";
 import type { JsonValue } from "../json/value.ts";
 import type { LayerName } from "../layers/select.ts";
+import type { ImportStyleLines } from "./import.ts";
 
 /** One layer's file for an entry: where it sits in the repo and its bytes. */
 export interface LayerFile {
@@ -19,6 +20,9 @@ export interface LayerFile {
 export interface LayerSlot {
   readonly name: LayerName;
   readonly repoPath: string;
+  /** The slot's label (the OS, profile or machine name), which an import side
+   * file's name substitutes. */
+  readonly label?: string;
 }
 
 /** The line ending the local file gets on pull: LF everywhere, CRLF on Windows. */
@@ -33,6 +37,11 @@ export interface MergeContext {
   readonly arrayKeys?: Readonly<Record<string, string>>;
   /** The import side files' name pattern, with `{layer}` taking a layer's label. */
   readonly importName?: string;
+  /** How an import block's lines are written; markdown when absent. */
+  readonly importLines?: ImportStyleLines;
+  /** Every layer slot this run has, in layer order: a shell import block
+   * names the slots that hold no file too. */
+  readonly slots?: readonly LayerSlot[];
 }
 
 /** Where a split sends its changes, and the answers it may need. */
@@ -50,6 +59,16 @@ export interface SplitContext {
   readonly arrayKeys?: Readonly<Record<string, string>>;
   /** The import side files' name pattern, with `{layer}` taking a layer's label. */
   readonly importName?: string;
+  /** How an import block's lines are written; markdown when absent. */
+  readonly importLines?: ImportStyleLines;
+  /** A work profile's push (contract "import entries"): the profile slot that
+   * keeps the lines a shared base text gained, with its text so far (the
+   * local side file's, else the layer's, LF). */
+  readonly keepAddedIn?: {
+    readonly repoPath: string;
+    readonly text: string;
+    readonly profile: string;
+  };
   /** Every layer slot this run has, in layer order, whether or not it holds a
    * file: a json split may create a slot's file. */
   readonly slots?: readonly LayerSlot[];
@@ -80,6 +99,9 @@ export interface NewSetting {
 export interface SideFile {
   readonly repoPath: string;
   readonly name: string;
+  /** Whether the side file's layer holds a file: a shell block names slots
+   * that hold none, and export prints no line for one with no local file. */
+  readonly inLayer: boolean;
 }
 
 /** What a split hands back: its changes, the new settings no layer could take,
@@ -97,6 +119,9 @@ export interface SplitResult {
   /** The note every status line of the file takes, as an edited import block
    * does. */
   readonly note?: string;
+  /** A work profile's push kept the base text's added lines in the profile
+   * (contract "import entries"): the base's own line takes this note. */
+  readonly keptNote?: string;
 }
 
 /**

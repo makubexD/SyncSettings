@@ -6,6 +6,18 @@ Newest first. Each release is a `v<x.y.z>` tag on `master`; update a machine wit
 
 ### Added
 
+- Shell rc files merge in layers: the Linux and Windows `~/.bashrc` and the macOS `~/.zshrc` become `import` entries
+  with the new `importStyle: "shell"`. The rc file is the repo's text plus one line per later layer that runs
+  `~/.bashrc.<profile>` or `~/.bashrc.<machine>` when it exists. Create one of those files for lines only this job or
+  this machine needs; the next push stores it in that layer. The first pull after updating adds the lines to the rc
+  file (`IN` once).
+- Lines an installer appends below an `import` block (nvm's loader in `.bashrc`, a note under `CLAUDE.md`'s block) are
+  base text now, and import calls them unchanged once the base layer holds them. Until now they turned the whole block
+  into base text.
+- On a work profile, push keeps only the lines an `import` entry's shared text gained, blank lines included, in the
+  profile's side file, and the shared file's line says `added lines kept in profile <p>`. A changed or removed shared
+  line stops the push, naming the file and the rule, instead of copying the whole text into the profile, where it ran
+  twice.
 - A `json` entry's `arrayKeys` names arrays whose items match by one field (`{"profiles.list": "guid"}`): items with the
   same value merge key by key, a changed field goes to the layer that set it, and a keyed item's path prints and is
   typed as `<array>[<field>=<value>]` (`profiles.list[guid={…}].font.size`) in the preview, `mksync setting list` and

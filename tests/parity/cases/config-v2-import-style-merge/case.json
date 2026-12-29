@@ -1,0 +1,27 @@
+{
+  "description": "An import entry's importStyle check stops every command, exit 1: can not use importStyle with merge whole. (Config, shape checks; import entries, importStyle).",
+  "configV2": {
+    "schemaVersion": 2,
+    "modules": {
+      "parity": {
+        "description": "Parity case files"
+      }
+    },
+    "entries": [
+      {
+        "file": "shell/bashrc",
+        "module": "parity",
+        "merge": "whole",
+        "localPath": "~/.config/parity/bashrc",
+        "importStyle": "shell",
+        "description": "Parity shell rc"
+      }
+    ]
+  },
+  "commands": [
+    {
+      "command": "status",
+      "stderr": true
+    }
+  ]
+}

@@ -10,6 +10,7 @@
  * is a dependency, so the flow is testable without git, a terminal or a repo.
  */
 
+import { KEEP_ADDED_NOTE } from "../core/merge/import.ts";
 import { NoTerminalStop } from "./terminal.ts";
 import {
   DEFAULT_NO,
@@ -192,6 +193,24 @@ const NOTHING_TO_SEND_KEPT =
 /** A diff that can't say which side is newer. */
 const COULD_NOT_TELL =
   "  ERROR: could not tell which side is newer; run mksync diff to see why, or mksync push --force.\n";
+
+/** An ERROR status line's label, color codes allowed around the word. */
+const ERROR_LINE_RE = /ERROR(?:\x1b\[[0-9;]*m)?\s+(\S+)/;
+
+/**
+ * Contract "import entries", a work profile's push: when the diff failed on a
+ * file the work-profile rule refuses, push names that file and the rule rather
+ * than "could not tell", whose `--force` hint can't send it either.
+ */
+function stopReason(diff: Result): string {
+  const line = `${diff.stdout}\n${diff.stderr}`
+    .split("\n")
+    .find((candidate) => candidate.includes(KEEP_ADDED_NOTE));
+  const path = line === undefined ? undefined : ERROR_LINE_RE.exec(line)?.[1];
+  return path === undefined
+    ? COULD_NOT_TELL
+    : `  ERROR: ${path}: ${KEEP_ADDED_NOTE}.\n`;
+}
 
 /** Contract "Front door", no sync point, interactive: the picker's header. */
 const FIRST_SYNC_HEADER =
@@ -727,7 +746,7 @@ async function yesFirstSync(
     const reason = input.paths.length > 0 ? diff.stdout : "";
     return {
       kind: "stop",
-      result: { code: 1, stdout: reason, stderr: COULD_NOT_TELL },
+      result: { code: 1, stdout: reason, stderr: stopReason(diff) },
     };
   }
   const left = inPaths(report);
@@ -788,7 +807,7 @@ async function guardPush(
     const reason = input.paths.length > 0 ? diff.stdout : "";
     return {
       kind: "stop",
-      result: { code: 1, stdout: reason, stderr: COULD_NOT_TELL },
+      result: { code: 1, stdout: reason, stderr: stopReason(diff) },
     };
   }
   if (!hasSyncPoint) {

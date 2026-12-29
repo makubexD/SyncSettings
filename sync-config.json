@@ -166,11 +166,13 @@
     {
       "file": "shell/.zshrc",
       "module": "shell",
-      "merge": "whole",
+      "merge": "import",
       "localPath": "~/.zshrc",
       "os": [
         "macos"
       ],
+      "importName": ".zshrc.{layer}",
+      "importStyle": "shell",
       "description": "Zsh run commands for macOS"
     },
     {
@@ -186,11 +188,13 @@
     {
       "file": "shell/.bashrc",
       "module": "shell",
-      "merge": "whole",
+      "merge": "import",
       "localPath": "~/.bashrc",
       "os": [
         "windows"
       ],
+      "importName": ".bashrc.{layer}",
+      "importStyle": "shell",
       "linked": true,
       "description": "Bash run commands"
     },
@@ -217,11 +221,13 @@
     {
       "file": "shell/.bashrc",
       "module": "shell",
-      "merge": "whole",
+      "merge": "import",
       "localPath": "~/.bashrc",
       "os": [
         "linux"
       ],
+      "importName": ".bashrc.{layer}",
+      "importStyle": "shell",
       "description": "Bash run commands"
     },
     {

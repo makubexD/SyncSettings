@@ -1,0 +1,2 @@
+UNCHANGED dotfiles/windows/shell/bashrc
+ADDED profiles/work-1/shell/bashrc

@@ -1,0 +1,5 @@
+shared one
+# mksync: layers below are written by mksync pull
+if [ -f "$HOME/.config/parity/bashrc.macos" ]; then . "$HOME/.config/parity/bashrc.macos"; fi
+if [ -f "$HOME/.config/parity/bashrc.work-1" ]; then . "$HOME/.config/parity/bashrc.work-1"; fi
+if [ -f "$HOME/.config/parity/bashrc.wk1-laptop" ]; then . "$HOME/.config/parity/bashrc.wk1-laptop"; fi

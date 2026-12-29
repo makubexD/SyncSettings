@@ -1,0 +1,2 @@
+CREATED dotfiles/common/shell/bashrc
+CREATED profiles/work-1/shell/bashrc

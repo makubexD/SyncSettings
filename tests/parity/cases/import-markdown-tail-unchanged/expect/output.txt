@@ -1,0 +1,2 @@
+UNCHANGED dotfiles/common/claude/CLAUDE.md
+UNCHANGED profiles/personal/claude/CLAUDE.md

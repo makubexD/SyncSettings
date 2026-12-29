@@ -1,0 +1,3 @@
+if [ -d a ]; then
+  PATH=a:$PATH
+fi

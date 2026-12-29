@@ -1,0 +1,7 @@
+shared one
+# mksync: layers below are written by mksync pull
+if [ -f "$HOME/.config/parity/bashrc.linux" ]; then . "$HOME/.config/parity/bashrc.linux"; fi
+if [ -f "$HOME/.config/parity/bashrc.personal" ]; then . "$HOME/.config/parity/bashrc.personal"; fi
+if [ -f "$HOME/.config/parity/bashrc.home-desk" ]; then . "$HOME/.config/parity/bashrc.home-desk"; fi
+
+export NVM_DIR=x

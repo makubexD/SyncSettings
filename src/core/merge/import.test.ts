@@ -1,6 +1,16 @@
 import { describe, expect, test } from "bun:test";
-import { IMPORT_MARKER, mergeImport, splitImport } from "./import.ts";
-import type { ImportLayer } from "./import.ts";
+import { readFileSync } from "node:fs";
+import {
+  IMPORT_MARKER,
+  SHELL_IMPORT_MARKER,
+  addedLines,
+  keptSideText,
+  importStyleLines,
+  importUnchanged,
+  mergeImport,
+  splitImport,
+} from "./import.ts";
+import type { ImportLayer, ImportStyleLines } from "./import.ts";
 
 const LF = "\n";
 const CRLF = "\r\n";
@@ -156,9 +166,18 @@ describe("mergeImport", () => {
     );
   });
 
-  test("a base slot with no file is an error", () => {
+  test("should take the first layer that holds the file as the base text when the base slot has none", () => {
     // Act
-    const result = mergeImport([ABSENT_BASE_LAYER, LINUX_LAYER], IMPORT_NAME, LF);
+    const merged = mergeOk([ABSENT_BASE_LAYER, LINUX_LAYER, PROFILE_LAYER]);
+
+    // Assert
+    expect(text(merged.local)).toBe(`${LINUX_TEXT}${IMPORT_MARKER}\n@CLAUDE.work-1.md\n`);
+    expect(merged.sideFiles.map((side) => side.repoPath)).toEqual([PROFILE_REPO_PATH]);
+  });
+
+  test("a base slot with no file and no later file is an error", () => {
+    // Act
+    const result = mergeImport([ABSENT_BASE_LAYER, ABSENT_MACOS_LAYER], IMPORT_NAME, LF);
 
     // Assert
     expect(result).toEqual(NO_LAYER);
@@ -399,5 +418,246 @@ describe("splitImport", () => {
 
     // Assert
     expect(split).toEqual({ base: undefined, blockEdited: false });
+  });
+});
+
+const SHELL_NAME = "bashrc.{layer}";
+const SHELL: ImportStyleLines = { style: "shell", homeFolder: ".config/parity" };
+const SHELL_AT_HOME: ImportStyleLines = { style: "shell", homeFolder: "" };
+const SHARED_TEXT = "shared one\n";
+const NVM_LINE = "export NVM_DIR=x\n";
+
+function shellLine(path: string): string {
+  return `if [ -f "$HOME/${path}" ]; then . "$HOME/${path}"; fi`;
+}
+
+const SHELL_BLOCK = [
+  SHELL_IMPORT_MARKER,
+  shellLine(".config/parity/bashrc.linux"),
+  shellLine(".config/parity/bashrc.work-1"),
+]
+  .map((line) => `${line}\n`)
+  .join("");
+
+const SHARED_LAYER: ImportLayer = { label: BASE_LABEL, repoPath: BASE_REPO_PATH, bytes: bytes(SHARED_TEXT) };
+const ABSENT_LINUX_LAYER: ImportLayer = { label: LINUX_LABEL, repoPath: LINUX_REPO_PATH, bytes: undefined };
+const WORK_LAYER: ImportLayer = { label: WORK_PROFILE_LABEL, repoPath: PROFILE_REPO_PATH, bytes: bytes(PROFILE_TEXT) };
+const SHELL_LAYERS: readonly ImportLayer[] = [SHARED_LAYER, ABSENT_LINUX_LAYER, WORK_LAYER];
+
+describe("mergeImport with importStyle shell", () => {
+  test("should name every later slot with a guarded line when a slot holds no file", () => {
+    // Act
+    const merged = mergeImport(SHELL_LAYERS, SHELL_NAME, LF, SHELL);
+
+    // Assert
+    expect(merged.ok && text(merged.value.local)).toBe(`${SHARED_TEXT}${SHELL_BLOCK}`);
+  });
+
+  test("should write a side file only for a layer that holds one", () => {
+    // Act
+    const merged = mergeImport(SHELL_LAYERS, SHELL_NAME, LF, SHELL);
+
+    // Assert
+    expect(merged.ok && merged.value.sideFiles.map((side) => side.name)).toEqual(["bashrc.work-1"]);
+  });
+
+  test("should write the side file's path straight under $HOME when the local file is in ~", () => {
+    // Act
+    const merged = mergeImport([SHARED_LAYER, WORK_LAYER], ".bashrc.{layer}", LF, SHELL_AT_HOME);
+
+    // Assert
+    expect(merged.ok && text(merged.value.local)).toBe(
+      `${SHARED_TEXT}${SHELL_IMPORT_MARKER}\n${shellLine(".bashrc.work-1")}\n`,
+    );
+  });
+});
+
+describe("splitImport below the block", () => {
+  test("should store lines below a shell block after the text above the marker", () => {
+    // Arrange
+    const local = bytes(`${SHARED_TEXT}${SHELL_BLOCK}\n${NVM_LINE}`);
+
+    // Act
+    const split = splitImport(local, SHELL_LAYERS, SHELL_NAME, SHELL);
+
+    // Assert
+    expect(split.base && text(split.base)).toBe(`${SHARED_TEXT}${NVM_LINE}`);
+    expect(split.blockEdited).toBe(false);
+  });
+
+  test("should store a line below a markdown block as base text, not the block", () => {
+    // Arrange
+    const local = bytes(`${BLOCK_LOCAL_TEXT}added note\n`);
+
+    // Act
+    const split = splitImport(local, [BASE_LAYER, LINUX_LAYER], IMPORT_NAME);
+
+    // Assert
+    expect(split.base && text(split.base)).toBe(`${BASE_TEXT}added note\n`);
+    expect(split.blockEdited).toBe(false);
+  });
+
+  test("should end a last line below the block with a newline when the file has none", () => {
+    // Arrange
+    const local = bytes(`${BLOCK_LOCAL_TEXT}added note`);
+
+    // Act
+    const split = splitImport(local, [BASE_LAYER, LINUX_LAYER], IMPORT_NAME);
+
+    // Assert
+    expect(split.base && text(split.base)).toBe(`${BASE_TEXT}added note\n`);
+  });
+});
+
+describe("importUnchanged", () => {
+  test("should be true when the base layer's last line sits below the block", () => {
+    // Arrange
+    const layers = [{ ...SHARED_LAYER, bytes: bytes(`${SHARED_TEXT}${NVM_LINE}`) }, ABSENT_LINUX_LAYER, WORK_LAYER];
+    const local = bytes(`${SHARED_TEXT}${SHELL_BLOCK}${NVM_LINE}`.replaceAll("\n", "\r\n"));
+
+    // Act
+    const unchanged = importUnchanged(local, layers, SHELL_NAME, SHELL);
+
+    // Assert
+    expect(unchanged).toBe(true);
+  });
+
+  test("should be false when a line below the block is new", () => {
+    // Arrange
+    const local = bytes(`${SHARED_TEXT}${SHELL_BLOCK}${NVM_LINE}`);
+
+    // Act
+    const unchanged = importUnchanged(local, SHELL_LAYERS, SHELL_NAME, SHELL);
+
+    // Assert
+    expect(unchanged).toBe(false);
+  });
+
+  test("should be false when the block misses a slot's line", () => {
+    // Arrange
+    const local = bytes(`${SHARED_TEXT}${SHELL_IMPORT_MARKER}\n`);
+
+    // Act
+    const unchanged = importUnchanged(local, SHELL_LAYERS, SHELL_NAME, SHELL);
+
+    // Assert
+    expect(unchanged).toBe(false);
+  });
+});
+
+describe("addedLines", () => {
+  test("should give the lines the base text gained when every old line is still there in order", () => {
+    // Act
+    const added = addedLines("one\ntwo\n", "one\nnew a\ntwo\nnew b\n");
+
+    // Assert
+    expect(added).toBe("new a\nnew b\n");
+  });
+
+  test("should be undefined when a line was changed", () => {
+    // Act
+    const added = addedLines("one\ntwo\n", "one\n2\n");
+
+    // Assert
+    expect(added).toBeUndefined();
+  });
+
+  test("should be undefined when a line was removed", () => {
+    // Act
+    const added = addedLines("one\ntwo\n", "one\n");
+
+    // Assert
+    expect(added).toBeUndefined();
+  });
+});
+
+interface RepoEntry {
+  readonly file: string;
+  readonly merge: string;
+  readonly localPath?: string;
+  readonly os?: readonly string[];
+  readonly importName?: string;
+  readonly importStyle?: "markdown" | "shell";
+}
+
+const REPO_CONFIG = JSON.parse(
+  readFileSync(new URL("../../../sync-config.json", import.meta.url), "utf8"),
+) as { readonly entries: readonly RepoEntry[] };
+
+const SHELL_RC_ENTRIES = REPO_CONFIG.entries.filter(
+  (entry) => entry.merge === "import" && entry.importStyle === "shell",
+);
+
+describe("the repo's shell rc entries", () => {
+  test("should list the Linux and Windows .bashrc and the macOS .zshrc", () => {
+    // Act
+    const listed = SHELL_RC_ENTRIES.map((entry) => `${entry.os?.join(",")}:${entry.file}`);
+
+    // Assert
+    expect(listed.sort()).toEqual(["linux:shell/.bashrc", "macos:shell/.zshrc", "windows:shell/.bashrc"]);
+  });
+
+  test.each(SHELL_RC_ENTRIES.map((entry) => [`${entry.os?.join(",")} ${entry.file}`, entry] as const))(
+    "should pull %s with a profile and machine block and push it back unchanged",
+    (_label, entry) => {
+      // Arrange
+      const os = entry.os?.[0] ?? "";
+      const repoPath = `dotfiles/${os}/${entry.file}`;
+      const repoBytes = new Uint8Array(readFileSync(new URL(`../../../${repoPath}`, import.meta.url)));
+      const layers: readonly ImportLayer[] = [
+        { label: "base", repoPath: `dotfiles/common/${entry.file}`, bytes: undefined },
+        { label: os, repoPath, bytes: repoBytes },
+        { label: "work-1", repoPath: `profiles/work-1/${entry.file}`, bytes: undefined },
+        { label: "wk1-laptop", repoPath: `machines/wk1-laptop/${entry.file}`, bytes: undefined },
+      ];
+      const lines = importStyleLines(entry.importStyle, entry.localPath ?? "");
+      const importName = entry.importName ?? "";
+
+      // Act
+      const merged = mergeImport(layers, importName, os === "windows" ? CRLF : LF, lines);
+      const local = merged.ok ? merged.value.local : new Uint8Array();
+
+      // Assert
+      expect(text(repoBytes)).not.toContain(SHELL_IMPORT_MARKER);
+      expect(text(local)).toContain(`. "$HOME/${importName.replace("{layer}", "work-1")}"; fi`);
+      expect(importUnchanged(local, layers, importName, lines)).toBe(true);
+    },
+  );
+});
+
+describe("keptSideText", () => {
+  const SIDE = "if [ -d a ]; then\n  PATH=a:$PATH\nfi\n";
+  const BLOCK = "\nif [ -d b ]; then\n  PATH=b:$PATH\nfi\n";
+
+  test("should append the whole added run, blank line and closing fi included", () => {
+    // Act
+    const kept = keptSideText("shared\n", `shared\n${BLOCK}`, SIDE);
+
+    // Assert
+    expect(kept).toEqual({ ok: true, value: `${SIDE}${BLOCK}` });
+  });
+
+  test("should add nothing when the side file already ends with the added run", () => {
+    // Act
+    const kept = keptSideText("shared\n", `shared\n${BLOCK}`, `${SIDE}${BLOCK}`);
+
+    // Assert
+    expect(kept).toEqual({ ok: true, value: undefined });
+  });
+
+  test("should end a side file without a final newline before the added run", () => {
+    // Act
+    const kept = keptSideText("shared\n", "shared\nnvm\n", "old");
+
+    // Assert
+    expect(kept).toEqual({ ok: true, value: "old\nnvm\n" });
+  });
+
+  test("should refuse when a shared line was changed", () => {
+    // Act
+    const kept = keptSideText("shared\n", "changed\n", SIDE);
+
+    // Assert
+    expect(kept.ok).toBe(false);
   });
 });
