@@ -4,6 +4,7 @@ import type { Os } from "../src/core/config/types.ts";
 import { parseV2 } from "../src/core/config/v2.ts";
 import { effectiveOs } from "../src/core/layers/select.ts";
 import { sharedRefErrors } from "./config-refs.ts";
+import { wholeMergeProblems } from "./whole-merge.ts";
 
 const CONFIG_SOURCE = "sync-config.json";
 
@@ -80,6 +81,8 @@ problems.push(
     existsSync(path) ? readFileSync(path, "utf8") : undefined,
   ),
 );
+
+problems.push(...wholeMergeProblems(config));
 
 for (const problem of problems) {
   console.error(problem);

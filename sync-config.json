@@ -85,6 +85,7 @@
       "file": "git/.gitconfig",
       "module": "git",
       "merge": "whole",
+      "keepWhole": "switches to merge gitconfig once every machine runs v1.13.0",
       "localPath": "~/.gitconfig",
       "sanitize": [
         {
@@ -114,6 +115,7 @@
       "file": "git/.gitconfig.local",
       "module": "git",
       "merge": "whole",
+      "keepWhole": "switches to merge gitconfig once every machine runs v1.13.0",
       "localPath": "~/.gitconfig.local",
       "os": [
         "windows"
@@ -147,6 +149,7 @@
       "file": "git/.gitconfig.local",
       "module": "git",
       "merge": "whole",
+      "keepWhole": "switches to merge gitconfig once every machine runs v1.13.0",
       "localPath": "~/.gitconfig.local",
       "os": [
         "linux"
@@ -157,6 +160,7 @@
       "file": "git/.gitconfig.local",
       "module": "git",
       "merge": "whole",
+      "keepWhole": "switches to merge gitconfig once every machine runs v1.13.0",
       "localPath": "~/.gitconfig.local",
       "os": [
         "macos"
