@@ -2,7 +2,10 @@
 
 Newest first. Each release is a `v<x.y.z>` tag on `master`; update a machine with `mksync update`.
 
-## Unreleased
+## v1.18.0 (2026-12-30)
+
+Run `mksync update` on each machine before its next pull. This release's config uses `importStyle` (shell rc files)
+and `arrayKeys` (Windows Terminal), which older versions don't know and would merge the old way.
 
 ### Added
 
