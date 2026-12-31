@@ -295,6 +295,15 @@ It asks every value this machine uses, also for files it doesn't send and with a
 each file for all of them. `mksync push --yes` asks nothing and stops if one is still unknown: run `mksync push` once
 from a terminal.
 
+### Keep a copy of the state folder
+
+While the repo is public, profile and machine layers live only on this machine, in the state folder
+(`~/.local/state/sync-settings/` on Linux and macOS, `%LOCALAPPDATA%\SyncSettings\` on Windows;
+[layout](layout.md#profiles-and-machines-in-the-state-folder)). Push writes them there, not to the PR: their status
+lines start with `profiles/<name>/` or `machines/<name>/`. After a push that lists one, copy the state folder somewhere
+safe (a USB drive, a private cloud folder). A lost disk loses those layers; nothing else holds them until the settings
+move to a private repo.
+
 ### The first push of a machine that already has settings
 
 A machine that had its own settings before `mksync` came has no sync point, so push compares each file with the repo's

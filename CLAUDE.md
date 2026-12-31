@@ -55,6 +55,9 @@ layered settings (base, OS, profile, machine). The bash and PowerShell engines w
 - Invariants: compare by content, never by date; `sanitize` rules turn values into `<PLACEHOLDERS>` on export and
   hydrate them on import, stopping rather than writing a placeholder; import writes `<file>.bak` first; one failing
   file doesn't stop the rest.
+- `merge: "whole"` only for a file every machine shares byte for byte: a later layer replaces it all, so a shared change
+  never reaches a machine whose profile holds a copy. A `.json` or git config file uses `json` or `gitconfig`, or gives
+  its reason in `keepWhole`; `bun tools/check-config.ts` fails otherwise.
 - Installer and bootstrap shell (`install.sh`, `bootstrap/linux.sh`): bash, parse NUL-separated, never `@tsv`
   (`jq -j … "\u0000"`, `read -d ''`); a prompt in a piped loop reads from another fd (`read … <&3`); `cp -p` for
   copies. `install.ps1` is PowerShell 5.1: no `??`, no ternary; `[IO.File]::WriteAllText()` for UTF-8 without BOM.
