@@ -113,7 +113,9 @@ ever committed: `git log --all -S draft-` finds nothing, and no PR carried it.
 7. **Docs, the project rule, then the move to a settings repo** (M; the private switch was replaced on 2026-12-19
    by the split's S5, [`plan-split-repo.md`](plan-split-repo.md)): `whole` only for files every machine shares byte for
    byte, in `CLAUDE.md` and `docs/configuration.md`; until the switch, copy `<state>` somewhere safe after a push
-   that wrote a private layer (`docs/daily-workflow.md`); then `docs/plan-work-machines.md` step 13.
+   that wrote a private layer (`docs/daily-workflow.md`); then `docs/plan-work-machines.md` step 13. The docs part
+   is **Done** 2026-12-30 ("Keep a copy of the state folder"; `check-config` enforces the rule for `.json` and git
+   config files since phase 4 part 3); the move waits for S5.
 8. **Day-to-day friction** (N, O, P), found on work #1 on 2026-12-11: setup records the clone's path and every
    command uses it outside the clone; `diff` shows the changed keys or lines as `preview` does; `update` prints each
    step and its time. Each goes through the `cli` skill and the contract first. **Done** 2026-12-11

@@ -277,6 +277,12 @@ Each entry has a `merge` that says how its layers combine ([contract](sync-contr
 | `dir`       | a whole folder, recursively ([details](#merge-dir))                                                                          |                              |
 | `dconf`     | one folder of GNOME settings in one `.ini` file ([details](#merge-dconf))                                                    | `dconfPath`, `keys`          |
 
+Use `whole` only for a file every machine shares byte for byte. A profile or machine layer that holds the file
+replaces all of it, so a later change to the shared copy never reaches that machine, and a work machine that edits
+one line keeps a full copy in its profile. A file with keys or layers of its own takes the finer merge: `json`,
+`gitconfig`, `import` for a text file that can load others (a shell rc file, `CLAUDE.md`). The config check fails on a
+`.json` or git config file set to `whole` unless the entry says why in [`keepWhole`](#keepwhole).
+
 A `gitconfig` entry moves, narrows, lists and keeps like a `json` one, key by key: `mksync setting list` shows each key
 a layer above the base sets, `mksync setting move` moves a key's lines between layers, a work machine's change narrows
 to its profile layer, and `p` at the no-sync-point picker keeps each change in the profile layer. The value checks

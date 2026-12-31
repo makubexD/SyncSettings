@@ -6,6 +6,9 @@ Newest first. Each release is a `v<x.y.z>` tag on `master`; update a machine wit
 
 ### Added
 
+- `docs/daily-workflow.md`, "Keep a copy of the state folder": profile and machine layers live only on the machine
+  until the move to a private repo, so copy the state folder after a push that writes one. `docs/configuration.md`
+  says when `whole` fits: only for a file every machine shares byte for byte.
 - A new entry field, `keepWhole`: a short reason why a `.json` or git config file stays `merge: "whole"`. The
   config check (`bun tools/check-config.ts`, run in CI) now fails on such a file set to `whole` without it, naming the
   finer merge (`json` or `gitconfig`). `mksync` accepts `keepWhole` only on a `whole` entry. The `.gitconfig` and
